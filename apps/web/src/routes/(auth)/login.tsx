@@ -1,7 +1,6 @@
 import {
   Link,
   createFileRoute,
-  redirect,
   useRouter,
 } from '@tanstack/react-router'
 import { useTransition } from 'react'
@@ -12,13 +11,9 @@ import { Field, FieldGroup, FieldLabel } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { toast } from '~/components/ui/toast'
 import { authClient } from '~/lib/auth/client'
-import { getSession, getSocialProviders } from '~/lib/auth/functions'
+import { getSocialProviders } from '~/lib/auth/functions'
 
 export const Route = createFileRoute('/(auth)/login')({
-  beforeLoad: async () => {
-    const session = await getSession()
-    if (session) throw redirect({ to: '/' })
-  },
   loader: () => getSocialProviders(),
   component: Login,
 })
@@ -42,7 +37,7 @@ function Login() {
         })
         return
       }
-      await router.navigate({ to: '/' })
+      await router.navigate({ to: '/app' })
     })
   }
 
