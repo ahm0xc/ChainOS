@@ -17,6 +17,10 @@ import { Route as authLoginRouteImport } from './routes/(auth)/login'
 import { Route as authSignupRouteImport } from './routes/(auth)/signup'
 import { Route as publicIndexRouteImport } from './routes/(public)/index'
 import { Route as publicDesignSystemRouteImport } from './routes/(public)/design-system'
+import { Route as appAppIndexRouteImport } from './routes/(app)/app/index'
+import { Route as appAppProjectsRouteImport } from './routes/(app)/app/projects'
+import { Route as appAppRunsRouteImport } from './routes/(app)/app/runs'
+import { Route as appAppWorkflowsRouteImport } from './routes/(app)/app/workflows'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 
 const appRouteRoute = appRouteRouteImport.update({
@@ -56,6 +60,26 @@ const publicDesignSystemRoute = publicDesignSystemRouteImport.update({
   path: '/design-system',
   getParentRoute: () => publicRouteRoute,
 } as any)
+const appAppIndexRoute = appAppIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => appAppRoute,
+} as any)
+const appAppProjectsRoute = appAppProjectsRouteImport.update({
+  id: '/projects',
+  path: '/projects',
+  getParentRoute: () => appAppRoute,
+} as any)
+const appAppRunsRoute = appAppRunsRouteImport.update({
+  id: '/runs',
+  path: '/runs',
+  getParentRoute: () => appAppRoute,
+} as any)
+const appAppWorkflowsRoute = appAppWorkflowsRouteImport.update({
+  id: '/workflows',
+  path: '/workflows',
+  getParentRoute: () => appAppRoute,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -64,38 +88,67 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof publicIndexRoute
-  '/app': typeof appAppRoute
+  '/app': typeof appAppRouteWithChildren
   '/login': typeof authLoginRoute
   '/signup': typeof authSignupRoute
   '/design-system': typeof publicDesignSystemRoute
+  '/app/projects': typeof appAppProjectsRoute
+  '/app/runs': typeof appAppRunsRoute
+  '/app/workflows': typeof appAppWorkflowsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/app/': typeof appAppIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof publicIndexRoute
-  '/app': typeof appAppRoute
   '/login': typeof authLoginRoute
   '/signup': typeof authSignupRoute
   '/design-system': typeof publicDesignSystemRoute
+  '/app/projects': typeof appAppProjectsRoute
+  '/app/runs': typeof appAppRunsRoute
+  '/app/workflows': typeof appAppWorkflowsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/app': typeof appAppIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/(app)': typeof appRouteRouteWithChildren
   '/(auth)': typeof authRouteRouteWithChildren
   '/(public)': typeof publicRouteRouteWithChildren
-  '/(app)/app': typeof appAppRoute
+  '/(app)/app': typeof appAppRouteWithChildren
   '/(auth)/login': typeof authLoginRoute
   '/(auth)/signup': typeof authSignupRoute
   '/(public)/design-system': typeof publicDesignSystemRoute
   '/(public)/': typeof publicIndexRoute
+  '/(app)/app/projects': typeof appAppProjectsRoute
+  '/(app)/app/runs': typeof appAppRunsRoute
+  '/(app)/app/workflows': typeof appAppWorkflowsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/(app)/app/': typeof appAppIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/app' | '/login' | '/signup' | '/design-system' | '/api/auth/$'
+    | '/'
+    | '/app'
+    | '/login'
+    | '/signup'
+    | '/design-system'
+    | '/app/projects'
+    | '/app/runs'
+    | '/app/workflows'
+    | '/api/auth/$'
+    | '/app/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/app' | '/login' | '/signup' | '/design-system' | '/api/auth/$'
+  to:
+    | '/'
+    | '/login'
+    | '/signup'
+    | '/design-system'
+    | '/app/projects'
+    | '/app/runs'
+    | '/app/workflows'
+    | '/api/auth/$'
+    | '/app'
   id:
     | '__root__'
     | '/(app)'
@@ -106,7 +159,11 @@ export interface FileRouteTypes {
     | '/(auth)/signup'
     | '/(public)/design-system'
     | '/(public)/'
+    | '/(app)/app/projects'
+    | '/(app)/app/runs'
+    | '/(app)/app/workflows'
     | '/api/auth/$'
+    | '/(app)/app/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -174,6 +231,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof publicDesignSystemRouteImport
       parentRoute: typeof publicRouteRoute
     }
+    '/(app)/app/': {
+      id: '/(app)/app/'
+      path: '/'
+      fullPath: '/app/'
+      preLoaderRoute: typeof appAppIndexRouteImport
+      parentRoute: typeof appAppRoute
+    }
+    '/(app)/app/projects': {
+      id: '/(app)/app/projects'
+      path: '/projects'
+      fullPath: '/app/projects'
+      preLoaderRoute: typeof appAppProjectsRouteImport
+      parentRoute: typeof appAppRoute
+    }
+    '/(app)/app/runs': {
+      id: '/(app)/app/runs'
+      path: '/runs'
+      fullPath: '/app/runs'
+      preLoaderRoute: typeof appAppRunsRouteImport
+      parentRoute: typeof appAppRoute
+    }
+    '/(app)/app/workflows': {
+      id: '/(app)/app/workflows'
+      path: '/workflows'
+      fullPath: '/app/workflows'
+      preLoaderRoute: typeof appAppWorkflowsRouteImport
+      parentRoute: typeof appAppRoute
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -184,12 +269,29 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface appAppRouteChildren {
+  appAppProjectsRoute: typeof appAppProjectsRoute
+  appAppRunsRoute: typeof appAppRunsRoute
+  appAppWorkflowsRoute: typeof appAppWorkflowsRoute
+  appAppIndexRoute: typeof appAppIndexRoute
+}
+
+const appAppRouteChildren: appAppRouteChildren = {
+  appAppProjectsRoute: appAppProjectsRoute,
+  appAppRunsRoute: appAppRunsRoute,
+  appAppWorkflowsRoute: appAppWorkflowsRoute,
+  appAppIndexRoute: appAppIndexRoute,
+}
+
+const appAppRouteWithChildren =
+  appAppRoute._addFileChildren(appAppRouteChildren)
+
 interface appRouteRouteChildren {
-  appAppRoute: typeof appAppRoute
+  appAppRoute: typeof appAppRouteWithChildren
 }
 
 const appRouteRouteChildren: appRouteRouteChildren = {
-  appAppRoute: appAppRoute,
+  appAppRoute: appAppRouteWithChildren,
 }
 
 const appRouteRouteWithChildren = appRouteRoute._addFileChildren(
