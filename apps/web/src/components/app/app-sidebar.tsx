@@ -70,9 +70,13 @@ const themeOptions: {
 ]
 
 type AppSidebarUser = {
+  id: string
   name: string
   email: string
-  image?: string | null
+}
+
+function avatarUrlOf(userId: string) {
+  return `https://api.dicebear.com/11.x/disco/svg?seed=${encodeURIComponent(userId)}`
 }
 
 function initialsOf(name: string) {
@@ -150,7 +154,7 @@ function UserNav({ user }: { user: AppSidebarUser }) {
             render={<SidebarMenuButton size="lg" />}
           >
             <Avatar>
-              {user.image ? <AvatarImage src={user.image} alt={user.name} /> : null}
+              <AvatarImage src={avatarUrlOf(user.id)} alt={user.name} />
               <AvatarFallback>{initialsOf(user.name)}</AvatarFallback>
             </Avatar>
             <div className="flex min-w-0 grow flex-col">
