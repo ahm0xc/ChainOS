@@ -1,6 +1,8 @@
 import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
 
 import globalsCss from '../globals.css?url'
+import { TooltipProvider } from '~/components/ui/tooltip'
+import { Toaster } from '~/components/ui/toast'
 
 export const Route = createRootRoute({
   head: () => ({
@@ -13,7 +15,7 @@ export const Route = createRootRoute({
         content: 'width=device-width, initial-scale=1',
       },
       {
-        title: 'TanStack Start Starter',
+        title: 'Chainos',
       },
     ],
     links: [
@@ -28,12 +30,14 @@ export const Route = createRootRoute({
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className="dark">
       <head>
         <HeadContent />
       </head>
       <body>
-        {children}
+        <Toaster>
+          <TooltipProvider>{children}</TooltipProvider>
+        </Toaster>
         <Scripts />
       </body>
     </html>

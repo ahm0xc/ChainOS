@@ -1,0 +1,422 @@
+import {
+  ArrowRightIcon,
+  CaretDownIcon,
+  CopyIcon,
+  MagnifyingGlassIcon,
+  PlugIcon,
+  PlusIcon,
+  TrashIcon,
+} from "@phosphor-icons/react"
+
+import { Showcase } from "~/components/design-system/showcase"
+import { Avatar, AvatarFallback, AvatarGroup } from "~/components/ui/avatar"
+import { Badge } from "~/components/ui/badge"
+import { Button } from "~/components/ui/button"
+import { ButtonGroup } from "~/components/ui/button-group"
+import { Checkbox } from "~/components/ui/checkbox"
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "~/components/ui/combobox"
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "~/components/ui/field"
+import { Input } from "~/components/ui/input"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+  InputGroupText,
+} from "~/components/ui/input-group"
+import {
+  InputOTP,
+  InputOTPGroup,
+  InputOTPSeparator,
+  InputOTPSlot,
+} from "~/components/ui/input-otp"
+import { Kbd, KbdGroup } from "~/components/ui/kbd"
+import { Label } from "~/components/ui/label"
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "~/components/ui/native-select"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "~/components/ui/select"
+import { Slider } from "~/components/ui/slider"
+import { Spinner } from "~/components/ui/spinner"
+import { Switch } from "~/components/ui/switch"
+import { Textarea } from "~/components/ui/textarea"
+
+const roles = [
+  { label: "Owner", value: "owner" },
+  { label: "Admin", value: "admin" },
+  { label: "Member", value: "member" },
+  { label: "Viewer", value: "viewer" },
+]
+
+const regions = [
+  "Frankfurt",
+  "Helsinki",
+  "London",
+  "New York",
+  "Singapore",
+  "Sydney",
+]
+
+function ControlShowcases() {
+  return (
+    <>
+      <Showcase title="Button">
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <Button>
+            <PlusIcon data-icon="inline-start" />
+            New project
+          </Button>
+          <Button variant="secondary">
+            <PlugIcon data-icon="inline-start" />
+            Connect machine
+          </Button>
+          <Button variant="outline">Outline</Button>
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <Button variant="ghost">Ghost</Button>
+          <Button variant="destructive">
+            <TrashIcon data-icon="inline-start" />
+            Delete
+          </Button>
+          <Button variant="link">Read the docs</Button>
+        </div>
+      </Showcase>
+
+      <Showcase title="Button sizes and states">
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <Button size="xs" variant="secondary">
+            Extra small
+          </Button>
+          <Button size="sm" variant="secondary">
+            Small
+          </Button>
+          <Button variant="secondary">Default</Button>
+          <Button size="lg" variant="secondary">
+            Large
+          </Button>
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <Button size="icon-sm" variant="ghost" aria-label="Copy">
+            <CopyIcon />
+          </Button>
+          <Button size="icon" variant="secondary" aria-label="Add">
+            <PlusIcon />
+          </Button>
+          <Button disabled>
+            <Spinner className="text-current" />
+            Saving
+          </Button>
+          <Button variant="secondary" disabled>
+            Disabled
+          </Button>
+        </div>
+      </Showcase>
+
+      <Showcase title="Button group">
+        <ButtonGroup>
+          <Button variant="outline">Day</Button>
+          <Button variant="outline">Week</Button>
+          <Button variant="outline">Month</Button>
+        </ButtonGroup>
+        <ButtonGroup>
+          <Button variant="outline">Deploy</Button>
+          <Button variant="outline" size="icon" aria-label="More deploy options">
+            <CaretDownIcon />
+          </Button>
+        </ButtonGroup>
+      </Showcase>
+
+      <Showcase title="Input" align="stretch" className="justify-center">
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="ds-name">Name</Label>
+          <Input id="ds-name" defaultValue="Acme" />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="ds-address">Address</Label>
+          <Input
+            id="ds-address"
+            readOnly
+            className="font-mono tracking-normal text-fg-tertiary"
+            defaultValue="chainos.dev/acme"
+          />
+        </div>
+        <Input placeholder="Disabled" disabled />
+      </Showcase>
+
+      <Showcase title="Input group" align="stretch" className="justify-center">
+        <InputGroup>
+          <InputGroupAddon>
+            <MagnifyingGlassIcon />
+          </InputGroupAddon>
+          <InputGroupInput placeholder="Search" />
+          <InputGroupAddon align="inline-end">
+            <Kbd>⌘K</Kbd>
+          </InputGroupAddon>
+        </InputGroup>
+        <InputGroup>
+          <InputGroupAddon>
+            <InputGroupText>https://</InputGroupText>
+          </InputGroupAddon>
+          <InputGroupInput placeholder="status.acme.dev" />
+        </InputGroup>
+        <InputGroup>
+          <InputGroupInput
+            readOnly
+            className="font-mono"
+            defaultValue="cos_live_8f2k1x9q"
+          />
+          <InputGroupAddon align="inline-end">
+            <InputGroupButton size="icon-xs" aria-label="Copy token">
+              <CopyIcon />
+            </InputGroupButton>
+          </InputGroupAddon>
+        </InputGroup>
+      </Showcase>
+
+      <Showcase title="Textarea" align="stretch" className="justify-center">
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="ds-note">Deploy note</Label>
+          <Textarea
+            id="ds-note"
+            className="min-h-24"
+            placeholder="What changed in this release?"
+          />
+        </div>
+      </Showcase>
+
+      <Showcase title="Field" align="stretch" className="justify-center">
+        <FieldGroup>
+          <Field>
+            <FieldLabel htmlFor="ds-email">Email address</FieldLabel>
+            <Input id="ds-email" placeholder="sam@company.com" />
+            <FieldDescription>
+              They get a link to join. It expires after 7 days.
+            </FieldDescription>
+          </Field>
+          <Field data-invalid>
+            <FieldLabel htmlFor="ds-domain">Domain</FieldLabel>
+            <Input id="ds-domain" aria-invalid defaultValue="acme" />
+            <FieldError>Enter a full domain, like acme.dev.</FieldError>
+          </Field>
+        </FieldGroup>
+      </Showcase>
+
+      <Showcase title="Select" align="stretch" className="justify-center">
+        <div className="flex flex-col gap-2">
+          <Label>Role</Label>
+          <Select items={roles} defaultValue="member">
+            <SelectTrigger className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectLabel>Role</SelectLabel>
+                {roles.map((role) => (
+                  <SelectItem key={role.value} value={role.value}>
+                    {role.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="ds-window">Update window</Label>
+          <NativeSelect id="ds-window" className="w-full" defaultValue="night">
+            <NativeSelectOption value="any">Any time</NativeSelectOption>
+            <NativeSelectOption value="night">Nights only</NativeSelectOption>
+            <NativeSelectOption value="weekend">Weekends</NativeSelectOption>
+          </NativeSelect>
+        </div>
+      </Showcase>
+
+      <Showcase title="Combobox" align="stretch" className="justify-center">
+        <div className="flex flex-col gap-2">
+          <Label>Region</Label>
+          <Combobox items={regions}>
+            <ComboboxInput placeholder="Pick a region" className="w-full" />
+            <ComboboxContent>
+              <ComboboxEmpty>No region found.</ComboboxEmpty>
+              <ComboboxList>
+                {(region: string) => (
+                  <ComboboxItem key={region} value={region}>
+                    {region}
+                  </ComboboxItem>
+                )}
+              </ComboboxList>
+            </ComboboxContent>
+          </Combobox>
+        </div>
+      </Showcase>
+
+      <Showcase title="Checkbox" align="stretch" className="justify-center">
+        <label className="flex items-start gap-3">
+          <Checkbox defaultChecked className="mt-0.5" />
+          <span className="flex flex-col">
+            <span className="text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary">
+              Security updates
+            </span>
+            <span className="text-[12.5px]/[18px] text-fg-tertiary">
+              Install as soon as they are published.
+            </span>
+          </span>
+        </label>
+        <label className="flex items-start gap-3">
+          <Checkbox className="mt-0.5" />
+          <span className="flex flex-col">
+            <span className="text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary">
+              Kernel updates
+            </span>
+            <span className="text-[12.5px]/[18px] text-fg-tertiary">
+              These need a restart.
+            </span>
+          </span>
+        </label>
+        <label className="flex items-center gap-3">
+          <Checkbox disabled />
+          <span className="text-[13px]/5 text-fg-faint">Managed by policy</span>
+        </label>
+      </Showcase>
+
+      <Showcase title="Switch" align="stretch" className="justify-center">
+        <div className="flex items-center gap-3.5">
+          <div className="flex min-w-0 grow flex-col">
+            <span className="text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary">
+              Email
+            </span>
+            <span className="text-[12.5px]/[18px] text-fg-tertiary">
+              To owners and admins
+            </span>
+          </div>
+          <Switch defaultChecked aria-label="Email alerts" />
+        </div>
+        <div className="h-px bg-edge-row" />
+        <div className="flex items-center gap-3.5">
+          <div className="flex min-w-0 grow flex-col">
+            <span className="text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary">
+              Weekly summary
+            </span>
+            <span className="text-[12.5px]/[18px] text-fg-tertiary">
+              Every Monday morning
+            </span>
+          </div>
+          <Switch aria-label="Weekly summary" />
+        </div>
+      </Showcase>
+
+      <Showcase title="Slider" align="stretch" className="justify-center gap-6">
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <Label>Alert when disk is above</Label>
+            <span className="font-mono text-[12px]/4 text-fg-tertiary">
+              80%
+            </span>
+          </div>
+          <Slider defaultValue={[80]} aria-label="Disk threshold" />
+        </div>
+        <div className="flex flex-col gap-3">
+          <Label>Quiet hours</Label>
+          <Slider defaultValue={[25, 70]} aria-label="Quiet hours" />
+        </div>
+      </Showcase>
+
+      <Showcase title="One-time code">
+        <InputOTP maxLength={6}>
+          <InputOTPGroup>
+            <InputOTPSlot index={0} />
+            <InputOTPSlot index={1} />
+            <InputOTPSlot index={2} />
+          </InputOTPGroup>
+          <InputOTPSeparator />
+          <InputOTPGroup>
+            <InputOTPSlot index={3} />
+            <InputOTPSlot index={4} />
+            <InputOTPSlot index={5} />
+          </InputOTPGroup>
+        </InputOTP>
+        <span className="text-[12.5px]/[18px] text-fg-tertiary">
+          Enter the code from your authenticator app.
+        </span>
+      </Showcase>
+
+      <Showcase title="Badge">
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <Badge variant="success">Live</Badge>
+          <Badge variant="info">Deploying</Badge>
+          <Badge variant="warning">Pending</Badge>
+          <Badge variant="destructive">Down</Badge>
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <Badge>Pro</Badge>
+          <Badge variant="secondary">Owner</Badge>
+          <Badge variant="outline">v2.4.1</Badge>
+          <Badge variant="secondary" className="h-[18px] rounded-[5px] px-1.5">
+            7
+          </Badge>
+        </div>
+      </Showcase>
+
+      <Showcase title="Avatar and keys">
+        <div className="flex items-center gap-4">
+          <Avatar size="sm">
+            <AvatarFallback>MP</AvatarFallback>
+          </Avatar>
+          <Avatar>
+            <AvatarFallback>SC</AvatarFallback>
+          </Avatar>
+          <Avatar size="lg">
+            <AvatarFallback>LF</AvatarFallback>
+          </Avatar>
+          <AvatarGroup>
+            <Avatar>
+              <AvatarFallback>AS</AvatarFallback>
+            </Avatar>
+            <Avatar>
+              <AvatarFallback>MP</AvatarFallback>
+            </Avatar>
+            <Avatar>
+              <AvatarFallback>+3</AvatarFallback>
+            </Avatar>
+          </AvatarGroup>
+        </div>
+        <div className="flex items-center gap-3">
+          <Kbd>⌘K</Kbd>
+          <Kbd>/</Kbd>
+          <KbdGroup>
+            <Kbd>⇧</Kbd>
+            <Kbd>⌘</Kbd>
+            <Kbd>P</Kbd>
+          </KbdGroup>
+          <Button variant="secondary" size="sm">
+            Open
+            <ArrowRightIcon data-icon="inline-end" />
+          </Button>
+        </div>
+      </Showcase>
+    </>
+  )
+}
+
+export { ControlShowcases }
