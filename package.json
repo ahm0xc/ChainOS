@@ -1,0 +1,22 @@
+{
+  "name": "chainos",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.6",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "check-types": "turbo run check-types"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "turbo": "^2.11.14",
+    "typescript": "^7.0.2"
+  }
+}
