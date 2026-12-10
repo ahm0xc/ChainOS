@@ -13,7 +13,7 @@ import {
 } from "~/components/design-system/token-sections"
 import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs"
 
-export const Route = createFileRoute("/design-system")({
+export const Route = createFileRoute("/(public)/design-system")({
   head: () => ({ meta: [{ title: "Design system · Chainos" }] }),
   component: DesignSystem,
 })
