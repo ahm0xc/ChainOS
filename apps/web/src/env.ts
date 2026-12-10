@@ -4,7 +4,11 @@ import {z} from "zod"
 export const env = createEnv({
   server: {
     TURSO_DATABASE_URL: z.string().optional().default("file:local.db"),
-    TURSO_AUTH_TOKEN: z.string().optional().default("")
+    TURSO_AUTH_TOKEN: z.string().optional().default(""),
+    BETTER_AUTH_SECRET: z.string().min(32),
+    BETTER_AUTH_URL: z.url(),
+    GITHUB_CLIENT_ID: z.string().optional(),
+    GITHUB_CLIENT_SECRET: z.string().optional(),
   },
 
   /**
@@ -20,7 +24,7 @@ export const env = createEnv({
    * What object holds the environment variables at runtime. This is usually
    * `process.env` or `import.meta.env`.
    */
-  runtimeEnv: import.meta.env,
+  runtimeEnv: process.env,
 
   /**
    * By default, this library will feed the environment variables directly to
