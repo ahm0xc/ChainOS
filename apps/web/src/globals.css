@@ -506,3 +506,41 @@
   font-size: 10px;
   color: var(--fg-faint);
 }
+
+@property --beam-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes beam-spin {
+  to {
+    --beam-angle: 360deg;
+  }
+}
+
+.node-beam {
+  position: absolute;
+  inset: -1.5px;
+  border-radius: 11.5px;
+  padding: 1.5px;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--beam-angle),
+    transparent 0deg,
+    transparent 250deg,
+    color-mix(in srgb, var(--status-deploying) 40%, transparent) 310deg,
+    var(--status-deploying) 355deg,
+    transparent 360deg
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  animation: beam-spin 1.6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .node-beam {
+    animation-duration: 4s;
+  }
+}

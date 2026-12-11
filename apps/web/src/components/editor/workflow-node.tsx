@@ -121,6 +121,7 @@ export function WorkflowNode({ id, data, selected }: NodeProps<FlowNode>) {
       data-dim={canvas.dimIdle && !status}
       className="group/node relative w-56 rounded-[10px] border-[0.5px] border-edge-card bg-surface-card shadow-card transition-[border-color,box-shadow,opacity] duration-150 data-[dim=true]:opacity-55 data-[status=error]:border-status-down/60 data-[status=running]:border-status-deploying/60 data-[selected=true]:border-brand data-[selected=true]:ring-[3px] data-[selected=true]:ring-ring/20"
     >
+      {status === 'running' ? <span aria-hidden className="node-beam" /> : null}
       {definition.isTrigger ? null : (
         <Handle
           type="target"
