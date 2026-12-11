@@ -136,7 +136,7 @@ export function InstallPluginDialog({
             </Tabs>
           ) : null}
           <FieldGroup key={selected.name}>
-            {selected.oauth ? <RedirectUriField redirectUri={redirectUri} /> : null}
+            {selected.oauth ? <RedirectUriField redirectUri={redirectUri} apiName={selected.oauth.apiName} /> : null}
             <Field>
               <FieldLabel htmlFor="plugin-name">Name</FieldLabel>
               <Input

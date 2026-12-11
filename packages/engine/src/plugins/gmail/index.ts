@@ -4,14 +4,9 @@ import { textOf } from '../../expressions.ts'
 import type { JsonValue } from '../../graph.ts'
 import { definePlugin } from '../contract.ts'
 import type { FieldSpec, InstallValues, PluginHttp } from '../contract.ts'
-import {
-  accountOf,
-  callGmail,
-  googleAuthorizeUrl,
-  googleTokenUrl,
-  isRecord,
-} from './api.ts'
-import type { JsonRecord } from './api.ts'
+import { accountOf, googleAuthorizeUrl, googleTokenUrl, isRecord } from '../google/api.ts'
+import type { JsonRecord } from '../google/api.ts'
+import { callGmail } from './api.ts'
 import {
   buildRawMessage,
   decodeHeader,
@@ -258,6 +253,7 @@ export const gmailPlugin = definePlugin({
         { kind: 'secret', name: 'clientSecret', label: 'Client secret' },
       ],
       oauth: {
+        apiName: 'Gmail API',
         authorizeUrl: googleAuthorizeUrl,
         tokenUrl: googleTokenUrl,
         defaultScopes: [defaultScope],

@@ -1,7 +1,7 @@
 import { sendHttpRequest } from '../http.ts'
 import type { EngineHost, EngineLimits } from '../types.ts'
 import { corePluginId } from './contract.ts'
-import type { PluginContext, PluginHttp, PluginStorage } from './contract.ts'
+import type { PluginContext, PluginHttp, PluginHttpRequest, PluginStorage } from './contract.ts'
 
 const defaultTimeoutMs = 30_000
 const maxTimeoutMs = 120_000
@@ -31,40 +31,52 @@ export function createPluginHttp(options: {
     )
   }
 
+  async function send(input: PluginHttpRequest, responseType: 'text' | 'bytes') {
+    let target: URL
+    try {
+      target = new URL(input.url)
+    } catch {
+      throw new Error(`${input.url} is not a valid URL. Include https:// at the start.`)
+    }
+    for (const [key, value] of Object.entries(input.query ?? {})) {
+      target.searchParams.append(key, value)
+    }
+    allowHost(target)
+    const headers = { ...input.headers }
+    let body: string | Uint8Array | null = input.bodyBytes ?? input.body ?? null
+    if (input.json !== undefined) {
+      body = JSON.stringify(input.json)
+      if (!Object.keys(headers).some((key) => key.toLowerCase() === 'content-type')) {
+        headers['Content-Type'] = 'application/json'
+      }
+    }
+    if (typeof body !== 'string' && body !== null && body.byteLength > options.limits.maxHttpRequestBytes) {
+      throw new Error(
+        `The request body is larger than ${Math.round(options.limits.maxHttpRequestBytes / 1024 / 1024)} MB and was not sent.`,
+      )
+    }
+    return sendHttpRequest({
+      method: input.method ?? 'GET',
+      url: target.toString(),
+      headers,
+      body,
+      responseType,
+      timeoutMs: Math.min(input.timeoutMs ?? defaultTimeoutMs, maxTimeoutMs),
+      retries: input.retries ?? 0,
+      failOnErrorStatus: input.failOnErrorStatus ?? true,
+      maxResponseBytes: options.limits.maxHttpResponseBytes,
+      allowPrivateNetwork: options.limits.allowPrivateNetwork,
+      allowHost,
+      signal: options.signal,
+    })
+  }
+
   return {
     async request(input) {
-      let target: URL
-      try {
-        target = new URL(input.url)
-      } catch {
-        throw new Error(`${input.url} is not a valid URL. Include https:// at the start.`)
-      }
-      for (const [key, value] of Object.entries(input.query ?? {})) {
-        target.searchParams.append(key, value)
-      }
-      allowHost(target)
-      const headers = { ...input.headers }
-      let body = input.body ?? null
-      if (input.json !== undefined) {
-        body = JSON.stringify(input.json)
-        if (!Object.keys(headers).some((key) => key.toLowerCase() === 'content-type')) {
-          headers['Content-Type'] = 'application/json'
-        }
-      }
-      return sendHttpRequest({
-        method: input.method ?? 'GET',
-        url: target.toString(),
-        headers,
-        body,
-        timeoutMs: Math.min(input.timeoutMs ?? defaultTimeoutMs, maxTimeoutMs),
-        retries: input.retries ?? 0,
-        failOnErrorStatus: input.failOnErrorStatus ?? true,
-        maxResponseBytes: options.limits.maxHttpResponseBytes,
-        allowPrivateNetwork: options.limits.allowPrivateNetwork,
-        allowHost,
-        signal: options.signal,
-      })
+      const { status, headers, body } = await send(input, 'text')
+      return { status, headers, body }
     },
+    download: (input) => send(input, 'bytes'),
   }
 }
 

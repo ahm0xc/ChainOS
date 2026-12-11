@@ -10,7 +10,7 @@ import { Field, FieldContent, FieldDescription, FieldLabel } from '~/components/
 import { Switch } from '~/components/ui/switch'
 import { Textarea } from '~/components/ui/textarea'
 
-export function RedirectUriField({ redirectUri }: { redirectUri: string }) {
+export function RedirectUriField({ redirectUri, apiName }: { redirectUri: string; apiName: string }) {
   return (
     <Field>
       <FieldLabel>Redirect URI</FieldLabel>
@@ -22,7 +22,7 @@ export function RedirectUriField({ redirectUri }: { redirectUri: string }) {
       </CodeBlock>
       <FieldDescription>
         In Google Cloud, open APIs & Services, then Credentials, create an OAuth client of type Web
-        application, and add this under Authorized redirect URIs. Enable the Gmail API in the API
+        application, and add this under Authorized redirect URIs. Enable the {apiName} in the API
         Library too.
       </FieldDescription>
     </Field>

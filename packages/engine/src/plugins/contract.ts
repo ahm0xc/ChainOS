@@ -2,7 +2,7 @@ import type { z } from 'zod'
 
 import type { Evaluate } from '../expressions.ts'
 import type { GraphNode, JsonValue } from '../graph.ts'
-import type { HttpResponseOutput } from '../http.ts'
+import type { HttpBytesResponse, HttpResponseOutput } from '../http.ts'
 import type { EngineHost, EngineLimits, WebhookResponse } from '../types.ts'
 
 export const corePluginId = 'core'
@@ -61,6 +61,7 @@ export type PluginHttpRequest = {
   headers?: Record<string, string>
   query?: Record<string, string>
   body?: string | null
+  bodyBytes?: Uint8Array
   json?: JsonValue
   timeoutMs?: number
   retries?: number
@@ -69,6 +70,7 @@ export type PluginHttpRequest = {
 
 export type PluginHttp = {
   request: (input: PluginHttpRequest) => Promise<HttpResponseOutput>
+  download: (input: PluginHttpRequest) => Promise<HttpBytesResponse>
 }
 
 export type PluginStorage = EngineHost['storage']
@@ -161,6 +163,7 @@ export type InstallTestContext = {
 }
 
 export type OAuthDefinition = {
+  apiName: string
   authorizeUrl: string
   tokenUrl: string
   defaultScopes: string[]

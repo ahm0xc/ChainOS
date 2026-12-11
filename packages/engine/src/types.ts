@@ -39,6 +39,7 @@ export type EngineLimits = {
   maxWaitMs: number
   maxRecordedSteps: number
   maxHttpResponseBytes: number
+  maxHttpRequestBytes: number
   allowPrivateNetwork: boolean
 }
 
@@ -49,6 +50,7 @@ export const defaultLimits: EngineLimits = {
   maxWaitMs: 5 * 60_000,
   maxRecordedSteps: 500,
   maxHttpResponseBytes: 5 * 1024 * 1024,
+  maxHttpRequestBytes: 5 * 1024 * 1024,
   allowPrivateNetwork: false,
 }
 
