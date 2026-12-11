@@ -27,10 +27,17 @@ export function PageHeader({
           <span className="truncate text-[13px]/5 text-fg-tertiary [&>a]:transition-colors [&>a]:duration-150 [&>a]:hover:text-fg-primary">
             {parent}
           </span>
-          <span className="text-fg-faint">/</span>
+          <span className="text-[13px]/5 text-fg-faint">/</span>
         </>
       )}
-      <h1 className="min-w-0 grow truncate text-[20px]/6 font-medium tracking-[-0.015em] text-fg-primary">
+      <h1
+        className={cn(
+          'min-w-0 grow truncate font-medium text-fg-primary',
+          parent
+            ? 'text-[13px]/5 tracking-[-0.01em]'
+            : 'text-[20px]/6 tracking-[-0.015em]',
+        )}
+      >
         {title}
       </h1>
       {children}
