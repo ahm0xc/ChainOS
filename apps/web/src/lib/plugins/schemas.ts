@@ -25,6 +25,23 @@ export const updatePluginInput = z.object({
   values: valuesSchema.optional(),
 })
 
+const customScopesSchema = z.string().max(4096).optional()
+
+export const startPluginOAuthInput = z.union([
+  z.object({
+    projectId: z.string(),
+    plugin: z.string().min(1).max(64),
+    type: z.string().min(1).max(64),
+    name: pluginNameSchema,
+    values: valuesSchema,
+    customScopes: customScopesSchema,
+  }),
+  z.object({
+    installedPluginId: z.string(),
+    customScopes: customScopesSchema,
+  }),
+])
+
 export const deletePluginInput = z.object({ installedPluginId: z.string() })
 
 export const testPluginInput = z.union([
@@ -37,6 +54,7 @@ export const testPluginInput = z.union([
   }),
 ])
 
+export type StartPluginOAuthInput = z.infer<typeof startPluginOAuthInput>
 export type CreatePluginInput = z.infer<typeof createPluginInput>
 export type RenamePluginInput = z.infer<typeof renamePluginInput>
 export type UpdatePluginInput = z.infer<typeof updatePluginInput>

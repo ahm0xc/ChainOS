@@ -160,10 +160,20 @@ export type InstallTestContext = {
   signal?: AbortSignal
 }
 
+export type OAuthDefinition = {
+  authorizeUrl: string
+  tokenUrl: string
+  defaultScopes: string[]
+  requiredScopes: string[]
+  authorizeParams?: Record<string, string>
+  account: (context: InstallTestContext) => Promise<string>
+}
+
 export type InstallDefinition = {
   label: string
   description?: string
   fields: InstallFieldSpec[]
+  oauth?: OAuthDefinition
   test?: (context: InstallTestContext) => Promise<string | void>
 }
 

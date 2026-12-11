@@ -7,8 +7,10 @@ import {
   deletePluginInput,
   listPluginsInput,
   renamePluginInput,
+  startPluginOAuthInput,
   testPluginInput,
 } from './schemas'
+import { beginPluginOAuth, oauthRedirectUri } from './oauth'
 import * as service from './service'
 
 export const listPlugins = createServerFn({ method: 'GET' })
@@ -45,3 +47,15 @@ export const testPlugin = createServerFn({ method: 'POST' })
     const user = await requireUser()
     return service.testPlugin(user.id, data)
   })
+
+export const startPluginOAuth = createServerFn({ method: 'POST' })
+  .validator(startPluginOAuthInput)
+  .handler(async ({ data }) => {
+    const user = await requireUser()
+    return beginPluginOAuth(user.id, data)
+  })
+
+export const getPluginRedirectUri = createServerFn({ method: 'GET' }).handler(async () => {
+  await requireUser()
+  return oauthRedirectUri()
+})

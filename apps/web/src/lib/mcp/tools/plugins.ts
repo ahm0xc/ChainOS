@@ -91,6 +91,7 @@ export const pluginTools = [
             label: setup.label,
             description: setup.description,
             canBeChecked: Boolean(setup.test),
+            connectsInApp: Boolean(setup.oauth),
             fields: setup.fields.map((field) => ({
               name: field.name,
               label: field.label,
@@ -128,6 +129,11 @@ export const pluginTools = [
     run: async (context, args) => {
       const found = await resolveProject(context.userId, args.project)
       const setup = setupOf(args.plugin, args.type)
+      if (setup.oauth) {
+        throw new Error(
+          `${setup.label} signs in through Google in the browser, so it cannot be installed from here. Ask the user to open the project’s Plugins page and add it there.`,
+        )
+      }
       const target = {
         projectId: found.id,
         plugin: args.plugin,

@@ -27,6 +27,14 @@ function typeOrThrow(plugin: string, type: string) {
   return found
 }
 
+function isOAuth(plugin: string, type: string) {
+  return Boolean(installOf(plugin, type)?.oauth)
+}
+
+function connectInApp(label: string) {
+  return new Error(`${label} is connected through Google in the app. Open Plugins and use Add or Reconnect there.`)
+}
+
 function cleanValues(plugin: string, type: string, values: Record<string, string>) {
   const definition = typeOrThrow(plugin, type)
   const cleaned: InstallValues = {}
@@ -123,17 +131,26 @@ export async function listPlugins(userId: string, projectId: string) {
       name: installedPlugin.name,
       plugin: installedPlugin.plugin,
       type: installedPlugin.type,
+      valuesEncrypted: installedPlugin.valuesEncrypted,
       updatedAt: installedPlugin.updatedAt,
     })
     .from(installedPlugin)
     .where(eq(installedPlugin.projectId, owner.id))
     .orderBy(installedPlugin.name)
   const usage = await pluginUsageOf(owner.id, rows)
-  return rows.map((row) => ({
-    ...row,
-    updatedAt: row.updatedAt.getTime(),
-    usedBy: usage.get(row.id) ?? [],
-  }))
+  return rows.map(({ valuesEncrypted, ...row }) => {
+    const connection = isOAuth(row.plugin, row.type)
+      ? decryptValues(valuesEncrypted, row.name)
+      : null
+    return {
+      ...row,
+      updatedAt: row.updatedAt.getTime(),
+      usedBy: usage.get(row.id) ?? [],
+      isOAuth: connection !== null,
+      account: connection?.account ?? null,
+      scopes: connection?.scopes ?? null,
+    }
+  })
 }
 
 export async function installedPluginOptionsOf(projectId: string) {
@@ -151,6 +168,7 @@ export async function installedPluginOptionsOf(projectId: string) {
 
 export async function createPlugin(userId: string, input: CreatePluginInput) {
   const owner = await ownedProject(userId, input.projectId)
+  if (isOAuth(input.plugin, input.type)) throw connectInApp(input.name)
   const values = cleanValues(input.plugin, input.type, input.values)
   await assertNameFree(owner.id, input.name)
   const id = uuidv7()
@@ -174,6 +192,7 @@ export async function renamePlugin(userId: string, input: RenamePluginInput) {
 export async function updatePlugin(userId: string, input: UpdatePluginInput) {
   const found = await ownedPlugin(userId, input.installedPluginId)
   const name = input.name ?? found.name
+  if (input.values && isOAuth(found.plugin, found.type)) throw connectInApp(found.name)
   if (name !== found.name) await assertNameFree(found.projectId, name, found.id)
   const valuesEncrypted = input.values
     ? encryptSecret(JSON.stringify(cleanValues(found.plugin, found.type, input.values)))
@@ -211,6 +230,7 @@ export async function testPlugin(userId: string, input: TestPluginInput) {
     await ownedProject(userId, input.projectId)
     plugin = input.plugin
     type = input.type
+    if (isOAuth(plugin, type)) throw new Error('Connect with Google first. The connection is checked as part of connecting.')
     values = cleanValues(plugin, type, input.values)
   }
   const definition = typeOrThrow(plugin, type)
@@ -232,6 +252,57 @@ export async function testPlugin(userId: string, input: TestPluginInput) {
       .reduce((text, value) => text.split(value).join('[secret]'), raw)
     return { ok: false, message: redacted }
   }
+}
+
+export function startValuesOf(
+  plugin: string,
+  type: string,
+  values: Record<string, string>,
+) {
+  return cleanValues(plugin, type, values)
+}
+
+export async function findOwnedPlugin(userId: string, installedPluginId: string) {
+  const found = await ownedPlugin(userId, installedPluginId)
+  return { ...found, values: decryptValues(found.valuesEncrypted, found.name) }
+}
+
+export async function assertPluginNameFree(projectId: string, name: string) {
+  await assertNameFree(projectId, name)
+}
+
+export async function saveConnectedPlugin(input: {
+  projectId: string
+  installedPluginId: string | null
+  plugin: string
+  type: string
+  name: string
+  values: InstallValues
+}) {
+  const valuesEncrypted = encryptSecret(JSON.stringify(input.values))
+  if (input.installedPluginId) {
+    await db
+      .update(installedPlugin)
+      .set({ valuesEncrypted, updatedAt: new Date() })
+      .where(
+        and(
+          eq(installedPlugin.id, input.installedPluginId),
+          eq(installedPlugin.projectId, input.projectId),
+        ),
+      )
+    return { id: input.installedPluginId }
+  }
+  await assertNameFree(input.projectId, input.name)
+  const id = uuidv7()
+  await db.insert(installedPlugin).values({
+    id,
+    projectId: input.projectId,
+    plugin: input.plugin,
+    type: input.type,
+    name: input.name,
+    valuesEncrypted,
+  })
+  return { id }
 }
 
 export async function resolveInstalledPlugins(

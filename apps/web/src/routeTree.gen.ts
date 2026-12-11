@@ -33,6 +33,7 @@ import { Route as appShellPProjectSlugRouteRouteImport } from './routes/(app)/_s
 import { Route as appShellSettingsIndexRouteImport } from './routes/(app)/_shell/settings/index'
 import { Route as appShellSettingsTrashRouteImport } from './routes/(app)/_shell/settings/trash'
 import { Route as ApiHooksTestTokenRouteImport } from './routes/api/hooks/test/$token'
+import { Route as ApiPluginsOauthCallbackRouteImport } from './routes/api/plugins/oauth/callback'
 import { Route as ApiRunsRunIdEventsRouteImport } from './routes/api/runs/$runId/events'
 import { Route as appShellPProjectSlugIndexRouteImport } from './routes/(app)/_shell/p/$projectSlug/index'
 import { Route as appShellPProjectSlugPluginsRouteImport } from './routes/(app)/_shell/p/$projectSlug/plugins'
@@ -160,6 +161,11 @@ const ApiHooksTestTokenRoute = ApiHooksTestTokenRouteImport.update({
   path: '/api/hooks/test/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPluginsOauthCallbackRoute = ApiPluginsOauthCallbackRouteImport.update({
+  id: '/api/plugins/oauth/callback',
+  path: '/api/plugins/oauth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRunsRunIdEventsRoute = ApiRunsRunIdEventsRouteImport.update({
   id: '/api/runs/$runId/events',
   path: '/api/runs/$runId/events',
@@ -234,6 +240,7 @@ export interface FileRoutesByFullPath {
   '/p/$projectSlug': typeof appShellPProjectSlugRouteRouteWithChildren
   '/settings/trash': typeof appShellSettingsTrashRoute
   '/api/hooks/test/$token': typeof ApiHooksTestTokenRoute
+  '/api/plugins/oauth/callback': typeof ApiPluginsOauthCallbackRoute
   '/api/runs/$runId/events': typeof ApiRunsRunIdEventsRoute
   '/settings/': typeof appShellSettingsIndexRoute
   '/p/$projectSlug/plugins': typeof appShellPProjectSlugPluginsRoute
@@ -263,6 +270,7 @@ export interface FileRoutesByTo {
   '/api/hooks/$token': typeof ApiHooksTokenRoute
   '/settings/trash': typeof appShellSettingsTrashRoute
   '/api/hooks/test/$token': typeof ApiHooksTestTokenRoute
+  '/api/plugins/oauth/callback': typeof ApiPluginsOauthCallbackRoute
   '/api/runs/$runId/events': typeof ApiRunsRunIdEventsRoute
   '/settings': typeof appShellSettingsIndexRoute
   '/p/$projectSlug/plugins': typeof appShellPProjectSlugPluginsRoute
@@ -299,6 +307,7 @@ export interface FileRoutesById {
   '/(app)/_shell/p/$projectSlug': typeof appShellPProjectSlugRouteRouteWithChildren
   '/(app)/_shell/settings/trash': typeof appShellSettingsTrashRoute
   '/api/hooks/test/$token': typeof ApiHooksTestTokenRoute
+  '/api/plugins/oauth/callback': typeof ApiPluginsOauthCallbackRoute
   '/api/runs/$runId/events': typeof ApiRunsRunIdEventsRoute
   '/(app)/_shell/settings/': typeof appShellSettingsIndexRoute
   '/(app)/_shell/p/$projectSlug/plugins': typeof appShellPProjectSlugPluginsRoute
@@ -332,6 +341,7 @@ export interface FileRouteTypes {
     | '/p/$projectSlug'
     | '/settings/trash'
     | '/api/hooks/test/$token'
+    | '/api/plugins/oauth/callback'
     | '/api/runs/$runId/events'
     | '/settings/'
     | '/p/$projectSlug/plugins'
@@ -361,6 +371,7 @@ export interface FileRouteTypes {
     | '/api/hooks/$token'
     | '/settings/trash'
     | '/api/hooks/test/$token'
+    | '/api/plugins/oauth/callback'
     | '/api/runs/$runId/events'
     | '/settings'
     | '/p/$projectSlug/plugins'
@@ -396,6 +407,7 @@ export interface FileRouteTypes {
     | '/(app)/_shell/p/$projectSlug'
     | '/(app)/_shell/settings/trash'
     | '/api/hooks/test/$token'
+    | '/api/plugins/oauth/callback'
     | '/api/runs/$runId/events'
     | '/(app)/_shell/settings/'
     | '/(app)/_shell/p/$projectSlug/plugins'
@@ -419,6 +431,7 @@ export interface RootRouteChildren {
   ApiCronTickRoute: typeof ApiCronTickRoute
   ApiHooksTokenRoute: typeof ApiHooksTokenRoute
   ApiHooksTestTokenRoute: typeof ApiHooksTestTokenRoute
+  ApiPluginsOauthCallbackRoute: typeof ApiPluginsOauthCallbackRoute
   ApiRunsRunIdEventsRoute: typeof ApiRunsRunIdEventsRoute
 }
 
@@ -590,6 +603,13 @@ declare module '@tanstack/react-router' {
       path: '/api/hooks/test/$token'
       fullPath: '/api/hooks/test/$token'
       preLoaderRoute: typeof ApiHooksTestTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/plugins/oauth/callback': {
+      id: '/api/plugins/oauth/callback'
+      path: '/api/plugins/oauth/callback'
+      fullPath: '/api/plugins/oauth/callback'
+      preLoaderRoute: typeof ApiPluginsOauthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/runs/$runId/events': {
@@ -777,6 +797,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCronTickRoute: ApiCronTickRoute,
   ApiHooksTokenRoute: ApiHooksTokenRoute,
   ApiHooksTestTokenRoute: ApiHooksTestTokenRoute,
+  ApiPluginsOauthCallbackRoute: ApiPluginsOauthCallbackRoute,
   ApiRunsRunIdEventsRoute: ApiRunsRunIdEventsRoute,
 }
 export const routeTree = rootRouteImport
