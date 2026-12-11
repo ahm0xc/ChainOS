@@ -27,6 +27,13 @@ function updatedAt() {
     .notNull()
 }
 
+export type TriggerActivation = {
+  nodeType: string
+  config: Record<string, JsonValue>
+  installedPluginId: string | null
+  state: JsonValue
+}
+
 export const runTriggers = ['manual', 'webhook', 'schedule', 'workflow', 'mcp'] as const
 export const runStatuses = [
   'queued',
@@ -118,6 +125,7 @@ export const workflowTrigger = sqliteTable(
     nodeId: text('node_id').notNull(),
     type: text('type', { enum: ['webhook'] }).notNull(),
     token: text('token').notNull().unique(),
+    activation: text('activation', { mode: 'json' }).$type<TriggerActivation>(),
     createdAt: createdAt(),
   },
   (table) => [
@@ -219,6 +227,25 @@ export const secret = sqliteTable(
   },
   (table) => [
     uniqueIndex('secret_project_name_idx').on(table.projectId, table.name),
+  ],
+)
+
+export const installedPlugin = sqliteTable(
+  'installed_plugin',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => project.id, { onDelete: 'cascade' }),
+    plugin: text('plugin').notNull(),
+    type: text('type').notNull(),
+    name: text('name').notNull(),
+    valuesEncrypted: text('values_encrypted').notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    uniqueIndex('installed_plugin_project_name_idx').on(table.projectId, table.name),
   ],
 )
 

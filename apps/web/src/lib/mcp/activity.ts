@@ -6,7 +6,11 @@ import type { McpActivityStatus } from '~/lib/db/schema'
 import { uuidPattern, uuidv7 } from '~/lib/id'
 
 const maxArgumentChars = 4000
-const redactedFields: Record<string, string[]> = { set_secret: ['value'] }
+const redactedFields: Record<string, string[]> = {
+  set_secret: ['value'],
+  install_plugin: ['values'],
+  update_plugin: ['values'],
+}
 
 function redactArguments(tool: string, args: Record<string, unknown>) {
   const hidden = redactedFields[tool] ?? []

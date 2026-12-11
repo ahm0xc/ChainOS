@@ -1,4 +1,5 @@
-import { isTriggerType, jsonSchema } from '@repo/engine/graph'
+import { jsonSchema } from '@repo/engine/graph'
+import { isTriggerType } from '@repo/engine/registry'
 import { z } from 'zod'
 
 import { runStatuses } from '~/lib/db/schema'

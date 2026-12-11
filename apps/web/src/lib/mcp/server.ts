@@ -9,14 +9,16 @@ import { expressionGuide, nodeTypeGuide } from './node-guide'
 import { isMcpScope } from './scopes'
 import { accountTools } from './tools/account'
 import { dataTools } from './tools/data'
+import { pluginTools } from './tools/plugins'
 import { projectTools } from './tools/projects'
 import { runTools } from './tools/runs'
 import { workflowTools } from './tools/workflows'
 
 const instructions = [
   'Chainos runs automation workflows. A workflow is a graph of nodes started by a trigger (manual, webhook or schedule).',
-  'Projects hold workflows, secrets and stored values. Most tools take a project id or slug from list_projects.',
-  'To build a workflow: read list_node_types, then create_workflow or edit_workflow, then run_workflow in draft mode to test it, then publish_workflow and set_workflow_active.',
+  'Projects hold workflows, secrets, installed plugins and stored values. Most tools take a project id or slug from list_projects.',
+  'Plugins such as Discord add nodes. A project can use a plugin’s nodes only after the plugin is installed in it: see list_plugins and install_plugin.',
+  'To build a workflow: read list_node_types for the project, then create_workflow or edit_workflow, then run_workflow in draft mode to test it, then publish_workflow and set_workflow_active.',
   'Changes are saved as a draft; nothing goes live until it is published and turned on. That includes schedules: a Schedule Trigger fires only on the published version of an active workflow.',
 ].join('\n')
 
@@ -38,6 +40,7 @@ export async function buildServer(authInfo: AuthInfo | undefined) {
     ...workflowTools,
     ...runTools,
     ...dataTools,
+    ...pluginTools,
     ...accountTools,
   ])
 
@@ -46,7 +49,7 @@ export async function buildServer(authInfo: AuthInfo | undefined) {
     'chainos://node-types',
     {
       title: 'Workflow node types',
-      description: 'Every node type, its fields and config schema, and how expressions work.',
+      description: 'The built-in node types, their fields and config schema, and how expressions work. Plugin nodes depend on the project; call list_node_types with a project to see them.',
       mimeType: 'application/json',
     },
     async (uri) => ({
@@ -54,7 +57,7 @@ export async function buildServer(authInfo: AuthInfo | undefined) {
         {
           uri: uri.href,
           mimeType: 'application/json',
-          text: JSON.stringify({ expressions: expressionGuide, nodeTypes: nodeTypeGuide() }, null, 2),
+          text: JSON.stringify({ expressions: expressionGuide, nodeTypes: nodeTypeGuide([]) }, null, 2),
         },
       ],
     }),
@@ -80,7 +83,7 @@ export async function buildServer(authInfo: AuthInfo | undefined) {
               `Build a Chainos workflow that does this: ${goal}`,
               project ? `Put it in the project ${project}.` : 'Ask me which project to use if it is not obvious from list_projects.',
               'Steps:',
-              '1. Call list_node_types to learn the nodes and the {{ expression }} syntax.',
+              '1. Call list_node_types for the project to learn the nodes it can use and the {{ expression }} syntax. If the goal needs a service whose nodes are missing, check list_plugins and install the plugin with install_plugin, asking me for its credentials.',
               '2. Check list_secrets for credentials; ask me for any that are missing and save them with set_secret. Never put a credential in a node config.',
               '3. Create the workflow with create_workflow, passing the nodes as operations.',
               '4. Test it with run_workflow in draft mode and read each step. Fix problems with edit_workflow and run again.',

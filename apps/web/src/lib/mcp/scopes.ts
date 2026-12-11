@@ -12,7 +12,7 @@ export const identityScopes = ['openid', 'profile', 'email', 'offline_access'] a
 export const mcpScopeDetails: Record<McpScope, { title: string; description: string }> = {
   'chainos:read': {
     title: 'See your work',
-    description: 'Projects, workflows, runs, settings, stored data and the names of secrets.',
+    description: 'Projects, workflows, runs, settings, stored data, installed plugins and the names of secrets.',
   },
   'chainos:write': {
     title: 'Change your work',
@@ -23,8 +23,8 @@ export const mcpScopeDetails: Record<McpScope, { title: string; description: str
     description: 'Start and stop runs, publish workflows and turn them on or off.',
   },
   'chainos:secrets': {
-    title: 'Manage secrets',
-    description: 'Add, replace and delete secrets. Secret values can never be read back.',
+    title: 'Manage secrets and plugins',
+    description: 'Add, replace and delete secrets, and install, change and remove plugins. Saved values can never be read back.',
   },
 }
 

@@ -1,33 +1,72 @@
-import type { NodeType } from '@repo/engine/graph'
+import { nodeOf } from '@repo/engine/registry'
+import type { RegisteredNode } from '@repo/engine/registry'
 import {
   ArrowsSplitIcon,
   BracketsCurlyIcon,
   ClockIcon,
   CodeIcon,
+  CubeIcon,
   CursorClickIcon,
   DatabaseIcon,
+  DiscordLogoIcon,
   GitBranchIcon,
   GlobeIcon,
   HourglassIcon,
   PaperPlaneTiltIcon,
+  PuzzlePieceIcon,
   RepeatIcon,
   TreeStructureIcon,
+  WarningCircleIcon,
   WebhooksLogoIcon,
 } from '@phosphor-icons/react'
 import type { Icon } from '@phosphor-icons/react'
 
-export const nodeIcons: Record<NodeType, Icon> = {
-  manual_trigger: CursorClickIcon,
-  webhook_trigger: WebhooksLogoIcon,
-  schedule_trigger: ClockIcon,
-  http_request: GlobeIcon,
-  code: CodeIcon,
-  set: BracketsCurlyIcon,
-  if: GitBranchIcon,
-  switch: ArrowsSplitIcon,
-  loop: RepeatIcon,
-  wait: HourglassIcon,
-  respond_webhook: PaperPlaneTiltIcon,
-  run_workflow: TreeStructureIcon,
-  storage: DatabaseIcon,
+const icons: Record<string, Icon> = {
+  ArrowsSplit: ArrowsSplitIcon,
+  BracketsCurly: BracketsCurlyIcon,
+  Clock: ClockIcon,
+  Code: CodeIcon,
+  Cube: CubeIcon,
+  CursorClick: CursorClickIcon,
+  Database: DatabaseIcon,
+  DiscordLogo: DiscordLogoIcon,
+  GitBranch: GitBranchIcon,
+  Globe: GlobeIcon,
+  Hourglass: HourglassIcon,
+  PaperPlaneTilt: PaperPlaneTiltIcon,
+  Repeat: RepeatIcon,
+  TreeStructure: TreeStructureIcon,
+  WebhooksLogo: WebhooksLogoIcon,
+}
+
+export function iconOf(name: string): Icon {
+  return icons[name] ?? PuzzlePieceIcon
+}
+
+export type NodeView = {
+  label: string
+  description: string
+  Icon: Icon
+  isTrigger: boolean
+  definition: RegisteredNode | null
+}
+
+export function nodeViewOf(type: string): NodeView {
+  const definition = nodeOf(type)
+  if (!definition) {
+    return {
+      label: 'Unavailable node',
+      description: `${type} is not available in this app. Remove this node to run the workflow.`,
+      Icon: WarningCircleIcon,
+      isTrigger: false,
+      definition: null,
+    }
+  }
+  return {
+    label: definition.label,
+    description: definition.description,
+    Icon: iconOf(definition.icon),
+    isTrigger: definition.isTrigger,
+    definition,
+  }
 }

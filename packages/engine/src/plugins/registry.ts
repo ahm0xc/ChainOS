@@ -1,0 +1,228 @@
+import { defaultHandle } from '../graph.ts'
+import type { JsonValue, WorkflowGraph } from '../graph.ts'
+import type {
+  ActionDefinition,
+  AnyPlugin,
+  ConfigSchema,
+  InstallDefinition,
+  FieldSpec,
+  IconName,
+  NodeCategory,
+  NodeDocs,
+  OutputHandle,
+  TriggerDefinition,
+  TriggerKind,
+  WebhookTriggerSpec,
+} from './contract.ts'
+import { corePluginId } from './contract.ts'
+import { corePlugin } from './core/index.ts'
+import { discordPlugin } from './discord/index.ts'
+
+export type RegisteredPlugin = {
+  id: string
+  name: string
+  description: string
+  icon: IconName
+  hosts: string[]
+  isCore: boolean
+}
+
+export type RegisteredInstall = InstallDefinition & {
+  plugin: RegisteredPlugin
+  name: string
+}
+
+export type RegisteredNode = {
+  type: string
+  name: string
+  plugin: RegisteredPlugin
+  label: string
+  description: string
+  category: NodeCategory
+  keyPrefix: string
+  version: number
+  icon: IconName
+  config: ConfigSchema
+  fields: FieldSpec[]
+  install: RegisteredInstall | null
+  templates: 'resolve' | 'raw'
+  docs: NodeDocs
+  isTrigger: boolean
+  trigger: { kind: TriggerKind; webhook: WebhookTriggerSpec<any> | null } | null
+  outputs: (config: Record<string, JsonValue>) => OutputHandle[]
+  validate: (config: Record<string, JsonValue>) => string | null
+  run: ActionDefinition<any>['run'] | null
+}
+
+export const installedPluginField = 'plugin'
+
+export function nodeTypeOf(pluginId: string, name: string) {
+  return pluginId === corePluginId ? name : `${pluginId}.${name}`
+}
+
+function registerNode(
+  plugin: AnyPlugin,
+  registered: RegisteredPlugin,
+  name: string,
+  definition: ActionDefinition<any> | TriggerDefinition<any>,
+  isTrigger: boolean,
+): RegisteredNode {
+  const type = nodeTypeOf(plugin.id, name)
+  const declared = definition.install
+    ? plugin.installs?.[definition.install]
+    : undefined
+  if (definition.install && !declared) {
+    throw new Error(`${type} uses the install ${definition.install}, which ${plugin.id} does not declare.`)
+  }
+  const install = declared
+    ? { ...declared, plugin: registered, name: definition.install! }
+    : null
+  const fields: FieldSpec[] = install
+    ? [
+        {
+          kind: 'plugin',
+          name: installedPluginField,
+          label: install.label,
+          plugin: plugin.id,
+          install: install.name,
+        },
+        ...definition.fields,
+      ]
+    : definition.fields
+  const outputs = definition.outputs
+  const trigger =
+    isTrigger && 'kind' in definition
+      ? { kind: definition.kind, webhook: definition.kind === 'webhook' ? definition : null }
+      : null
+  return {
+    type,
+    name,
+    plugin: registered,
+    label: definition.label,
+    description: definition.description,
+    category: definition.category ?? (isTrigger ? 'trigger' : 'action'),
+    keyPrefix: definition.keyPrefix,
+    version: definition.version ?? 1,
+    icon: definition.icon ?? plugin.icon,
+    config: definition.config,
+    fields,
+    install,
+    templates: definition.templates ?? 'resolve',
+    docs: definition.docs ?? {},
+    isTrigger,
+    trigger,
+    outputs: (config) => {
+      if (!outputs) return [{ id: defaultHandle, label: null }]
+      const parsed = definition.config.safeParse(config)
+      return parsed.success ? outputs(parsed.data) : outputs(definition.config.parse({}))
+    },
+    validate: (config) => definition.validate?.(config) ?? null,
+    run: 'run' in definition ? definition.run : null,
+  }
+}
+
+export function createRegistry(plugins: readonly AnyPlugin[]) {
+  const pluginList: RegisteredPlugin[] = []
+  const nodes: RegisteredNode[] = []
+  const installs: RegisteredInstall[] = []
+
+  for (const plugin of plugins) {
+    if (pluginList.some((item) => item.id === plugin.id)) {
+      throw new Error(`Two plugins use the id ${plugin.id}.`)
+    }
+    const registered: RegisteredPlugin = {
+      id: plugin.id,
+      name: plugin.name,
+      description: plugin.description,
+      icon: plugin.icon,
+      hosts: plugin.hosts,
+      isCore: plugin.id === corePluginId,
+    }
+    pluginList.push(registered)
+    for (const [name, definition] of Object.entries(plugin.installs ?? {})) {
+      installs.push({ ...definition, plugin: registered, name })
+    }
+    for (const [name, definition] of Object.entries(plugin.triggers ?? {})) {
+      nodes.push(registerNode(plugin, registered, name, definition, true))
+    }
+    for (const [name, definition] of Object.entries(plugin.actions ?? {})) {
+      nodes.push(registerNode(plugin, registered, name, definition, false))
+    }
+  }
+
+  const byType = new Map(nodes.map((node) => [node.type, node]))
+
+  function nodeOf(type: string) {
+    return byType.get(type) ?? null
+  }
+
+  function isTriggerType(type: string) {
+    return nodeOf(type)?.isTrigger ?? false
+  }
+
+  function defaultConfigOf(type: string): Record<string, JsonValue> {
+    const definition = nodeOf(type)
+    if (!definition) return {}
+    const config = definition.config.parse({}) as Record<string, JsonValue>
+    return definition.install ? { [installedPluginField]: '', ...config } : config
+  }
+
+  function outputHandlesOf(type: string, config: Record<string, JsonValue>): OutputHandle[] {
+    return nodeOf(type)?.outputs(config) ?? [{ id: defaultHandle, label: null }]
+  }
+
+  function installOf(pluginId: string, name: string) {
+    return installs.find((item) => item.plugin.id === pluginId && item.name === name) ?? null
+  }
+
+  function triggerNodesOf(graph: WorkflowGraph) {
+    return graph.nodes.filter((node) => isTriggerType(node.type))
+  }
+
+  function webhookNodesOf(graph: WorkflowGraph) {
+    return graph.nodes.filter((node) => nodeOf(node.type)?.trigger?.kind === 'webhook')
+  }
+
+  function installedPluginIdsOf(graph: WorkflowGraph) {
+    const ids = new Set<string>()
+    for (const node of graph.nodes) {
+      const id = node.config[installedPluginField]
+      if (nodeOf(node.type)?.install && typeof id === 'string' && id) ids.add(id)
+    }
+    return [...ids]
+  }
+
+  return {
+    plugins: pluginList,
+    nodes,
+    installs,
+    nodeOf,
+    isTriggerType,
+    defaultConfigOf,
+    outputHandlesOf,
+    installOf,
+    triggerNodesOf,
+    webhookNodesOf,
+    installedPluginIdsOf,
+  }
+}
+
+export type Registry = ReturnType<typeof createRegistry>
+
+export const builtInPlugins: readonly AnyPlugin[] = [corePlugin, discordPlugin]
+
+export const registry = createRegistry(builtInPlugins)
+
+export const {
+  plugins,
+  nodes: nodeDefinitions,
+  installs,
+  nodeOf,
+  isTriggerType,
+  defaultConfigOf,
+  outputHandlesOf,
+  installOf,
+  triggerNodesOf,
+  webhookNodesOf,
+  installedPluginIdsOf,
+} = registry

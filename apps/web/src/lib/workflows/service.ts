@@ -3,10 +3,12 @@ import { validateGraph } from '@repo/engine/validate'
 import { and, desc, eq, isNull, max, ne, sql } from 'drizzle-orm'
 
 import { ownedProject, ownedProjectBySlug, ownedWorkflow } from '~/lib/access'
+import { installedPluginOptionsOf } from '~/lib/plugins/service'
 import { db } from '~/lib/db'
 import { project, secret, workflow, workflowSnapshot } from '~/lib/db/schema'
 import type { RunStatus } from '~/lib/db/schema'
 import { uuidv7 } from '~/lib/id'
+import { syncPluginWebhooks } from '~/lib/runner/plugin-webhooks'
 import { syncSchedules } from '~/lib/runner/schedules'
 import { graphHash, upsertSnapshot } from '~/lib/runner/snapshots'
 
@@ -105,6 +107,7 @@ export async function getWorkflow(userId: string, workflowId: string) {
     },
     triggers: await ensureTriggers(found.workflow.id, found.workflow.draftGraph),
     secretNames: secrets.map((row) => row.name),
+    installedPlugins: await installedPluginOptionsOf(found.project.id),
     workflows: siblings,
   }
 }
@@ -160,8 +163,9 @@ export async function publishWorkflow(userId: string, workflowId: string) {
     .update(workflow)
     .set({ publishedSnapshotId: snapshot.id })
     .where(eq(workflow.id, found.workflow.id))
-  await pruneTriggers(found.workflow.id, graph)
   await syncSchedules(found.workflow.id)
+  await syncPluginWebhooks(found.workflow.id)
+  await pruneTriggers(found.workflow.id, graph)
   return {
     snapshotId: snapshot.id,
     version,
@@ -181,6 +185,15 @@ export async function setWorkflowActive(
   }
   await db.update(workflow).set({ isActive }).where(eq(workflow.id, found.workflow.id))
   await syncSchedules(found.workflow.id)
+  try {
+    await syncPluginWebhooks(found.workflow.id)
+  } catch (error) {
+    if (!isActive) throw error
+    await db.update(workflow).set({ isActive: false }).where(eq(workflow.id, found.workflow.id))
+    await syncSchedules(found.workflow.id)
+    await syncPluginWebhooks(found.workflow.id).catch(() => {})
+    throw error
+  }
   return { isActive }
 }
 
@@ -191,4 +204,5 @@ export async function trashWorkflow(userId: string, workflowId: string) {
     .set({ deletedAt: new Date(), isActive: false })
     .where(eq(workflow.id, found.workflow.id))
   await syncSchedules(found.workflow.id)
+  await syncPluginWebhooks(found.workflow.id).catch(() => {})
 }

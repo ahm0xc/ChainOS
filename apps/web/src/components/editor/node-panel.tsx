@@ -1,9 +1,10 @@
-import { nodeCatalog } from '@repo/engine/catalog'
-import { isTriggerType, nodeKeyPattern } from '@repo/engine/graph'
+import { nodeKeyPattern } from '@repo/engine/graph'
 import type { JsonValue } from '@repo/engine/graph'
-import { TrashIcon, XIcon } from '@phosphor-icons/react'
+import { isTriggerType } from '@repo/engine/registry'
+import { TrashIcon, WarningCircleIcon, XIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 
+import { Alert, AlertDescription, AlertTitle } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
 import {
   Empty,
@@ -25,9 +26,10 @@ import type { StepView } from '~/lib/runs/types'
 
 import { AvailableData } from './available-data'
 import { ConfigField, OptionSelect, isFieldVisible } from './config-fields'
+import type { InstalledPluginOption } from './config-fields'
 import { upstreamNodeIds } from './graph-model'
 import type { FlowEdge, FlowNode } from './graph-model'
-import { nodeIcons } from './node-icons'
+import { nodeViewOf } from './node-icons'
 import { StepDetails } from './step-details'
 import { SchedulePreview } from './schedule-preview'
 import { WebhookUrls } from './webhook-urls'
@@ -171,6 +173,7 @@ export function NodePanel({
   token,
   secretNames,
   workflows,
+  installedPlugins,
   steps,
   running,
   listening,
@@ -184,21 +187,22 @@ export function NodePanel({
   token: string | undefined
   secretNames: string[]
   workflows: { id: string; name: string }[]
+  installedPlugins: InstalledPluginOption[]
   steps: StepView[]
   running: boolean
   listening: boolean
   canListen: boolean
   actions: NodePanelActions
 }) {
-  const definition = nodeCatalog[node.data.nodeType]
-  const Icon = nodeIcons[node.data.nodeType]
-  const fields = definition.fields.filter((spec) =>
+  const view = nodeViewOf(node.data.nodeType)
+  const { Icon, definition } = view
+  const fields = (definition?.fields ?? []).filter((spec) =>
     isFieldVisible(spec, node.data.config),
   )
 
   return (
     <aside
-      aria-label={`${definition.label} settings`}
+      aria-label={`${view.label} settings`}
       className="flex h-full min-w-0 flex-col bg-surface-main"
     >
       <header className="flex shrink-0 items-center gap-2.5 px-4 pt-3.5 pb-3">
@@ -207,10 +211,10 @@ export function NodePanel({
         </span>
         <div className="flex min-w-0 grow flex-col">
           <h2 className="truncate text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary">
-            {definition.label}
+            {view.label}
           </h2>
           <p className="truncate text-[12.5px]/[18px] tracking-[-0.005em] text-fg-tertiary">
-            {definition.description}
+            {view.description}
           </p>
         </div>
         <Button
@@ -239,7 +243,17 @@ export function NodePanel({
               disabled={readOnly}
               onCommit={(key) => actions.onKeyChange(node.id, key)}
             />
-            {node.data.nodeType === 'webhook_trigger' ? (
+            {definition ? null : (
+              <Alert variant="destructive">
+                <WarningCircleIcon />
+                <AlertTitle>This node can’t run</AlertTitle>
+                <AlertDescription>
+                  {node.data.nodeType} is not available in this app. Delete the node, or the run
+                  will fail when it reaches it.
+                </AlertDescription>
+              </Alert>
+            )}
+            {definition?.trigger?.kind === 'webhook' ? (
               <WebhookUrls
                 token={token}
                 listening={listening}
@@ -255,6 +269,7 @@ export function NodePanel({
                 nodeId={node.id}
                 config={node.data.config}
                 workflows={workflows}
+                installedPlugins={installedPlugins}
                 disabled={readOnly}
                 onChange={(name, value) =>
                   actions.onConfigChange(node.id, name, value)
@@ -264,7 +279,7 @@ export function NodePanel({
             {node.data.nodeType === 'schedule_trigger' ? (
               <SchedulePreview config={node.data.config} />
             ) : null}
-            {definition.isTrigger ? null : (
+            {view.isTrigger ? null : (
               <Field>
                 <FieldLabel htmlFor={`${node.id}-on-error`}>On error</FieldLabel>
                 <OptionSelect
@@ -284,7 +299,7 @@ export function NodePanel({
                 </FieldDescription>
               </Field>
             )}
-            {definition.isTrigger ? null : (
+            {view.isTrigger ? null : (
               <AvailableData
                 paths={availablePathsOf(node, nodes, edges, secretNames)}
                 wrap={node.data.nodeType !== 'code'}

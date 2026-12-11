@@ -1,6 +1,6 @@
-import { defaultConfigOf, nodeCatalog } from '@repo/engine/catalog'
-import { defaultHandle, isTriggerType, renameKeyReferences } from '@repo/engine/graph'
+import { defaultHandle, renameKeyReferences } from '@repo/engine/graph'
 import type { JsonValue, NodeType, WorkflowGraph } from '@repo/engine/graph'
+import { defaultConfigOf, isTriggerType, nodeOf } from '@repo/engine/registry'
 import { hasCycle } from '@repo/engine/validate'
 import type { Connection, Edge, Node } from '@xyflow/react'
 
@@ -96,7 +96,7 @@ export function createFlowNode(
     data: {
       nodeType: type,
       key: uniqueKey(
-        nodeCatalog[type].keyPrefix,
+        nodeOf(type)?.keyPrefix ?? 'node',
         nodes.map((node) => node.data.key),
       ),
       config: initialConfigOf(type),

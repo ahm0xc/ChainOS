@@ -8,8 +8,14 @@ import { env } from '~/env'
 import { resolveProject } from '~/lib/mcp/context'
 import { liveSchedulesOf } from '~/lib/runner/schedules'
 import { defineTool } from '~/lib/mcp/define-tool'
-import { applyOperations, configIssues, graphOperation } from '~/lib/mcp/graph-edit'
+import {
+  applyOperations,
+  configIssues,
+  graphOperation,
+  missingPluginIssues,
+} from '~/lib/mcp/graph-edit'
 import { expressionGuide, nodeTypeGuide } from '~/lib/mcp/node-guide'
+import { installedPluginOptionsOf } from '~/lib/plugins/service'
 import { workflowNameSchema } from '~/lib/workflows/schemas'
 import * as workflows from '~/lib/workflows/service'
 
@@ -85,6 +91,7 @@ async function workflowView(userId: string, id: string) {
     schedules: draftSchedulesOf(found.draftGraph),
     liveSchedules: await liveSchedulesOf(found.id),
     secretNames: found.secretNames,
+    installedPlugins: found.installedPlugins,
     otherWorkflows: found.workflows,
   }
 }
@@ -120,11 +127,15 @@ export const workflowTools = [
   defineTool({
     name: 'list_node_types',
     title: 'List node types',
-    description: 'Every node type a workflow can use: its fields, outputs, result shape and config JSON Schema, plus how {{ expressions }} work. Read this before building or editing a workflow.',
+    description: 'Every node type a workflow in this project can use: its fields, outputs, result shape and config JSON Schema, plus how {{ expressions }} work. A plugin node is listed only when the plugin setup it needs is installed in the project; list_plugins shows the plugins that can be installed. Read this before building or editing a workflow.',
     scope: 'chainos:read',
-    input: z.object({}),
+    input: z.object({ project: projectRef }),
     annotations: readOnly,
-    run: async () => ({ expressions: expressionGuide, nodeTypes: nodeTypeGuide() }),
+    run: async (context, args) => {
+      const found = await resolveProject(context.userId, args.project)
+      const installedPlugins = await installedPluginOptionsOf(found.id)
+      return { expressions: expressionGuide, nodeTypes: nodeTypeGuide(installedPlugins) }
+    },
   }),
   defineTool({
     name: 'list_workflows',
@@ -143,7 +154,7 @@ export const workflowTools = [
   defineTool({
     name: 'get_workflow',
     title: 'Get a workflow',
-    description: 'Get a workflow draft: its graph (nodes with config, and connections), revision, published version, validation issues, webhook URLs, schedules and the secret names it can use. schedules previews the next runs of the draft; liveSchedules lists the schedules that are actually armed, which exist only while the workflow is published and on.',
+    description: 'Get a workflow draft: its graph (nodes with config, and connections), revision, published version, validation issues, webhook URLs, schedules, the secret names it can use and the installed plugins its nodes can pick. schedules previews the next runs of the draft; liveSchedules lists the schedules that are actually armed, which exist only while the workflow is published and on.',
     scope: 'chainos:read',
     input: z.object({ workflowId }),
     annotations: readOnly,
@@ -162,7 +173,12 @@ export const workflowTools = [
     annotations: additive,
     run: async (context, args) => {
       const found = await resolveProject(context.userId, args.project)
-      const edit = applyOperations({ nodes: [], edges: [] }, args.operations ?? [])
+      const installedPlugins = await installedPluginOptionsOf(found.id)
+      const edit = applyOperations(
+        { nodes: [], edges: [] },
+        args.operations ?? [],
+        installedPlugins,
+      )
       const created = await workflows.createWorkflow(context.userId, {
         projectId: found.id,
         name: args.name,
@@ -188,7 +204,11 @@ export const workflowTools = [
     annotations: additive,
     run: async (context, args) => {
       const current = await workflows.getWorkflow(context.userId, args.workflowId)
-      const edit = applyOperations(current.draftGraph, args.operations)
+      const edit = applyOperations(
+        current.draftGraph,
+        args.operations,
+        current.installedPlugins,
+      )
       const { saved, parsed } = await saveGraph(
         context.userId,
         args.workflowId,
@@ -217,7 +237,11 @@ export const workflowTools = [
     }),
     annotations: { ...destructive, idempotentHint: true },
     run: async (context, args) => {
-      const problems = configIssues(args.graph)
+      const current = await workflows.getWorkflow(context.userId, args.workflowId)
+      const problems = [
+        ...missingPluginIssues(args.graph, current.installedPlugins),
+        ...configIssues(args.graph),
+      ]
       if (problems.length > 0) throw new Error(problems.map((issue) => issue.message).join('\n'))
       const { saved, parsed } = await saveGraph(
         context.userId,

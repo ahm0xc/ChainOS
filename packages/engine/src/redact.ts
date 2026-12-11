@@ -2,8 +2,8 @@ import type { JsonValue } from './graph.ts'
 
 const placeholder = '[secret]'
 
-export function createRedactor(secrets: Record<string, string>) {
-  const values = Object.values(secrets)
+export function createRedactor(sensitive: string[]) {
+  const values = [...new Set(sensitive)]
     .filter((value) => value.length >= 4)
     .sort((a, b) => b.length - a.length)
   const escaped = values.map((value) => JSON.stringify(value).slice(1, -1))

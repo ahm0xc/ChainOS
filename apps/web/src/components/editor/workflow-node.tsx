@@ -1,6 +1,6 @@
-import { nodeCatalog, outputHandlesOf } from '@repo/engine/catalog'
-import type { OutputHandle } from '@repo/engine/catalog'
 import { defaultHandle } from '@repo/engine/graph'
+import type { OutputHandle } from '@repo/engine/plugins'
+import { outputHandlesOf } from '@repo/engine/registry'
 import { CheckCircleIcon, PlusIcon, XCircleIcon } from '@phosphor-icons/react'
 import {
   Handle,
@@ -17,7 +17,7 @@ import { Spinner } from '~/components/ui/spinner'
 import { AddNodeMenu } from './add-node-menu'
 import { useCanvas } from './canvas-context'
 import type { FlowNode } from './graph-model'
-import { nodeIcons } from './node-icons'
+import { nodeViewOf } from './node-icons'
 import type { NodeRunStatus } from './run-state'
 
 const headerHandleStyle = { top: 26 }
@@ -71,6 +71,7 @@ function SourceHandle({ nodeId, handleId }: { nodeId: string; handleId: string }
             align="center"
             includeTriggers={false}
             hasManualTrigger={canvas.hasManualTrigger}
+            installedPlugins={canvas.installedPlugins}
             onPick={(type) => canvas.onAddNode(type, { nodeId, handleId })}
             trigger={
               <Button
@@ -103,8 +104,8 @@ function BranchRow({ nodeId, handle }: { nodeId: string; handle: OutputHandle })
 export function WorkflowNode({ id, data, selected }: NodeProps<FlowNode>) {
   const canvas = useCanvas()
   const updateNodeInternals = useUpdateNodeInternals()
-  const definition = nodeCatalog[data.nodeType]
-  const Icon = nodeIcons[data.nodeType]
+  const view = nodeViewOf(data.nodeType)
+  const Icon = view.Icon
   const handles = outputHandlesOf(data.nodeType, data.config)
   const branches = handles.filter((handle) => handle.label !== null)
   const handleIds = handles.map((handle) => handle.id).join(' ')
@@ -119,10 +120,11 @@ export function WorkflowNode({ id, data, selected }: NodeProps<FlowNode>) {
       data-selected={selected}
       data-status={status ?? 'idle'}
       data-dim={canvas.dimIdle && !status}
-      className="group/node relative w-56 rounded-[10px] border-[0.5px] border-edge-card bg-surface-card shadow-card transition-[border-color,box-shadow,opacity] duration-150 data-[dim=true]:opacity-55 data-[status=error]:border-status-down/60 data-[status=running]:border-status-deploying/60 data-[selected=true]:border-brand data-[selected=true]:ring-[3px] data-[selected=true]:ring-ring/20"
+      data-unavailable={view.definition === null}
+      className="group/node relative w-56 rounded-[10px] border-[0.5px] border-edge-card bg-surface-card shadow-card transition-[border-color,box-shadow,opacity] duration-150 data-[dim=true]:opacity-55 data-[status=error]:border-status-down/60 data-[unavailable=true]:border-status-down/60 data-[status=running]:border-status-deploying/60 data-[selected=true]:border-brand data-[selected=true]:ring-[3px] data-[selected=true]:ring-ring/20"
     >
       {status === 'running' ? <span aria-hidden className="node-beam" /> : null}
-      {definition.isTrigger ? null : (
+      {view.isTrigger ? null : (
         <Handle
           type="target"
           position={Position.Left}
@@ -136,7 +138,7 @@ export function WorkflowNode({ id, data, selected }: NodeProps<FlowNode>) {
         </span>
         <div className="flex min-w-0 grow flex-col">
           <span className="truncate text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary">
-            {definition.label}
+            {view.label}
           </span>
           <span className="truncate font-mono text-[11.5px]/4 text-fg-muted">
             {data.key}

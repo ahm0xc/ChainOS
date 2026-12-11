@@ -1,0 +1,623 @@
+import { resolveTemplate } from '../../expressions.ts'
+import type { JsonValue } from '../../graph.ts'
+import { sleep } from '../../sleep.ts'
+import { scheduleOf } from '../../schedule.ts'
+import { corePluginId, definePlugin } from '../contract.ts'
+import { done, matches, resolveJsonText, resolvePairs, resolveText, truthy } from './resolve.ts'
+import { coreConfigSchemas, hourSteps, httpMethods, minuteSteps, options } from './schemas.ts'
+
+const weekdays = [
+  { value: '1', label: 'Monday' },
+  { value: '2', label: 'Tuesday' },
+  { value: '3', label: 'Wednesday' },
+  { value: '4', label: 'Thursday' },
+  { value: '5', label: 'Friday' },
+  { value: '6', label: 'Saturday' },
+  { value: '0', label: 'Sunday' },
+]
+
+export const corePlugin = definePlugin({
+  id: corePluginId,
+  name: 'Core',
+  description: 'The built-in triggers, logic and data nodes.',
+  icon: 'Cube',
+  hosts: [],
+  triggers: {
+    manual_trigger: {
+      kind: 'manual',
+      label: 'Manual Trigger',
+      description: 'Start the workflow from the Run button.',
+      category: 'trigger',
+      keyPrefix: 'manual',
+      icon: 'CursorClick',
+      docs: {
+        result: 'The run input JSON.',
+      },
+      config: coreConfigSchemas.manual_trigger,
+      fields: [
+        {
+          kind: 'code',
+          language: 'json',
+          name: 'input',
+          label: 'Input',
+          help: 'JSON passed to the workflow as trigger when it is run by hand.',
+        },
+      ],
+    },
+    webhook_trigger: {
+      kind: 'webhook',
+      label: 'Webhook Trigger',
+      description: 'Start the workflow from an HTTP request.',
+      category: 'trigger',
+      keyPrefix: 'webhook',
+      icon: 'WebhooksLogo',
+      docs: {
+        result: '{ method, headers, query, body } of the HTTP request.',
+      },
+      config: coreConfigSchemas.webhook_trigger,
+      fields: [
+        {
+          kind: 'select',
+          name: 'method',
+          label: 'Method',
+          options: options(['ANY', ...httpMethods]),
+        },
+        {
+          kind: 'select',
+          name: 'respond',
+          label: 'Reply',
+          help: 'Reply at once with the run id, or hold the request for a Respond to Webhook node.',
+          options: [
+            { value: 'immediately', label: 'Immediately' },
+            { value: 'node', label: 'With a Respond to Webhook node' },
+          ],
+        },
+      ],
+      method: (config) => config.method,
+      respondsLater: (config) => config.respond === 'node',
+      parse: ({ request }) => ({
+        payload: {
+          method: request.method,
+          headers: request.headers,
+          query: request.query,
+          body: request.body,
+        },
+      }),
+    },
+    schedule_trigger: {
+      kind: 'schedule',
+      label: 'Schedule Trigger',
+      description: 'Start the workflow on a schedule.',
+      category: 'trigger',
+      keyPrefix: 'schedule',
+      icon: 'Clock',
+      docs: {
+        result:
+          '{ scheduledAt, firedAt, cron, timezone }. Runs only while the workflow is published and on. Set timezone to an IANA name such as Europe/Berlin; it defaults to UTC. With frequency cron, cron takes five fields and runs at most once a minute.',
+      },
+      config: coreConfigSchemas.schedule_trigger,
+      validate: (config) => {
+        try {
+          scheduleOf(config)
+          return null
+        } catch (error) {
+          return error instanceof Error ? error.message : 'The schedule is not valid.'
+        }
+      },
+      fields: [
+        {
+          kind: 'select',
+          name: 'frequency',
+          label: 'Run',
+          options: [
+            { value: 'minutes', label: 'Every few minutes' },
+            { value: 'hours', label: 'Every few hours' },
+            { value: 'days', label: 'Every day' },
+            { value: 'weeks', label: 'Every week' },
+            { value: 'cron', label: 'Custom cron expression' },
+          ],
+        },
+        {
+          kind: 'select',
+          name: 'everyMinutes',
+          label: 'Every',
+          options: minuteSteps.map((step) => ({
+            value: step,
+            label: step === '1' ? '1 minute' : `${step} minutes`,
+          })),
+          showWhen: { field: 'frequency', equals: ['minutes'] },
+        },
+        {
+          kind: 'select',
+          name: 'everyHours',
+          label: 'Every',
+          options: hourSteps.map((step) => ({
+            value: step,
+            label: step === '1' ? '1 hour' : `${step} hours`,
+          })),
+          showWhen: { field: 'frequency', equals: ['hours'] },
+        },
+        {
+          kind: 'text',
+          name: 'minute',
+          label: 'Minute past the hour',
+          placeholder: '0',
+          showWhen: { field: 'frequency', equals: ['hours'] },
+        },
+        {
+          kind: 'select',
+          name: 'weekday',
+          label: 'Day',
+          options: weekdays,
+          showWhen: { field: 'frequency', equals: ['weeks'] },
+        },
+        {
+          kind: 'text',
+          name: 'time',
+          label: 'Time',
+          placeholder: '09:00',
+          help: 'In 24-hour time, for example 17:30.',
+          showWhen: { field: 'frequency', equals: ['days', 'weeks'] },
+        },
+        {
+          kind: 'text',
+          name: 'cron',
+          label: 'Cron expression',
+          placeholder: '0 9 * * 1-5',
+          help: 'Five fields: minute, hour, day of month, month, day of week.',
+          showWhen: { field: 'frequency', equals: ['cron'] },
+        },
+        { kind: 'timezone', name: 'timezone', label: 'Time zone' },
+      ],
+    },
+  },
+  actions: {
+    http_request: {
+      label: 'HTTP Request',
+      description: 'Call an API or fetch a URL.',
+      category: 'action',
+      keyPrefix: 'http',
+      icon: 'Globe',
+      templates: 'raw',
+      docs: {
+        result: '{ status, headers, body }. body is parsed JSON when the response is JSON.',
+      },
+      config: coreConfigSchemas.http_request,
+      fields: [
+        {
+          kind: 'select',
+          name: 'method',
+          label: 'Method',
+          options: options(httpMethods),
+        },
+        {
+          kind: 'text',
+          name: 'url',
+          label: 'URL',
+          placeholder: 'https://api.example.com/users/{{ trigger.body.id }}',
+        },
+        {
+          kind: 'pairs',
+          name: 'headers',
+          label: 'Headers',
+          keyPlaceholder: 'Authorization',
+          valuePlaceholder: 'Bearer {{ secrets.API_KEY }}',
+        },
+        {
+          kind: 'pairs',
+          name: 'query',
+          label: 'Query',
+          keyPlaceholder: 'page',
+          valuePlaceholder: '1',
+        },
+        {
+          kind: 'select',
+          name: 'bodyType',
+          label: 'Body',
+          options: [
+            { value: 'none', label: 'None' },
+            { value: 'json', label: 'JSON' },
+            { value: 'text', label: 'Text' },
+            { value: 'form', label: 'Form' },
+          ],
+        },
+        {
+          kind: 'textarea',
+          name: 'body',
+          label: 'Body content',
+          rows: 6,
+          placeholder: '{ "email": "{{ trigger.body.email }}" }',
+          help: 'For Form, write one key=value pair per line.',
+          showWhen: { field: 'bodyType', equals: ['json', 'text', 'form'] },
+        },
+        {
+          kind: 'text',
+          name: 'timeoutSeconds',
+          label: 'Timeout in seconds',
+        },
+        {
+          kind: 'select',
+          name: 'retries',
+          label: 'Retries',
+          options: options(['0', '1', '2', '3']),
+        },
+        {
+          kind: 'select',
+          name: 'failOnErrorStatus',
+          label: 'On a 4xx or 5xx status',
+          options: [
+            { value: 'yes', label: 'Fail the node' },
+            { value: 'no', label: 'Return the response' },
+          ],
+        },
+      ],
+      run: async ({ config, evaluate, http, setInput }) => {
+        const url = (await resolveText(config.url, evaluate)).trim()
+        const headers = await resolvePairs(config.headers, evaluate)
+        const query = await resolvePairs(config.query, evaluate)
+        let body: string | null = null
+        if (config.bodyType !== 'none' && config.method !== 'GET') {
+          const resolved = await resolveText(config.body, evaluate)
+          const hasContentType = Object.keys(headers).some(
+            (key) => key.toLowerCase() === 'content-type',
+          )
+          if (config.bodyType === 'form') {
+            const form = new URLSearchParams()
+            for (const line of resolved.split('\n')) {
+              const separator = line.indexOf('=')
+              if (separator > 0) {
+                form.append(line.slice(0, separator).trim(), line.slice(separator + 1).trim())
+              }
+            }
+            body = form.toString()
+            if (!hasContentType) headers['Content-Type'] = 'application/x-www-form-urlencoded'
+          } else {
+            body = resolved
+            if (!hasContentType) {
+              headers['Content-Type'] = config.bodyType === 'json' ? 'application/json' : 'text/plain'
+            }
+          }
+        }
+        setInput({ method: config.method, url, headers, query, body })
+        if (!url) throw new Error('Enter a URL for the request.')
+        const response = await http.request({
+          method: config.method,
+          url,
+          headers,
+          query,
+          body,
+          timeoutMs: config.timeoutSeconds * 1000,
+          retries: config.retries,
+          failOnErrorStatus: config.failOnErrorStatus === 'yes',
+        })
+        return done(response)
+      },
+    },
+    code: {
+      label: 'Code',
+      description: 'Run JavaScript and return a value.',
+      category: 'data',
+      keyPrefix: 'code',
+      icon: 'Code',
+      templates: 'raw',
+      docs: {
+        result: 'Whatever the code returns.',
+      },
+      config: coreConfigSchemas.code,
+      fields: [
+        {
+          kind: 'code',
+          language: 'javascript',
+          name: 'code',
+          label: 'JavaScript',
+          help: 'trigger, nodes, secrets and loop are available. Return the value this node outputs.',
+        },
+      ],
+      run: async ({ config, runCode, setInput }) => {
+        setInput({ code: config.code })
+        return done(await runCode(config.code))
+      },
+    },
+    set: {
+      label: 'Set',
+      description: 'Build or reshape a JSON value.',
+      category: 'data',
+      keyPrefix: 'set',
+      icon: 'BracketsCurly',
+      templates: 'raw',
+      docs: {
+        result: 'The object built from fields, or the parsed JSON.',
+      },
+      config: coreConfigSchemas.set,
+      fields: [
+        {
+          kind: 'select',
+          name: 'mode',
+          label: 'Mode',
+          options: [
+            { value: 'fields', label: 'Fields' },
+            { value: 'json', label: 'JSON' },
+          ],
+        },
+        {
+          kind: 'pairs',
+          name: 'fields',
+          label: 'Fields',
+          keyPlaceholder: 'email',
+          valuePlaceholder: '{{ trigger.body.email }}',
+          showWhen: { field: 'mode', equals: ['fields'] },
+        },
+        {
+          kind: 'code',
+          language: 'json',
+          name: 'json',
+          label: 'JSON',
+          showWhen: { field: 'mode', equals: ['json'] },
+        },
+      ],
+      run: async ({ config, evaluate, setInput }) => {
+        if (config.mode === 'json') {
+          const value = await resolveJsonText(config.json, evaluate)
+          setInput({ mode: 'json', json: value })
+          return done(value)
+        }
+        const value: Record<string, JsonValue> = {}
+        for (const field of config.fields) {
+          const key = (await resolveText(field.key, evaluate)).trim()
+          if (!key) continue
+          value[key] = await resolveTemplate(field.value, evaluate)
+        }
+        setInput({ mode: 'fields', fields: value })
+        return done(value)
+      },
+    },
+    if: {
+      label: 'If',
+      description: 'Take one of two branches.',
+      category: 'logic',
+      keyPrefix: 'if',
+      icon: 'GitBranch',
+      templates: 'raw',
+      docs: {
+        result: 'The condition result.',
+        outputs: 'true, false',
+      },
+      config: coreConfigSchemas.if,
+      fields: [
+        {
+          kind: 'text',
+          name: 'condition',
+          label: 'Condition',
+          placeholder: '{{ nodes.http_1.status === 200 }}',
+        },
+      ],
+      outputs: () => [
+        { id: 'true', label: 'True' },
+        { id: 'false', label: 'False' },
+      ],
+      run: async ({ config, evaluate, setInput }) => {
+        const value = await resolveTemplate(config.condition, evaluate)
+        setInput({ condition: value })
+        const result = truthy(value)
+        return done({ result }, result ? 'true' : 'false')
+      },
+    },
+    switch: {
+      label: 'Switch',
+      description: 'Route by matching a value against cases.',
+      category: 'logic',
+      keyPrefix: 'switch',
+      icon: 'ArrowsSplit',
+      templates: 'raw',
+      docs: {
+        result: 'The matched value.',
+        outputs: 'one output per case id in config.cases, plus default',
+      },
+      config: coreConfigSchemas.switch,
+      fields: [
+        {
+          kind: 'text',
+          name: 'value',
+          label: 'Value',
+          placeholder: '{{ trigger.body.type }}',
+        },
+        { kind: 'cases', name: 'cases', label: 'Cases' },
+      ],
+      outputs: (config) => [
+        ...config.cases.map((item) => ({ id: item.id, label: item.value || 'Case' })),
+        { id: 'default', label: 'Default' },
+      ],
+      run: async ({ config, evaluate, setInput }) => {
+        const value = await resolveTemplate(config.value, evaluate)
+        const cases: { id: string; value: JsonValue }[] = []
+        for (const item of config.cases) {
+          cases.push({ id: item.id, value: await resolveTemplate(item.value, evaluate) })
+        }
+        setInput({ value, cases: cases.map((item) => item.value) })
+        const matched = cases.find((item) => matches(item.value, value))?.id ?? 'default'
+        return done({ value, matched }, matched)
+      },
+    },
+    loop: {
+      label: 'Loop',
+      description: 'Run the nodes after Each once per item.',
+      category: 'logic',
+      keyPrefix: 'loop',
+      icon: 'Repeat',
+      templates: 'raw',
+      docs: {
+        result:
+          'Inside the each branch, read loop.item and loop.index. After done, the list of items.',
+        outputs: 'each (runs once per item), done (runs after the last item)',
+      },
+      config: coreConfigSchemas.loop,
+      fields: [
+        {
+          kind: 'text',
+          name: 'items',
+          label: 'Items',
+          placeholder: '{{ nodes.http_1.body.items }}',
+          help: 'Inside the loop, read loop.item and loop.index.',
+        },
+      ],
+      outputs: () => [
+        { id: 'each', label: 'Each' },
+        { id: 'done', label: 'Done' },
+      ],
+      run: async () => {
+        throw new Error('Loop nodes are run by the engine.')
+      },
+    },
+    wait: {
+      label: 'Wait',
+      description: 'Pause for up to five minutes.',
+      category: 'logic',
+      keyPrefix: 'wait',
+      icon: 'Hourglass',
+      templates: 'raw',
+      docs: {
+        result: 'The number of seconds waited.',
+      },
+      config: coreConfigSchemas.wait,
+      fields: [{ kind: 'text', name: 'seconds', label: 'Seconds' }],
+      run: async ({ config, evaluate, limits, signal, setInput }) => {
+        const seconds = Number(await resolveText(config.seconds, evaluate))
+        setInput({ seconds: Number.isFinite(seconds) ? seconds : null })
+        if (!Number.isFinite(seconds) || seconds < 0) {
+          throw new Error('Seconds must be a number of zero or more.')
+        }
+        if (seconds * 1000 > limits.maxWaitMs) {
+          throw new Error(`Wait can pause for at most ${Math.round(limits.maxWaitMs / 1000)} seconds.`)
+        }
+        await sleep(seconds * 1000, signal)
+        return done({ waitedSeconds: seconds })
+      },
+    },
+    respond_webhook: {
+      label: 'Respond to Webhook',
+      description: 'Send the reply for a held webhook request.',
+      category: 'action',
+      keyPrefix: 'respond',
+      icon: 'PaperPlaneTilt',
+      templates: 'raw',
+      docs: {
+        result: 'The response that was sent.',
+      },
+      config: coreConfigSchemas.respond_webhook,
+      fields: [
+        { kind: 'text', name: 'status', label: 'Status code' },
+        {
+          kind: 'pairs',
+          name: 'headers',
+          label: 'Headers',
+          keyPlaceholder: 'Content-Type',
+          valuePlaceholder: 'application/json',
+        },
+        {
+          kind: 'textarea',
+          name: 'body',
+          label: 'Body',
+          rows: 6,
+          placeholder: '{{ nodes.set_1 }}',
+        },
+      ],
+      run: async ({ config, evaluate, host, setInput }) => {
+        const status = Number(await resolveText(config.status, evaluate))
+        const headers = await resolvePairs(config.headers, evaluate)
+        const body = await resolveTemplate(config.body, evaluate)
+        setInput({ status: Number.isFinite(status) ? status : null, headers, body })
+        if (!Number.isInteger(status) || status < 200 || status > 599) {
+          throw new Error('Status code must be a number from 200 to 599.')
+        }
+        host.respond({ status, headers, body })
+        return done({ status })
+      },
+    },
+    run_workflow: {
+      label: 'Run Workflow',
+      description: 'Call another workflow in this project.',
+      category: 'action',
+      keyPrefix: 'workflow',
+      icon: 'TreeStructure',
+      templates: 'raw',
+      docs: {
+        result: 'The output of the called workflow.',
+      },
+      config: coreConfigSchemas.run_workflow,
+      fields: [
+        { kind: 'workflow', name: 'workflowId', label: 'Workflow' },
+        {
+          kind: 'textarea',
+          name: 'input',
+          label: 'Input',
+          rows: 4,
+          placeholder: '{{ nodes.set_1 }}',
+          help: 'Passed to the other workflow as its trigger.',
+        },
+      ],
+      run: async ({ config, evaluate, host, setInput }) => {
+        const input = config.input.trim() ? await resolveTemplate(config.input, evaluate) : {}
+        setInput({ workflowId: config.workflowId, input })
+        if (!config.workflowId) throw new Error('Choose a workflow to run.')
+        return done(await host.runWorkflow(config.workflowId, input))
+      },
+    },
+    storage: {
+      label: 'Storage',
+      description: 'Keep a value between runs.',
+      category: 'data',
+      keyPrefix: 'storage',
+      icon: 'Database',
+      templates: 'raw',
+      docs: {
+        result: 'The stored value (get, set, increment) or null (delete).',
+      },
+      config: coreConfigSchemas.storage,
+      fields: [
+        {
+          kind: 'select',
+          name: 'operation',
+          label: 'Operation',
+          options: [
+            { value: 'get', label: 'Get' },
+            { value: 'set', label: 'Set' },
+            { value: 'delete', label: 'Delete' },
+            { value: 'increment', label: 'Increment' },
+          ],
+        },
+        { kind: 'text', name: 'key', label: 'Key', placeholder: 'last_seen_id' },
+        {
+          kind: 'text',
+          name: 'value',
+          label: 'Value',
+          placeholder: '{{ nodes.http_1.body.id }}',
+          help: 'For Increment, the amount to add. Defaults to 1.',
+          showWhen: { field: 'operation', equals: ['set', 'increment'] },
+        },
+      ],
+      run: async ({ config, evaluate, storage, setInput }) => {
+        const key = (await resolveText(config.key, evaluate)).trim()
+        const value = await resolveTemplate(config.value, evaluate)
+        setInput({
+          operation: config.operation,
+          key,
+          value: config.operation === 'get' || config.operation === 'delete' ? null : value,
+        })
+        if (!key) throw new Error('Enter a key.')
+        if (key.length > 200) throw new Error('A key can be at most 200 characters.')
+        if (config.operation === 'get') return done(await storage.get(key))
+        if (config.operation === 'set') {
+          await storage.set(key, value)
+          return done(value)
+        }
+        if (config.operation === 'delete') {
+          await storage.delete(key)
+          return done(null)
+        }
+        const amount = value === '' || value === null ? 1 : Number(value)
+        if (!Number.isFinite(amount)) throw new Error('The amount to add must be a number.')
+        return done(await storage.increment(key, amount))
+      },
+    },
+  },
+})

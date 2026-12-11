@@ -1,4 +1,6 @@
 import type { JsonValue, WorkflowGraph } from './graph.ts'
+import type { InstalledPlugin } from './plugins/contract.ts'
+import type { Registry } from './plugins/registry.ts'
 
 export type StepStatus = 'success' | 'error'
 
@@ -55,6 +57,8 @@ export type ExecuteOptions = {
   triggerNodeId: string
   triggerPayload: JsonValue
   secrets: Record<string, string>
+  installedPlugins?: Record<string, InstalledPlugin>
+  registry?: Registry
   host: EngineHost
   limits: EngineLimits
   signal?: AbortSignal

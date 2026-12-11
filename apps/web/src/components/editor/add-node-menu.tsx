@@ -1,6 +1,6 @@
-import { nodeDefinitions } from '@repo/engine/catalog'
-import type { NodeCategory } from '@repo/engine/catalog'
 import type { NodeType } from '@repo/engine/graph'
+import type { NodeCategory } from '@repo/engine/plugins'
+import { nodeDefinitions, plugins } from '@repo/engine/registry'
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 
@@ -13,8 +13,10 @@ import {
   CommandList,
 } from '~/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '~/components/ui/popover'
+import { isNodeAvailable } from '~/lib/plugins/availability'
+import type { InstalledKind } from '~/lib/plugins/availability'
 
-import { nodeIcons } from './node-icons'
+import { iconOf } from './node-icons'
 
 const categories: { id: NodeCategory; heading: string }[] = [
   { id: 'trigger', heading: 'Triggers' },
@@ -35,6 +37,7 @@ export function AddNodeMenu({
   onPick,
   includeTriggers,
   hasManualTrigger,
+  installedPlugins,
   side = 'bottom',
   align = 'start',
 }: {
@@ -42,16 +45,31 @@ export function AddNodeMenu({
   onPick: (type: NodeType) => void
   includeTriggers: boolean
   hasManualTrigger: boolean
+  installedPlugins: InstalledKind[]
   side?: 'bottom' | 'right'
   align?: 'start' | 'center'
 }) {
   const [open, setOpen] = useState(false)
-  const groups = categories
-    .filter((category) => includeTriggers || category.id !== 'trigger')
-    .map((category) => ({
-      ...category,
-      items: nodeDefinitions.filter((definition) => definition.category === category.id),
+  const available = nodeDefinitions.filter(
+    (definition) =>
+      (includeTriggers || !definition.isTrigger) &&
+      isNodeAvailable(definition.type, installedPlugins),
+  )
+  const coreGroups = categories.map((category) => ({
+    id: category.id,
+    heading: category.heading,
+    items: available.filter(
+      (definition) => definition.plugin.isCore && definition.category === category.id,
+    ),
+  }))
+  const pluginGroups = plugins
+    .filter((plugin) => !plugin.isCore)
+    .map((plugin) => ({
+      id: plugin.id,
+      heading: plugin.name,
+      items: available.filter((definition) => definition.plugin.id === plugin.id),
     }))
+  const groups = [...coreGroups, ...pluginGroups].filter((group) => group.items.length > 0)
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -64,12 +82,12 @@ export function AddNodeMenu({
             {groups.map((group) => (
               <CommandGroup key={group.id} heading={group.heading}>
                 {group.items.map((definition) => {
-                  const Icon = nodeIcons[definition.type]
+                  const Icon = iconOf(definition.icon)
                   return (
                     <CommandItem
                       key={definition.type}
-                      value={definition.label}
-                      keywords={[definition.description]}
+                      value={`${definition.label} ${definition.type}`}
+                      keywords={[definition.description, group.heading]}
                       disabled={
                         definition.type === 'manual_trigger' && hasManualTrigger
                       }

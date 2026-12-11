@@ -1,5 +1,6 @@
 import type { JsonValue } from './graph.ts'
 import { assertPublicUrl } from './network-guard.ts'
+import { sleep } from './sleep.ts'
 
 export type HttpRequestInput = {
   method: string
@@ -11,6 +12,7 @@ export type HttpRequestInput = {
   failOnErrorStatus: boolean
   maxResponseBytes: number
   allowPrivateNetwork: boolean
+  allowHost?: (url: URL) => void
   signal?: AbortSignal
 }
 
@@ -21,21 +23,6 @@ export type HttpResponseOutput = {
 }
 
 const maxRedirects = 5
-
-function sleep(ms: number, signal?: AbortSignal) {
-  return new Promise<void>((resolve, reject) => {
-    if (signal?.aborted) return reject(signal.reason)
-    const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', onAbort)
-      resolve()
-    }, ms)
-    function onAbort() {
-      clearTimeout(timer)
-      reject(signal?.reason)
-    }
-    signal?.addEventListener('abort', onAbort, { once: true })
-  })
-}
 
 async function readBody(response: Response, maxBytes: number) {
   if (!response.body) return ''
@@ -71,6 +58,7 @@ async function sendOnce(input: HttpRequestInput, signal: AbortSignal): Promise<H
   let method = input.method
   let body = input.body
   for (let hop = 0; hop <= maxRedirects; hop++) {
+    input.allowHost?.(url)
     await assertPublicUrl(url, input.allowPrivateNetwork)
     const response = await fetch(url, {
       method,
@@ -133,4 +121,3 @@ export async function sendHttpRequest(input: HttpRequestInput): Promise<HttpResp
   }
 }
 
-export { sleep }

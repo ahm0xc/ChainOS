@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { applyOperations, configIssues } from './graph-edit'
+import { applyOperations, configIssues, missingPluginIssues } from './graph-edit'
 
 const empty = { nodes: [], edges: [] }
 
@@ -57,5 +57,22 @@ describe('applyOperations', () => {
     const removed = applyOperations(start, [{ op: 'remove_node', node: 'switch_1' }])
     expect(removed.graph.edges).toHaveLength(0)
     expect(configIssues(removed.graph)).toEqual([])
+  })
+
+  test('plugin nodes need the plugin to be installed in the project', () => {
+    const operations = [
+      { op: 'add_node' as const, type: 'manual_trigger' },
+      { op: 'add_node' as const, type: 'discord.send_message', after: { node: 'manual_1' } },
+    ]
+    expect(() => applyOperations(empty, operations, [])).toThrow(
+      'discord.send_message needs a Discord bot plugin, which is not installed in this project.',
+    )
+    const webhook = [{ plugin: 'discord', type: 'webhook' }]
+    const bot = [{ plugin: 'discord', type: 'bot' }]
+    expect(() => applyOperations(empty, operations, webhook)).toThrow('needs a Discord bot plugin')
+    const { graph } = applyOperations(empty, operations, bot)
+    expect(graph.nodes.map((node) => node.type)).toEqual(['manual_trigger', 'discord.send_message'])
+    expect(missingPluginIssues(graph, webhook)).toHaveLength(1)
+    expect(missingPluginIssues(graph, bot)).toEqual([])
   })
 })

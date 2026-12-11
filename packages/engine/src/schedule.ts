@@ -1,10 +1,10 @@
 import { Cron } from 'croner'
 import type { z } from 'zod'
 
-import { configSchemas } from './catalog.ts'
+import { coreConfigSchemas } from './plugins/core/schemas.ts'
 import type { JsonValue } from './graph.ts'
 
-export type ScheduleConfig = z.infer<typeof configSchemas.schedule_trigger>
+export type ScheduleConfig = z.infer<typeof coreConfigSchemas.schedule_trigger>
 
 export type Schedule = { cron: string; timezone: string }
 
@@ -58,7 +58,7 @@ export function nextRunsOf(schedule: Schedule, from: Date, count: number) {
 }
 
 export function scheduleOf(config: Record<string, JsonValue>): Schedule {
-  const parsed = configSchemas.schedule_trigger.safeParse(config)
+  const parsed = coreConfigSchemas.schedule_trigger.safeParse(config)
   if (!parsed.success) throw new Error('The schedule settings are not valid.')
   const timezone = parsed.data.timezone.trim()
   if (!isTimeZone(timezone)) throw new Error(`${timezone || 'An empty value'} is not a time zone.`)

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { defaultConfigOf } from './catalog.ts'
+import { defaultConfigOf } from './plugins/registry.ts'
 import { nextRunsOf, scheduleOf } from './schedule.ts'
 import { validateGraph } from './validate.ts'
 

@@ -1,5 +1,5 @@
-import { isTriggerType } from '@repo/engine/graph'
 import type { JsonValue } from '@repo/engine/graph'
+import { isTriggerType } from '@repo/engine/registry'
 import { schedulePayloadOf, scheduleOf } from '@repo/engine/schedule'
 import { notFound } from '@tanstack/react-router'
 import { and, desc, eq, isNull, lt } from 'drizzle-orm'
@@ -140,7 +140,9 @@ export async function startRun(
       ? (input.input ?? parseManualInput(node.config.input))
       : node.type === 'schedule_trigger'
         ? (input.input ?? schedulePayloadOf(scheduleOf(node.config), now, now))
-        : { method: 'POST', headers: {}, query: {}, body: input.input ?? {} }
+        : node.type === 'webhook_trigger'
+          ? { method: 'POST', headers: {}, query: {}, body: input.input ?? {} }
+          : (input.input ?? {})
 
   const runId = await enqueueRun({
     workflowId: found.workflow.id,

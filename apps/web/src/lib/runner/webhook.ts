@@ -1,10 +1,12 @@
-import { configSchemas } from '@repo/engine/catalog'
 import type { JsonValue, WorkflowGraph } from '@repo/engine/graph'
+import type { WebhookParseResult } from '@repo/engine/plugins'
+import { installedPluginField, nodeOf } from '@repo/engine/registry'
 import { and, count, eq } from 'drizzle-orm'
 
 import { env } from '~/env'
 import { db } from '~/lib/db'
 import { project, run, workflow, workflowSnapshot, workflowTrigger } from '~/lib/db/schema'
+import { resolveInstalledPlugins } from '~/lib/plugins/service'
 import { uuidv7 } from '~/lib/id'
 
 import { hasTestListener, holdRequest, takeTestListener } from './held-requests'
@@ -95,17 +97,18 @@ export async function handleWebhook(request: Request, token: string, mode: 'live
     graph = snapshot.graph
   }
 
-  const node = graph.nodes.find(
-    (item) => item.id === found.nodeId && item.type === 'webhook_trigger',
-  )
-  if (!node) return notFound()
-  const config = configSchemas.webhook_trigger.parse(node.config)
+  const node = graph.nodes.find((item) => item.id === found.nodeId)
+  const definition = node ? nodeOf(node.type) : null
+  const webhook = definition?.trigger?.webhook
+  if (!node || !definition || !webhook) return notFound()
+  const config = definition.config.parse(node.config)
+  const method = webhook.method?.(config) ?? 'ANY'
 
-  if (config.method !== 'ANY' && config.method !== request.method) {
+  if (method !== 'ANY' && method !== request.method) {
     return reply(
       405,
-      { error: `This webhook only accepts ${config.method} requests.` },
-      { Allow: config.method },
+      { error: `This webhook only accepts ${method} requests.` },
+      { Allow: method },
     )
   }
 
@@ -127,12 +130,36 @@ export async function handleWebhook(request: Request, token: string, mode: 'live
   }
 
   const url = new URL(request.url)
-  const payload: JsonValue = {
-    method: request.method,
-    headers: Object.fromEntries(request.headers.entries()),
-    query: Object.fromEntries(url.searchParams.entries()),
-    body: parseBody(text, request.headers.get('content-type') ?? ''),
+  let installed: Record<string, string> | null = null
+  if (definition.install) {
+    const installedPluginId = String(node.config[installedPluginField] ?? '')
+    const installedPlugins = await resolveInstalledPlugins(found.projectId, installedPluginId ? [installedPluginId] : [])
+    const resolved = installedPlugins[installedPluginId]
+    if (!resolved) {
+      return reply(503, { error: 'This webhook has no plugin. Choose one in the workflow.' })
+    }
+    installed = resolved.values
   }
+  let parsed: WebhookParseResult
+  try {
+    parsed = await webhook.parse({
+      request: {
+        method: request.method,
+        headers: Object.fromEntries(request.headers.entries()),
+        query: Object.fromEntries(url.searchParams.entries()),
+        body: parseBody(text, request.headers.get('content-type') ?? ''),
+        text,
+      },
+      config,
+      installed,
+    })
+  } catch (error) {
+    return reply(400, { error: error instanceof Error ? error.message : 'The request was rejected.' })
+  }
+  if ('response' in parsed) {
+    return responseOf(parsed.response.status, parsed.response.headers, parsed.response.body)
+  }
+  const payload: JsonValue = parsed.payload
 
   const testListener = mode === 'test' ? takeTestListener(token) : null
   if (mode === 'test' && !testListener) return notFound()
@@ -143,7 +170,7 @@ export async function handleWebhook(request: Request, token: string, mode: 'live
       : (found.publishedSnapshotId as string)
 
   const runId = uuidv7()
-  const held = config.respond === 'node' ? holdRequest(runId, holdTimeoutMs) : null
+  const held = webhook.respondsLater?.(config) ? holdRequest(runId, holdTimeoutMs) : null
   await enqueueRunWithId(runId, {
     workflowId: found.workflowId,
     projectId: found.projectId,

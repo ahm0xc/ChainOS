@@ -1,4 +1,5 @@
 import type { WorkflowGraph } from '@repo/engine/graph'
+import { webhookNodesOf } from '@repo/engine/registry'
 import { and, eq, notInArray } from 'drizzle-orm'
 
 import { db } from '~/lib/db'
@@ -6,9 +7,7 @@ import { workflowTrigger } from '~/lib/db/schema'
 import { randomToken, uuidv7 } from '~/lib/id'
 
 function webhookNodeIds(graph: WorkflowGraph) {
-  return graph.nodes
-    .filter((node) => node.type === 'webhook_trigger')
-    .map((node) => node.id)
+  return webhookNodesOf(graph).map((node) => node.id)
 }
 
 export async function listTriggers(workflowId: string) {

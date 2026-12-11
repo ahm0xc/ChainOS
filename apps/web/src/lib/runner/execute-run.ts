@@ -1,8 +1,10 @@
-import { defaultLimits, executeWorkflow } from '@repo/engine'
-import type { EngineLimits, JsonValue } from '@repo/engine'
+import { executeWorkflow } from '@repo/engine'
+import type { JsonValue } from '@repo/engine'
+import { installedPluginIdsOf } from '@repo/engine/registry'
 import { eq } from 'drizzle-orm'
 
 import { env } from '~/env'
+import { resolveInstalledPlugins } from '~/lib/plugins/service'
 import { decryptSecret } from '~/lib/crypto'
 import { db } from '~/lib/db'
 import { project, run, runStep, secret, workflowSnapshot } from '~/lib/db/schema'
@@ -14,22 +16,13 @@ import { settingsOf } from '~/lib/settings/queries'
 import { publishRunEvent } from './events'
 import { finishHeldRequest } from './held-requests'
 import { createHost } from './host'
+import { engineLimits } from './limits'
 import type { RunContext } from './host'
 import { runnerState } from './state'
 
 type RunRow = typeof run.$inferSelect
 
 const timeoutReason = 'timeout'
-
-function engineLimits(): EngineLimits {
-  return {
-    ...defaultLimits,
-    sandboxMemoryBytes: env.SANDBOX_MEMORY_MB * 1024 * 1024,
-    codeTimeoutMs: env.CODE_TIMEOUT_SECONDS * 1000,
-    maxLoopIterations: env.MAX_LOOP_ITERATIONS,
-    allowPrivateNetwork: env.ALLOW_PRIVATE_NETWORK === 'true',
-  }
-}
 
 function limitPayload(value: JsonValue, limitBytes: number): JsonValue {
   const serialized = JSON.stringify(value ?? null)
@@ -94,12 +87,14 @@ export async function executeRun(
 
     const payloadLimit = (await settingsOf(source.ownerId)).stepPayloadLimitKb * 1024
     const secrets = await projectSecrets(row.projectId)
+    const installedPlugins = await resolveInstalledPlugins(row.projectId, installedPluginIdsOf(source.graph))
 
     const result = await executeWorkflow({
       graph: source.graph,
       triggerNodeId: row.triggerNodeId,
       triggerPayload: row.input ?? null,
       secrets,
+      installedPlugins,
       host: createHost(context, executeRun),
       limits: engineLimits(),
       signal: controller.signal,

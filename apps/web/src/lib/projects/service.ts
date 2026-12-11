@@ -4,6 +4,7 @@ import { ownedProject, ownedProjectBySlug } from '~/lib/access'
 import { db } from '~/lib/db'
 import { project, workflow } from '~/lib/db/schema'
 import { uuidv7 } from '~/lib/id'
+import { syncPluginWebhooksOfProject } from '~/lib/runner/plugin-webhooks'
 import { syncSchedulesOfProject } from '~/lib/runner/schedules'
 
 import { availableSlug, ensureDefaultProject } from './default-project'
@@ -74,4 +75,5 @@ export async function trashProject(userId: string, projectId: string) {
     .set({ isActive: false })
     .where(eq(workflow.projectId, current.id))
   await syncSchedulesOfProject(current.id)
+  await syncPluginWebhooksOfProject(current.id)
 }

@@ -1,10 +1,13 @@
-import { isTriggerType } from './graph.ts'
 import type { WorkflowGraph } from './graph.ts'
-import { scheduleOf } from './schedule.ts'
+import { installedPluginField, registry as builtInRegistry } from './plugins/registry.ts'
+import type { Registry } from './plugins/registry.ts'
 
 export type GraphIssue = { nodeId: string | null; message: string }
 
-export function validateGraph(graph: WorkflowGraph): GraphIssue[] {
+export function validateGraph(
+  graph: WorkflowGraph,
+  registry: Registry = builtInRegistry,
+): GraphIssue[] {
   const issues: GraphIssue[] = []
   const ids = new Set(graph.nodes.map((node) => node.id))
   const keys = new Set<string>()
@@ -16,7 +19,15 @@ export function validateGraph(graph: WorkflowGraph): GraphIssue[] {
     keys.add(node.key)
   }
 
-  const triggers = graph.nodes.filter((node) => isTriggerType(node.type))
+  for (const node of graph.nodes) {
+    if (registry.nodeOf(node.type)) continue
+    issues.push({
+      nodeId: node.id,
+      message: `${node.key} is a ${node.type} node, which is not available. Remove it or replace it with another node.`,
+    })
+  }
+
+  const triggers = graph.nodes.filter((node) => registry.isTriggerType(node.type))
   if (triggers.length === 0) {
     issues.push({ nodeId: null, message: 'Add a trigger to start the workflow.' })
   }
@@ -25,12 +36,15 @@ export function validateGraph(graph: WorkflowGraph): GraphIssue[] {
   }
 
   for (const node of graph.nodes) {
-    if (node.type !== 'schedule_trigger') continue
-    try {
-      scheduleOf(node.config)
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : 'The schedule is not valid.'
-      issues.push({ nodeId: node.id, message: `${node.key}: ${reason}` })
+    const definition = registry.nodeOf(node.type)
+    if (!definition) continue
+    const reason = definition.validate(node.config)
+    if (reason) issues.push({ nodeId: node.id, message: `${node.key}: ${reason}` })
+    if (definition.install && !node.config[installedPluginField]) {
+      issues.push({
+        nodeId: node.id,
+        message: `${node.key}: Choose a ${definition.install.label} plugin.`,
+      })
     }
   }
 
@@ -40,7 +54,7 @@ export function validateGraph(graph: WorkflowGraph): GraphIssue[] {
       continue
     }
     const target = graph.nodes.find((node) => node.id === edge.target)
-    if (target && isTriggerType(target.type)) {
+    if (target && registry.isTriggerType(target.type)) {
       issues.push({ nodeId: target.id, message: 'A trigger cannot have an incoming connection.' })
     }
   }

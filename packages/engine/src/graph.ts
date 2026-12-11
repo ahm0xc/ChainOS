@@ -1,30 +1,8 @@
 import { z } from 'zod'
 
-export const nodeTypes = [
-  'manual_trigger',
-  'webhook_trigger',
-  'schedule_trigger',
-  'http_request',
-  'code',
-  'set',
-  'if',
-  'switch',
-  'loop',
-  'wait',
-  'respond_webhook',
-  'run_workflow',
-  'storage',
-] as const
+export const nodeTypePattern = /^[a-z][a-z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)?$/
 
-export type NodeType = (typeof nodeTypes)[number]
-
-export const triggerNodeTypes = [
-  'manual_trigger',
-  'webhook_trigger',
-  'schedule_trigger',
-] as const
-
-export type TriggerNodeType = (typeof triggerNodeTypes)[number]
+export type NodeType = string
 
 export const defaultHandle = 'out'
 
@@ -42,7 +20,7 @@ export const jsonSchema: z.ZodType<JsonValue> = z.json()
 
 export const graphNodeSchema = z.object({
   id: z.string().min(1).max(64),
-  type: z.enum(nodeTypes),
+  type: z.string().max(128).regex(nodeTypePattern),
   key: z.string().regex(nodeKeyPattern).max(64),
   position: z.object({ x: z.number(), y: z.number() }),
   config: z.record(z.string(), jsonSchema),
@@ -66,10 +44,6 @@ export type GraphEdge = z.infer<typeof graphEdgeSchema>
 export type WorkflowGraph = z.infer<typeof workflowGraphSchema>
 
 export const emptyGraph: WorkflowGraph = { nodes: [], edges: [] }
-
-export function isTriggerType(type: NodeType): type is TriggerNodeType {
-  return (triggerNodeTypes as readonly string[]).includes(type)
-}
 
 function escapeRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -99,10 +73,6 @@ export function renameKeyReferences(
       .replace(dotted, `nodes.${nextKey}`)
       .replace(bracketed, (_match, quote: string) => `nodes[${quote}${nextKey}${quote}]`)
   return rewriteStrings(config, rewrite) as Record<string, JsonValue>
-}
-
-export function triggerNodesOf(graph: WorkflowGraph) {
-  return graph.nodes.filter((node) => isTriggerType(node.type))
 }
 
 export function canonicalGraphJson(graph: WorkflowGraph) {

@@ -1,10 +1,14 @@
-import { configSchemas } from './catalog.ts'
-import { resolveTemplate } from './expressions.ts'
-import { defaultHandle, isTriggerType } from './graph.ts'
+import { z } from 'zod'
+
+import { resolveDeep, resolveTemplate } from './expressions.ts'
+import { defaultHandle } from './graph.ts'
 import type { GraphEdge, GraphNode, JsonValue } from './graph.ts'
+import type { InstallValues, NodeResult } from './plugins/contract.ts'
+import { createPluginContext } from './plugins/context.ts'
+import { coreConfigSchemas } from './plugins/core/schemas.ts'
+import { installedPluginField, registry as builtInRegistry } from './plugins/registry.ts'
+import type { RegisteredNode } from './plugins/registry.ts'
 import { createRedactor } from './redact.ts'
-import { runners } from './runners.ts'
-import type { RunnerResult } from './runners.ts'
 import { createSandbox } from './sandbox.ts'
 import type { Sandbox } from './sandbox.ts'
 import type { ExecuteOptions, ExecuteResult, StepRecord } from './types.ts'
@@ -32,13 +36,15 @@ function failed(message: string, nodeId: string | null, output: JsonValue = null
 
 export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteResult> {
   const { graph, limits, host, signal } = options
+  const registry = options.registry ?? builtInRegistry
+  const installedPlugins = options.installedPlugins ?? {}
 
   if (hasCycle(graph)) {
     return failed('The workflow has a cycle. Use a Loop node to repeat steps.', null)
   }
   const nodeById = new Map(graph.nodes.map((node) => [node.id, node]))
   const trigger = nodeById.get(options.triggerNodeId)
-  if (!trigger || !isTriggerType(trigger.type)) {
+  if (!trigger || !registry.isTriggerType(trigger.type)) {
     return failed('The trigger this run started from is no longer in the workflow.', null)
   }
 
@@ -113,7 +119,10 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
   }
 
   const scope: { nodes: Record<string, JsonValue>; loop: JsonValue } = { nodes: {}, loop: null }
-  const redactor = createRedactor(options.secrets)
+  const redactor = createRedactor([
+    ...Object.values(options.secrets),
+    ...Object.values(installedPlugins).flatMap((installed) => Object.values(installed.values)),
+  ])
   let sandbox: Sandbox | null = null
   let lastOutput: JsonValue = null
   let seq = 0
@@ -168,8 +177,66 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     })
   }
 
-  async function runLoop(node: GraphNode, setInput: (input: JsonValue) => void): Promise<RunnerResult> {
-    const config = configSchemas.loop.parse(node.config)
+  function installedOf(node: GraphNode, definition: RegisteredNode): InstallValues | null {
+    const expected = definition.install
+    if (!expected) return null
+    const id = node.config[installedPluginField]
+    if (typeof id !== 'string' || !id) {
+      throw new Error(`Choose a ${expected.label} plugin for ${node.key}.`)
+    }
+    const found = installedPlugins[id]
+    if (!found) {
+      throw new Error(
+        `${node.key} uses a ${expected.label} plugin that was deleted or is not available. Choose another one.`,
+      )
+    }
+    if (found.plugin !== expected.plugin.id || found.type !== expected.name) {
+      throw new Error(`${found.name} is not a ${expected.label} plugin. Choose another one.`)
+    }
+    return found.values
+  }
+
+  async function configOf(node: GraphNode, definition: RegisteredNode) {
+    if (definition.templates === 'raw') {
+      return { config: definition.config.parse(node.config), resolved: null }
+    }
+    const { [installedPluginField]: _installed, ...rest } = node.config
+    const resolved = await resolveDeep(rest, evaluate)
+    const parsed = definition.config.safeParse(resolved)
+    if (!parsed.success) {
+      throw new Error(`The settings are not valid. ${z.prettifyError(parsed.error)}`)
+    }
+    return { config: parsed.data, resolved }
+  }
+
+  async function runDefinition(
+    node: GraphNode,
+    definition: RegisteredNode,
+    setInput: (input: JsonValue) => void,
+  ): Promise<NodeResult> {
+    if (definition.isTrigger) {
+      setInput(null)
+      return { output: options.triggerPayload }
+    }
+    if (!definition.run) throw new Error(`${definition.label} cannot run on its own.`)
+    const installed = installedOf(node, definition)
+    const { config, resolved } = await configOf(node, definition)
+    if (resolved !== null) setInput(resolved)
+    return definition.run({
+      ...createPluginContext({ plugin: definition.plugin, host, limits, signal }),
+      node,
+      config,
+      installed,
+      triggerPayload: options.triggerPayload,
+      evaluate,
+      runCode,
+      host,
+      setInput,
+    })
+  }
+
+  async function runLoop(node: GraphNode, setInput: (input: JsonValue) => void): Promise<NodeResult> {
+    const config = coreConfigSchemas.loop.parse(node.config)
     const items = await resolveTemplate(config.items, evaluate)
     setInput({ items })
     if (!Array.isArray(items)) {
@@ -206,19 +273,14 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
       input = value
     }
     try {
+      const definition = registry.nodeOf(node.type)
+      if (!definition) {
+        throw new Error(`${node.key} is a ${node.type} node, which is not available in this app.`)
+      }
       const result =
-        node.type === 'loop'
+        node.type === 'loop' && definition.plugin.isCore
           ? await runLoop(node, setInput)
-          : await runners[node.type]({
-              node,
-              triggerPayload: options.triggerPayload,
-              evaluate,
-              runCode,
-              host,
-              limits,
-              signal,
-              setInput,
-            })
+          : await runDefinition(node, definition, setInput)
       setNodeOutput(node.key, result.output)
       await emit({
         nodeId: node.id,
@@ -230,7 +292,7 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
         startedAt,
         finishedAt: Date.now(),
       })
-      return result.handles
+      return result.handles ?? [defaultHandle]
     } catch (error) {
       if (error === canceled || signal?.aborted) throw canceled
       if (isNodeFailure(error)) throw error

@@ -25,9 +25,7 @@ function entryKey(projectId: string, key: string) {
   return and(eq(storageEntry.projectId, projectId), eq(storageEntry.key, key))
 }
 
-export function createHost(context: RunContext, executeChild: ExecuteChild): EngineHost {
-  const projectId = context.row.projectId
-
+export function createProjectStorage(projectId: string): EngineHost['storage'] {
   async function write(key: string, value: JsonValue) {
     if (JSON.stringify(value ?? null).length > maxStoredValueBytes) {
       throw new Error('A stored value can be at most 256 KB.')
@@ -42,43 +40,49 @@ export function createHost(context: RunContext, executeChild: ExecuteChild): Eng
   }
 
   return {
-    storage: {
-      async get(key) {
-        const [entry] = await db
-          .select({ value: storageEntry.value })
-          .from(storageEntry)
-          .where(entryKey(projectId, key))
-        return entry?.value ?? null
-      },
-      set: write,
-      async delete(key) {
-        await db.delete(storageEntry).where(entryKey(projectId, key))
-      },
-      increment(key, by) {
-        return db.transaction(
-          async (tx) => {
-            const [entry] = await tx
-              .select({ value: storageEntry.value })
-              .from(storageEntry)
-              .where(entryKey(projectId, key))
-            const current = entry?.value ?? 0
-            if (typeof current !== 'number') {
-              throw new Error(`The value stored under ${key} is not a number.`)
-            }
-            const next = current + by
-            await tx
-              .insert(storageEntry)
-              .values({ projectId, key, value: next })
-              .onConflictDoUpdate({
-                target: [storageEntry.projectId, storageEntry.key],
-                set: { value: next, updatedAt: new Date() },
-              })
-            return next
-          },
-          { behavior: 'immediate' },
-        )
-      },
+    async get(key) {
+      const [entry] = await db
+        .select({ value: storageEntry.value })
+        .from(storageEntry)
+        .where(entryKey(projectId, key))
+      return entry?.value ?? null
     },
+    set: write,
+    async delete(key) {
+      await db.delete(storageEntry).where(entryKey(projectId, key))
+    },
+    increment(key, by) {
+      return db.transaction(
+        async (tx) => {
+          const [entry] = await tx
+            .select({ value: storageEntry.value })
+            .from(storageEntry)
+            .where(entryKey(projectId, key))
+          const current = entry?.value ?? 0
+          if (typeof current !== 'number') {
+            throw new Error(`The value stored under ${key} is not a number.`)
+          }
+          const next = current + by
+          await tx
+            .insert(storageEntry)
+            .values({ projectId, key, value: next })
+            .onConflictDoUpdate({
+              target: [storageEntry.projectId, storageEntry.key],
+              set: { value: next, updatedAt: new Date() },
+            })
+          return next
+        },
+        { behavior: 'immediate' },
+      )
+    },
+  }
+}
+
+export function createHost(context: RunContext, executeChild: ExecuteChild): EngineHost {
+  const projectId = context.row.projectId
+
+  return {
+    storage: createProjectStorage(projectId),
     async runWorkflow(workflowId, input) {
       if (context.depth + 1 >= maxDepth) {
         throw new Error(`Workflows can call each other at most ${maxDepth} levels deep.`)

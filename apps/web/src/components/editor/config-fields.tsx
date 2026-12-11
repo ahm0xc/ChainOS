@@ -1,4 +1,4 @@
-import type { FieldSpec, Pair } from '@repo/engine/catalog'
+import type { FieldSpec, Pair } from '@repo/engine/plugins'
 import type { JsonValue } from '@repo/engine/graph'
 import { PlusIcon, XIcon } from '@phosphor-icons/react'
 import type { KeyboardEvent } from 'react'
@@ -27,6 +27,8 @@ import { Textarea } from '~/components/ui/textarea'
 import { shortId } from './graph-model'
 
 type Option = { value: string; label: string }
+
+export type InstalledPluginOption = { id: string; name: string; plugin: string; type: string }
 type Case = { id: string; value: string }
 
 const monoText = 'font-mono text-[12.5px]/5 md:text-[12.5px]/5'
@@ -275,6 +277,7 @@ export function ConfigField({
   nodeId,
   config,
   workflows,
+  installedPlugins,
   disabled,
   onChange,
 }: {
@@ -282,6 +285,7 @@ export function ConfigField({
   nodeId: string
   config: Record<string, JsonValue>
   workflows: { id: string; name: string }[]
+  installedPlugins: InstalledPluginOption[]
   disabled: boolean
   onChange: (name: string, value: JsonValue) => void
 }) {
@@ -289,6 +293,7 @@ export function ConfigField({
   const value = config[spec.name]
   const set = (next: JsonValue) => onChange(spec.name, next)
   let control
+  let help = spec.help
 
   if (spec.kind === 'text') {
     control = (
@@ -344,6 +349,26 @@ export function ConfigField({
     control = (
       <TimeZoneField id={id} value={textOf(value)} disabled={disabled} onChange={set} />
     )
+  } else if (spec.kind === 'plugin') {
+    const matching = installedPlugins.filter(
+      (item) => item.plugin === spec.plugin && item.type === spec.install,
+    )
+    const current = textOf(value)
+    if (matching.length === 0) {
+      help = `Add a ${spec.label} plugin on the project’s Plugins page first.`
+    } else if (current && !matching.some((item) => item.id === current)) {
+      help = 'The plugin this node used was deleted. Choose another one.'
+    }
+    control = (
+      <OptionSelect
+        id={id}
+        value={current}
+        placeholder={matching.length > 0 ? 'Choose a plugin' : 'No plugins yet'}
+        options={matching.map((item) => ({ value: item.id, label: item.name }))}
+        disabled={disabled || matching.length === 0}
+        onChange={set}
+      />
+    )
   } else {
     control = (
       <OptionSelect
@@ -363,7 +388,7 @@ export function ConfigField({
     <Field>
       <FieldLabel htmlFor={id}>{spec.label}</FieldLabel>
       {control}
-      {spec.help ? <FieldDescription>{spec.help}</FieldDescription> : null}
+      {help ? <FieldDescription>{help}</FieldDescription> : null}
     </Field>
   )
 }

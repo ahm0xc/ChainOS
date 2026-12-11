@@ -1,4 +1,3 @@
-import { nodeCatalog } from '@repo/engine/catalog'
 import { Link } from '@tanstack/react-router'
 import {
   ArrowLeftIcon,
@@ -31,7 +30,7 @@ import type { StepView } from '~/lib/runs/types'
 
 import { toFlowEdges, toFlowNodes } from './graph-model'
 import type { FlowEdge, FlowNode } from './graph-model'
-import { nodeIcons } from './node-icons'
+import { nodeViewOf } from './node-icons'
 import { nodeStatusesOf, stepsOfNode } from './run-state'
 import { ErrorBlock, JsonBlock, StepDetails } from './step-details'
 import { WorkflowCanvas } from './workflow-canvas'
@@ -61,7 +60,7 @@ function StepRow({
   related: boolean
   onSelect: () => void
 }) {
-  const Icon = node ? nodeIcons[node.data.nodeType] : null
+  const Icon = node ? nodeViewOf(node.data.nodeType).Icon : null
 
   return (
     <li>
@@ -77,7 +76,7 @@ function StepRow({
         </span>
         {Icon ? <Icon weight="fill" className="size-4 shrink-0 text-fg-tertiary" /> : null}
         <span className="min-w-0 grow truncate">
-          {node ? nodeCatalog[node.data.nodeType].label : 'Removed node'}
+          {node ? nodeViewOf(node.data.nodeType).label : 'Removed node'}
           {node ? (
             <span className="ms-2 font-mono text-[11.5px]/4 text-fg-muted">
               {node.data.key}
@@ -218,6 +217,7 @@ function Replay({ data }: { data: ReplayRun }) {
                 dimIdle: true,
                 statuses,
                 hasManualTrigger: true,
+                installedPlugins: [],
                 onAddNode: () => {},
               }}
               onNodesChange={onNodesChange}
@@ -270,7 +270,7 @@ function Replay({ data }: { data: ReplayRun }) {
                 <>
                   <div className="flex flex-col">
                     <h3 className="text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary">
-                      {nodeCatalog[selectedNode.data.nodeType].label}
+                      {nodeViewOf(selectedNode.data.nodeType).label}
                       <span className="ms-2 font-mono text-[12px]/4 font-normal text-fg-muted">
                         {selectedNode.data.key}
                       </span>

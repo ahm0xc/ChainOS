@@ -5,8 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./catalog": "./src/catalog.ts",
     "./graph": "./src/graph.ts",
+    "./plugins": "./src/plugins/index.ts",
+    "./registry": "./src/plugins/registry.ts",
     "./schedule": "./src/schedule.ts",
     "./validate": "./src/validate.ts"
   },

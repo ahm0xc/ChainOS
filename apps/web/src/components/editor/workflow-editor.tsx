@@ -1,5 +1,6 @@
-import { defaultHandle, isTriggerType } from '@repo/engine/graph'
+import { defaultHandle } from '@repo/engine/graph'
 import type { JsonValue, NodeType } from '@repo/engine/graph'
+import { isTriggerType, nodeOf } from '@repo/engine/registry'
 import {
   ClockIcon,
   CursorClickIcon,
@@ -161,7 +162,14 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
   )
   const triggerOptions: TriggerOption[] = triggerNodesOf(nodes).flatMap((node) =>
     isTriggerType(node.data.nodeType)
-      ? [{ nodeId: node.id, key: node.data.key, type: node.data.nodeType }]
+      ? [
+          {
+            nodeId: node.id,
+            key: node.data.key,
+            type: node.data.nodeType,
+            isWebhook: nodeOf(node.data.nodeType)?.trigger?.kind === 'webhook',
+          },
+        ]
       : [],
   )
   const locked = autosave.status === 'conflict'
@@ -444,6 +452,7 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
                 dimIdle: false,
                 statuses,
                 hasManualTrigger,
+                installedPlugins: workflow.installedPlugins,
                 onAddNode: addNode,
               }}
               onNodesChange={onNodesChange}
@@ -459,6 +468,7 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
                   <AddNodeMenu
                     includeTriggers
                     hasManualTrigger={hasManualTrigger}
+                    installedPlugins={workflow.installedPlugins}
                     onPick={(type) => addNode(type)}
                     trigger={
                       <Button variant="secondary">
@@ -494,6 +504,7 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
                 }
                 secretNames={workflow.secretNames}
                 workflows={workflow.workflows}
+                installedPlugins={workflow.installedPlugins}
                 steps={stepsOfNode(stream.steps, selectedNode.id)}
                 running={runInProgress}
                 listening={listeningNodeId === selectedNode.id}

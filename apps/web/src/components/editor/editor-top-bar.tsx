@@ -1,4 +1,3 @@
-import type { TriggerNodeType } from '@repo/engine/graph'
 import { Link } from '@tanstack/react-router'
 import {
   ArrowLeftIcon,
@@ -38,7 +37,8 @@ const saveLabels: Record<SaveStatus, string> = {
 export type TriggerOption = {
   nodeId: string
   key: string
-  type: TriggerNodeType
+  type: string
+  isWebhook: boolean
 }
 
 function NameField({ name, onRename }: { name: string; onRename: (name: string) => void }) {
@@ -82,7 +82,7 @@ function RunControl({
 }) {
   const [only] = triggers
 
-  if (triggers.length <= 1 && only?.type !== 'webhook_trigger') {
+  if (triggers.length <= 1 && !only?.isWebhook) {
     return (
       <Button
         variant="secondary"
@@ -117,7 +117,7 @@ function RunControl({
             </DropdownMenuItem>
           ))}
           {triggers
-            .filter((trigger) => trigger.type === 'webhook_trigger')
+            .filter((trigger) => trigger.isWebhook)
             .map((trigger) => (
               <DropdownMenuItem
                 key={`listen-${trigger.nodeId}`}

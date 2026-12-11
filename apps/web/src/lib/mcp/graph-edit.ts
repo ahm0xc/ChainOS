@@ -1,17 +1,18 @@
-import { configSchemas, defaultConfigOf, nodeCatalog, outputHandlesOf } from '@repo/engine/catalog'
-import {
-  defaultHandle,
-  isTriggerType,
-  jsonSchema,
-  nodeKeyPattern,
-  nodeTypes,
-  renameKeyReferences,
-} from '@repo/engine/graph'
+import { defaultHandle, jsonSchema, nodeKeyPattern, renameKeyReferences } from '@repo/engine/graph'
 import type { GraphNode, JsonValue, WorkflowGraph } from '@repo/engine/graph'
+import {
+  defaultConfigOf,
+  isTriggerType,
+  nodeDefinitions,
+  nodeOf,
+  outputHandlesOf,
+} from '@repo/engine/registry'
 import { hasCycle } from '@repo/engine/validate'
 import { z } from 'zod'
 
 import { randomToken } from '~/lib/id'
+import { missingInstallOf } from '~/lib/plugins/availability'
+import type { InstalledKind } from '~/lib/plugins/availability'
 
 const columnGap = 280
 const rowGap = 140
@@ -27,10 +28,13 @@ const configInput = z
 
 const positionInput = z.object({ x: z.number(), y: z.number() })
 
+const [firstType, ...otherTypes] = nodeDefinitions.map((definition) => definition.type)
+const nodeTypeInput = z.enum([firstType ?? 'manual_trigger', ...otherTypes])
+
 export const graphOperation = z.discriminatedUnion('op', [
   z.object({
     op: z.literal('add_node'),
-    type: z.enum(nodeTypes),
+    type: nodeTypeInput,
     key: z
       .string()
       .regex(nodeKeyPattern)
@@ -103,8 +107,14 @@ function findNode(graph: WorkflowGraph, ref: string) {
   return node
 }
 
+function definitionOf(node: GraphNode) {
+  const definition = nodeOf(node.type)
+  if (!definition) throw new Error(`${node.key}: ${node.type} is not an available node type.`)
+  return definition
+}
+
 function checkConfig(node: GraphNode) {
-  const parsed = configSchemas[node.type].safeParse(node.config)
+  const parsed = definitionOf(node).config.safeParse(node.config)
   if (parsed.success) return
   const issue = parsed.error.issues[0]
   const field = issue?.path.join('.') || 'config'
@@ -160,15 +170,35 @@ export type EditResult = {
   changes: string[]
 }
 
-export function applyOperations(source: WorkflowGraph, operations: GraphOperation[]): EditResult {
+function missingPluginMessage(nodeType: string, installed: readonly InstalledKind[]) {
+  const missing = missingInstallOf(nodeType, installed)
+  return missing
+    ? `${nodeType} needs a ${missing.label} plugin, which is not installed in this project. Install it with install_plugin, then try again.`
+    : null
+}
+
+export function missingPluginIssues(graph: WorkflowGraph, installed: readonly InstalledKind[]) {
+  return graph.nodes.flatMap((node) => {
+    const message = missingPluginMessage(node.type, installed)
+    return message ? [{ nodeId: node.id, message: `${node.key}: ${message}` }] : []
+  })
+}
+
+export function applyOperations(
+  source: WorkflowGraph,
+  operations: GraphOperation[],
+  installed?: readonly InstalledKind[],
+): EditResult {
   const graph: WorkflowGraph = structuredClone(source)
   const changes: string[] = []
 
   operations.forEach((operation, index) => {
     try {
       if (operation.op === 'add_node') {
+        const missing = installed ? missingPluginMessage(operation.type, installed) : null
+        if (missing) throw new Error(missing)
         const keys = new Set(graph.nodes.map((node) => node.key))
-        const key = operation.key ?? uniqueKey(nodeCatalog[operation.type].keyPrefix, keys)
+        const key = operation.key ?? uniqueKey(nodeOf(operation.type)?.keyPrefix ?? 'node', keys)
         if (keys.has(key)) throw new Error(`Another node already uses the key ${key}.`)
         const parent = operation.after ? findNode(graph, operation.after.node) : null
         const node: GraphNode = {

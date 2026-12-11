@@ -1,0 +1,327 @@
+import { installOf, installs, plugins } from '@repo/engine/registry'
+import type { RegisteredPlugin } from '@repo/engine/registry'
+import { createFileRoute, getRouteApi, useRouter } from '@tanstack/react-router'
+import {
+  MagnifyingGlassIcon,
+  PencilSimpleIcon,
+  PlugsConnectedIcon,
+  PlusIcon,
+  PulseIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
+import { useState, useTransition } from 'react'
+
+import { ConfirmDialog } from '~/components/app/confirm-dialog'
+import { InstallPluginDialog } from '~/components/app/install-plugin-dialog'
+import { notifyError, notifySuccess } from '~/components/app/notify'
+import { PageBody } from '~/components/app/page'
+import { PluginLogo } from '~/components/app/plugin-logo'
+import { RenamePluginDialog } from '~/components/app/rename-plugin-dialog'
+import { TimeAgo } from '~/components/app/time-ago'
+import { Badge } from '~/components/ui/badge'
+import { Button } from '~/components/ui/button'
+import { Card } from '~/components/ui/card'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '~/components/ui/dialog'
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '~/components/ui/empty'
+import { InputGroup, InputGroupAddon, InputGroupInput } from '~/components/ui/input-group'
+import {
+  Tray,
+  TrayDescription,
+  TrayHeader,
+  TrayPanel,
+  TrayRow,
+  TrayTitle,
+} from '~/components/ui/tray'
+import { deletePlugin, listPlugins, testPlugin } from '~/lib/plugins/functions'
+import { getProject } from '~/lib/projects/functions'
+
+const projectRoute = getRouteApi('/(app)/_shell/p/$projectSlug')
+
+const catalog = plugins.filter(
+  (plugin) => !plugin.isCore && installs.some((item) => item.plugin.id === plugin.id),
+)
+
+export const Route = createFileRoute('/(app)/_shell/p/$projectSlug/plugins')({
+  loader: async ({ params }) => {
+    const project = await getProject({ data: { slug: params.projectSlug } })
+    const installedPlugins = await listPlugins({ data: { projectId: project.id } })
+    return { installedPlugins }
+  },
+  component: ProjectPlugins,
+})
+
+type PluginRow = Awaited<ReturnType<typeof listPlugins>>[number]
+
+function listOf(names: string[]) {
+  return new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format(names)
+}
+
+function RemoveButton({ installed }: { installed: PluginRow }) {
+  const router = useRouter()
+  const trigger = (
+    <Button variant="ghost" size="icon-sm" aria-label={`Remove ${installed.name}`}>
+      <TrashIcon />
+    </Button>
+  )
+
+  async function remove() {
+    try {
+      await deletePlugin({ data: { installedPluginId: installed.id } })
+      await router.invalidate()
+      notifySuccess(`Removed ${installed.name}`)
+    } catch (error) {
+      await router.invalidate()
+      notifyError(`Couldn’t remove ${installed.name}`, error)
+    }
+  }
+
+  if (installed.usedBy.length > 0) {
+    return (
+      <Dialog>
+        <DialogTrigger render={trigger} />
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{installed.name} is still in use</DialogTitle>
+            <DialogDescription>
+              {listOf(installed.usedBy)} {installed.usedBy.length === 1 ? 'uses' : 'use'} its
+              nodes. Remove those nodes, and publish again if the workflow is published, then
+              remove the plugin.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose render={<Button variant="secondary" />}>Got it</DialogClose>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    )
+  }
+
+  return (
+    <ConfirmDialog
+      trigger={trigger}
+      title={`Remove ${installed.name}?`}
+      description="No workflow uses it. Its saved values are deleted and can’t be recovered."
+      confirmLabel="Remove plugin"
+      cancelLabel="Keep plugin"
+      onConfirm={remove}
+    />
+  )
+}
+
+function InstalledItem({ installed }: { installed: PluginRow }) {
+  const [testing, startTest] = useTransition()
+  const definition = installOf(installed.plugin, installed.type)
+
+  function test() {
+    startTest(async () => {
+      try {
+        const result = await testPlugin({ data: { installedPluginId: installed.id } })
+        if (result.ok) notifySuccess(`${installed.name} works`, result.message)
+        else notifyError(`${installed.name} failed the test`, new Error(result.message))
+      } catch (error) {
+        notifyError('Couldn’t test the plugin', error)
+      }
+    })
+  }
+
+  return (
+    <TrayRow className="flex-row items-center gap-3 py-3">
+      <PluginLogo plugin={definition?.plugin ?? null} />
+      <div className="flex min-w-0 grow flex-col">
+        <span className="truncate text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary">
+          {installed.name}
+        </span>
+        <span className="truncate text-[12.5px]/[18px] text-fg-tertiary">
+          {definition
+            ? `${definition.label} · ${definition.plugin.name}`
+            : `${installed.plugin}.${installed.type} is not available`}
+          {' · Updated '}
+          <TimeAgo timestamp={installed.updatedAt} />
+        </span>
+      </div>
+      {definition?.test ? (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Test ${installed.name}`}
+          disabled={testing}
+          onClick={test}
+        >
+          <PulseIcon />
+        </Button>
+      ) : null}
+      <RenamePluginDialog
+        installed={installed}
+        trigger={
+          <Button variant="ghost" size="icon-sm" aria-label={`Rename ${installed.name}`}>
+            <PencilSimpleIcon />
+          </Button>
+        }
+      />
+      <RemoveButton installed={installed} />
+    </TrayRow>
+  )
+}
+
+function PluginCard({
+  plugin,
+  installedCount,
+  onAdd,
+}: {
+  plugin: RegisteredPlugin
+  installedCount: number
+  onAdd: () => void
+}) {
+  return (
+    <Card size="sm" className="flex-row items-start gap-3 px-3.5">
+      <PluginLogo plugin={plugin} className="size-9 rounded-[9px]" />
+      <div className="flex min-w-0 grow flex-col gap-0.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary">
+            {plugin.name}
+          </span>
+          {installedCount > 0 ? <Badge variant="success">Installed</Badge> : null}
+        </div>
+        <p className="line-clamp-2 text-[12.5px]/[18px] tracking-[-0.005em] text-fg-tertiary">
+          {plugin.description}
+        </p>
+      </div>
+      <Button variant="secondary" size="icon-sm" aria-label={`Add ${plugin.name}`} onClick={onAdd}>
+        <PlusIcon />
+      </Button>
+    </Card>
+  )
+}
+
+function Catalog({
+  project,
+  installedPlugins,
+}: {
+  project: { id: string }
+  installedPlugins: PluginRow[]
+}) {
+  const [search, setSearch] = useState('')
+  const [picked, setPicked] = useState<RegisteredPlugin | null>(null)
+  const [open, setOpen] = useState(false)
+  const query = search.trim().toLowerCase()
+  const matches = catalog.filter((plugin) =>
+    `${plugin.name} ${plugin.description}`.toLowerCase().includes(query),
+  )
+
+  return (
+    <section className="flex min-w-0 flex-col gap-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-3">
+        <div className="flex min-w-0 grow flex-col">
+          <h2 className="text-[14px]/5 font-medium tracking-[-0.01em] text-fg-primary">Plugins</h2>
+          <p className="text-[13px]/5 tracking-[-0.005em] text-fg-tertiary">
+            Add a plugin to use its nodes in this project’s workflows.
+          </p>
+        </div>
+        <InputGroup className="w-full sm:w-64">
+          <InputGroupAddon>
+            <MagnifyingGlassIcon />
+          </InputGroupAddon>
+          <InputGroupInput
+            type="search"
+            aria-label="Search plugins"
+            placeholder="Search plugins"
+            value={search}
+            autoComplete="off"
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </InputGroup>
+      </div>
+      {matches.length > 0 ? (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {matches.map((plugin) => (
+            <PluginCard
+              key={plugin.id}
+              plugin={plugin}
+              installedCount={installedPlugins.filter((item) => item.plugin === plugin.id).length}
+              onAdd={() => {
+                setPicked(plugin)
+                setOpen(true)
+              }}
+            />
+          ))}
+        </div>
+      ) : (
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <MagnifyingGlassIcon />
+            </EmptyMedia>
+            <EmptyTitle>No plugin matches “{search.trim()}”</EmptyTitle>
+            <EmptyDescription>Try a shorter search, or the name of the service.</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )}
+      {picked ? (
+        <InstallPluginDialog
+          key={picked.id}
+          projectId={project.id}
+          plugin={picked}
+          takenNames={installedPlugins.map((item) => item.name)}
+          open={open}
+          onOpenChange={setOpen}
+        />
+      ) : null}
+    </section>
+  )
+}
+
+function ProjectPlugins() {
+  const { installedPlugins } = Route.useLoaderData()
+  const project = projectRoute.useLoaderData()
+
+  if (catalog.length === 0 && installedPlugins.length === 0) {
+    return (
+      <PageBody>
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <PlugsConnectedIcon weight="fill" />
+            </EmptyMedia>
+            <EmptyTitle>No plugins yet</EmptyTitle>
+            <EmptyDescription>This app has no plugins to add.</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      </PageBody>
+    )
+  }
+
+  return (
+    <PageBody>
+      {installedPlugins.length > 0 ? (
+        <Tray>
+          <TrayHeader>
+            <PlugsConnectedIcon weight="fill" />
+            <TrayTitle>Installed</TrayTitle>
+            <TrayDescription>Their nodes are available in this project’s workflows.</TrayDescription>
+          </TrayHeader>
+          <TrayPanel>
+            {installedPlugins.map((installed) => (
+              <InstalledItem key={installed.id} installed={installed} />
+            ))}
+          </TrayPanel>
+        </Tray>
+      ) : null}
+      <Catalog project={project} installedPlugins={installedPlugins} />
+    </PageBody>
+  )
+}

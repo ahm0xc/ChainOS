@@ -1,0 +1,213 @@
+import type { z } from 'zod'
+
+import type { Evaluate } from '../expressions.ts'
+import type { GraphNode, JsonValue } from '../graph.ts'
+import type { HttpResponseOutput } from '../http.ts'
+import type { EngineHost, EngineLimits, WebhookResponse } from '../types.ts'
+
+export const corePluginId = 'core'
+
+export type IconName = string
+
+export type Pair = { key: string; value: string }
+
+type FieldBase = {
+  name: string
+  label: string
+  help?: string
+  placeholder?: string
+  showWhen?: { field: string; equals: string[] }
+}
+
+export type FieldSpec =
+  | (FieldBase & { kind: 'text' })
+  | (FieldBase & { kind: 'textarea'; rows?: number })
+  | (FieldBase & { kind: 'code'; language: 'javascript' | 'json' })
+  | (FieldBase & {
+      kind: 'select'
+      options: { value: string; label: string }[]
+    })
+  | (FieldBase & { kind: 'pairs'; keyPlaceholder: string; valuePlaceholder: string })
+  | (FieldBase & { kind: 'cases' })
+  | (FieldBase & { kind: 'workflow' })
+  | (FieldBase & { kind: 'timezone' })
+  | (FieldBase & { kind: 'plugin'; plugin: string; install: string })
+
+export type InstallFieldSpec = FieldBase & { kind: 'text' | 'secret'; optional?: boolean }
+
+export type NodeCategory = 'trigger' | 'action' | 'logic' | 'data'
+
+export type OutputHandle = { id: string; label: string | null }
+
+export type NodeDocs = { result?: string; outputs?: string }
+
+export type NodeResult = { output: JsonValue; handles?: string[] }
+
+export type InstallValues = Record<string, string>
+
+export type InstalledPlugin = {
+  id: string
+  plugin: string
+  type: string
+  name: string
+  values: InstallValues
+}
+
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+
+export type PluginHttpRequest = {
+  method?: HttpMethod
+  url: string
+  headers?: Record<string, string>
+  query?: Record<string, string>
+  body?: string | null
+  json?: JsonValue
+  timeoutMs?: number
+  retries?: number
+  failOnErrorStatus?: boolean
+}
+
+export type PluginHttp = {
+  request: (input: PluginHttpRequest) => Promise<HttpResponseOutput>
+}
+
+export type PluginStorage = EngineHost['storage']
+
+export type PluginContext = {
+  http: PluginHttp
+  storage: PluginStorage
+  limits: EngineLimits
+  signal?: AbortSignal
+}
+
+export type NodeContext<TConfig> = PluginContext & {
+  node: GraphNode
+  config: TConfig
+  installed: InstallValues | null
+  triggerPayload: JsonValue
+  evaluate: Evaluate
+  runCode: (code: string) => Promise<JsonValue>
+  host: EngineHost
+  setInput: (input: JsonValue) => void
+}
+
+export type ConfigSchema = z.ZodObject
+
+type NodeBase<TConfig extends ConfigSchema> = {
+  label: string
+  description: string
+  category?: NodeCategory
+  keyPrefix: string
+  version?: number
+  icon?: IconName
+  config: TConfig
+  fields: FieldSpec[]
+  install?: string
+  templates?: 'resolve' | 'raw'
+  docs?: NodeDocs
+  outputs?: (config: z.output<TConfig>) => OutputHandle[]
+  validate?: (config: Record<string, JsonValue>) => string | null
+}
+
+export type ActionDefinition<TConfig extends ConfigSchema = ConfigSchema> = NodeBase<TConfig> & {
+  run: (context: NodeContext<z.output<TConfig>>) => Promise<NodeResult>
+}
+
+export type WebhookRequest = {
+  method: string
+  headers: Record<string, string>
+  query: Record<string, string>
+  body: JsonValue
+  text: string
+}
+
+export type WebhookParseResult = { payload: JsonValue } | { response: WebhookResponse }
+
+export type WebhookParseContext<TConfig> = {
+  request: WebhookRequest
+  config: TConfig
+  installed: InstallValues | null
+}
+
+export type WebhookHookContext<TConfig> = PluginContext & {
+  config: TConfig
+  installed: InstallValues | null
+  webhookUrl: string
+}
+
+export type WebhookTriggerSpec<TConfig> = {
+  kind: 'webhook'
+  method?: (config: TConfig) => HttpMethod | 'ANY'
+  respondsLater?: (config: TConfig) => boolean
+  parse: (context: WebhookParseContext<TConfig>) => Promise<WebhookParseResult> | WebhookParseResult
+  enable?: (context: WebhookHookContext<TConfig>) => Promise<JsonValue | void>
+  disable?: (context: WebhookHookContext<TConfig> & { state: JsonValue }) => Promise<void>
+}
+
+export type TriggerSpec<TConfig> =
+  | { kind: 'manual' }
+  | { kind: 'schedule' }
+  | WebhookTriggerSpec<TConfig>
+
+export type TriggerKind = TriggerSpec<unknown>['kind']
+
+export type TriggerDefinition<TConfig extends ConfigSchema = ConfigSchema> = NodeBase<TConfig> &
+  TriggerSpec<z.output<TConfig>>
+
+export type InstallTestContext = {
+  values: InstallValues
+  http: PluginHttp
+  signal?: AbortSignal
+}
+
+export type InstallDefinition = {
+  label: string
+  description?: string
+  fields: InstallFieldSpec[]
+  test?: (context: InstallTestContext) => Promise<string | void>
+}
+
+export type PluginDefinition<
+  TInstalls extends Record<string, InstallDefinition> = Record<
+    string,
+    InstallDefinition
+  >,
+  TActions extends Record<string, ConfigSchema> = Record<string, ConfigSchema>,
+  TTriggers extends Record<string, ConfigSchema> = Record<string, ConfigSchema>,
+> = {
+  id: string
+  name: string
+  description: string
+  icon: IconName
+  hosts: string[]
+  installs?: TInstalls
+  actions?: {
+    [K in keyof TActions]: ActionDefinition<TActions[K]> & {
+      install?: keyof TInstalls & string
+    }
+  }
+  triggers?: {
+    [K in keyof TTriggers]: TriggerDefinition<TTriggers[K]> & {
+      install?: keyof TInstalls & string
+    }
+  }
+}
+
+export type AnyPlugin = {
+  id: string
+  name: string
+  description: string
+  icon: IconName
+  hosts: string[]
+  installs?: Record<string, InstallDefinition>
+  actions?: Record<string, ActionDefinition<any>>
+  triggers?: Record<string, TriggerDefinition<any>>
+}
+
+export function definePlugin<
+  const TInstalls extends Record<string, InstallDefinition>,
+  TActions extends Record<string, ConfigSchema>,
+  TTriggers extends Record<string, ConfigSchema>,
+>(plugin: PluginDefinition<TInstalls, TActions, TTriggers>): AnyPlugin {
+  return plugin as AnyPlugin
+}

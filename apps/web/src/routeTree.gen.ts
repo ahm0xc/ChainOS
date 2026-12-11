@@ -35,6 +35,7 @@ import { Route as appShellSettingsTrashRouteImport } from './routes/(app)/_shell
 import { Route as ApiHooksTestTokenRouteImport } from './routes/api/hooks/test/$token'
 import { Route as ApiRunsRunIdEventsRouteImport } from './routes/api/runs/$runId/events'
 import { Route as appShellPProjectSlugIndexRouteImport } from './routes/(app)/_shell/p/$projectSlug/index'
+import { Route as appShellPProjectSlugPluginsRouteImport } from './routes/(app)/_shell/p/$projectSlug/plugins'
 import { Route as appShellPProjectSlugRunsRouteImport } from './routes/(app)/_shell/p/$projectSlug/runs'
 import { Route as appShellPProjectSlugSecretsRouteImport } from './routes/(app)/_shell/p/$projectSlug/secrets'
 import { Route as appShellPProjectSlugSettingsRouteImport } from './routes/(app)/_shell/p/$projectSlug/settings'
@@ -170,6 +171,12 @@ const appShellPProjectSlugIndexRoute =
     path: '/',
     getParentRoute: () => appShellPProjectSlugRouteRoute,
   } as any)
+const appShellPProjectSlugPluginsRoute =
+  appShellPProjectSlugPluginsRouteImport.update({
+    id: '/plugins',
+    path: '/plugins',
+    getParentRoute: () => appShellPProjectSlugRouteRoute,
+  } as any)
 const appShellPProjectSlugRunsRoute =
   appShellPProjectSlugRunsRouteImport.update({
     id: '/runs',
@@ -229,6 +236,7 @@ export interface FileRoutesByFullPath {
   '/api/hooks/test/$token': typeof ApiHooksTestTokenRoute
   '/api/runs/$runId/events': typeof ApiRunsRunIdEventsRoute
   '/settings/': typeof appShellSettingsIndexRoute
+  '/p/$projectSlug/plugins': typeof appShellPProjectSlugPluginsRoute
   '/p/$projectSlug/runs': typeof appShellPProjectSlugRunsRoute
   '/p/$projectSlug/secrets': typeof appShellPProjectSlugSecretsRoute
   '/p/$projectSlug/settings': typeof appShellPProjectSlugSettingsRoute
@@ -257,6 +265,7 @@ export interface FileRoutesByTo {
   '/api/hooks/test/$token': typeof ApiHooksTestTokenRoute
   '/api/runs/$runId/events': typeof ApiRunsRunIdEventsRoute
   '/settings': typeof appShellSettingsIndexRoute
+  '/p/$projectSlug/plugins': typeof appShellPProjectSlugPluginsRoute
   '/p/$projectSlug/runs': typeof appShellPProjectSlugRunsRoute
   '/p/$projectSlug/secrets': typeof appShellPProjectSlugSecretsRoute
   '/p/$projectSlug/settings': typeof appShellPProjectSlugSettingsRoute
@@ -292,6 +301,7 @@ export interface FileRoutesById {
   '/api/hooks/test/$token': typeof ApiHooksTestTokenRoute
   '/api/runs/$runId/events': typeof ApiRunsRunIdEventsRoute
   '/(app)/_shell/settings/': typeof appShellSettingsIndexRoute
+  '/(app)/_shell/p/$projectSlug/plugins': typeof appShellPProjectSlugPluginsRoute
   '/(app)/_shell/p/$projectSlug/runs': typeof appShellPProjectSlugRunsRoute
   '/(app)/_shell/p/$projectSlug/secrets': typeof appShellPProjectSlugSecretsRoute
   '/(app)/_shell/p/$projectSlug/settings': typeof appShellPProjectSlugSettingsRoute
@@ -324,6 +334,7 @@ export interface FileRouteTypes {
     | '/api/hooks/test/$token'
     | '/api/runs/$runId/events'
     | '/settings/'
+    | '/p/$projectSlug/plugins'
     | '/p/$projectSlug/runs'
     | '/p/$projectSlug/secrets'
     | '/p/$projectSlug/settings'
@@ -352,6 +363,7 @@ export interface FileRouteTypes {
     | '/api/hooks/test/$token'
     | '/api/runs/$runId/events'
     | '/settings'
+    | '/p/$projectSlug/plugins'
     | '/p/$projectSlug/runs'
     | '/p/$projectSlug/secrets'
     | '/p/$projectSlug/settings'
@@ -386,6 +398,7 @@ export interface FileRouteTypes {
     | '/api/hooks/test/$token'
     | '/api/runs/$runId/events'
     | '/(app)/_shell/settings/'
+    | '/(app)/_shell/p/$projectSlug/plugins'
     | '/(app)/_shell/p/$projectSlug/runs'
     | '/(app)/_shell/p/$projectSlug/secrets'
     | '/(app)/_shell/p/$projectSlug/settings'
@@ -593,6 +606,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof appShellPProjectSlugIndexRouteImport
       parentRoute: typeof appShellPProjectSlugRouteRoute
     }
+    '/(app)/_shell/p/$projectSlug/plugins': {
+      id: '/(app)/_shell/p/$projectSlug/plugins'
+      path: '/plugins'
+      fullPath: '/p/$projectSlug/plugins'
+      preLoaderRoute: typeof appShellPProjectSlugPluginsRouteImport
+      parentRoute: typeof appShellPProjectSlugRouteRoute
+    }
     '/(app)/_shell/p/$projectSlug/runs': {
       id: '/(app)/_shell/p/$projectSlug/runs'
       path: '/runs'
@@ -654,6 +674,7 @@ const appShellSettingsRouteRouteWithChildren =
   )
 
 interface appShellPProjectSlugRouteRouteChildren {
+  appShellPProjectSlugPluginsRoute: typeof appShellPProjectSlugPluginsRoute
   appShellPProjectSlugRunsRoute: typeof appShellPProjectSlugRunsRoute
   appShellPProjectSlugSecretsRoute: typeof appShellPProjectSlugSecretsRoute
   appShellPProjectSlugSettingsRoute: typeof appShellPProjectSlugSettingsRoute
@@ -663,6 +684,7 @@ interface appShellPProjectSlugRouteRouteChildren {
 
 const appShellPProjectSlugRouteRouteChildren: appShellPProjectSlugRouteRouteChildren =
   {
+    appShellPProjectSlugPluginsRoute: appShellPProjectSlugPluginsRoute,
     appShellPProjectSlugRunsRoute: appShellPProjectSlugRunsRoute,
     appShellPProjectSlugSecretsRoute: appShellPProjectSlugSecretsRoute,
     appShellPProjectSlugSettingsRoute: appShellPProjectSlugSettingsRoute,

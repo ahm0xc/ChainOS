@@ -1,5 +1,7 @@
 export * from './graph.ts'
-export * from './catalog.ts'
 export * from './types.ts'
+export * from './plugins/index.ts'
+export * from './plugins/registry.ts'
 export { executeWorkflow } from './execute.ts'
+export { createPluginContext, createPluginHttp, isHostAllowed } from './plugins/context.ts'
 export { validateGraph } from './validate.ts'

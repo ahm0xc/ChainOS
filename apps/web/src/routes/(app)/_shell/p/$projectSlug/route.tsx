@@ -29,6 +29,7 @@ const tabs = [
   { value: 'workflows', label: 'Workflows', to: '/p/$projectSlug' },
   { value: 'runs', label: 'Runs', to: '/p/$projectSlug/runs' },
   { value: 'secrets', label: 'Secrets', to: '/p/$projectSlug/secrets' },
+  { value: 'plugins', label: 'Plugins', to: '/p/$projectSlug/plugins' },
   { value: 'storage', label: 'Storage', to: '/p/$projectSlug/storage' },
   { value: 'settings', label: 'Settings', to: '/p/$projectSlug/settings' },
 ] as const
