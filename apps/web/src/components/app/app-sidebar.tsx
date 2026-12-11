@@ -25,6 +25,7 @@ import { NewProjectDialog } from '~/components/app/new-project-dialog'
 import { NewWorkflowDialog } from '~/components/app/new-workflow-dialog'
 import { Avatar, AvatarFallback, AvatarImage } from '~/components/ui/avatar'
 import { Button } from '~/components/ui/button'
+import { ChainosLogo } from '~/components/ui/chainos-logo'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -270,9 +271,15 @@ export function AppSidebar({
       <Sidebar>
         <SidebarHeader>
           <div className="flex h-8 items-center gap-1 pl-2.5">
-            <span className="min-w-0 grow truncate text-[14px]/5 font-medium tracking-[-0.015em] select-none">
-              Chainos
-            </span>
+            <div className="flex min-w-0 grow items-center gap-2">
+              <ChainosLogo
+                className="size-5 shrink-0 text-brand-mark"
+                aria-hidden="true"
+              />
+              <span className="truncate text-[14px]/5 font-medium tracking-[-0.015em] select-none">
+                Chainos
+              </span>
+            </div>
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={

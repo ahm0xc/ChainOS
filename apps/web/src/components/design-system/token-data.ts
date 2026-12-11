@@ -76,8 +76,9 @@ export const colorGroups: ColorGroup[] = [
   },
   {
     title: "Brand",
-    description: "The action blue, its gradient stops and its tints.",
+    description: "The action blue, its gradient stops, tints and logo colour.",
     tokens: [
+      "brand-mark",
       "primary-from",
       "primary-to",
       "primary-hover-from",

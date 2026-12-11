@@ -1,7 +1,8 @@
 import * as React from "react"
 import { createFileRoute } from "@tanstack/react-router"
-import { MoonIcon, SunIcon } from "@phosphor-icons/react"
+import { MonitorIcon, MoonIcon, SunIcon } from "@phosphor-icons/react"
 
+import { BrandShowcase } from "~/components/design-system/showcase-brand"
 import { ControlShowcases } from "~/components/design-system/showcase-controls"
 import { OverlayShowcases } from "~/components/design-system/showcase-overlays"
 import { SurfaceShowcases } from "~/components/design-system/showcase-surfaces"
@@ -19,6 +20,7 @@ export const Route = createFileRoute("/(public)/design-system")({
 })
 
 const sections = [
+  { id: "brand", label: "Brand" },
   { id: "colors", label: "Colour" },
   { id: "typography", label: "Typography" },
   { id: "shape", label: "Radius and elevation" },
@@ -26,11 +28,35 @@ const sections = [
 ]
 
 function DesignSystem() {
-  const [theme, setTheme] = React.useState("dark")
+  const [theme, setTheme] = React.useState<"dark" | "light" | "system">("dark")
+  const [resolvedTheme, setResolvedTheme] = React.useState<"dark" | "light">(
+    "dark"
+  )
+
+  React.useEffect(() => {
+    const systemTheme = window.matchMedia("(prefers-color-scheme: dark)")
+
+    function syncTheme() {
+      const nextTheme =
+        theme === "system" ? (systemTheme.matches ? "dark" : "light") : theme
+      document.documentElement.classList.toggle("dark", nextTheme === "dark")
+      setResolvedTheme(nextTheme)
+    }
+
+    syncTheme()
+
+    if (theme !== "system") {
+      return
+    }
+
+    systemTheme.addEventListener("change", syncTheme)
+    return () => systemTheme.removeEventListener("change", syncTheme)
+  }, [theme])
 
   function changeTheme(next: string) {
-    document.documentElement.classList.toggle("dark", next === "dark")
-    setTheme(next)
+    if (next === "dark" || next === "light" || next === "system") {
+      setTheme(next)
+    }
   }
 
   return (
@@ -57,13 +83,17 @@ function DesignSystem() {
                 <SunIcon weight="fill" />
                 Light
               </TabsTrigger>
+              <TabsTrigger value="system">
+                <MonitorIcon weight="fill" />
+                System
+              </TabsTrigger>
             </TabsList>
           </Tabs>
         </header>
 
         <nav
           aria-label="Sections"
-          className="flex flex-wrap gap-1 border-t-[0.5px] border-edge-tabs py-3"
+          className="sticky top-0 z-10 flex flex-wrap gap-1 border-t-[0.5px] border-edge-tabs bg-surface-main py-3"
         >
           {sections.map((section) => (
             <a
@@ -77,7 +107,16 @@ function DesignSystem() {
         </nav>
 
         <div className="flex flex-col gap-14">
-          <ColorTokens key={theme} />
+          <section id="brand" className="flex scroll-mt-6 flex-col">
+            <SectionHeading
+              title="Brand"
+              description="The Chainos mark scales proportionally and uses its theme-aware brand colour."
+            />
+            <div className="max-w-md">
+              <BrandShowcase />
+            </div>
+          </section>
+          <ColorTokens key={resolvedTheme} />
           <TypographyTokens />
           <ShapeTokens />
           <section id="components" className="flex scroll-mt-6 flex-col">

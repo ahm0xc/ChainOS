@@ -105,6 +105,7 @@
   --color-brand-soft: var(--brand-soft);
   --color-brand-bg: var(--brand-bg);
   --color-brand-border: var(--brand-border);
+  --color-brand-mark: var(--brand-mark);
 
   --color-status-live: var(--status-live);
   --color-status-deploying: var(--status-deploying);
@@ -256,6 +257,7 @@
   --brand-soft: #6a9bff;
   --brand-bg: #eef4ff;
   --brand-border: #c3d5fb;
+  --brand-mark: #545454;
 
   --status-live: #1f9d4f;
   --status-deploying: #1f7ae0;
@@ -387,6 +389,7 @@
   --brand-soft: #8fb3ff;
   --brand-bg: #3b7bff1f;
   --brand-border: #3b7bff61;
+  --brand-mark: #b4b4b4;
 
   --status-live: #3ec46d;
   --status-deploying: #3b9cff;
