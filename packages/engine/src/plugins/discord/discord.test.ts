@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import type { JsonValue } from '../../graph.ts'
-import type { HttpResponseOutput } from '../../http.ts'
+import type { HttpBytesResponse, HttpResponseOutput } from '../../http.ts'
 import { validateGraph } from '../../validate.ts'
 import type { InstallValues, PluginHttpRequest } from '../contract.ts'
 import { installOf, nodeOf, registry } from '../registry.ts'
@@ -18,6 +18,9 @@ function fakeHttp(replies: Reply[]) {
         requests.push(input)
         const reply = queue.shift() ?? {}
         return { status: reply.status ?? 200, headers: {}, body: reply.body ?? {} }
+      },
+      download: async (): Promise<HttpBytesResponse> => {
+        throw new Error('Discord does not download files.')
       },
     },
   }

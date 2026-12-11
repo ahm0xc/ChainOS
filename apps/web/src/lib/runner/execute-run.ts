@@ -1,4 +1,4 @@
-import { executeWorkflow } from '@repo/engine'
+import { executeWorkflow, isFileValue } from '@repo/engine'
 import type { JsonValue } from '@repo/engine'
 import { installedPluginIdsOf } from '@repo/engine/registry'
 import { eq } from 'drizzle-orm'
@@ -24,7 +24,15 @@ type RunRow = typeof run.$inferSelect
 
 const timeoutReason = 'timeout'
 
-function limitPayload(value: JsonValue, limitBytes: number): JsonValue {
+function withoutFileData(value: JsonValue): JsonValue {
+  if (Array.isArray(value)) return value.map(withoutFileData)
+  if (typeof value !== 'object' || value === null) return value
+  if (isFileValue(value)) return { ...value, base64: `[${value.size} bytes of file data are not recorded]` }
+  return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, withoutFileData(inner)]))
+}
+
+function limitPayload(input: JsonValue, limitBytes: number): JsonValue {
+  const value = withoutFileData(input)
   const serialized = JSON.stringify(value ?? null)
   if (serialized.length <= limitBytes) return value
   return { truncated: true, preview: serialized.slice(0, limitBytes) }

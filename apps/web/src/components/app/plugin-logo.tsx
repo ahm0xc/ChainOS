@@ -4,6 +4,7 @@ import { iconOf } from '~/components/editor/node-icons'
 
 const logos: Record<string, string> = {
   discord: '/plugin-icons/discord.svg',
+  drive: '/plugin-icons/drive.svg',
   gmail: '/plugin-icons/gmail.svg',
 }
 

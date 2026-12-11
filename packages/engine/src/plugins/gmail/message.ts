@@ -1,6 +1,6 @@
 import type { JsonValue } from '../../graph.ts'
-import { isRecord } from './api.ts'
-import type { JsonRecord } from './api.ts'
+import { isRecord } from '../google/api.ts'
+import type { JsonRecord } from '../google/api.ts'
 import { decodeHeader } from './mime.ts'
 
 export const summaryHeaders = ['From', 'To', 'Cc', 'Subject', 'Date']

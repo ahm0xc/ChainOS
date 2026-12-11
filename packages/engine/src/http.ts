@@ -6,7 +6,8 @@ export type HttpRequestInput = {
   method: string
   url: string
   headers: Record<string, string>
-  body: string | null
+  body: string | Uint8Array | null
+  responseType?: 'text' | 'bytes'
   timeoutMs: number
   retries: number
   failOnErrorStatus: boolean
@@ -22,10 +23,12 @@ export type HttpResponseOutput = {
   body: JsonValue
 }
 
+export type HttpBytesResponse = HttpResponseOutput & { bytes: Uint8Array | null }
+
 const maxRedirects = 5
 
-async function readBody(response: Response, maxBytes: number) {
-  if (!response.body) return ''
+async function readBytes(response: Response, maxBytes: number) {
+  if (!response.body) return new Uint8Array()
   const reader = response.body.getReader()
   const chunks: Uint8Array[] = []
   let total = 0
@@ -41,7 +44,7 @@ async function readBody(response: Response, maxBytes: number) {
     }
     chunks.push(value)
   }
-  return new TextDecoder().decode(Buffer.concat(chunks))
+  return new Uint8Array(Buffer.concat(chunks))
 }
 
 function parseBody(text: string, contentType: string): JsonValue {
@@ -53,7 +56,12 @@ function parseBody(text: string, contentType: string): JsonValue {
   }
 }
 
-async function sendOnce(input: HttpRequestInput, signal: AbortSignal): Promise<HttpResponseOutput> {
+function bodyOf(body: string | Uint8Array | null) {
+  if (body === null || typeof body === 'string') return body ?? undefined
+  return new Uint8Array(body)
+}
+
+async function sendOnce(input: HttpRequestInput, signal: AbortSignal): Promise<HttpBytesResponse> {
   let url = new URL(input.url)
   let method = input.method
   let body = input.body
@@ -63,7 +71,7 @@ async function sendOnce(input: HttpRequestInput, signal: AbortSignal): Promise<H
     const response = await fetch(url, {
       method,
       headers: input.headers,
-      body: method === 'GET' ? undefined : (body ?? undefined),
+      body: method === 'GET' ? undefined : bodyOf(body),
       redirect: 'manual',
       signal,
     })
@@ -77,11 +85,16 @@ async function sendOnce(input: HttpRequestInput, signal: AbortSignal): Promise<H
       }
       continue
     }
-    const text = await readBody(response, input.maxResponseBytes)
+    const bytes = await readBytes(response, input.maxResponseBytes)
+    const headers = Object.fromEntries(response.headers.entries())
+    if (input.responseType === 'bytes' && response.status < 400) {
+      return { status: response.status, headers, body: '', bytes }
+    }
     return {
       status: response.status,
-      headers: Object.fromEntries(response.headers.entries()),
-      body: parseBody(text, response.headers.get('content-type') ?? ''),
+      headers,
+      body: parseBody(new TextDecoder().decode(bytes), response.headers.get('content-type') ?? ''),
+      bytes: null,
     }
   }
   throw new Error(`The request was redirected more than ${maxRedirects} times.`)
@@ -98,7 +111,7 @@ function describe(error: unknown, timeoutMs: number) {
   return String(error)
 }
 
-export async function sendHttpRequest(input: HttpRequestInput): Promise<HttpResponseOutput> {
+export async function sendHttpRequest(input: HttpRequestInput): Promise<HttpBytesResponse> {
   let attempt = 0
   for (;;) {
     const timeout = AbortSignal.timeout(input.timeoutMs)

@@ -17,6 +17,7 @@ import type {
 import { corePluginId } from './contract.ts'
 import { corePlugin } from './core/index.ts'
 import { discordPlugin } from './discord/index.ts'
+import { drivePlugin } from './drive/index.ts'
 import { gmailPlugin } from './gmail/index.ts'
 
 export type RegisteredPlugin = {
@@ -210,7 +211,7 @@ export function createRegistry(plugins: readonly AnyPlugin[]) {
 
 export type Registry = ReturnType<typeof createRegistry>
 
-export const builtInPlugins: readonly AnyPlugin[] = [corePlugin, discordPlugin, gmailPlugin]
+export const builtInPlugins: readonly AnyPlugin[] = [corePlugin, discordPlugin, gmailPlugin, drivePlugin]
 
 export const registry = createRegistry(builtInPlugins)
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import type { JsonValue } from '../../graph.ts'
-import type { HttpResponseOutput } from '../../http.ts'
+import type { HttpBytesResponse, HttpResponseOutput } from '../../http.ts'
 import type { InstallValues, PluginHttpRequest } from '../contract.ts'
 import { installOf, nodeOf, registry } from '../registry.ts'
 import { decodeHeader, mailboxesOf, parseMailbox } from './mime.ts'
@@ -354,6 +354,9 @@ describe('gmail plugin', () => {
         input.url.includes('oauth2')
           ? { status: 200, headers: {}, body: { access_token: 'tok', expires_in: 3600 } }
           : { status: 200, headers: {}, body: { email: 'me@example.com' } },
+      download: async (): Promise<HttpBytesResponse> => {
+        throw new Error('Gmail does not download files.')
+      },
     }
     expect(await install?.test?.({ values: installedValues(), http })).toBe('Connected as me@example.com.')
   })
