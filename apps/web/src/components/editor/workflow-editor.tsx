@@ -112,7 +112,6 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
   const [name, setName] = useState(workflow.name)
   const [isActive, setIsActive] = useState(workflow.isActive)
   const [published, setPublished] = useState(workflow.published)
-  const [draftHash, setDraftHash] = useState(workflow.draftHash)
   const [triggers, setTriggers] = useState(workflow.triggers)
   const [runId, setRunId] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)
@@ -128,7 +127,6 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
     revision: workflow.draftRevision,
     savedJson: initialJson,
     onSaved: (saved) => {
-      setDraftHash(saved.draftHash)
       setTriggers(saved.triggers)
     },
   })
@@ -315,7 +313,6 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
         version: result.version,
         hash: result.hash,
       })
-      setDraftHash(result.hash)
       setTriggers(result.triggers)
       toast.add({
         type: 'success',
@@ -375,10 +372,6 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
         name={name}
         saveStatus={autosave.status}
         published={published}
-        hasUnpublishedChanges={
-          published !== null &&
-          (autosave.status !== 'saved' || draftHash !== published.hash)
-        }
         isActive={isActive}
         triggers={triggerOptions}
         run={stream.run}

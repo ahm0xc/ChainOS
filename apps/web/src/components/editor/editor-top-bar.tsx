@@ -57,7 +57,7 @@ function NameField({ name, onRename }: { name: string; onRename: (name: string) 
       aria-label="Workflow name"
       value={draft}
       maxLength={80}
-      className="h-7 w-auto max-w-72 min-w-24 field-sizing-content border-transparent bg-transparent px-1.5 font-medium tracking-[-0.01em] shadow-none hover:border-edge-field focus-visible:bg-surface-field"
+      className="h-7 w-auto max-w-36 min-w-24 field-sizing-content border-transparent bg-transparent px-1.5 font-medium tracking-[-0.01em] shadow-none hover:border-edge-field focus-visible:bg-surface-field sm:max-w-72"
       onChange={(event) => setDraft(event.target.value)}
       onBlur={commit}
       onKeyDown={(event) => {
@@ -66,18 +66,6 @@ function NameField({ name, onRename }: { name: string; onRename: (name: string) 
       }}
     />
   )
-}
-
-function PublishState({
-  version,
-  hasChanges,
-}: {
-  version: number | null
-  hasChanges: boolean
-}) {
-  if (version === null) return <Badge variant="outline">Draft</Badge>
-  if (hasChanges) return <Badge variant="warning">Unpublished changes</Badge>
-  return <Badge variant="secondary">Published v{version}</Badge>
 }
 
 function RunControl({
@@ -154,7 +142,6 @@ export function EditorTopBar({
   name,
   saveStatus,
   published,
-  hasUnpublishedChanges,
   isActive,
   triggers,
   run,
@@ -176,7 +163,6 @@ export function EditorTopBar({
   name: string
   saveStatus: SaveStatus
   published: { version: number | null } | null
-  hasUnpublishedChanges: boolean
   isActive: boolean
   triggers: TriggerOption[]
   run: RunView | null
@@ -196,8 +182,8 @@ export function EditorTopBar({
   const runInProgress = runId !== null && (run === null || !isFinished(run.status))
 
   return (
-    <header className="flex h-12 shrink-0 items-center gap-3 border-b-[0.5px] border-edge bg-surface-main px-3">
-      <div className="flex min-w-0 items-center gap-1">
+    <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b-[0.5px] border-edge bg-surface-main px-3 py-2">
+      <div className="flex min-w-0 flex-1 items-center gap-1">
         <Button
           variant="ghost"
           size="icon-sm"
@@ -219,25 +205,15 @@ export function EditorTopBar({
         </span>
         <NameField key={name} name={name} onRename={onRename} />
       </div>
-      <div className="flex shrink-0 items-center gap-2.5">
-        <PublishState
-          version={published ? (published.version ?? 1) : null}
-          hasChanges={hasUnpublishedChanges}
-        />
-        <span
-          aria-live="polite"
-          data-status={saveStatus}
-          className="text-[12px]/4 font-medium text-fg-muted data-[status=conflict]:text-status-down data-[status=unsaved]:text-status-pending"
-        >
-          {saveLabels[saveStatus]}
-        </span>
+      <span aria-live="polite" className="sr-only">
+        {saveLabels[saveStatus]}
+      </span>
+      <div className="ms-auto flex w-full shrink-0 flex-wrap items-center justify-end gap-2 min-[760px]:w-auto min-[760px]:flex-nowrap">
         {saveStatus === 'conflict' ? (
           <Button variant="secondary" size="xs" onClick={() => window.location.reload()}>
             Reload
           </Button>
         ) : null}
-      </div>
-      <div className="ms-auto flex shrink-0 items-center gap-2">
         {listening ? (
           <Button variant="ghost" onClick={onCancelListen}>
             <Spinner />
@@ -274,6 +250,7 @@ export function EditorTopBar({
         ) : null}
         <Button
           variant="ghost"
+          aria-label="Runs"
           nativeButton={false}
           render={
             <Link
@@ -284,7 +261,7 @@ export function EditorTopBar({
           }
         >
           <ClockCounterClockwiseIcon data-icon="inline-start" />
-          Runs
+          <span className="hidden sm:inline">Runs</span>
         </Button>
         <div className="flex items-center gap-2 px-1">
           <Switch
@@ -293,7 +270,10 @@ export function EditorTopBar({
             disabled={!isPublished}
             onCheckedChange={onActiveChange}
           />
-          <Label htmlFor="workflow-active" className="font-normal text-fg-secondary">
+          <Label
+            htmlFor="workflow-active"
+            className="sr-only font-normal text-fg-secondary sm:not-sr-only"
+          >
             Active
           </Label>
         </div>
