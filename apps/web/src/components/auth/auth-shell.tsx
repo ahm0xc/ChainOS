@@ -28,8 +28,10 @@ function AuthShell({
             {description}
           </p>
         </div>
+        {children}
         {github && (
           <>
+            <FieldSeparator>or</FieldSeparator>
             <Button
               variant="secondary"
               onClick={() =>
@@ -42,10 +44,8 @@ function AuthShell({
               <GithubLogoIcon data-icon="inline-start" weight="fill" />
               Continue with GitHub
             </Button>
-            <FieldSeparator>or</FieldSeparator>
           </>
         )}
-        {children}
         <p className="text-center text-[13px]/5 font-medium tracking-[-0.005em] text-fg-muted">
           {footer}
         </p>
