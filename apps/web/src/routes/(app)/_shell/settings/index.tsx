@@ -5,7 +5,7 @@ import type { FormEvent } from 'react'
 
 import { ActivityCard } from '~/components/app/mcp-cards'
 import { notifyError, notifySuccess } from '~/components/app/notify'
-import { PageBody, PageHeader } from '~/components/app/page'
+import { PageBody } from '~/components/app/page'
 import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
@@ -23,7 +23,7 @@ import { getSettings, updateSettings } from '~/lib/settings/functions'
 import { settingLimits } from '~/lib/settings/limits'
 import type { SettingName } from '~/lib/settings/limits'
 
-export const Route = createFileRoute('/(app)/_shell/settings')({
+export const Route = createFileRoute('/(app)/_shell/settings/')({
   loader: async () => {
     const [settings, activity] = await Promise.all([getSettings(), getMcpActivity()])
     return { settings, activity }
@@ -91,67 +91,64 @@ function Settings() {
   }
 
   return (
-    <>
-      <PageHeader title="Settings" className="max-w-[720px]" />
-      <PageBody className="max-w-[720px]">
-        <Tray>
-          <TrayHeader>
-            <GearSixIcon weight="fill" />
-            <TrayTitle>Run history</TrayTitle>
-            <TrayDescription>
-              These apply to all your workflows, in every project.
-            </TrayDescription>
-          </TrayHeader>
-          <TrayPanel>
-            <form onSubmit={save} className="flex flex-col" noValidate>
-              {fields.map((field) => {
-                const { min, max } = settingLimits[field.name]
-                return (
-                  <TrayRow
-                    key={field.name}
-                    className="flex-row items-center gap-4"
-                  >
-                    <div className="flex min-w-0 grow flex-col gap-0.5">
-                      <Label htmlFor={`setting-${field.name}`}>
-                        {field.label}
-                      </Label>
-                      <span
-                        id={`setting-${field.name}-help`}
-                        className="text-[12.5px]/[18px] tracking-[-0.005em] text-fg-tertiary"
-                      >
-                        {field.help} From {min} to {max}.
-                      </span>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <Input
-                        id={`setting-${field.name}`}
-                        name={field.name}
-                        type="number"
-                        inputMode="numeric"
-                        min={min}
-                        max={max}
-                        step={1}
-                        defaultValue={settings[field.name]}
-                        aria-describedby={`setting-${field.name}-help`}
-                        className="w-24 text-right tabular-nums"
-                      />
-                      <span className="w-8 text-[13px]/5 text-fg-tertiary">
-                        {field.unit}
-                      </span>
-                    </div>
-                  </TrayRow>
-                )
-              })}
-              <TrayFooter>
-                <Button type="submit" disabled={pending}>
-                  Save
-                </Button>
-              </TrayFooter>
-            </form>
-          </TrayPanel>
-        </Tray>
-        <ActivityCard {...activity} />
-      </PageBody>
-    </>
+    <PageBody className="max-w-[720px]">
+      <Tray>
+        <TrayHeader>
+          <GearSixIcon weight="fill" />
+          <TrayTitle>Run history</TrayTitle>
+          <TrayDescription>
+            These apply to all your workflows, in every project.
+          </TrayDescription>
+        </TrayHeader>
+        <TrayPanel>
+          <form onSubmit={save} className="flex flex-col" noValidate>
+            {fields.map((field) => {
+              const { min, max } = settingLimits[field.name]
+              return (
+                <TrayRow
+                  key={field.name}
+                  className="flex-row items-center gap-4"
+                >
+                  <div className="flex min-w-0 grow flex-col gap-0.5">
+                    <Label htmlFor={`setting-${field.name}`}>
+                      {field.label}
+                    </Label>
+                    <span
+                      id={`setting-${field.name}-help`}
+                      className="text-[12.5px]/[18px] tracking-[-0.005em] text-fg-tertiary"
+                    >
+                      {field.help} From {min} to {max}.
+                    </span>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Input
+                      id={`setting-${field.name}`}
+                      name={field.name}
+                      type="number"
+                      inputMode="numeric"
+                      min={min}
+                      max={max}
+                      step={1}
+                      defaultValue={settings[field.name]}
+                      aria-describedby={`setting-${field.name}-help`}
+                      className="w-24 text-right tabular-nums"
+                    />
+                    <span className="w-8 text-[13px]/5 text-fg-tertiary">
+                      {field.unit}
+                    </span>
+                  </div>
+                </TrayRow>
+              )
+            })}
+            <TrayFooter>
+              <Button type="submit" disabled={pending}>
+                Save
+              </Button>
+            </TrayFooter>
+          </form>
+        </TrayPanel>
+      </Tray>
+      <ActivityCard {...activity} />
+    </PageBody>
   )
 }

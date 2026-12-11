@@ -16,7 +16,6 @@ import {
   SparkleIcon,
   SquaresFourIcon,
   SunIcon,
-  TrashIcon,
 } from '@phosphor-icons/react'
 import { useState } from 'react'
 import type { ComponentType } from 'react'
@@ -151,11 +150,11 @@ function FooterNav() {
           </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton
-              isActive={pathname.startsWith('/trash')}
-              render={<Link to="/trash" />}
+              isActive={pathname.startsWith('/settings')}
+              render={<Link to="/settings" />}
             >
-              <TrashIcon weight="fill" />
-              <span>Trash</span>
+              <GearSixIcon weight="fill" />
+              <span>Settings</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
@@ -216,10 +215,6 @@ function UserNav({ user }: { user: AppSidebarUser }) {
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="start" className="min-w-56">
             <DropdownMenuGroup>
-              <DropdownMenuItem render={<Link to="/settings" />}>
-                <GearSixIcon weight="fill" />
-                Settings
-              </DropdownMenuItem>
               <DropdownMenuItem>
                 <SparkleIcon weight="fill" />
                 What&apos;s new

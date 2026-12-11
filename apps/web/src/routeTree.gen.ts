@@ -21,8 +21,7 @@ import { Route as publicDesignSystemRouteImport } from './routes/(public)/design
 import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known/$'
 import { Route as OauthConsentRouteImport } from './routes/oauth/consent'
 import { Route as appShellConnectRouteImport } from './routes/(app)/_shell/connect'
-import { Route as appShellSettingsRouteImport } from './routes/(app)/_shell/settings'
-import { Route as appShellTrashRouteImport } from './routes/(app)/_shell/trash'
+import { Route as appShellSettingsRouteRouteImport } from './routes/(app)/_shell/settings/route'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiHooksTokenRouteImport } from './routes/api/hooks/$token'
 import { Route as appShellAppIndexRouteImport } from './routes/(app)/_shell/app/index'
@@ -30,6 +29,8 @@ import { Route as appShellAppProjectsRouteImport } from './routes/(app)/_shell/a
 import { Route as appShellAppRunsRouteImport } from './routes/(app)/_shell/app/runs'
 import { Route as appShellAppWorkflowsRouteImport } from './routes/(app)/_shell/app/workflows'
 import { Route as appShellPProjectSlugRouteRouteImport } from './routes/(app)/_shell/p/$projectSlug/route'
+import { Route as appShellSettingsIndexRouteImport } from './routes/(app)/_shell/settings/index'
+import { Route as appShellSettingsTrashRouteImport } from './routes/(app)/_shell/settings/trash'
 import { Route as ApiHooksTestTokenRouteImport } from './routes/api/hooks/test/$token'
 import { Route as ApiRunsRunIdEventsRouteImport } from './routes/api/runs/$runId/events'
 import { Route as appShellPProjectSlugIndexRouteImport } from './routes/(app)/_shell/p/$projectSlug/index'
@@ -96,14 +97,9 @@ const appShellConnectRoute = appShellConnectRouteImport.update({
   path: '/connect',
   getParentRoute: () => appShellRoute,
 } as any)
-const appShellSettingsRoute = appShellSettingsRouteImport.update({
+const appShellSettingsRouteRoute = appShellSettingsRouteRouteImport.update({
   id: '/settings',
   path: '/settings',
-  getParentRoute: () => appShellRoute,
-} as any)
-const appShellTrashRoute = appShellTrashRouteImport.update({
-  id: '/trash',
-  path: '/trash',
   getParentRoute: () => appShellRoute,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
@@ -142,6 +138,16 @@ const appShellPProjectSlugRouteRoute =
     path: '/p/$projectSlug',
     getParentRoute: () => appShellRoute,
   } as any)
+const appShellSettingsIndexRoute = appShellSettingsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => appShellSettingsRouteRoute,
+} as any)
+const appShellSettingsTrashRoute = appShellSettingsTrashRouteImport.update({
+  id: '/trash',
+  path: '/trash',
+  getParentRoute: () => appShellSettingsRouteRoute,
+} as any)
 const ApiHooksTestTokenRoute = ApiHooksTestTokenRouteImport.update({
   id: '/api/hooks/test/$token',
   path: '/api/hooks/test/$token',
@@ -203,18 +209,19 @@ export interface FileRoutesByFullPath {
   '/design-system': typeof publicDesignSystemRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/oauth/consent': typeof OauthConsentRoute
+  '/settings': typeof appShellSettingsRouteRouteWithChildren
   '/connect': typeof appShellConnectRoute
-  '/settings': typeof appShellSettingsRoute
-  '/trash': typeof appShellTrashRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/hooks/$token': typeof ApiHooksTokenRoute
   '/p/$projectSlug': typeof appShellPProjectSlugRouteRouteWithChildren
   '/app/projects': typeof appShellAppProjectsRoute
   '/app/runs': typeof appShellAppRunsRoute
   '/app/workflows': typeof appShellAppWorkflowsRoute
+  '/settings/trash': typeof appShellSettingsTrashRoute
   '/api/hooks/test/$token': typeof ApiHooksTestTokenRoute
   '/api/runs/$runId/events': typeof ApiRunsRunIdEventsRoute
   '/app/': typeof appShellAppIndexRoute
+  '/settings/': typeof appShellSettingsIndexRoute
   '/p/$projectSlug/runs': typeof appShellPProjectSlugRunsRoute
   '/p/$projectSlug/secrets': typeof appShellPProjectSlugSecretsRoute
   '/p/$projectSlug/settings': typeof appShellPProjectSlugSettingsRoute
@@ -232,16 +239,16 @@ export interface FileRoutesByTo {
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/connect': typeof appShellConnectRoute
-  '/settings': typeof appShellSettingsRoute
-  '/trash': typeof appShellTrashRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/hooks/$token': typeof ApiHooksTokenRoute
   '/app/projects': typeof appShellAppProjectsRoute
   '/app/runs': typeof appShellAppRunsRoute
   '/app/workflows': typeof appShellAppWorkflowsRoute
+  '/settings/trash': typeof appShellSettingsTrashRoute
   '/api/hooks/test/$token': typeof ApiHooksTestTokenRoute
   '/api/runs/$runId/events': typeof ApiRunsRunIdEventsRoute
   '/app': typeof appShellAppIndexRoute
+  '/settings': typeof appShellSettingsIndexRoute
   '/p/$projectSlug/runs': typeof appShellPProjectSlugRunsRoute
   '/p/$projectSlug/secrets': typeof appShellPProjectSlugSecretsRoute
   '/p/$projectSlug/settings': typeof appShellPProjectSlugSettingsRoute
@@ -263,18 +270,19 @@ export interface FileRoutesById {
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/(public)/': typeof publicIndexRoute
+  '/(app)/_shell/settings': typeof appShellSettingsRouteRouteWithChildren
   '/(app)/_shell/connect': typeof appShellConnectRoute
-  '/(app)/_shell/settings': typeof appShellSettingsRoute
-  '/(app)/_shell/trash': typeof appShellTrashRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/hooks/$token': typeof ApiHooksTokenRoute
   '/(app)/_shell/p/$projectSlug': typeof appShellPProjectSlugRouteRouteWithChildren
   '/(app)/_shell/app/projects': typeof appShellAppProjectsRoute
   '/(app)/_shell/app/runs': typeof appShellAppRunsRoute
   '/(app)/_shell/app/workflows': typeof appShellAppWorkflowsRoute
+  '/(app)/_shell/settings/trash': typeof appShellSettingsTrashRoute
   '/api/hooks/test/$token': typeof ApiHooksTestTokenRoute
   '/api/runs/$runId/events': typeof ApiRunsRunIdEventsRoute
   '/(app)/_shell/app/': typeof appShellAppIndexRoute
+  '/(app)/_shell/settings/': typeof appShellSettingsIndexRoute
   '/(app)/_shell/p/$projectSlug/runs': typeof appShellPProjectSlugRunsRoute
   '/(app)/_shell/p/$projectSlug/secrets': typeof appShellPProjectSlugSecretsRoute
   '/(app)/_shell/p/$projectSlug/settings': typeof appShellPProjectSlugSettingsRoute
@@ -293,18 +301,19 @@ export interface FileRouteTypes {
     | '/design-system'
     | '/.well-known/$'
     | '/oauth/consent'
-    | '/connect'
     | '/settings'
-    | '/trash'
+    | '/connect'
     | '/api/auth/$'
     | '/api/hooks/$token'
     | '/p/$projectSlug'
     | '/app/projects'
     | '/app/runs'
     | '/app/workflows'
+    | '/settings/trash'
     | '/api/hooks/test/$token'
     | '/api/runs/$runId/events'
     | '/app/'
+    | '/settings/'
     | '/p/$projectSlug/runs'
     | '/p/$projectSlug/secrets'
     | '/p/$projectSlug/settings'
@@ -322,16 +331,16 @@ export interface FileRouteTypes {
     | '/.well-known/$'
     | '/oauth/consent'
     | '/connect'
-    | '/settings'
-    | '/trash'
     | '/api/auth/$'
     | '/api/hooks/$token'
     | '/app/projects'
     | '/app/runs'
     | '/app/workflows'
+    | '/settings/trash'
     | '/api/hooks/test/$token'
     | '/api/runs/$runId/events'
     | '/app'
+    | '/settings'
     | '/p/$projectSlug/runs'
     | '/p/$projectSlug/secrets'
     | '/p/$projectSlug/settings'
@@ -352,18 +361,19 @@ export interface FileRouteTypes {
     | '/.well-known/$'
     | '/oauth/consent'
     | '/(public)/'
-    | '/(app)/_shell/connect'
     | '/(app)/_shell/settings'
-    | '/(app)/_shell/trash'
+    | '/(app)/_shell/connect'
     | '/api/auth/$'
     | '/api/hooks/$token'
     | '/(app)/_shell/p/$projectSlug'
     | '/(app)/_shell/app/projects'
     | '/(app)/_shell/app/runs'
     | '/(app)/_shell/app/workflows'
+    | '/(app)/_shell/settings/trash'
     | '/api/hooks/test/$token'
     | '/api/runs/$runId/events'
     | '/(app)/_shell/app/'
+    | '/(app)/_shell/settings/'
     | '/(app)/_shell/p/$projectSlug/runs'
     | '/(app)/_shell/p/$projectSlug/secrets'
     | '/(app)/_shell/p/$projectSlug/settings'
@@ -476,14 +486,7 @@ declare module '@tanstack/react-router' {
       id: '/(app)/_shell/settings'
       path: '/settings'
       fullPath: '/settings'
-      preLoaderRoute: typeof appShellSettingsRouteImport
-      parentRoute: typeof appShellRoute
-    }
-    '/(app)/_shell/trash': {
-      id: '/(app)/_shell/trash'
-      path: '/trash'
-      fullPath: '/trash'
-      preLoaderRoute: typeof appShellTrashRouteImport
+      preLoaderRoute: typeof appShellSettingsRouteRouteImport
       parentRoute: typeof appShellRoute
     }
     '/api/auth/$': {
@@ -534,6 +537,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/p/$projectSlug'
       preLoaderRoute: typeof appShellPProjectSlugRouteRouteImport
       parentRoute: typeof appShellRoute
+    }
+    '/(app)/_shell/settings/': {
+      id: '/(app)/_shell/settings/'
+      path: '/'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof appShellSettingsIndexRouteImport
+      parentRoute: typeof appShellSettingsRouteRoute
+    }
+    '/(app)/_shell/settings/trash': {
+      id: '/(app)/_shell/settings/trash'
+      path: '/trash'
+      fullPath: '/settings/trash'
+      preLoaderRoute: typeof appShellSettingsTrashRouteImport
+      parentRoute: typeof appShellSettingsRouteRoute
     }
     '/api/hooks/test/$token': {
       id: '/api/hooks/test/$token'
@@ -601,6 +618,21 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface appShellSettingsRouteRouteChildren {
+  appShellSettingsTrashRoute: typeof appShellSettingsTrashRoute
+  appShellSettingsIndexRoute: typeof appShellSettingsIndexRoute
+}
+
+const appShellSettingsRouteRouteChildren: appShellSettingsRouteRouteChildren = {
+  appShellSettingsTrashRoute: appShellSettingsTrashRoute,
+  appShellSettingsIndexRoute: appShellSettingsIndexRoute,
+}
+
+const appShellSettingsRouteRouteWithChildren =
+  appShellSettingsRouteRoute._addFileChildren(
+    appShellSettingsRouteRouteChildren,
+  )
+
 interface appShellPProjectSlugRouteRouteChildren {
   appShellPProjectSlugRunsRoute: typeof appShellPProjectSlugRunsRoute
   appShellPProjectSlugSecretsRoute: typeof appShellPProjectSlugSecretsRoute
@@ -624,9 +656,8 @@ const appShellPProjectSlugRouteRouteWithChildren =
   )
 
 interface appShellRouteChildren {
+  appShellSettingsRouteRoute: typeof appShellSettingsRouteRouteWithChildren
   appShellConnectRoute: typeof appShellConnectRoute
-  appShellSettingsRoute: typeof appShellSettingsRoute
-  appShellTrashRoute: typeof appShellTrashRoute
   appShellPProjectSlugRouteRoute: typeof appShellPProjectSlugRouteRouteWithChildren
   appShellAppProjectsRoute: typeof appShellAppProjectsRoute
   appShellAppRunsRoute: typeof appShellAppRunsRoute
@@ -635,9 +666,8 @@ interface appShellRouteChildren {
 }
 
 const appShellRouteChildren: appShellRouteChildren = {
+  appShellSettingsRouteRoute: appShellSettingsRouteRouteWithChildren,
   appShellConnectRoute: appShellConnectRoute,
-  appShellSettingsRoute: appShellSettingsRoute,
-  appShellTrashRoute: appShellTrashRoute,
   appShellPProjectSlugRouteRoute: appShellPProjectSlugRouteRouteWithChildren,
   appShellAppProjectsRoute: appShellAppProjectsRoute,
   appShellAppRunsRoute: appShellAppRunsRoute,
