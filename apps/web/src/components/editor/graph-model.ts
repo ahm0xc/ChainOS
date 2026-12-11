@@ -1,5 +1,5 @@
 import { defaultConfigOf, nodeCatalog } from '@repo/engine/catalog'
-import { defaultHandle, isTriggerType } from '@repo/engine/graph'
+import { defaultHandle, isTriggerType, renameKeyReferences } from '@repo/engine/graph'
 import type { JsonValue, NodeType, WorkflowGraph } from '@repo/engine/graph'
 import { hasCycle } from '@repo/engine/validate'
 import type { Connection, Edge, Node } from '@xyflow/react'
@@ -99,21 +99,6 @@ export function createFlowNode(
   }
 }
 
-function escapeRegExp(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-function rewriteValue(value: JsonValue, rewrite: (text: string) => string): JsonValue {
-  if (typeof value === 'string') return rewrite(value)
-  if (Array.isArray(value)) return value.map((item) => rewriteValue(item, rewrite))
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value).map(([name, inner]) => [name, rewriteValue(inner, rewrite)]),
-    )
-  }
-  return value
-}
-
 export function renameNodeKey(
   nodes: FlowNode[],
   nodeId: string,
@@ -121,19 +106,12 @@ export function renameNodeKey(
 ): FlowNode[] {
   const previousKey = nodes.find((node) => node.id === nodeId)?.data.key
   if (!previousKey || previousKey === nextKey) return nodes
-  const escaped = escapeRegExp(previousKey)
-  const dotted = new RegExp(`\\bnodes\\.${escaped}(?![a-zA-Z0-9_])`, 'g')
-  const bracketed = new RegExp(`\\bnodes\\[(['"])${escaped}\\1\\]`, 'g')
-  const rewrite = (text: string) =>
-    text
-      .replace(dotted, `nodes.${nextKey}`)
-      .replace(bracketed, (_match, quote: string) => `nodes[${quote}${nextKey}${quote}]`)
   return nodes.map((node) => ({
     ...node,
     data: {
       ...node.data,
       key: node.id === nodeId ? nextKey : node.data.key,
-      config: rewriteValue(node.data.config, rewrite) as Record<string, JsonValue>,
+      config: renameKeyReferences(node.data.config, previousKey, nextKey),
     },
   }))
 }

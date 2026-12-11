@@ -27,7 +27,7 @@ function updatedAt() {
     .notNull()
 }
 
-export const runTriggers = ['manual', 'webhook', 'workflow'] as const
+export const runTriggers = ['manual', 'webhook', 'workflow', 'mcp'] as const
 export const runStatuses = [
   'queued',
   'running',
@@ -220,5 +220,36 @@ export const userSettings = sqliteTable('user_settings', {
   maxRunsPerWorkflow: integer('max_runs_per_workflow').default(500).notNull(),
   stepPayloadLimitKb: integer('step_payload_limit_kb').default(64).notNull(),
   trashRetentionDays: integer('trash_retention_days').default(30).notNull(),
+  mcpActivityLog: integer('mcp_activity_log', { mode: 'boolean' })
+    .default(true)
+    .notNull(),
   updatedAt: updatedAt(),
 })
+
+export const mcpActivityStatuses = ['success', 'error'] as const
+
+export type McpActivityStatus = (typeof mcpActivityStatuses)[number]
+
+export const mcpActivity = sqliteTable(
+  'mcp_activity',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    clientId: text('client_id').notNull(),
+    tool: text('tool').notNull(),
+    projectId: text('project_id').references(() => project.id, {
+      onDelete: 'set null',
+    }),
+    status: text('status', { enum: mcpActivityStatuses }).notNull(),
+    error: text('error'),
+    arguments: text('arguments', { mode: 'json' }).$type<JsonValue>(),
+    durationMs: integer('duration_ms').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index('mcp_activity_user_idx').on(table.userId, table.id),
+    index('mcp_activity_client_idx').on(table.userId, table.clientId, table.id),
+  ],
+)

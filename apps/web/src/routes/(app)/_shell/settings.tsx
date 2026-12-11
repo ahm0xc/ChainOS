@@ -3,6 +3,7 @@ import { GearSixIcon } from '@phosphor-icons/react'
 import { useTransition } from 'react'
 import type { FormEvent } from 'react'
 
+import { ActivityCard } from '~/components/app/mcp-cards'
 import { notifyError, notifySuccess } from '~/components/app/notify'
 import { PageBody, PageHeader } from '~/components/app/page'
 import { Button } from '~/components/ui/button'
@@ -17,12 +18,16 @@ import {
   TrayRow,
   TrayTitle,
 } from '~/components/ui/tray'
+import { getMcpActivity } from '~/lib/mcp/functions'
 import { getSettings, updateSettings } from '~/lib/settings/functions'
 import { settingLimits } from '~/lib/settings/limits'
 import type { SettingName } from '~/lib/settings/limits'
 
 export const Route = createFileRoute('/(app)/_shell/settings')({
-  loader: () => getSettings(),
+  loader: async () => {
+    const [settings, activity] = await Promise.all([getSettings(), getMcpActivity()])
+    return { settings, activity }
+  },
   component: Settings,
 })
 
@@ -54,7 +59,7 @@ const fields: { name: SettingName; label: string; help: string; unit: string }[]
 ]
 
 function Settings() {
-  const settings = Route.useLoaderData()
+  const { settings, activity } = Route.useLoaderData()
   const router = useRouter()
   const [pending, startTransition] = useTransition()
 
@@ -145,6 +150,7 @@ function Settings() {
             </form>
           </TrayPanel>
         </Tray>
+        <ActivityCard {...activity} />
       </PageBody>
     </>
   )

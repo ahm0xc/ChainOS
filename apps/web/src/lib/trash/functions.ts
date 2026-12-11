@@ -1,116 +1,42 @@
-import { notFound } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
-import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 
 import { requireUser } from '~/lib/auth/session'
-import { db } from '~/lib/db'
-import { project, workflow } from '~/lib/db/schema'
-import { availableSlug } from '~/lib/projects/default-project'
 
-async function trashedProject(userId: string, projectId: string) {
-  const [found] = await db
-    .select()
-    .from(project)
-    .where(
-      and(
-        eq(project.id, projectId),
-        eq(project.ownerId, userId),
-        isNotNull(project.deletedAt),
-      ),
-    )
-  if (!found) throw notFound()
-  return found
-}
+import * as service from './service'
 
-async function trashedWorkflow(userId: string, workflowId: string) {
-  const [found] = await db
-    .select({ id: workflow.id })
-    .from(workflow)
-    .innerJoin(project, eq(project.id, workflow.projectId))
-    .where(
-      and(
-        eq(workflow.id, workflowId),
-        eq(project.ownerId, userId),
-        isNotNull(workflow.deletedAt),
-      ),
-    )
-  if (!found) throw notFound()
-  return found
-}
+const projectIdInput = z.object({ projectId: z.string() })
+const workflowIdInput = z.object({ workflowId: z.string() })
 
 export const listTrash = createServerFn({ method: 'GET' }).handler(async () => {
   const user = await requireUser()
-  const projects = await db
-    .select({ id: project.id, name: project.name, deletedAt: project.deletedAt })
-    .from(project)
-    .where(and(eq(project.ownerId, user.id), isNotNull(project.deletedAt)))
-    .orderBy(desc(project.deletedAt))
-  const workflows = await db
-    .select({
-      id: workflow.id,
-      name: workflow.name,
-      projectName: project.name,
-      deletedAt: workflow.deletedAt,
-    })
-    .from(workflow)
-    .innerJoin(project, eq(project.id, workflow.projectId))
-    .where(
-      and(
-        eq(project.ownerId, user.id),
-        isNull(project.deletedAt),
-        isNotNull(workflow.deletedAt),
-      ),
-    )
-    .orderBy(desc(workflow.deletedAt))
-  return {
-    projects: projects.map((row) => ({
-      ...row,
-      deletedAt: row.deletedAt?.getTime() ?? 0,
-    })),
-    workflows: workflows.map((row) => ({
-      ...row,
-      deletedAt: row.deletedAt?.getTime() ?? 0,
-    })),
-  }
+  return service.listTrash(user.id)
 })
 
 export const restoreProject = createServerFn({ method: 'POST' })
-  .validator(z.object({ projectId: z.string() }))
+  .validator(projectIdInput)
   .handler(async ({ data }) => {
     const user = await requireUser()
-    const found = await trashedProject(user.id, data.projectId)
-    const slug = await availableSlug(user.id, found.slug)
-    await db
-      .update(project)
-      .set({ deletedAt: null, slug })
-      .where(eq(project.id, found.id))
-    return { slug }
+    return service.restoreProject(user.id, data.projectId)
   })
 
 export const restoreWorkflow = createServerFn({ method: 'POST' })
-  .validator(z.object({ workflowId: z.string() }))
+  .validator(workflowIdInput)
   .handler(async ({ data }) => {
     const user = await requireUser()
-    const found = await trashedWorkflow(user.id, data.workflowId)
-    await db
-      .update(workflow)
-      .set({ deletedAt: null })
-      .where(eq(workflow.id, found.id))
+    await service.restoreWorkflow(user.id, data.workflowId)
   })
 
 export const purgeProject = createServerFn({ method: 'POST' })
-  .validator(z.object({ projectId: z.string() }))
+  .validator(projectIdInput)
   .handler(async ({ data }) => {
     const user = await requireUser()
-    const found = await trashedProject(user.id, data.projectId)
-    await db.delete(project).where(eq(project.id, found.id))
+    await service.purgeProject(user.id, data.projectId)
   })
 
 export const purgeWorkflow = createServerFn({ method: 'POST' })
-  .validator(z.object({ workflowId: z.string() }))
+  .validator(workflowIdInput)
   .handler(async ({ data }) => {
     const user = await requireUser()
-    const found = await trashedWorkflow(user.id, data.workflowId)
-    await db.delete(workflow).where(eq(workflow.id, found.id))
+    await service.purgeWorkflow(user.id, data.workflowId)
   })

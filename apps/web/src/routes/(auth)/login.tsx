@@ -12,7 +12,7 @@ import { Field, FieldGroup, FieldLabel } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { toast } from '~/components/ui/toast'
 import { useLastLoginMethod } from '~/hooks/use-last-login-method'
-import { authClient } from '~/lib/auth/client'
+import { authClient, followOAuthRedirect } from '~/lib/auth/client'
 import { getSocialProviders } from '~/lib/auth/functions'
 
 export const Route = createFileRoute('/(auth)/login')({
@@ -28,7 +28,7 @@ function Login() {
 
   function signIn(formData: FormData) {
     startTransition(async () => {
-      const { error } = await authClient.signIn.email({
+      const { data, error } = await authClient.signIn.email({
         email: String(formData.get('email')),
         password: String(formData.get('password')),
       })
@@ -40,6 +40,7 @@ function Login() {
         })
         return
       }
+      if (followOAuthRedirect(data)) return
       await router.navigate({ to: '/app' })
     })
   }
@@ -55,6 +56,7 @@ function Login() {
           New here?{' '}
           <Link
             to="/signup"
+            search={(previous) => previous}
             className="text-brand-strong underline-offset-4 hover:underline"
           >
             Create an account

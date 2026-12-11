@@ -1,0 +1,259 @@
+import { workflowGraphSchema } from '@repo/engine/graph'
+import type { WorkflowGraph } from '@repo/engine/graph'
+import { validateGraph } from '@repo/engine/validate'
+import { z } from 'zod'
+
+import { env } from '~/env'
+import { resolveProject } from '~/lib/mcp/context'
+import { defineTool } from '~/lib/mcp/define-tool'
+import { applyOperations, configIssues, graphOperation } from '~/lib/mcp/graph-edit'
+import { expressionGuide, nodeTypeGuide } from '~/lib/mcp/node-guide'
+import { workflowNameSchema } from '~/lib/workflows/schemas'
+import * as workflows from '~/lib/workflows/service'
+
+import { additive, destructive, idempotent, projectRef, readOnly, workflowId } from './shared'
+
+const origin = new URL(env.BETTER_AUTH_URL).origin
+
+function issuesOf(graph: WorkflowGraph) {
+  return [...validateGraph(graph), ...configIssues(graph)]
+}
+
+function webhookUrls(triggers: { nodeId: string; token: string }[]) {
+  return triggers.map((trigger) => ({
+    nodeId: trigger.nodeId,
+    url: `${origin}/api/hooks/${trigger.token}`,
+    testUrl: `${origin}/api/hooks/test/${trigger.token}`,
+  }))
+}
+
+function outline(graph: WorkflowGraph) {
+  const keyOf = new Map(graph.nodes.map((node) => [node.id, node.key]))
+  return {
+    nodes: graph.nodes.map((node) => ({ id: node.id, key: node.key, type: node.type })),
+    connections: graph.edges.map((edge) => ({
+      from: keyOf.get(edge.source) ?? edge.source,
+      output: edge.sourceHandle,
+      to: keyOf.get(edge.target) ?? edge.target,
+    })),
+  }
+}
+
+async function workflowView(userId: string, id: string) {
+  const found = await workflows.getWorkflow(userId, id)
+  return {
+    id: found.id,
+    name: found.name,
+    isActive: found.isActive,
+    project: found.project,
+    editorUrl: `${origin}/p/${found.project.slug}/${found.id}`,
+    revision: found.draftRevision,
+    published: found.published
+      ? {
+          version: found.published.version,
+          hasUnpublishedChanges: found.published.hash !== found.draftHash,
+        }
+      : null,
+    graph: found.draftGraph,
+    issues: issuesOf(found.draftGraph),
+    webhooks: webhookUrls(found.triggers),
+    secretNames: found.secretNames,
+    otherWorkflows: found.workflows,
+  }
+}
+
+async function saveGraph(
+  userId: string,
+  id: string,
+  revision: number | undefined,
+  graph: WorkflowGraph,
+) {
+  const current = await workflows.getWorkflow(userId, id)
+  if (revision !== undefined && revision !== current.draftRevision) {
+    throw new Error(
+      `The workflow changed since revision ${revision} (it is now ${current.draftRevision}). Call get_workflow and try again.`,
+    )
+  }
+  const parsed = workflowGraphSchema.parse(graph)
+  const saved = await workflows.saveDraft(userId, {
+    workflowId: id,
+    revision: current.draftRevision,
+    graph: parsed,
+  })
+  return { saved, parsed }
+}
+
+const operationsInput = z
+  .array(graphOperation)
+  .min(1)
+  .max(100)
+  .describe('Changes applied in order, all or nothing.')
+
+export const workflowTools = [
+  defineTool({
+    name: 'list_node_types',
+    title: 'List node types',
+    description: 'Every node type a workflow can use: its fields, outputs, result shape and config JSON Schema, plus how {{ expressions }} work. Read this before building or editing a workflow.',
+    scope: 'chainos:read',
+    input: z.object({}),
+    annotations: readOnly,
+    run: async () => ({ expressions: expressionGuide, nodeTypes: nodeTypeGuide() }),
+  }),
+  defineTool({
+    name: 'list_workflows',
+    title: 'List workflows',
+    description: 'List workflows, newest change first, with whether each is published and on, and its last run. Pass a project to list only that project.',
+    scope: 'chainos:read',
+    input: z.object({ project: projectRef.optional() }),
+    annotations: readOnly,
+    run: async (context, args) => {
+      const slug = args.project
+        ? (await resolveProject(context.userId, args.project)).slug
+        : undefined
+      return { workflows: await workflows.listWorkflows(context.userId, slug) }
+    },
+  }),
+  defineTool({
+    name: 'get_workflow',
+    title: 'Get a workflow',
+    description: 'Get a workflow draft: its graph (nodes with config, and connections), revision, published version, validation issues, webhook URLs and the secret names it can use.',
+    scope: 'chainos:read',
+    input: z.object({ workflowId }),
+    annotations: readOnly,
+    run: (context, args) => workflowView(context.userId, args.workflowId),
+  }),
+  defineTool({
+    name: 'create_workflow',
+    title: 'Create a workflow',
+    description: 'Create a workflow in a project, optionally building its graph in the same call with the operations edit_workflow takes. It starts as an unpublished draft that is off.',
+    scope: 'chainos:write',
+    input: z.object({
+      project: projectRef,
+      name: workflowNameSchema.optional(),
+      operations: operationsInput.optional(),
+    }),
+    annotations: additive,
+    run: async (context, args) => {
+      const found = await resolveProject(context.userId, args.project)
+      const edit = applyOperations({ nodes: [], edges: [] }, args.operations ?? [])
+      const created = await workflows.createWorkflow(context.userId, {
+        projectId: found.id,
+        name: args.name,
+        graph: workflowGraphSchema.parse(edit.graph),
+      })
+      return { changes: edit.changes, ...(await workflowView(context.userId, created.id)) }
+    },
+  }),
+  defineTool({
+    name: 'edit_workflow',
+    title: 'Edit a workflow',
+    description: [
+      'Change a workflow draft with a list of operations: add_node, update_node, remove_node, connect, disconnect.',
+      'Refer to nodes by id or key. New nodes get a key and position automatically; use after to connect and place a node after another one.',
+      'Pass the revision from get_workflow to avoid overwriting someone else\'s change. The draft is saved; publish it with publish_workflow.',
+    ].join(' '),
+    scope: 'chainos:write',
+    input: z.object({
+      workflowId,
+      revision: z.number().int().optional(),
+      operations: operationsInput,
+    }),
+    annotations: additive,
+    run: async (context, args) => {
+      const current = await workflows.getWorkflow(context.userId, args.workflowId)
+      const edit = applyOperations(current.draftGraph, args.operations)
+      const { saved, parsed } = await saveGraph(
+        context.userId,
+        args.workflowId,
+        args.revision,
+        edit.graph,
+      )
+      return {
+        revision: saved.revision,
+        changes: edit.changes,
+        issues: issuesOf(parsed),
+        ...outline(parsed),
+        webhooks: webhookUrls(saved.triggers),
+      }
+    },
+  }),
+  defineTool({
+    name: 'replace_workflow_graph',
+    title: 'Replace a workflow graph',
+    description: 'Overwrite the whole draft graph. Prefer edit_workflow; use this only to rewrite a workflow from scratch. Requires the current revision.',
+    scope: 'chainos:write',
+    input: z.object({
+      workflowId,
+      revision: z.number().int(),
+      graph: workflowGraphSchema,
+    }),
+    annotations: { ...destructive, idempotentHint: true },
+    run: async (context, args) => {
+      const problems = configIssues(args.graph)
+      if (problems.length > 0) throw new Error(problems.map((issue) => issue.message).join('\n'))
+      const { saved, parsed } = await saveGraph(
+        context.userId,
+        args.workflowId,
+        args.revision,
+        args.graph,
+      )
+      return { revision: saved.revision, issues: issuesOf(parsed), ...outline(parsed) }
+    },
+  }),
+  defineTool({
+    name: 'validate_workflow',
+    title: 'Check a workflow',
+    description: 'List the problems that would stop the draft from being published.',
+    scope: 'chainos:read',
+    input: z.object({ workflowId }),
+    annotations: readOnly,
+    run: async (context, args) => {
+      const found = await workflows.getWorkflow(context.userId, args.workflowId)
+      const issues = issuesOf(found.draftGraph)
+      return { valid: issues.length === 0, issues }
+    },
+  }),
+  defineTool({
+    name: 'rename_workflow',
+    title: 'Rename a workflow',
+    description: 'Change a workflow name.',
+    scope: 'chainos:write',
+    input: z.object({ workflowId, name: workflowNameSchema }),
+    annotations: idempotent,
+    run: (context, args) => workflows.renameWorkflow(context.userId, args.workflowId, args.name),
+  }),
+  defineTool({
+    name: 'publish_workflow',
+    title: 'Publish a workflow',
+    description: 'Publish the current draft as a new version. Webhooks and other workflows use the published version once the workflow is on.',
+    scope: 'chainos:run',
+    input: z.object({ workflowId }),
+    annotations: idempotent,
+    run: async (context, args) => {
+      const published = await workflows.publishWorkflow(context.userId, args.workflowId)
+      return { version: published.version, webhooks: webhookUrls(published.triggers) }
+    },
+  }),
+  defineTool({
+    name: 'set_workflow_active',
+    title: 'Turn a workflow on or off',
+    description: 'Turn a published workflow on, so its webhooks start runs, or off.',
+    scope: 'chainos:run',
+    input: z.object({ workflowId, isActive: z.boolean() }),
+    annotations: idempotent,
+    run: (context, args) =>
+      workflows.setWorkflowActive(context.userId, args.workflowId, args.isActive),
+  }),
+  defineTool({
+    name: 'trash_workflow',
+    title: 'Move a workflow to the trash',
+    description: 'Move a workflow to the trash and turn it off. It can be restored with restore_workflow.',
+    scope: 'chainos:write',
+    input: z.object({ workflowId }),
+    annotations: destructive,
+    run: async (context, args) => {
+      await workflows.trashWorkflow(context.userId, args.workflowId)
+      return { trashed: true, workflowId: args.workflowId }
+    },
+  }),
+]

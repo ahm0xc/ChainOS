@@ -4,11 +4,11 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { db } from '~/lib/db'
 import { run, storageEntry, workflow, workflowSnapshot } from '~/lib/db/schema'
 import { uuidv7 } from '~/lib/id'
+import { maxStoredValueBytes } from '~/lib/storage/schemas'
 
 import { respondToHeldRequest } from './held-requests'
 
 const maxDepth = 5
-const maxValueBytes = 256 * 1024
 
 type RunRow = typeof run.$inferSelect
 
@@ -29,7 +29,7 @@ export function createHost(context: RunContext, executeChild: ExecuteChild): Eng
   const projectId = context.row.projectId
 
   async function write(key: string, value: JsonValue) {
-    if (JSON.stringify(value ?? null).length > maxValueBytes) {
+    if (JSON.stringify(value ?? null).length > maxStoredValueBytes) {
       throw new Error('A stored value can be at most 256 KB.')
     }
     await db

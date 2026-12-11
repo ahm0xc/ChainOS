@@ -10,6 +10,7 @@ import {
   MoonIcon,
   PaletteIcon,
   PlayIcon,
+  PlugsIcon,
   PlusIcon,
   SignOutIcon,
   SparkleIcon,
@@ -131,13 +132,22 @@ function MainNav() {
   )
 }
 
-function TrashNav() {
+function FooterNav() {
   const pathname = useRouterState({ select: (state) => state.location.pathname })
 
   return (
     <SidebarGroup className="mt-auto">
       <SidebarGroupContent>
         <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              isActive={pathname.startsWith('/connect')}
+              render={<Link to="/connect" />}
+            >
+              <PlugsIcon weight="fill" />
+              <span>Connect</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton
               isActive={pathname.startsWith('/trash')}
@@ -295,7 +305,7 @@ export function AppSidebar({
         </SidebarHeader>
         <SidebarContent>
           <MainNav />
-          <TrashNav />
+          <FooterNav />
         </SidebarContent>
         <SidebarFooter>
           <UserNav user={user} />

@@ -2,6 +2,7 @@ import { and, eq, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm'
 
 import { db } from '~/lib/db'
 import { project, run, user, workflow, workflowSnapshot } from '~/lib/db/schema'
+import { pruneActivity } from '~/lib/mcp/activity'
 import { settingsOf } from '~/lib/settings/queries'
 
 import { runnerState } from './state'
@@ -28,6 +29,8 @@ export async function runMaintenance() {
           lt(run.createdAt, new Date(Date.now() - settings.runRetentionDays * day)),
         ),
       )
+
+    await pruneActivity(owner.id, new Date(Date.now() - settings.runRetentionDays * day))
 
     await db.delete(run).where(
       and(

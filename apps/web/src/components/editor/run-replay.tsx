@@ -42,6 +42,7 @@ const triggerLabels: Record<RunTrigger, string> = {
   manual: 'Started by hand',
   webhook: 'Started by a webhook',
   workflow: 'Started by another workflow',
+  mcp: 'Started by an AI agent',
 }
 
 function StepRow({

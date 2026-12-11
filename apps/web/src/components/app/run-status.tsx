@@ -21,6 +21,7 @@ const triggerLabels: Record<RunTrigger, string> = {
   manual: 'Manual',
   webhook: 'Webhook',
   workflow: 'Another workflow',
+  mcp: 'AI agent',
 }
 
 export const runStatusOptions = Object.keys(statusLabels) as RunStatus[]

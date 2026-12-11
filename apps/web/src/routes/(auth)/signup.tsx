@@ -15,7 +15,7 @@ import {
 } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { toast } from '~/components/ui/toast'
-import { authClient } from '~/lib/auth/client'
+import { authClient, followOAuthRedirect } from '~/lib/auth/client'
 import { getSocialProviders } from '~/lib/auth/functions'
 
 export const Route = createFileRoute('/(auth)/signup')({
@@ -30,7 +30,7 @@ function Signup() {
 
   function signUp(formData: FormData) {
     startTransition(async () => {
-      const { error } = await authClient.signUp.email({
+      const { data, error } = await authClient.signUp.email({
         name: String(formData.get('name')),
         email: String(formData.get('email')),
         password: String(formData.get('password')),
@@ -43,6 +43,7 @@ function Signup() {
         })
         return
       }
+      if (followOAuthRedirect(data)) return
       await router.navigate({ to: '/app' })
     })
   }
@@ -57,6 +58,7 @@ function Signup() {
           Already have an account?{' '}
           <Link
             to="/login"
+            search={(previous) => previous}
             className="text-brand-strong underline-offset-4 hover:underline"
           >
             Sign in

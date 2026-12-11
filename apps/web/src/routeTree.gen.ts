@@ -12,11 +12,15 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as appRouteRouteImport } from './routes/(app)/route'
 import { Route as authRouteRouteImport } from './routes/(auth)/route'
 import { Route as publicRouteRouteImport } from './routes/(public)/route'
+import { Route as McpRouteImport } from './routes/mcp'
 import { Route as appShellRouteImport } from './routes/(app)/_shell'
 import { Route as authLoginRouteImport } from './routes/(auth)/login'
 import { Route as authSignupRouteImport } from './routes/(auth)/signup'
 import { Route as publicIndexRouteImport } from './routes/(public)/index'
 import { Route as publicDesignSystemRouteImport } from './routes/(public)/design-system'
+import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known/$'
+import { Route as OauthConsentRouteImport } from './routes/oauth/consent'
+import { Route as appShellConnectRouteImport } from './routes/(app)/_shell/connect'
 import { Route as appShellSettingsRouteImport } from './routes/(app)/_shell/settings'
 import { Route as appShellTrashRouteImport } from './routes/(app)/_shell/trash'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
@@ -48,6 +52,11 @@ const publicRouteRoute = publicRouteRouteImport.update({
   id: '/(public)',
   getParentRoute: () => rootRouteImport,
 } as any)
+const McpRoute = McpRouteImport.update({
+  id: '/mcp',
+  path: '/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const appShellRoute = appShellRouteImport.update({
   id: '/_shell',
   getParentRoute: () => appRouteRoute,
@@ -71,6 +80,21 @@ const publicDesignSystemRoute = publicDesignSystemRouteImport.update({
   id: '/design-system',
   path: '/design-system',
   getParentRoute: () => publicRouteRoute,
+} as any)
+const DotwellKnownSplatRoute = DotwellKnownSplatRouteImport.update({
+  id: '/.well-known/$',
+  path: '/.well-known/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OauthConsentRoute = OauthConsentRouteImport.update({
+  id: '/oauth/consent',
+  path: '/oauth/consent',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const appShellConnectRoute = appShellConnectRouteImport.update({
+  id: '/connect',
+  path: '/connect',
+  getParentRoute: () => appShellRoute,
 } as any)
 const appShellSettingsRoute = appShellSettingsRouteImport.update({
   id: '/settings',
@@ -173,9 +197,13 @@ const appPProjectSlugWorkflowIdRunsRunIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof publicIndexRoute
+  '/mcp': typeof McpRoute
   '/login': typeof authLoginRoute
   '/signup': typeof authSignupRoute
   '/design-system': typeof publicDesignSystemRoute
+  '/.well-known/$': typeof DotwellKnownSplatRoute
+  '/oauth/consent': typeof OauthConsentRoute
+  '/connect': typeof appShellConnectRoute
   '/settings': typeof appShellSettingsRoute
   '/trash': typeof appShellTrashRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -197,9 +225,13 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof publicIndexRoute
+  '/mcp': typeof McpRoute
   '/login': typeof authLoginRoute
   '/signup': typeof authSignupRoute
   '/design-system': typeof publicDesignSystemRoute
+  '/.well-known/$': typeof DotwellKnownSplatRoute
+  '/oauth/consent': typeof OauthConsentRoute
+  '/connect': typeof appShellConnectRoute
   '/settings': typeof appShellSettingsRoute
   '/trash': typeof appShellTrashRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -223,11 +255,15 @@ export interface FileRoutesById {
   '/(app)': typeof appRouteRouteWithChildren
   '/(auth)': typeof authRouteRouteWithChildren
   '/(public)': typeof publicRouteRouteWithChildren
+  '/mcp': typeof McpRoute
   '/(app)/_shell': typeof appShellRouteWithChildren
   '/(auth)/login': typeof authLoginRoute
   '/(auth)/signup': typeof authSignupRoute
   '/(public)/design-system': typeof publicDesignSystemRoute
+  '/.well-known/$': typeof DotwellKnownSplatRoute
+  '/oauth/consent': typeof OauthConsentRoute
   '/(public)/': typeof publicIndexRoute
+  '/(app)/_shell/connect': typeof appShellConnectRoute
   '/(app)/_shell/settings': typeof appShellSettingsRoute
   '/(app)/_shell/trash': typeof appShellTrashRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -251,9 +287,13 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/mcp'
     | '/login'
     | '/signup'
     | '/design-system'
+    | '/.well-known/$'
+    | '/oauth/consent'
+    | '/connect'
     | '/settings'
     | '/trash'
     | '/api/auth/$'
@@ -275,9 +315,13 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/mcp'
     | '/login'
     | '/signup'
     | '/design-system'
+    | '/.well-known/$'
+    | '/oauth/consent'
+    | '/connect'
     | '/settings'
     | '/trash'
     | '/api/auth/$'
@@ -300,11 +344,15 @@ export interface FileRouteTypes {
     | '/(app)'
     | '/(auth)'
     | '/(public)'
+    | '/mcp'
     | '/(app)/_shell'
     | '/(auth)/login'
     | '/(auth)/signup'
     | '/(public)/design-system'
+    | '/.well-known/$'
+    | '/oauth/consent'
     | '/(public)/'
+    | '/(app)/_shell/connect'
     | '/(app)/_shell/settings'
     | '/(app)/_shell/trash'
     | '/api/auth/$'
@@ -329,6 +377,9 @@ export interface RootRouteChildren {
   appRouteRoute: typeof appRouteRouteWithChildren
   authRouteRoute: typeof authRouteRouteWithChildren
   publicRouteRoute: typeof publicRouteRouteWithChildren
+  McpRoute: typeof McpRoute
+  DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
+  OauthConsentRoute: typeof OauthConsentRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiHooksTokenRoute: typeof ApiHooksTokenRoute
   ApiHooksTestTokenRoute: typeof ApiHooksTestTokenRoute
@@ -356,6 +407,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof publicRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mcp': {
+      id: '/mcp'
+      path: '/mcp'
+      fullPath: '/mcp'
+      preLoaderRoute: typeof McpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/(app)/_shell': {
@@ -392,6 +450,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/design-system'
       preLoaderRoute: typeof publicDesignSystemRouteImport
       parentRoute: typeof publicRouteRoute
+    }
+    '/.well-known/$': {
+      id: '/.well-known/$'
+      path: '/.well-known/$'
+      fullPath: '/.well-known/$'
+      preLoaderRoute: typeof DotwellKnownSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oauth/consent': {
+      id: '/oauth/consent'
+      path: '/oauth/consent'
+      fullPath: '/oauth/consent'
+      preLoaderRoute: typeof OauthConsentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/(app)/_shell/connect': {
+      id: '/(app)/_shell/connect'
+      path: '/connect'
+      fullPath: '/connect'
+      preLoaderRoute: typeof appShellConnectRouteImport
+      parentRoute: typeof appShellRoute
     }
     '/(app)/_shell/settings': {
       id: '/(app)/_shell/settings'
@@ -545,6 +624,7 @@ const appShellPProjectSlugRouteRouteWithChildren =
   )
 
 interface appShellRouteChildren {
+  appShellConnectRoute: typeof appShellConnectRoute
   appShellSettingsRoute: typeof appShellSettingsRoute
   appShellTrashRoute: typeof appShellTrashRoute
   appShellPProjectSlugRouteRoute: typeof appShellPProjectSlugRouteRouteWithChildren
@@ -555,6 +635,7 @@ interface appShellRouteChildren {
 }
 
 const appShellRouteChildren: appShellRouteChildren = {
+  appShellConnectRoute: appShellConnectRoute,
   appShellSettingsRoute: appShellSettingsRoute,
   appShellTrashRoute: appShellTrashRoute,
   appShellPProjectSlugRouteRoute: appShellPProjectSlugRouteRouteWithChildren,
@@ -617,6 +698,9 @@ const rootRouteChildren: RootRouteChildren = {
   appRouteRoute: appRouteRouteWithChildren,
   authRouteRoute: authRouteRouteWithChildren,
   publicRouteRoute: publicRouteRouteWithChildren,
+  McpRoute: McpRoute,
+  DotwellKnownSplatRoute: DotwellKnownSplatRoute,
+  OauthConsentRoute: OauthConsentRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiHooksTokenRoute: ApiHooksTokenRoute,
   ApiHooksTestTokenRoute: ApiHooksTestTokenRoute,

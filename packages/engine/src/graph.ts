@@ -66,6 +66,36 @@ export function isTriggerType(type: NodeType): type is TriggerNodeType {
   return (triggerNodeTypes as readonly string[]).includes(type)
 }
 
+function escapeRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function rewriteStrings(value: JsonValue, rewrite: (text: string) => string): JsonValue {
+  if (typeof value === 'string') return rewrite(value)
+  if (Array.isArray(value)) return value.map((item) => rewriteStrings(item, rewrite))
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([name, inner]) => [name, rewriteStrings(inner, rewrite)]),
+    )
+  }
+  return value
+}
+
+export function renameKeyReferences(
+  config: Record<string, JsonValue>,
+  previousKey: string,
+  nextKey: string,
+): Record<string, JsonValue> {
+  const escaped = escapeRegExp(previousKey)
+  const dotted = new RegExp(`\\bnodes\\.${escaped}(?![a-zA-Z0-9_])`, 'g')
+  const bracketed = new RegExp(`\\bnodes\\[(['"])${escaped}\\1\\]`, 'g')
+  const rewrite = (text: string) =>
+    text
+      .replace(dotted, `nodes.${nextKey}`)
+      .replace(bracketed, (_match, quote: string) => `nodes[${quote}${nextKey}${quote}]`)
+  return rewriteStrings(config, rewrite) as Record<string, JsonValue>
+}
+
 export function triggerNodesOf(graph: WorkflowGraph) {
   return graph.nodes.filter((node) => isTriggerType(node.type))
 }

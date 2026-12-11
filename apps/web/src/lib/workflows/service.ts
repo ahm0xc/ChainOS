@@ -1,0 +1,190 @@
+import type { WorkflowGraph } from '@repo/engine/graph'
+import { validateGraph } from '@repo/engine/validate'
+import { and, desc, eq, isNull, max, ne, sql } from 'drizzle-orm'
+
+import { ownedProject, ownedProjectBySlug, ownedWorkflow } from '~/lib/access'
+import { db } from '~/lib/db'
+import { project, secret, workflow, workflowSnapshot } from '~/lib/db/schema'
+import type { RunStatus } from '~/lib/db/schema'
+import { uuidv7 } from '~/lib/id'
+import { graphHash, upsertSnapshot } from '~/lib/runner/snapshots'
+
+import type { CreateWorkflowInput, SaveDraftInput } from './schemas'
+import { ensureTriggers, listTriggers, pruneTriggers } from './triggers'
+
+export async function listWorkflows(userId: string, projectSlug?: string) {
+  const scope = projectSlug ? await ownedProjectBySlug(userId, projectSlug) : null
+  const rows = await db
+    .select({
+      id: workflow.id,
+      name: workflow.name,
+      isActive: workflow.isActive,
+      isPublished: sql<number>`${workflow.publishedSnapshotId} is not null`,
+      updatedAt: workflow.updatedAt,
+      projectSlug: project.slug,
+      projectName: project.name,
+      lastRunStatus: sql<RunStatus | null>`(select r.status from run r where r.workflow_id = ${workflow.id} order by r.id desc limit 1)`,
+      lastRunAt: sql<number | null>`(select r.created_at from run r where r.workflow_id = ${workflow.id} order by r.id desc limit 1)`,
+    })
+    .from(workflow)
+    .innerJoin(project, eq(project.id, workflow.projectId))
+    .where(
+      and(
+        eq(project.ownerId, userId),
+        isNull(project.deletedAt),
+        isNull(workflow.deletedAt),
+        scope ? eq(project.id, scope.id) : undefined,
+      ),
+    )
+    .orderBy(desc(workflow.updatedAt))
+  return rows.map((row) => ({
+    ...row,
+    isPublished: Boolean(row.isPublished),
+    updatedAt: row.updatedAt.getTime(),
+  }))
+}
+
+export async function createWorkflow(
+  userId: string,
+  input: CreateWorkflowInput & { graph?: WorkflowGraph },
+) {
+  const owner = await ownedProject(userId, input.projectId)
+  const id = uuidv7()
+  const graph = input.graph ?? { nodes: [], edges: [] }
+  await db.insert(workflow).values({
+    id,
+    projectId: owner.id,
+    name: input.name ?? 'Untitled workflow',
+    draftGraph: graph,
+  })
+  await ensureTriggers(id, graph)
+  return { id, projectSlug: owner.slug }
+}
+
+export async function getWorkflow(userId: string, workflowId: string) {
+  const found = await ownedWorkflow(userId, workflowId)
+  const [published] = found.workflow.publishedSnapshotId
+    ? await db
+        .select({
+          snapshotId: workflowSnapshot.id,
+          version: workflowSnapshot.version,
+          hash: workflowSnapshot.hash,
+        })
+        .from(workflowSnapshot)
+        .where(eq(workflowSnapshot.id, found.workflow.publishedSnapshotId))
+    : []
+  const secrets = await db
+    .select({ name: secret.name })
+    .from(secret)
+    .where(eq(secret.projectId, found.project.id))
+    .orderBy(secret.name)
+  const siblings = await db
+    .select({ id: workflow.id, name: workflow.name })
+    .from(workflow)
+    .where(
+      and(
+        eq(workflow.projectId, found.project.id),
+        isNull(workflow.deletedAt),
+        ne(workflow.id, found.workflow.id),
+      ),
+    )
+    .orderBy(workflow.name)
+  return {
+    id: found.workflow.id,
+    name: found.workflow.name,
+    isActive: found.workflow.isActive,
+    draftGraph: found.workflow.draftGraph,
+    draftRevision: found.workflow.draftRevision,
+    draftHash: graphHash(found.workflow.draftGraph),
+    published: published ?? null,
+    project: {
+      id: found.project.id,
+      slug: found.project.slug,
+      name: found.project.name,
+    },
+    triggers: await ensureTriggers(found.workflow.id, found.workflow.draftGraph),
+    secretNames: secrets.map((row) => row.name),
+    workflows: siblings,
+  }
+}
+
+export async function saveDraft(userId: string, input: SaveDraftInput) {
+  const found = await ownedWorkflow(userId, input.workflowId)
+  const saved = await db
+    .update(workflow)
+    .set({ draftGraph: input.graph, draftRevision: input.revision + 1 })
+    .where(
+      and(
+        eq(workflow.id, found.workflow.id),
+        eq(workflow.draftRevision, input.revision),
+      ),
+    )
+    .returning({ revision: workflow.draftRevision })
+  if (saved.length === 0) {
+    throw new Error('This workflow was changed somewhere else. Reload to get the latest copy.')
+  }
+  return {
+    revision: input.revision + 1,
+    draftHash: graphHash(input.graph),
+    triggers: await ensureTriggers(found.workflow.id, input.graph),
+  }
+}
+
+export async function renameWorkflow(userId: string, workflowId: string, name: string) {
+  const found = await ownedWorkflow(userId, workflowId)
+  await db.update(workflow).set({ name }).where(eq(workflow.id, found.workflow.id))
+  return { name }
+}
+
+export async function publishWorkflow(userId: string, workflowId: string) {
+  const found = await ownedWorkflow(userId, workflowId)
+  const graph = found.workflow.draftGraph
+  const [issue] = validateGraph(graph)
+  if (issue) throw new Error(issue.message)
+
+  const snapshot = await upsertSnapshot(found.workflow.id, graph)
+  let version = snapshot.version
+  if (version === null) {
+    const [latest] = await db
+      .select({ value: max(workflowSnapshot.version) })
+      .from(workflowSnapshot)
+      .where(eq(workflowSnapshot.workflowId, found.workflow.id))
+    version = (latest?.value ?? 0) + 1
+    await db
+      .update(workflowSnapshot)
+      .set({ version })
+      .where(eq(workflowSnapshot.id, snapshot.id))
+  }
+  await db
+    .update(workflow)
+    .set({ publishedSnapshotId: snapshot.id })
+    .where(eq(workflow.id, found.workflow.id))
+  await pruneTriggers(found.workflow.id, graph)
+  return {
+    snapshotId: snapshot.id,
+    version,
+    hash: snapshot.hash,
+    triggers: await listTriggers(found.workflow.id),
+  }
+}
+
+export async function setWorkflowActive(
+  userId: string,
+  workflowId: string,
+  isActive: boolean,
+) {
+  const found = await ownedWorkflow(userId, workflowId)
+  if (isActive && !found.workflow.publishedSnapshotId) {
+    throw new Error('Publish the workflow before turning it on.')
+  }
+  await db.update(workflow).set({ isActive }).where(eq(workflow.id, found.workflow.id))
+  return { isActive }
+}
+
+export async function trashWorkflow(userId: string, workflowId: string) {
+  const found = await ownedWorkflow(userId, workflowId)
+  await db
+    .update(workflow)
+    .set({ deletedAt: new Date(), isActive: false })
+    .where(eq(workflow.id, found.workflow.id))
+}
