@@ -5,6 +5,11 @@ import { useState, useTransition } from 'react'
 import type { FormEvent } from 'react'
 
 import { notifyError, notifySuccess } from '~/components/app/notify'
+import {
+  RedirectUriField,
+  ScopeFields,
+  customScopesOf,
+} from '~/components/app/oauth-connect-fields'
 import { PluginLogo } from '~/components/app/plugin-logo'
 import { Button } from '~/components/ui/button'
 import {
@@ -19,7 +24,7 @@ import {
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { Tabs, TabsList, TabsTrigger } from '~/components/ui/tabs'
-import { createPlugin, testPlugin } from '~/lib/plugins/functions'
+import { createPlugin, startPluginOAuth, testPlugin } from '~/lib/plugins/functions'
 
 function valuesOf(form: HTMLFormElement, fieldNames: string[]) {
   const data = new FormData(form)
@@ -37,12 +42,14 @@ export function InstallPluginDialog({
   projectId,
   plugin,
   takenNames,
+  redirectUri,
   open,
   onOpenChange,
 }: {
   projectId: string
   plugin: RegisteredPlugin
   takenNames: string[]
+  redirectUri: string
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
@@ -81,6 +88,19 @@ export function InstallPluginDialog({
       return
     }
     const values = valuesOf(form, fieldNames)
+    if (selected.oauth) {
+      startTransition(async () => {
+        try {
+          const { url } = await startPluginOAuth({
+            data: { projectId, plugin: plugin.id, type: selected.name, name, values, customScopes: customScopesOf(form) },
+          })
+          window.location.assign(url)
+        } catch (error) {
+          notifyError(`Couldn’t connect ${plugin.name}`, error)
+        }
+      })
+      return
+    }
     startTransition(async () => {
       try {
         await createPlugin({
@@ -116,6 +136,7 @@ export function InstallPluginDialog({
             </Tabs>
           ) : null}
           <FieldGroup key={selected.name}>
+            {selected.oauth ? <RedirectUriField redirectUri={redirectUri} /> : null}
             <Field>
               <FieldLabel htmlFor="plugin-name">Name</FieldLabel>
               <Input
@@ -145,10 +166,17 @@ export function InstallPluginDialog({
                 {field.help ? <FieldDescription>{field.help}</FieldDescription> : null}
               </Field>
             ))}
+            {selected.oauth ? (
+              <ScopeFields
+                idPrefix="plugin"
+                defaultScopes={selected.oauth.defaultScopes}
+                initialScopes={null}
+              />
+            ) : null}
           </FieldGroup>
           <DialogFooter>
             <DialogClose render={<Button variant="secondary" />}>Cancel</DialogClose>
-            {selected.test ? (
+            {selected.test && !selected.oauth ? (
               <Button
                 type="button"
                 variant="secondary"
@@ -159,7 +187,7 @@ export function InstallPluginDialog({
               </Button>
             ) : null}
             <Button type="submit" disabled={pending}>
-              Add plugin
+              {selected.oauth ? 'Connect with Google' : 'Add plugin'}
             </Button>
           </DialogFooter>
         </form>

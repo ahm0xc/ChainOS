@@ -1,21 +1,23 @@
 import { installOf, installs, plugins } from '@repo/engine/registry'
 import type { RegisteredPlugin } from '@repo/engine/registry'
-import { createFileRoute, getRouteApi, useRouter } from '@tanstack/react-router'
+import { createFileRoute, getRouteApi, useNavigate, useRouter } from '@tanstack/react-router'
 import {
   MagnifyingGlassIcon,
+  ArrowsClockwiseIcon,
   PencilSimpleIcon,
   PlugsConnectedIcon,
   PlusIcon,
   PulseIcon,
   TrashIcon,
 } from '@phosphor-icons/react'
-import { useState, useTransition } from 'react'
+import { useEffect, useState, useTransition } from 'react'
 
 import { ConfirmDialog } from '~/components/app/confirm-dialog'
 import { InstallPluginDialog } from '~/components/app/install-plugin-dialog'
 import { notifyError, notifySuccess } from '~/components/app/notify'
 import { PageBody } from '~/components/app/page'
 import { PluginLogo } from '~/components/app/plugin-logo'
+import { ReconnectPluginDialog } from '~/components/app/reconnect-plugin-dialog'
 import { RenamePluginDialog } from '~/components/app/rename-plugin-dialog'
 import { TimeAgo } from '~/components/app/time-ago'
 import { Badge } from '~/components/ui/badge'
@@ -47,7 +49,12 @@ import {
   TrayRow,
   TrayTitle,
 } from '~/components/ui/tray'
-import { deletePlugin, listPlugins, testPlugin } from '~/lib/plugins/functions'
+import {
+  deletePlugin,
+  getPluginRedirectUri,
+  listPlugins,
+  testPlugin,
+} from '~/lib/plugins/functions'
 import { getProject } from '~/lib/projects/functions'
 
 const projectRoute = getRouteApi('/(app)/_shell/p/$projectSlug')
@@ -56,11 +63,20 @@ const catalog = plugins.filter(
   (plugin) => !plugin.isCore && installs.some((item) => item.plugin.id === plugin.id),
 )
 
+type PluginsSearch = { connected?: string; oauthError?: string }
+
 export const Route = createFileRoute('/(app)/_shell/p/$projectSlug/plugins')({
+  validateSearch: (search: Record<string, unknown>): PluginsSearch => ({
+    connected: typeof search.connected === 'string' ? search.connected : undefined,
+    oauthError: typeof search.oauthError === 'string' ? search.oauthError : undefined,
+  }),
   loader: async ({ params }) => {
     const project = await getProject({ data: { slug: params.projectSlug } })
-    const installedPlugins = await listPlugins({ data: { projectId: project.id } })
-    return { installedPlugins }
+    const [installedPlugins, redirectUri] = await Promise.all([
+      listPlugins({ data: { projectId: project.id } }),
+      getPluginRedirectUri(),
+    ])
+    return { installedPlugins, redirectUri }
   },
   component: ProjectPlugins,
 })
@@ -150,6 +166,7 @@ function InstalledItem({ installed }: { installed: PluginRow }) {
           {definition
             ? `${definition.label} · ${definition.plugin.name}`
             : `${installed.plugin}.${installed.type} is not available`}
+          {installed.account ? ` · ${installed.account}` : ''}
           {' · Updated '}
           <TimeAgo timestamp={installed.updatedAt} />
         </span>
@@ -164,6 +181,16 @@ function InstalledItem({ installed }: { installed: PluginRow }) {
         >
           <PulseIcon />
         </Button>
+      ) : null}
+      {installed.isOAuth ? (
+        <ReconnectPluginDialog
+          installed={installed}
+          trigger={
+            <Button variant="ghost" size="icon-sm" aria-label={`Reconnect ${installed.name}`}>
+              <ArrowsClockwiseIcon />
+            </Button>
+          }
+        />
       ) : null}
       <RenamePluginDialog
         installed={installed}
@@ -211,9 +238,11 @@ function PluginCard({
 function Catalog({
   project,
   installedPlugins,
+  redirectUri,
 }: {
   project: { id: string }
   installedPlugins: PluginRow[]
+  redirectUri: string
 }) {
   const [search, setSearch] = useState('')
   const [picked, setPicked] = useState<RegisteredPlugin | null>(null)
@@ -277,6 +306,7 @@ function Catalog({
           projectId={project.id}
           plugin={picked}
           takenNames={installedPlugins.map((item) => item.name)}
+          redirectUri={redirectUri}
           open={open}
           onOpenChange={setOpen}
         />
@@ -286,8 +316,17 @@ function Catalog({
 }
 
 function ProjectPlugins() {
-  const { installedPlugins } = Route.useLoaderData()
+  const { installedPlugins, redirectUri } = Route.useLoaderData()
+  const { connected, oauthError } = Route.useSearch()
   const project = projectRoute.useLoaderData()
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    if (!connected && !oauthError) return
+    if (connected) notifySuccess(`Connected ${connected}`, 'Its nodes are now available in this project’s workflows.')
+    if (oauthError) notifyError('Couldn’t connect the plugin', new Error(oauthError))
+    void navigate({ to: '.', search: {}, replace: true })
+  }, [connected, oauthError, navigate])
 
   if (catalog.length === 0 && installedPlugins.length === 0) {
     return (
@@ -321,7 +360,7 @@ function ProjectPlugins() {
           </TrayPanel>
         </Tray>
       ) : null}
-      <Catalog project={project} installedPlugins={installedPlugins} />
+      <Catalog project={project} installedPlugins={installedPlugins} redirectUri={redirectUri} />
     </PageBody>
   )
 }
