@@ -1,6 +1,6 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 
-export const Route = createFileRoute('/(public)/')({
+export const Route = createFileRoute('/(public)/welcome')({
   component: Home,
 })
 
@@ -20,7 +20,7 @@ function Home() {
         Open the design system
       </Link>
       <Link
-        to="/app"
+        to="/"
         className="mt-2 text-[13px]/5 font-medium text-brand-strong underline-offset-4 hover:underline"
       >
         Open the app

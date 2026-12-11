@@ -22,7 +22,7 @@ import { listWorkflows } from '~/lib/workflows/functions'
 
 const shellRoute = getRouteApi('/(app)/_shell')
 
-export const Route = createFileRoute('/(app)/_shell/app/workflows')({
+export const Route = createFileRoute('/(app)/_shell/workflows')({
   loader: () => listWorkflows({ data: {} }),
   component: Workflows,
 })

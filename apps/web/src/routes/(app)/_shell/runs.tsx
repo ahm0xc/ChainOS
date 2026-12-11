@@ -22,7 +22,7 @@ import {
 import type { RunStatus } from '~/lib/db/schema'
 import { listRuns } from '~/lib/runs/functions'
 
-export const Route = createFileRoute('/(app)/_shell/app/runs')({
+export const Route = createFileRoute('/(app)/_shell/runs')({
   validateSearch: (search: Record<string, unknown>): { status?: RunStatus } => ({
     status: parseRunStatus(search.status),
   }),

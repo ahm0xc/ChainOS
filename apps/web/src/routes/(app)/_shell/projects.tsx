@@ -16,7 +16,7 @@ import {
 
 const shellRoute = getRouteApi('/(app)/_shell')
 
-export const Route = createFileRoute('/(app)/_shell/app/projects')({
+export const Route = createFileRoute('/(app)/_shell/projects')({
   component: Projects,
 })
 

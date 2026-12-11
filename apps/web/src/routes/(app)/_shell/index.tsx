@@ -27,7 +27,7 @@ import { listWorkflows } from '~/lib/workflows/functions'
 
 const shellRoute = getRouteApi('/(app)/_shell')
 
-export const Route = createFileRoute('/(app)/_shell/app/')({
+export const Route = createFileRoute('/(app)/_shell/')({
   loader: async () => {
     const [overview, runs, workflows] = await Promise.all([
       getOverview(),
@@ -84,7 +84,7 @@ function Overview() {
               variant="secondary"
               size="sm"
               nativeButton={false}
-              render={<Link to="/app/runs" />}
+              render={<Link to="/runs" />}
             >
               All runs
             </Button>
@@ -118,7 +118,7 @@ function Overview() {
               variant="secondary"
               size="sm"
               nativeButton={false}
-              render={<Link to="/app/workflows" />}
+              render={<Link to="/workflows" />}
             >
               All workflows
             </Button>

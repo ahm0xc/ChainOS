@@ -56,16 +56,16 @@ import type { Theme } from '~/hooks/use-theme'
 
 type NavItem = {
   title: string
-  to: '/app' | '/app/projects' | '/app/workflows' | '/app/runs'
+  to: '/' | '/projects' | '/workflows' | '/runs'
   icon: ComponentType<{ className?: string; weight?: 'fill' }>
   exact?: boolean
 }
 
 const navItems: NavItem[] = [
-  { title: 'Overview', to: '/app', icon: HouseSimpleIcon, exact: true },
-  { title: 'Projects', to: '/app/projects', icon: SquaresFourIcon },
-  { title: 'Workflows', to: '/app/workflows', icon: GraphIcon },
-  { title: 'Runs', to: '/app/runs', icon: PlayIcon },
+  { title: 'Overview', to: '/', icon: HouseSimpleIcon, exact: true },
+  { title: 'Projects', to: '/projects', icon: SquaresFourIcon },
+  { title: 'Workflows', to: '/workflows', icon: GraphIcon },
+  { title: 'Runs', to: '/runs', icon: PlayIcon },
 ]
 
 const themeOptions: {
@@ -247,9 +247,11 @@ function UserNav({ user }: { user: AppSidebarUser }) {
 export function AppSidebar({
   user,
   projects,
+  collapsible,
 }: {
   user: AppSidebarUser
   projects: AppSidebarProject[]
+  collapsible?: 'offcanvas' | 'icon' | 'none'
 }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const [workflowOpen, setWorkflowOpen] = useState(false)
@@ -263,22 +265,27 @@ export function AppSidebar({
 
   return (
     <>
-      <Sidebar>
+      <Sidebar collapsible={collapsible}>
         <SidebarHeader>
-          <div className="flex h-8 items-center gap-1 pl-2.5">
-            <div className="flex min-w-0 grow items-center gap-2">
+          <div className="flex h-8 items-center gap-1 pl-2.5 group-data-[collapsible=icon]:pl-0">
+            <div className="flex min-w-0 grow items-center gap-2 group-data-[collapsible=icon]:justify-center">
               <ChainosLogo
                 className="size-5 shrink-0 text-brand-mark"
                 aria-hidden="true"
               />
-              <span className="truncate text-[14px]/5 font-medium tracking-[-0.015em] select-none">
+              <span className="truncate text-[14px]/5 font-medium tracking-[-0.015em] select-none group-data-[collapsible=icon]:hidden">
                 Chainos
               </span>
             </div>
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
-                  <Button variant="ghost" size="icon-sm" aria-label="Create" />
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Create"
+                    className="group-data-[collapsible=icon]:hidden"
+                  />
                 }
               >
                 <PlusIcon />

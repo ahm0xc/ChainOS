@@ -44,7 +44,7 @@ function ProjectLayout() {
     <>
       <PageHeader
         title={project.name}
-        parent={<Link to="/app/projects">Projects</Link>}
+        parent={<Link to="/projects">Projects</Link>}
       />
       <Tabs
         value={active.value}
@@ -88,7 +88,7 @@ function ProjectNotFound() {
           <Button
             variant="secondary"
             nativeButton={false}
-            render={<Link to="/app/projects" />}
+            render={<Link to="/projects" />}
           >
             See all projects
           </Button>

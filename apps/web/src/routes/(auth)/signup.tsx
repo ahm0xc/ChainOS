@@ -44,7 +44,7 @@ function Signup() {
         return
       }
       if (followOAuthRedirect(data)) return
-      await router.navigate({ to: '/app' })
+      await router.navigate({ to: '/' })
     })
   }
 

@@ -139,7 +139,7 @@ function DangerSettings({ project }: { project: Project }) {
   async function moveToTrash() {
     try {
       await trashProject({ data: { projectId: project.id } })
-      await router.navigate({ to: '/app' })
+      await router.navigate({ to: '/' })
       await router.invalidate()
       notifySuccess(
         `Moved ${project.name} to the trash`,
