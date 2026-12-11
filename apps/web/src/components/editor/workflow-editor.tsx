@@ -67,6 +67,9 @@ export type EditorWorkflow = Awaited<ReturnType<typeof getWorkflow>>
 
 const columnGap = 300
 const rowGap = 120
+const newNodeWidth = 224
+const newNodeHeight = 56
+const nodePadding = 24
 
 function messageOf(error: unknown) {
   return error instanceof Error ? error.message : 'Something went wrong.'
@@ -163,7 +166,48 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
   )
   const locked = autosave.status === 'conflict'
 
-  function positionFor(type: NodeType, from: AddNodeSource | undefined) {
+  function freeSpotInView(current: FlowNode[]) {
+    const bounds = canvasRef.current?.getBoundingClientRect()
+    if (!bounds) return { x: 0, y: 0 }
+    const center = flow.screenToFlowPosition({
+      x: bounds.left + bounds.width / 2,
+      y: bounds.top + bounds.height / 2,
+    })
+    const origin = { x: center.x - newNodeWidth / 2, y: center.y - newNodeHeight / 2 }
+    const isFree = (x: number, y: number) =>
+      current.every((node) => {
+        const width = node.measured?.width ?? newNodeWidth
+        const height = node.measured?.height ?? newNodeHeight
+        return (
+          x + newNodeWidth + nodePadding <= node.position.x ||
+          node.position.x + width + nodePadding <= x ||
+          y + newNodeHeight + nodePadding <= node.position.y ||
+          node.position.y + height + nodePadding <= y
+        )
+      })
+    const stepX = newNodeWidth + nodePadding
+    const stepY = newNodeHeight + nodePadding
+    for (let ring = 0; ring < 40; ring++) {
+      let best: { x: number; y: number } | undefined
+      let bestDistance = Infinity
+      for (let column = -ring; column <= ring; column++) {
+        for (let row = -ring; row <= ring; row++) {
+          if (Math.max(Math.abs(column), Math.abs(row)) !== ring) continue
+          const x = origin.x + column * stepX
+          const y = origin.y + row * stepY
+          const distance = Math.hypot(column * stepX, row * stepY)
+          if (distance < bestDistance && isFree(x, y)) {
+            best = { x, y }
+            bestDistance = distance
+          }
+        }
+      }
+      if (best) return { x: Math.round(best.x), y: Math.round(best.y) }
+    }
+    return { x: Math.round(origin.x), y: Math.round(origin.y) }
+  }
+
+  function positionFor(from: AddNodeSource | undefined) {
     const current = flow.getNodes()
     const source = from ? current.find((node) => node.id === from.nodeId) : undefined
     if (source) {
@@ -175,26 +219,7 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
         y: source.position.y + siblings * rowGap,
       }
     }
-    if (current.length > 0 && isTriggerType(type)) {
-      return {
-        x: Math.min(...current.map((node) => node.position.x)),
-        y: Math.max(...current.map((node) => node.position.y)) + rowGap + 20,
-      }
-    }
-    const rightmost = current.reduce<FlowNode | undefined>(
-      (best, node) => (!best || node.position.x > best.position.x ? node : best),
-      undefined,
-    )
-    if (rightmost) {
-      return { x: rightmost.position.x + columnGap, y: rightmost.position.y }
-    }
-    const bounds = canvasRef.current?.getBoundingClientRect()
-    if (!bounds) return { x: 0, y: 0 }
-    const center = flow.screenToFlowPosition({
-      x: bounds.left + bounds.width / 2,
-      y: bounds.top + bounds.height / 2,
-    })
-    return { x: Math.round(center.x - 112), y: Math.round(center.y - 28) }
+    return freeSpotInView(current)
   }
 
   function addNode(type: NodeType, from?: AddNodeSource) {
@@ -207,7 +232,7 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
       })
       return
     }
-    const node = createFlowNode(type, positionFor(type, from), current)
+    const node = createFlowNode(type, positionFor(from), current)
     setNodes((existing) => [
       ...existing.map((item) => (item.selected ? { ...item, selected: false } : item)),
       node,
