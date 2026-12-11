@@ -1,0 +1,156 @@
+import '@xyflow/react/dist/base.css'
+
+import { CornersOutIcon, MinusIcon, PlusIcon } from '@phosphor-icons/react'
+import {
+  Background,
+  BackgroundVariant,
+  Panel,
+  ReactFlow,
+  useNodesInitialized,
+  useReactFlow,
+} from '@xyflow/react'
+import type {
+  IsValidConnection,
+  OnConnect,
+  OnEdgesChange,
+  OnNodesChange,
+} from '@xyflow/react'
+import { useEffect, useRef } from 'react'
+import type { ReactNode, RefObject } from 'react'
+
+import { Button } from '~/components/ui/button'
+import { ButtonGroup } from '~/components/ui/button-group'
+
+import { CanvasContext } from './canvas-context'
+import type { CanvasContextValue } from './canvas-context'
+import type { FlowEdge, FlowNode } from './graph-model'
+import { WorkflowNode } from './workflow-node'
+
+const nodeTypes = { workflow: WorkflowNode }
+const deleteKeys = ['Backspace', 'Delete']
+const fitViewOptions = { padding: '56px', maxZoom: 1 } as const
+
+function FitView({
+  follow,
+  target,
+}: {
+  follow: boolean
+  target: RefObject<HTMLDivElement | null>
+}) {
+  const flow = useReactFlow()
+  const initialized = useNodesInitialized()
+  const fitted = useRef(false)
+
+  useEffect(() => {
+    if (!initialized) return
+    if (!fitted.current) {
+      fitted.current = true
+      void flow.fitView(fitViewOptions)
+    }
+    const element = target.current
+    if (!follow || !element) return
+    let frame = 0
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => void flow.fitView(fitViewOptions))
+    })
+    observer.observe(element)
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+    }
+  }, [flow, follow, initialized, target])
+
+  return null
+}
+
+function ZoomControls() {
+  const flow = useReactFlow()
+
+  return (
+    <Panel position="bottom-left">
+      <ButtonGroup>
+        <Button
+          variant="outline"
+          size="icon-sm"
+          aria-label="Zoom out"
+          onClick={() => void flow.zoomOut({ duration: 150 })}
+        >
+          <MinusIcon />
+        </Button>
+        <Button
+          variant="outline"
+          size="icon-sm"
+          aria-label="Zoom in"
+          onClick={() => void flow.zoomIn({ duration: 150 })}
+        >
+          <PlusIcon />
+        </Button>
+        <Button
+          variant="outline"
+          size="icon-sm"
+          aria-label="Fit the workflow in view"
+          onClick={() => void flow.fitView({ ...fitViewOptions, duration: 200 })}
+        >
+          <CornersOutIcon />
+        </Button>
+      </ButtonGroup>
+    </Panel>
+  )
+}
+
+export function WorkflowCanvas({
+  nodes,
+  edges,
+  context,
+  onNodesChange,
+  onEdgesChange,
+  onConnect,
+  isValidConnection,
+  children,
+}: {
+  nodes: FlowNode[]
+  edges: FlowEdge[]
+  context: CanvasContextValue
+  onNodesChange: OnNodesChange<FlowNode>
+  onEdgesChange: OnEdgesChange<FlowEdge>
+  onConnect?: OnConnect
+  isValidConnection?: IsValidConnection<FlowEdge>
+  children?: ReactNode
+}) {
+  const editable = !context.readOnly
+  const wrapper = useRef<HTMLDivElement>(null)
+
+  return (
+    <CanvasContext value={context}>
+      <div ref={wrapper} className="size-full">
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={nodeTypes}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          onConnect={onConnect}
+          isValidConnection={isValidConnection}
+          nodesDraggable={editable}
+          nodesConnectable={editable}
+          edgesFocusable={editable}
+          edgesReconnectable={false}
+          deleteKeyCode={editable ? deleteKeys : null}
+          multiSelectionKeyCode={editable ? 'Shift' : null}
+          selectionKeyCode={null}
+          minZoom={0.25}
+          maxZoom={1.5}
+          fitView
+          fitViewOptions={fitViewOptions}
+          className="bg-surface-canvas"
+        >
+          <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
+          <FitView follow={context.readOnly} target={wrapper} />
+          <ZoomControls />
+          {children}
+        </ReactFlow>
+      </div>
+    </CanvasContext>
+  )
+}

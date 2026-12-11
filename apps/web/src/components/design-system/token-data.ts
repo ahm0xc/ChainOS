@@ -71,6 +71,7 @@ export const colorGroups: ColorGroup[] = [
       "edge-checkbox",
       "edge-tile",
       "edge-checkbox-hover",
+      "edge-wire",
     ],
   },
   {

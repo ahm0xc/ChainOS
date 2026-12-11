@@ -1,0 +1,307 @@
+import { nodeCatalog } from '@repo/engine/catalog'
+import { isTriggerType, nodeKeyPattern } from '@repo/engine/graph'
+import type { JsonValue } from '@repo/engine/graph'
+import { TrashIcon, XIcon } from '@phosphor-icons/react'
+import { useState } from 'react'
+
+import { Button } from '~/components/ui/button'
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '~/components/ui/empty'
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from '~/components/ui/field'
+import { Input } from '~/components/ui/input'
+import { Separator } from '~/components/ui/separator'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
+import type { StepView } from '~/lib/runs/types'
+
+import { AvailableData } from './available-data'
+import { ConfigField, OptionSelect, isFieldVisible } from './config-fields'
+import { upstreamNodeIds } from './graph-model'
+import type { FlowEdge, FlowNode } from './graph-model'
+import { nodeIcons } from './node-icons'
+import { StepDetails } from './step-details'
+import { WebhookUrls } from './webhook-urls'
+
+const errorModes = [
+  { value: 'stop', label: 'Stop the run' },
+  { value: 'continue', label: 'Continue' },
+]
+
+export type NodePanelActions = {
+  onConfigChange: (nodeId: string, name: string, value: JsonValue) => void
+  onKeyChange: (nodeId: string, key: string) => void
+  onErrorModeChange: (nodeId: string, mode: 'stop' | 'continue') => void
+  onDelete: (nodeId: string) => void
+  onClose: () => void
+  onListen: (nodeId: string) => void
+  onCancelListen: () => void
+}
+
+function keyIssueOf(key: string, node: FlowNode, nodes: FlowNode[]) {
+  if (!nodeKeyPattern.test(key) || key.length > 64) {
+    return 'Use letters, numbers and underscores, starting with a letter.'
+  }
+  if (nodes.some((other) => other.id !== node.id && other.data.key === key)) {
+    return 'Another node already uses this key.'
+  }
+  return null
+}
+
+function KeyField({
+  node,
+  nodes,
+  disabled,
+  onCommit,
+}: {
+  node: FlowNode
+  nodes: FlowNode[]
+  disabled: boolean
+  onCommit: (key: string) => void
+}) {
+  const [draft, setDraft] = useState(node.data.key)
+  const issue = draft === node.data.key ? null : keyIssueOf(draft, node, nodes)
+  const id = `${node.id}-key`
+
+  function commit() {
+    if (draft === node.data.key) return
+    if (issue) return
+    onCommit(draft)
+  }
+
+  return (
+    <Field data-invalid={issue ? true : undefined}>
+      <FieldLabel htmlFor={id}>Key</FieldLabel>
+      <Input
+        id={id}
+        value={draft}
+        disabled={disabled}
+        spellCheck={false}
+        autoComplete="off"
+        aria-invalid={issue ? true : undefined}
+        className="font-mono text-[12.5px]/5 md:text-[12.5px]/5"
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') event.currentTarget.blur()
+          if (event.key === 'Escape') setDraft(node.data.key)
+        }}
+      />
+      {issue ? (
+        <FieldError>{issue}</FieldError>
+      ) : (
+        <FieldDescription>
+          Other nodes read this node’s output as nodes.{node.data.key}
+        </FieldDescription>
+      )}
+    </Field>
+  )
+}
+
+function availablePathsOf(
+  node: FlowNode,
+  nodes: FlowNode[],
+  edges: FlowEdge[],
+  secretNames: string[],
+) {
+  const upstream = upstreamNodeIds(node.id, edges)
+  const before = nodes.filter((other) => upstream.has(other.id))
+  return [
+    'trigger',
+    ...before
+      .filter((other) => !isTriggerType(other.data.nodeType))
+      .map((other) => `nodes.${other.data.key}`),
+    ...(before.some((other) => other.data.nodeType === 'loop')
+      ? ['loop.item', 'loop.index']
+      : []),
+    ...secretNames.map((name) => `secrets.${name}`),
+  ]
+}
+
+function OutputTab({ steps, running }: { steps: StepView[]; running: boolean }) {
+  const [picked, setPicked] = useState<string | null>(null)
+  const step = steps.find((item) => item.id === picked) ?? steps.at(-1)
+
+  if (!step) {
+    return (
+      <Empty className="p-6">
+        <EmptyHeader>
+          <EmptyTitle>{running ? 'Running' : 'Nothing to show yet'}</EmptyTitle>
+          <EmptyDescription>
+            {running
+              ? 'This node’s input and output appear as soon as it finishes.'
+              : 'Run the workflow to see what this node receives and returns.'}
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {steps.length > 1 ? (
+        <OptionSelect
+          value={step.id}
+          options={steps.map((item, index) => ({
+            value: item.id,
+            label: `Time ${index + 1} of ${steps.length}`,
+          }))}
+          onChange={setPicked}
+        />
+      ) : null}
+      <StepDetails step={step} />
+    </div>
+  )
+}
+
+export function NodePanel({
+  node,
+  nodes,
+  edges,
+  readOnly,
+  token,
+  secretNames,
+  workflows,
+  steps,
+  running,
+  listening,
+  canListen,
+  actions,
+}: {
+  node: FlowNode
+  nodes: FlowNode[]
+  edges: FlowEdge[]
+  readOnly: boolean
+  token: string | undefined
+  secretNames: string[]
+  workflows: { id: string; name: string }[]
+  steps: StepView[]
+  running: boolean
+  listening: boolean
+  canListen: boolean
+  actions: NodePanelActions
+}) {
+  const definition = nodeCatalog[node.data.nodeType]
+  const Icon = nodeIcons[node.data.nodeType]
+  const fields = definition.fields.filter((spec) =>
+    isFieldVisible(spec, node.data.config),
+  )
+
+  return (
+    <aside
+      aria-label={`${definition.label} settings`}
+      className="flex h-full min-w-0 flex-col bg-surface-main"
+    >
+      <header className="flex shrink-0 items-center gap-2.5 px-4 pt-3.5 pb-3">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-[8px] border-[0.5px] border-edge-tile bg-surface-tile text-fg-secondary shadow-tile">
+          <Icon weight="fill" className="size-4" />
+        </span>
+        <div className="flex min-w-0 grow flex-col">
+          <h2 className="truncate text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary">
+            {definition.label}
+          </h2>
+          <p className="truncate text-[12.5px]/[18px] tracking-[-0.005em] text-fg-tertiary">
+            {definition.description}
+          </p>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Close the panel"
+          onClick={actions.onClose}
+        >
+          <XIcon />
+        </Button>
+      </header>
+      <Tabs defaultValue="config" className="min-h-0 grow gap-0">
+        <div className="shrink-0 px-4 pb-3">
+          <TabsList aria-label="Node panel">
+            <TabsTrigger value="config">Config</TabsTrigger>
+            <TabsTrigger value="output">Output</TabsTrigger>
+          </TabsList>
+        </div>
+        <Separator />
+        <TabsContent value="config" className="min-h-0 overflow-y-auto p-4">
+          <FieldGroup>
+            <KeyField
+              key={node.data.key}
+              node={node}
+              nodes={nodes}
+              disabled={readOnly}
+              onCommit={(key) => actions.onKeyChange(node.id, key)}
+            />
+            {node.data.nodeType === 'webhook_trigger' ? (
+              <WebhookUrls
+                token={token}
+                listening={listening}
+                canListen={canListen}
+                onListen={() => actions.onListen(node.id)}
+                onCancelListen={actions.onCancelListen}
+              />
+            ) : null}
+            {fields.map((spec) => (
+              <ConfigField
+                key={spec.name}
+                spec={spec}
+                nodeId={node.id}
+                config={node.data.config}
+                workflows={workflows}
+                disabled={readOnly}
+                onChange={(name, value) =>
+                  actions.onConfigChange(node.id, name, value)
+                }
+              />
+            ))}
+            {definition.isTrigger ? null : (
+              <Field>
+                <FieldLabel htmlFor={`${node.id}-on-error`}>On error</FieldLabel>
+                <OptionSelect
+                  id={`${node.id}-on-error`}
+                  value={node.data.onError}
+                  options={errorModes}
+                  disabled={readOnly}
+                  onChange={(mode) =>
+                    actions.onErrorModeChange(
+                      node.id,
+                      mode === 'continue' ? 'continue' : 'stop',
+                    )
+                  }
+                />
+                <FieldDescription>
+                  Continue passes an error value on and keeps the run going.
+                </FieldDescription>
+              </Field>
+            )}
+            {definition.isTrigger ? null : (
+              <AvailableData
+                paths={availablePathsOf(node, nodes, edges, secretNames)}
+                wrap={node.data.nodeType !== 'code'}
+              />
+            )}
+            {readOnly ? null : (
+              <Button
+                variant="secondary"
+                className="self-start"
+                onClick={() => actions.onDelete(node.id)}
+              >
+                <TrashIcon data-icon="inline-start" />
+                Delete node
+              </Button>
+            )}
+          </FieldGroup>
+        </TabsContent>
+        <TabsContent value="output" className="min-h-0 overflow-y-auto p-4">
+          <OutputTab steps={steps} running={running} />
+        </TabsContent>
+      </Tabs>
+    </aside>
+  )
+}

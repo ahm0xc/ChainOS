@@ -1,0 +1,67 @@
+import { isTriggerType } from './graph.ts'
+import type { WorkflowGraph } from './graph.ts'
+
+export type GraphIssue = { nodeId: string | null; message: string }
+
+export function validateGraph(graph: WorkflowGraph): GraphIssue[] {
+  const issues: GraphIssue[] = []
+  const ids = new Set(graph.nodes.map((node) => node.id))
+  const keys = new Set<string>()
+
+  for (const node of graph.nodes) {
+    if (keys.has(node.key)) {
+      issues.push({ nodeId: node.id, message: `Two nodes share the key ${node.key}.` })
+    }
+    keys.add(node.key)
+  }
+
+  const triggers = graph.nodes.filter((node) => isTriggerType(node.type))
+  if (triggers.length === 0) {
+    issues.push({ nodeId: null, message: 'Add a trigger to start the workflow.' })
+  }
+  if (triggers.filter((node) => node.type === 'manual_trigger').length > 1) {
+    issues.push({ nodeId: null, message: 'A workflow can have only one Manual Trigger.' })
+  }
+
+  for (const edge of graph.edges) {
+    if (!ids.has(edge.source) || !ids.has(edge.target)) {
+      issues.push({ nodeId: null, message: 'A connection points at a node that no longer exists.' })
+      continue
+    }
+    const target = graph.nodes.find((node) => node.id === edge.target)
+    if (target && isTriggerType(target.type)) {
+      issues.push({ nodeId: target.id, message: 'A trigger cannot have an incoming connection.' })
+    }
+  }
+
+  if (hasCycle(graph)) {
+    issues.push({ nodeId: null, message: 'The workflow has a cycle. Use a Loop node to repeat steps.' })
+  }
+
+  return issues
+}
+
+export function hasCycle(graph: WorkflowGraph) {
+  const outgoing = new Map<string, string[]>()
+  for (const edge of graph.edges) {
+    const list = outgoing.get(edge.source) ?? []
+    list.push(edge.target)
+    outgoing.set(edge.source, list)
+  }
+
+  const state = new Map<string, 'visiting' | 'done'>()
+
+  function visit(id: string): boolean {
+    const current = state.get(id)
+    if (current === 'visiting') return true
+    if (current === 'done') return false
+    state.set(id, 'visiting')
+    for (const next of outgoing.get(id) ?? []) {
+      if (visit(next)) return true
+    }
+    state.set(id, 'done')
+    return false
+  }
+
+  return graph.nodes.some((node) => visit(node.id))
+}

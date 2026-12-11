@@ -5,6 +5,7 @@ import { tanstackStartCookies } from 'better-auth/tanstack-start'
 import { env } from '~/env'
 import { db } from '~/lib/db'
 import * as schema from '~/lib/db/auth-schema'
+import { ensureDefaultProject } from '~/lib/projects/default-project'
 
 const github =
   env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET
@@ -22,5 +23,14 @@ export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: 'sqlite', schema }),
   emailAndPassword: { enabled: true },
   socialProviders: github ? { github } : {},
+  databaseHooks: {
+    user: {
+      create: {
+        after: async (user) => {
+          await ensureDefaultProject(user.id)
+        },
+      },
+    },
+  },
   plugins: [tanstackStartCookies()],
 })

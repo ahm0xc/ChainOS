@@ -446,3 +446,60 @@
     background-color: color-mix(in srgb, var(--primary) 35%, transparent);
   }
 }
+
+@theme inline {
+  --color-edge-wire: var(--edge-wire);
+}
+
+:root {
+  --edge-wire: #b0b0b0;
+}
+
+.dark {
+  --edge-wire: #4d4d4d;
+}
+
+.react-flow {
+  color-scheme: inherit;
+  --xy-background-color: var(--surface-canvas);
+  --xy-background-pattern-dots-color: var(--edge-strong);
+  --xy-edge-stroke: var(--edge-wire);
+  --xy-edge-stroke-width: 1.5;
+  --xy-edge-stroke-selected: var(--brand);
+  --xy-connectionline-stroke: var(--brand);
+  --xy-connectionline-stroke-width: 1.5;
+  --xy-handle-background-color: var(--surface-card);
+  --xy-handle-border-color: var(--edge-wire);
+  --xy-selection-background-color: var(--brand-bg);
+  --xy-selection-border: 0.5px solid var(--brand-border);
+  --xy-attribution-background-color: transparent;
+}
+
+/* Handles sit on the node's edge, half over its content and half over the
+   add-node button, so they need their own layer and a larger grab area. */
+.react-flow__handle {
+  z-index: 1;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--xy-handle-border-color);
+  border-radius: 9999px;
+  transition: border-color 150ms;
+}
+
+.react-flow__handle::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 9999px;
+}
+
+.react-flow__handle.connectionindicator:hover,
+.react-flow__handle.connectingfrom,
+.react-flow__handle.connectingto {
+  border-color: var(--brand);
+}
+
+.react-flow__attribution {
+  font-size: 10px;
+  color: var(--fg-faint);
+}

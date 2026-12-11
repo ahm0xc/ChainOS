@@ -1,6 +1,7 @@
 import { Link, useRouter, useRouterState } from '@tanstack/react-router'
 import {
   CaretUpDownIcon,
+  FolderSimpleIcon,
   GearSixIcon,
   GraphIcon,
   HouseSimpleIcon,
@@ -9,14 +10,20 @@ import {
   MoonIcon,
   PaletteIcon,
   PlayIcon,
+  PlusIcon,
   SignOutIcon,
   SparkleIcon,
   SquaresFourIcon,
   SunIcon,
+  TrashIcon,
 } from '@phosphor-icons/react'
+import { useState } from 'react'
 import type { ComponentType } from 'react'
 
+import { NewProjectDialog } from '~/components/app/new-project-dialog'
+import { NewWorkflowDialog } from '~/components/app/new-workflow-dialog'
 import { Avatar, AvatarFallback, AvatarImage } from '~/components/ui/avatar'
+import { Button } from '~/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -41,6 +48,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '~/components/ui/sidebar'
+import { useCreateWorkflow } from '~/hooks/use-create-workflow'
 import { setTheme, useTheme } from '~/hooks/use-theme'
 import { authClient } from '~/lib/auth/client'
 import type { Theme } from '~/hooks/use-theme'
@@ -73,6 +81,12 @@ type AppSidebarUser = {
   id: string
   name: string
   email: string
+}
+
+type AppSidebarProject = {
+  id: string
+  name: string
+  slug: string
 }
 
 function avatarUrlOf(userId: string) {
@@ -111,6 +125,28 @@ function MainNav() {
               </SidebarMenuItem>
             )
           })}
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
+  )
+}
+
+function TrashNav() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+
+  return (
+    <SidebarGroup className="mt-auto">
+      <SidebarGroupContent>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              isActive={pathname.startsWith('/trash')}
+              render={<Link to="/trash" />}
+            >
+              <TrashIcon weight="fill" />
+              <span>Trash</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
         </SidebarMenu>
       </SidebarGroupContent>
     </SidebarGroup>
@@ -169,7 +205,7 @@ function UserNav({ user }: { user: AppSidebarUser }) {
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="start" className="min-w-56">
             <DropdownMenuGroup>
-              <DropdownMenuItem>
+              <DropdownMenuItem render={<Link to="/settings" />}>
                 <GearSixIcon weight="fill" />
                 Settings
               </DropdownMenuItem>
@@ -202,20 +238,75 @@ function UserNav({ user }: { user: AppSidebarUser }) {
   )
 }
 
-export function AppSidebar({ user }: { user: AppSidebarUser }) {
+export function AppSidebar({
+  user,
+  projects,
+}: {
+  user: AppSidebarUser
+  projects: AppSidebarProject[]
+}) {
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  const [workflowOpen, setWorkflowOpen] = useState(false)
+  const [projectOpen, setProjectOpen] = useState(false)
+  const { create } = useCreateWorkflow()
+  const currentProject = projects.find(
+    (project) =>
+      pathname === `/p/${project.slug}` ||
+      pathname.startsWith(`/p/${project.slug}/`),
+  )
+
   return (
-    <Sidebar>
-      <SidebarHeader>
-        <span className="flex h-8 items-center px-2.5 text-[14px]/5 font-medium tracking-[-0.015em] select-none">
-          Chainos
-        </span>
-      </SidebarHeader>
-      <SidebarContent>
-        <MainNav />
-      </SidebarContent>
-      <SidebarFooter>
-        <UserNav user={user} />
-      </SidebarFooter>
-    </Sidebar>
+    <>
+      <Sidebar>
+        <SidebarHeader>
+          <div className="flex h-8 items-center gap-1 pl-2.5">
+            <span className="min-w-0 grow truncate text-[14px]/5 font-medium tracking-[-0.015em] select-none">
+              Chainos
+            </span>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button variant="ghost" size="icon-sm" aria-label="Create" />
+                }
+              >
+                <PlusIcon />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  disabled={projects.length === 0}
+                  onClick={() => {
+                    if (currentProject) {
+                      void create(currentProject.id)
+                      return
+                    }
+                    setWorkflowOpen(true)
+                  }}
+                >
+                  <GraphIcon weight="fill" />
+                  New workflow
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setProjectOpen(true)}>
+                  <FolderSimpleIcon weight="fill" />
+                  New project
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </SidebarHeader>
+        <SidebarContent>
+          <MainNav />
+          <TrashNav />
+        </SidebarContent>
+        <SidebarFooter>
+          <UserNav user={user} />
+        </SidebarFooter>
+      </Sidebar>
+      <NewWorkflowDialog
+        projects={projects}
+        open={workflowOpen}
+        onOpenChange={setWorkflowOpen}
+      />
+      <NewProjectDialog open={projectOpen} onOpenChange={setProjectOpen} />
+    </>
   )
 }

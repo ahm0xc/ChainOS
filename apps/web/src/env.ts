@@ -9,6 +9,15 @@ export const env = createEnv({
     BETTER_AUTH_URL: z.url(),
     GITHUB_CLIENT_ID: z.string().optional(),
     GITHUB_CLIENT_SECRET: z.string().optional(),
+    ENCRYPTION_KEY: z.string().min(32).optional(),
+    MAX_CONCURRENT_RUNS: z.coerce.number().int().min(1).max(32).default(3),
+    SANDBOX_MEMORY_MB: z.coerce.number().int().min(16).max(512).default(32),
+    CODE_TIMEOUT_SECONDS: z.coerce.number().int().min(1).max(120).default(10),
+    RUN_TIMEOUT_MINUTES: z.coerce.number().int().min(1).max(120).default(15),
+    MAX_LOOP_ITERATIONS: z.coerce.number().int().min(1).max(100000).default(1000),
+    WEBHOOK_BODY_LIMIT_KB: z.coerce.number().int().min(1).max(10240).default(1024),
+    MAX_QUEUED_RUNS_PER_WORKFLOW: z.coerce.number().int().min(1).max(10000).default(100),
+    ALLOW_PRIVATE_NETWORK: z.enum(['true', 'false']).default('false'),
   },
 
   /**

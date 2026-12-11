@@ -1,0 +1,99 @@
+import {
+  Link,
+  Outlet,
+  createFileRoute,
+  useRouterState,
+} from '@tanstack/react-router'
+import { FolderSimpleIcon } from '@phosphor-icons/react'
+
+import { PageHeader } from '~/components/app/page'
+import { Button } from '~/components/ui/button'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '~/components/ui/empty'
+import { Tabs, TabsList, TabsTrigger } from '~/components/ui/tabs'
+import { getProject } from '~/lib/projects/functions'
+
+export const Route = createFileRoute('/(app)/_shell/p/$projectSlug')({
+  loader: ({ params }) => getProject({ data: { slug: params.projectSlug } }),
+  component: ProjectLayout,
+  notFoundComponent: ProjectNotFound,
+})
+
+const tabs = [
+  { value: 'workflows', label: 'Workflows', to: '/p/$projectSlug' },
+  { value: 'runs', label: 'Runs', to: '/p/$projectSlug/runs' },
+  { value: 'secrets', label: 'Secrets', to: '/p/$projectSlug/secrets' },
+  { value: 'storage', label: 'Storage', to: '/p/$projectSlug/storage' },
+  { value: 'settings', label: 'Settings', to: '/p/$projectSlug/settings' },
+] as const
+
+function ProjectLayout() {
+  const project = Route.useLoaderData()
+  const navigate = Route.useNavigate()
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  const section = pathname.replace(/\/$/, '').split('/')[3]
+  const active = tabs.find((tab) => tab.value === section) ?? tabs[0]
+
+  return (
+    <>
+      <PageHeader
+        title={project.name}
+        parent={<Link to="/app/projects">Projects</Link>}
+      />
+      <Tabs
+        value={active.value}
+        onValueChange={(value) => {
+          const next = tabs.find((tab) => tab.value === value)
+          if (next) {
+            void navigate({ to: next.to, params: { projectSlug: project.slug } })
+          }
+        }}
+        className="mx-auto w-full max-w-[1120px] px-5 pt-1"
+      >
+        <TabsList variant="line">
+          {tabs.map((tab) => (
+            <TabsTrigger key={tab.value} value={tab.value}>
+              {tab.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+      <Outlet />
+    </>
+  )
+}
+
+function ProjectNotFound() {
+  return (
+    <>
+      <PageHeader title="Project not found" />
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <FolderSimpleIcon weight="fill" />
+          </EmptyMedia>
+          <EmptyTitle>This project isn’t here</EmptyTitle>
+          <EmptyDescription>
+            It may have been moved to the trash, or its address changed. Check
+            the trash or pick a project from the sidebar.
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button
+            variant="secondary"
+            nativeButton={false}
+            render={<Link to="/app/projects" />}
+          >
+            See all projects
+          </Button>
+        </EmptyContent>
+      </Empty>
+    </>
+  )
+}

@@ -1,0 +1,124 @@
+import { createFileRoute } from '@tanstack/react-router'
+import { PlayIcon } from '@phosphor-icons/react'
+
+import { PageBody } from '~/components/app/page'
+import {
+  RunStatusFilter,
+  RunWorkflowFilter,
+} from '~/components/app/run-filters'
+import { parseRunStatus } from '~/components/app/run-status'
+import { PagedRunsTable } from '~/components/app/runs-table'
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '~/components/ui/empty'
+import {
+  Tray,
+  TrayDescription,
+  TrayHeader,
+  TrayPanel,
+  TrayTitle,
+} from '~/components/ui/tray'
+import type { RunStatus } from '~/lib/db/schema'
+import { listRuns } from '~/lib/runs/functions'
+import { listWorkflows } from '~/lib/workflows/functions'
+
+type RunsSearch = { status?: RunStatus; workflow?: string }
+
+export const Route = createFileRoute('/(app)/_shell/p/$projectSlug/runs')({
+  validateSearch: (search: Record<string, unknown>): RunsSearch => ({
+    status: parseRunStatus(search.status),
+    workflow:
+      typeof search.workflow === 'string' && search.workflow
+        ? search.workflow
+        : undefined,
+  }),
+  loaderDeps: ({ search }) => ({
+    status: search.status,
+    workflow: search.workflow,
+  }),
+  loader: async ({ params, deps }) => {
+    const [firstPage, workflows] = await Promise.all([
+      listRuns({
+        data: {
+          projectSlug: params.projectSlug,
+          workflowId: deps.workflow,
+          status: deps.status,
+        },
+      }),
+      listWorkflows({ data: { projectSlug: params.projectSlug } }),
+    ])
+    return {
+      firstPage,
+      workflows: workflows.map((workflow) => ({
+        id: workflow.id,
+        name: workflow.name,
+      })),
+    }
+  },
+  component: ProjectRuns,
+})
+
+function ProjectRuns() {
+  const { firstPage, workflows } = Route.useLoaderData()
+  const { projectSlug } = Route.useParams()
+  const search = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const filtered = Boolean(search.status || search.workflow)
+
+  return (
+    <PageBody>
+      <Tray>
+        <TrayHeader>
+          <PlayIcon weight="fill" />
+          <TrayTitle>Runs</TrayTitle>
+          <TrayDescription>Newest first.</TrayDescription>
+          <RunWorkflowFilter
+            workflows={workflows}
+            value={search.workflow}
+            onChange={(workflow) =>
+              navigate({ search: { status: search.status, workflow } })
+            }
+          />
+          <RunStatusFilter
+            value={search.status}
+            onChange={(status) =>
+              navigate({ search: { status, workflow: search.workflow } })
+            }
+          />
+        </TrayHeader>
+        <TrayPanel>
+          {firstPage.runs.length > 0 ? (
+            <PagedRunsTable
+              firstPage={firstPage}
+              filters={{
+                projectSlug,
+                workflowId: search.workflow,
+                status: search.status,
+              }}
+            />
+          ) : (
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <PlayIcon weight="fill" />
+                </EmptyMedia>
+                <EmptyTitle>
+                  {filtered ? 'No runs match these filters' : 'No runs yet'}
+                </EmptyTitle>
+                <EmptyDescription>
+                  {filtered
+                    ? 'Change the workflow or status filter to see more runs.'
+                    : 'Runs show up here as soon as a workflow in this project is started by hand or by a webhook.'}
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          )}
+        </TrayPanel>
+      </Tray>
+    </PageBody>
+  )
+}

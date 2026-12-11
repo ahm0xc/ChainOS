@@ -1,3 +1,224 @@
-// import { int, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { sql } from 'drizzle-orm'
+import {
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core'
+import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
+import type { JsonValue, WorkflowGraph } from '@repo/engine/graph'
 
-export * from "./auth-schema"
+import { user } from './auth-schema'
+
+export * from './auth-schema'
+
+const now = sql`(cast(unixepoch('subsecond') * 1000 as integer))`
+
+function createdAt() {
+  return integer('created_at', { mode: 'timestamp_ms' }).default(now).notNull()
+}
+
+function updatedAt() {
+  return integer('updated_at', { mode: 'timestamp_ms' })
+    .default(now)
+    .$onUpdate(() => new Date())
+    .notNull()
+}
+
+export const runTriggers = ['manual', 'webhook', 'workflow'] as const
+export const runStatuses = [
+  'queued',
+  'running',
+  'success',
+  'error',
+  'canceled',
+] as const
+export const stepStatuses = ['success', 'error'] as const
+
+export type RunTrigger = (typeof runTriggers)[number]
+export type RunStatus = (typeof runStatuses)[number]
+export type RunError = { message: string; nodeId: string | null }
+
+export const project = sqliteTable(
+  'project',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    slug: text('slug').notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
+  },
+  (table) => [
+    uniqueIndex('project_owner_slug_idx')
+      .on(table.ownerId, table.slug)
+      .where(sql`${table.deletedAt} is null`),
+    index('project_owner_idx').on(table.ownerId),
+  ],
+)
+
+export const workflow = sqliteTable(
+  'workflow',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => project.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    draftGraph: text('draft_graph', { mode: 'json' })
+      .$type<WorkflowGraph>()
+      .notNull(),
+    draftRevision: integer('draft_revision').default(0).notNull(),
+    publishedSnapshotId: text('published_snapshot_id').references(
+      (): AnySQLiteColumn => workflowSnapshot.id,
+      { onDelete: 'set null' },
+    ),
+    isActive: integer('is_active', { mode: 'boolean' }).default(false).notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
+  },
+  (table) => [
+    index('workflow_project_updated_idx').on(table.projectId, table.updatedAt),
+  ],
+)
+
+export const workflowSnapshot = sqliteTable(
+  'workflow_snapshot',
+  {
+    id: text('id').primaryKey(),
+    workflowId: text('workflow_id')
+      .notNull()
+      .references(() => workflow.id, { onDelete: 'cascade' }),
+    hash: text('hash').notNull(),
+    graph: text('graph', { mode: 'json' }).$type<WorkflowGraph>().notNull(),
+    version: integer('version'),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex('workflow_snapshot_workflow_hash_idx').on(
+      table.workflowId,
+      table.hash,
+    ),
+  ],
+)
+
+export const workflowTrigger = sqliteTable(
+  'workflow_trigger',
+  {
+    id: text('id').primaryKey(),
+    workflowId: text('workflow_id')
+      .notNull()
+      .references(() => workflow.id, { onDelete: 'cascade' }),
+    nodeId: text('node_id').notNull(),
+    type: text('type', { enum: ['webhook'] }).notNull(),
+    token: text('token').notNull().unique(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex('workflow_trigger_workflow_node_idx').on(
+      table.workflowId,
+      table.nodeId,
+    ),
+  ],
+)
+
+export const run = sqliteTable(
+  'run',
+  {
+    id: text('id').primaryKey(),
+    workflowId: text('workflow_id')
+      .notNull()
+      .references(() => workflow.id, { onDelete: 'cascade' }),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => project.id, { onDelete: 'cascade' }),
+    snapshotId: text('snapshot_id')
+      .notNull()
+      .references(() => workflowSnapshot.id, { onDelete: 'cascade' }),
+    trigger: text('trigger', { enum: runTriggers }).notNull(),
+    triggerNodeId: text('trigger_node_id').notNull(),
+    parentRunId: text('parent_run_id').references(
+      (): AnySQLiteColumn => run.id,
+      { onDelete: 'set null' },
+    ),
+    status: text('status', { enum: runStatuses }).default('queued').notNull(),
+    input: text('input', { mode: 'json' }).$type<JsonValue>(),
+    error: text('error', { mode: 'json' }).$type<RunError>(),
+    createdAt: createdAt(),
+    startedAt: integer('started_at', { mode: 'timestamp_ms' }),
+    finishedAt: integer('finished_at', { mode: 'timestamp_ms' }),
+  },
+  (table) => [
+    index('run_workflow_idx').on(table.workflowId, table.id),
+    index('run_project_idx').on(table.projectId, table.id),
+    index('run_unfinished_idx')
+      .on(table.status, table.id)
+      .where(sql`${table.status} in ('queued', 'running')`),
+  ],
+)
+
+export const runStep = sqliteTable(
+  'run_step',
+  {
+    id: text('id').primaryKey(),
+    runId: text('run_id')
+      .notNull()
+      .references(() => run.id, { onDelete: 'cascade' }),
+    nodeId: text('node_id').notNull(),
+    seq: integer('seq').notNull(),
+    status: text('status', { enum: stepStatuses }).notNull(),
+    input: text('input', { mode: 'json' }).$type<JsonValue>(),
+    output: text('output', { mode: 'json' }).$type<JsonValue>(),
+    error: text('error'),
+    startedAt: integer('started_at', { mode: 'timestamp_ms' }).notNull(),
+    finishedAt: integer('finished_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [index('run_step_run_seq_idx').on(table.runId, table.seq)],
+)
+
+export const secret = sqliteTable(
+  'secret',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => project.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    valueEncrypted: text('value_encrypted').notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    uniqueIndex('secret_project_name_idx').on(table.projectId, table.name),
+  ],
+)
+
+export const storageEntry = sqliteTable(
+  'storage_entry',
+  {
+    projectId: text('project_id')
+      .notNull()
+      .references(() => project.id, { onDelete: 'cascade' }),
+    key: text('key').notNull(),
+    value: text('value', { mode: 'json' }).$type<JsonValue>(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [primaryKey({ columns: [table.projectId, table.key] })],
+)
+
+export const userSettings = sqliteTable('user_settings', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  runRetentionDays: integer('run_retention_days').default(14).notNull(),
+  maxRunsPerWorkflow: integer('max_runs_per_workflow').default(500).notNull(),
+  stepPayloadLimitKb: integer('step_payload_limit_kb').default(64).notNull(),
+  trashRetentionDays: integer('trash_retention_days').default(30).notNull(),
+  updatedAt: updatedAt(),
+})

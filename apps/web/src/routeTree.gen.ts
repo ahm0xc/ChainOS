@@ -12,16 +12,29 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as appRouteRouteImport } from './routes/(app)/route'
 import { Route as authRouteRouteImport } from './routes/(auth)/route'
 import { Route as publicRouteRouteImport } from './routes/(public)/route'
-import { Route as appAppRouteImport } from './routes/(app)/app'
+import { Route as appShellRouteImport } from './routes/(app)/_shell'
 import { Route as authLoginRouteImport } from './routes/(auth)/login'
 import { Route as authSignupRouteImport } from './routes/(auth)/signup'
 import { Route as publicIndexRouteImport } from './routes/(public)/index'
 import { Route as publicDesignSystemRouteImport } from './routes/(public)/design-system'
-import { Route as appAppIndexRouteImport } from './routes/(app)/app/index'
-import { Route as appAppProjectsRouteImport } from './routes/(app)/app/projects'
-import { Route as appAppRunsRouteImport } from './routes/(app)/app/runs'
-import { Route as appAppWorkflowsRouteImport } from './routes/(app)/app/workflows'
+import { Route as appShellSettingsRouteImport } from './routes/(app)/_shell/settings'
+import { Route as appShellTrashRouteImport } from './routes/(app)/_shell/trash'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiHooksTokenRouteImport } from './routes/api/hooks/$token'
+import { Route as appShellAppIndexRouteImport } from './routes/(app)/_shell/app/index'
+import { Route as appShellAppProjectsRouteImport } from './routes/(app)/_shell/app/projects'
+import { Route as appShellAppRunsRouteImport } from './routes/(app)/_shell/app/runs'
+import { Route as appShellAppWorkflowsRouteImport } from './routes/(app)/_shell/app/workflows'
+import { Route as appShellPProjectSlugRouteRouteImport } from './routes/(app)/_shell/p/$projectSlug/route'
+import { Route as ApiHooksTestTokenRouteImport } from './routes/api/hooks/test/$token'
+import { Route as ApiRunsRunIdEventsRouteImport } from './routes/api/runs/$runId/events'
+import { Route as appShellPProjectSlugIndexRouteImport } from './routes/(app)/_shell/p/$projectSlug/index'
+import { Route as appShellPProjectSlugRunsRouteImport } from './routes/(app)/_shell/p/$projectSlug/runs'
+import { Route as appShellPProjectSlugSecretsRouteImport } from './routes/(app)/_shell/p/$projectSlug/secrets'
+import { Route as appShellPProjectSlugSettingsRouteImport } from './routes/(app)/_shell/p/$projectSlug/settings'
+import { Route as appShellPProjectSlugStorageRouteImport } from './routes/(app)/_shell/p/$projectSlug/storage'
+import { Route as appPProjectSlugWorkflowIdIndexRouteImport } from './routes/(app)/p/$projectSlug/$workflowId/index'
+import { Route as appPProjectSlugWorkflowIdRunsRunIdRouteImport } from './routes/(app)/p/$projectSlug/$workflowId/runs/$runId'
 
 const appRouteRoute = appRouteRouteImport.update({
   id: '/(app)',
@@ -35,9 +48,8 @@ const publicRouteRoute = publicRouteRouteImport.update({
   id: '/(public)',
   getParentRoute: () => rootRouteImport,
 } as any)
-const appAppRoute = appAppRouteImport.update({
-  id: '/app',
-  path: '/app',
+const appShellRoute = appShellRouteImport.update({
+  id: '/_shell',
   getParentRoute: () => appRouteRoute,
 } as any)
 const authLoginRoute = authLoginRouteImport.update({
@@ -60,110 +72,257 @@ const publicDesignSystemRoute = publicDesignSystemRouteImport.update({
   path: '/design-system',
   getParentRoute: () => publicRouteRoute,
 } as any)
-const appAppIndexRoute = appAppIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => appAppRoute,
+const appShellSettingsRoute = appShellSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => appShellRoute,
 } as any)
-const appAppProjectsRoute = appAppProjectsRouteImport.update({
-  id: '/projects',
-  path: '/projects',
-  getParentRoute: () => appAppRoute,
-} as any)
-const appAppRunsRoute = appAppRunsRouteImport.update({
-  id: '/runs',
-  path: '/runs',
-  getParentRoute: () => appAppRoute,
-} as any)
-const appAppWorkflowsRoute = appAppWorkflowsRouteImport.update({
-  id: '/workflows',
-  path: '/workflows',
-  getParentRoute: () => appAppRoute,
+const appShellTrashRoute = appShellTrashRouteImport.update({
+  id: '/trash',
+  path: '/trash',
+  getParentRoute: () => appShellRoute,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiHooksTokenRoute = ApiHooksTokenRouteImport.update({
+  id: '/api/hooks/$token',
+  path: '/api/hooks/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const appShellAppIndexRoute = appShellAppIndexRouteImport.update({
+  id: '/app/',
+  path: '/app/',
+  getParentRoute: () => appShellRoute,
+} as any)
+const appShellAppProjectsRoute = appShellAppProjectsRouteImport.update({
+  id: '/app/projects',
+  path: '/app/projects',
+  getParentRoute: () => appShellRoute,
+} as any)
+const appShellAppRunsRoute = appShellAppRunsRouteImport.update({
+  id: '/app/runs',
+  path: '/app/runs',
+  getParentRoute: () => appShellRoute,
+} as any)
+const appShellAppWorkflowsRoute = appShellAppWorkflowsRouteImport.update({
+  id: '/app/workflows',
+  path: '/app/workflows',
+  getParentRoute: () => appShellRoute,
+} as any)
+const appShellPProjectSlugRouteRoute =
+  appShellPProjectSlugRouteRouteImport.update({
+    id: '/p/$projectSlug',
+    path: '/p/$projectSlug',
+    getParentRoute: () => appShellRoute,
+  } as any)
+const ApiHooksTestTokenRoute = ApiHooksTestTokenRouteImport.update({
+  id: '/api/hooks/test/$token',
+  path: '/api/hooks/test/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiRunsRunIdEventsRoute = ApiRunsRunIdEventsRouteImport.update({
+  id: '/api/runs/$runId/events',
+  path: '/api/runs/$runId/events',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const appShellPProjectSlugIndexRoute =
+  appShellPProjectSlugIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => appShellPProjectSlugRouteRoute,
+  } as any)
+const appShellPProjectSlugRunsRoute =
+  appShellPProjectSlugRunsRouteImport.update({
+    id: '/runs',
+    path: '/runs',
+    getParentRoute: () => appShellPProjectSlugRouteRoute,
+  } as any)
+const appShellPProjectSlugSecretsRoute =
+  appShellPProjectSlugSecretsRouteImport.update({
+    id: '/secrets',
+    path: '/secrets',
+    getParentRoute: () => appShellPProjectSlugRouteRoute,
+  } as any)
+const appShellPProjectSlugSettingsRoute =
+  appShellPProjectSlugSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => appShellPProjectSlugRouteRoute,
+  } as any)
+const appShellPProjectSlugStorageRoute =
+  appShellPProjectSlugStorageRouteImport.update({
+    id: '/storage',
+    path: '/storage',
+    getParentRoute: () => appShellPProjectSlugRouteRoute,
+  } as any)
+const appPProjectSlugWorkflowIdIndexRoute =
+  appPProjectSlugWorkflowIdIndexRouteImport.update({
+    id: '/p/$projectSlug/$workflowId/',
+    path: '/p/$projectSlug/$workflowId/',
+    getParentRoute: () => appRouteRoute,
+  } as any)
+const appPProjectSlugWorkflowIdRunsRunIdRoute =
+  appPProjectSlugWorkflowIdRunsRunIdRouteImport.update({
+    id: '/p/$projectSlug/$workflowId/runs/$runId',
+    path: '/p/$projectSlug/$workflowId/runs/$runId',
+    getParentRoute: () => appRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof publicIndexRoute
-  '/app': typeof appAppRouteWithChildren
   '/login': typeof authLoginRoute
   '/signup': typeof authSignupRoute
   '/design-system': typeof publicDesignSystemRoute
-  '/app/projects': typeof appAppProjectsRoute
-  '/app/runs': typeof appAppRunsRoute
-  '/app/workflows': typeof appAppWorkflowsRoute
+  '/settings': typeof appShellSettingsRoute
+  '/trash': typeof appShellTrashRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
-  '/app/': typeof appAppIndexRoute
+  '/api/hooks/$token': typeof ApiHooksTokenRoute
+  '/p/$projectSlug': typeof appShellPProjectSlugRouteRouteWithChildren
+  '/app/projects': typeof appShellAppProjectsRoute
+  '/app/runs': typeof appShellAppRunsRoute
+  '/app/workflows': typeof appShellAppWorkflowsRoute
+  '/api/hooks/test/$token': typeof ApiHooksTestTokenRoute
+  '/api/runs/$runId/events': typeof ApiRunsRunIdEventsRoute
+  '/app/': typeof appShellAppIndexRoute
+  '/p/$projectSlug/runs': typeof appShellPProjectSlugRunsRoute
+  '/p/$projectSlug/secrets': typeof appShellPProjectSlugSecretsRoute
+  '/p/$projectSlug/settings': typeof appShellPProjectSlugSettingsRoute
+  '/p/$projectSlug/storage': typeof appShellPProjectSlugStorageRoute
+  '/p/$projectSlug/': typeof appShellPProjectSlugIndexRoute
+  '/p/$projectSlug/$workflowId/': typeof appPProjectSlugWorkflowIdIndexRoute
+  '/p/$projectSlug/$workflowId/runs/$runId': typeof appPProjectSlugWorkflowIdRunsRunIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof publicIndexRoute
   '/login': typeof authLoginRoute
   '/signup': typeof authSignupRoute
   '/design-system': typeof publicDesignSystemRoute
-  '/app/projects': typeof appAppProjectsRoute
-  '/app/runs': typeof appAppRunsRoute
-  '/app/workflows': typeof appAppWorkflowsRoute
+  '/settings': typeof appShellSettingsRoute
+  '/trash': typeof appShellTrashRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
-  '/app': typeof appAppIndexRoute
+  '/api/hooks/$token': typeof ApiHooksTokenRoute
+  '/app/projects': typeof appShellAppProjectsRoute
+  '/app/runs': typeof appShellAppRunsRoute
+  '/app/workflows': typeof appShellAppWorkflowsRoute
+  '/api/hooks/test/$token': typeof ApiHooksTestTokenRoute
+  '/api/runs/$runId/events': typeof ApiRunsRunIdEventsRoute
+  '/app': typeof appShellAppIndexRoute
+  '/p/$projectSlug/runs': typeof appShellPProjectSlugRunsRoute
+  '/p/$projectSlug/secrets': typeof appShellPProjectSlugSecretsRoute
+  '/p/$projectSlug/settings': typeof appShellPProjectSlugSettingsRoute
+  '/p/$projectSlug/storage': typeof appShellPProjectSlugStorageRoute
+  '/p/$projectSlug': typeof appShellPProjectSlugIndexRoute
+  '/p/$projectSlug/$workflowId': typeof appPProjectSlugWorkflowIdIndexRoute
+  '/p/$projectSlug/$workflowId/runs/$runId': typeof appPProjectSlugWorkflowIdRunsRunIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/(app)': typeof appRouteRouteWithChildren
   '/(auth)': typeof authRouteRouteWithChildren
   '/(public)': typeof publicRouteRouteWithChildren
-  '/(app)/app': typeof appAppRouteWithChildren
+  '/(app)/_shell': typeof appShellRouteWithChildren
   '/(auth)/login': typeof authLoginRoute
   '/(auth)/signup': typeof authSignupRoute
   '/(public)/design-system': typeof publicDesignSystemRoute
   '/(public)/': typeof publicIndexRoute
-  '/(app)/app/projects': typeof appAppProjectsRoute
-  '/(app)/app/runs': typeof appAppRunsRoute
-  '/(app)/app/workflows': typeof appAppWorkflowsRoute
+  '/(app)/_shell/settings': typeof appShellSettingsRoute
+  '/(app)/_shell/trash': typeof appShellTrashRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
-  '/(app)/app/': typeof appAppIndexRoute
+  '/api/hooks/$token': typeof ApiHooksTokenRoute
+  '/(app)/_shell/p/$projectSlug': typeof appShellPProjectSlugRouteRouteWithChildren
+  '/(app)/_shell/app/projects': typeof appShellAppProjectsRoute
+  '/(app)/_shell/app/runs': typeof appShellAppRunsRoute
+  '/(app)/_shell/app/workflows': typeof appShellAppWorkflowsRoute
+  '/api/hooks/test/$token': typeof ApiHooksTestTokenRoute
+  '/api/runs/$runId/events': typeof ApiRunsRunIdEventsRoute
+  '/(app)/_shell/app/': typeof appShellAppIndexRoute
+  '/(app)/_shell/p/$projectSlug/runs': typeof appShellPProjectSlugRunsRoute
+  '/(app)/_shell/p/$projectSlug/secrets': typeof appShellPProjectSlugSecretsRoute
+  '/(app)/_shell/p/$projectSlug/settings': typeof appShellPProjectSlugSettingsRoute
+  '/(app)/_shell/p/$projectSlug/storage': typeof appShellPProjectSlugStorageRoute
+  '/(app)/_shell/p/$projectSlug/': typeof appShellPProjectSlugIndexRoute
+  '/(app)/p/$projectSlug/$workflowId/': typeof appPProjectSlugWorkflowIdIndexRoute
+  '/(app)/p/$projectSlug/$workflowId/runs/$runId': typeof appPProjectSlugWorkflowIdRunsRunIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/app'
     | '/login'
     | '/signup'
     | '/design-system'
+    | '/settings'
+    | '/trash'
+    | '/api/auth/$'
+    | '/api/hooks/$token'
+    | '/p/$projectSlug'
     | '/app/projects'
     | '/app/runs'
     | '/app/workflows'
-    | '/api/auth/$'
+    | '/api/hooks/test/$token'
+    | '/api/runs/$runId/events'
     | '/app/'
+    | '/p/$projectSlug/runs'
+    | '/p/$projectSlug/secrets'
+    | '/p/$projectSlug/settings'
+    | '/p/$projectSlug/storage'
+    | '/p/$projectSlug/'
+    | '/p/$projectSlug/$workflowId/'
+    | '/p/$projectSlug/$workflowId/runs/$runId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/login'
     | '/signup'
     | '/design-system'
+    | '/settings'
+    | '/trash'
+    | '/api/auth/$'
+    | '/api/hooks/$token'
     | '/app/projects'
     | '/app/runs'
     | '/app/workflows'
-    | '/api/auth/$'
+    | '/api/hooks/test/$token'
+    | '/api/runs/$runId/events'
     | '/app'
+    | '/p/$projectSlug/runs'
+    | '/p/$projectSlug/secrets'
+    | '/p/$projectSlug/settings'
+    | '/p/$projectSlug/storage'
+    | '/p/$projectSlug'
+    | '/p/$projectSlug/$workflowId'
+    | '/p/$projectSlug/$workflowId/runs/$runId'
   id:
     | '__root__'
     | '/(app)'
     | '/(auth)'
     | '/(public)'
-    | '/(app)/app'
+    | '/(app)/_shell'
     | '/(auth)/login'
     | '/(auth)/signup'
     | '/(public)/design-system'
     | '/(public)/'
-    | '/(app)/app/projects'
-    | '/(app)/app/runs'
-    | '/(app)/app/workflows'
+    | '/(app)/_shell/settings'
+    | '/(app)/_shell/trash'
     | '/api/auth/$'
-    | '/(app)/app/'
+    | '/api/hooks/$token'
+    | '/(app)/_shell/p/$projectSlug'
+    | '/(app)/_shell/app/projects'
+    | '/(app)/_shell/app/runs'
+    | '/(app)/_shell/app/workflows'
+    | '/api/hooks/test/$token'
+    | '/api/runs/$runId/events'
+    | '/(app)/_shell/app/'
+    | '/(app)/_shell/p/$projectSlug/runs'
+    | '/(app)/_shell/p/$projectSlug/secrets'
+    | '/(app)/_shell/p/$projectSlug/settings'
+    | '/(app)/_shell/p/$projectSlug/storage'
+    | '/(app)/_shell/p/$projectSlug/'
+    | '/(app)/p/$projectSlug/$workflowId/'
+    | '/(app)/p/$projectSlug/$workflowId/runs/$runId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -171,6 +330,9 @@ export interface RootRouteChildren {
   authRouteRoute: typeof authRouteRouteWithChildren
   publicRouteRoute: typeof publicRouteRouteWithChildren
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiHooksTokenRoute: typeof ApiHooksTokenRoute
+  ApiHooksTestTokenRoute: typeof ApiHooksTestTokenRoute
+  ApiRunsRunIdEventsRoute: typeof ApiRunsRunIdEventsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -196,11 +358,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof publicRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/(app)/app': {
-      id: '/(app)/app'
-      path: '/app'
-      fullPath: '/app'
-      preLoaderRoute: typeof appAppRouteImport
+    '/(app)/_shell': {
+      id: '/(app)/_shell'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof appShellRouteImport
       parentRoute: typeof appRouteRoute
     }
     '/(auth)/login': {
@@ -231,33 +393,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof publicDesignSystemRouteImport
       parentRoute: typeof publicRouteRoute
     }
-    '/(app)/app/': {
-      id: '/(app)/app/'
-      path: '/'
-      fullPath: '/app/'
-      preLoaderRoute: typeof appAppIndexRouteImport
-      parentRoute: typeof appAppRoute
+    '/(app)/_shell/settings': {
+      id: '/(app)/_shell/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof appShellSettingsRouteImport
+      parentRoute: typeof appShellRoute
     }
-    '/(app)/app/projects': {
-      id: '/(app)/app/projects'
-      path: '/projects'
-      fullPath: '/app/projects'
-      preLoaderRoute: typeof appAppProjectsRouteImport
-      parentRoute: typeof appAppRoute
-    }
-    '/(app)/app/runs': {
-      id: '/(app)/app/runs'
-      path: '/runs'
-      fullPath: '/app/runs'
-      preLoaderRoute: typeof appAppRunsRouteImport
-      parentRoute: typeof appAppRoute
-    }
-    '/(app)/app/workflows': {
-      id: '/(app)/app/workflows'
-      path: '/workflows'
-      fullPath: '/app/workflows'
-      preLoaderRoute: typeof appAppWorkflowsRouteImport
-      parentRoute: typeof appAppRoute
+    '/(app)/_shell/trash': {
+      id: '/(app)/_shell/trash'
+      path: '/trash'
+      fullPath: '/trash'
+      preLoaderRoute: typeof appShellTrashRouteImport
+      parentRoute: typeof appShellRoute
     }
     '/api/auth/$': {
       id: '/api/auth/$'
@@ -266,32 +414,171 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/hooks/$token': {
+      id: '/api/hooks/$token'
+      path: '/api/hooks/$token'
+      fullPath: '/api/hooks/$token'
+      preLoaderRoute: typeof ApiHooksTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/(app)/_shell/app/': {
+      id: '/(app)/_shell/app/'
+      path: '/app'
+      fullPath: '/app/'
+      preLoaderRoute: typeof appShellAppIndexRouteImport
+      parentRoute: typeof appShellRoute
+    }
+    '/(app)/_shell/app/projects': {
+      id: '/(app)/_shell/app/projects'
+      path: '/app/projects'
+      fullPath: '/app/projects'
+      preLoaderRoute: typeof appShellAppProjectsRouteImport
+      parentRoute: typeof appShellRoute
+    }
+    '/(app)/_shell/app/runs': {
+      id: '/(app)/_shell/app/runs'
+      path: '/app/runs'
+      fullPath: '/app/runs'
+      preLoaderRoute: typeof appShellAppRunsRouteImport
+      parentRoute: typeof appShellRoute
+    }
+    '/(app)/_shell/app/workflows': {
+      id: '/(app)/_shell/app/workflows'
+      path: '/app/workflows'
+      fullPath: '/app/workflows'
+      preLoaderRoute: typeof appShellAppWorkflowsRouteImport
+      parentRoute: typeof appShellRoute
+    }
+    '/(app)/_shell/p/$projectSlug': {
+      id: '/(app)/_shell/p/$projectSlug'
+      path: '/p/$projectSlug'
+      fullPath: '/p/$projectSlug'
+      preLoaderRoute: typeof appShellPProjectSlugRouteRouteImport
+      parentRoute: typeof appShellRoute
+    }
+    '/api/hooks/test/$token': {
+      id: '/api/hooks/test/$token'
+      path: '/api/hooks/test/$token'
+      fullPath: '/api/hooks/test/$token'
+      preLoaderRoute: typeof ApiHooksTestTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/runs/$runId/events': {
+      id: '/api/runs/$runId/events'
+      path: '/api/runs/$runId/events'
+      fullPath: '/api/runs/$runId/events'
+      preLoaderRoute: typeof ApiRunsRunIdEventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/(app)/_shell/p/$projectSlug/': {
+      id: '/(app)/_shell/p/$projectSlug/'
+      path: '/'
+      fullPath: '/p/$projectSlug/'
+      preLoaderRoute: typeof appShellPProjectSlugIndexRouteImport
+      parentRoute: typeof appShellPProjectSlugRouteRoute
+    }
+    '/(app)/_shell/p/$projectSlug/runs': {
+      id: '/(app)/_shell/p/$projectSlug/runs'
+      path: '/runs'
+      fullPath: '/p/$projectSlug/runs'
+      preLoaderRoute: typeof appShellPProjectSlugRunsRouteImport
+      parentRoute: typeof appShellPProjectSlugRouteRoute
+    }
+    '/(app)/_shell/p/$projectSlug/secrets': {
+      id: '/(app)/_shell/p/$projectSlug/secrets'
+      path: '/secrets'
+      fullPath: '/p/$projectSlug/secrets'
+      preLoaderRoute: typeof appShellPProjectSlugSecretsRouteImport
+      parentRoute: typeof appShellPProjectSlugRouteRoute
+    }
+    '/(app)/_shell/p/$projectSlug/settings': {
+      id: '/(app)/_shell/p/$projectSlug/settings'
+      path: '/settings'
+      fullPath: '/p/$projectSlug/settings'
+      preLoaderRoute: typeof appShellPProjectSlugSettingsRouteImport
+      parentRoute: typeof appShellPProjectSlugRouteRoute
+    }
+    '/(app)/_shell/p/$projectSlug/storage': {
+      id: '/(app)/_shell/p/$projectSlug/storage'
+      path: '/storage'
+      fullPath: '/p/$projectSlug/storage'
+      preLoaderRoute: typeof appShellPProjectSlugStorageRouteImport
+      parentRoute: typeof appShellPProjectSlugRouteRoute
+    }
+    '/(app)/p/$projectSlug/$workflowId/': {
+      id: '/(app)/p/$projectSlug/$workflowId/'
+      path: '/p/$projectSlug/$workflowId'
+      fullPath: '/p/$projectSlug/$workflowId/'
+      preLoaderRoute: typeof appPProjectSlugWorkflowIdIndexRouteImport
+      parentRoute: typeof appRouteRoute
+    }
+    '/(app)/p/$projectSlug/$workflowId/runs/$runId': {
+      id: '/(app)/p/$projectSlug/$workflowId/runs/$runId'
+      path: '/p/$projectSlug/$workflowId/runs/$runId'
+      fullPath: '/p/$projectSlug/$workflowId/runs/$runId'
+      preLoaderRoute: typeof appPProjectSlugWorkflowIdRunsRunIdRouteImport
+      parentRoute: typeof appRouteRoute
+    }
   }
 }
 
-interface appAppRouteChildren {
-  appAppProjectsRoute: typeof appAppProjectsRoute
-  appAppRunsRoute: typeof appAppRunsRoute
-  appAppWorkflowsRoute: typeof appAppWorkflowsRoute
-  appAppIndexRoute: typeof appAppIndexRoute
+interface appShellPProjectSlugRouteRouteChildren {
+  appShellPProjectSlugRunsRoute: typeof appShellPProjectSlugRunsRoute
+  appShellPProjectSlugSecretsRoute: typeof appShellPProjectSlugSecretsRoute
+  appShellPProjectSlugSettingsRoute: typeof appShellPProjectSlugSettingsRoute
+  appShellPProjectSlugStorageRoute: typeof appShellPProjectSlugStorageRoute
+  appShellPProjectSlugIndexRoute: typeof appShellPProjectSlugIndexRoute
 }
 
-const appAppRouteChildren: appAppRouteChildren = {
-  appAppProjectsRoute: appAppProjectsRoute,
-  appAppRunsRoute: appAppRunsRoute,
-  appAppWorkflowsRoute: appAppWorkflowsRoute,
-  appAppIndexRoute: appAppIndexRoute,
+const appShellPProjectSlugRouteRouteChildren: appShellPProjectSlugRouteRouteChildren =
+  {
+    appShellPProjectSlugRunsRoute: appShellPProjectSlugRunsRoute,
+    appShellPProjectSlugSecretsRoute: appShellPProjectSlugSecretsRoute,
+    appShellPProjectSlugSettingsRoute: appShellPProjectSlugSettingsRoute,
+    appShellPProjectSlugStorageRoute: appShellPProjectSlugStorageRoute,
+    appShellPProjectSlugIndexRoute: appShellPProjectSlugIndexRoute,
+  }
+
+const appShellPProjectSlugRouteRouteWithChildren =
+  appShellPProjectSlugRouteRoute._addFileChildren(
+    appShellPProjectSlugRouteRouteChildren,
+  )
+
+interface appShellRouteChildren {
+  appShellSettingsRoute: typeof appShellSettingsRoute
+  appShellTrashRoute: typeof appShellTrashRoute
+  appShellPProjectSlugRouteRoute: typeof appShellPProjectSlugRouteRouteWithChildren
+  appShellAppProjectsRoute: typeof appShellAppProjectsRoute
+  appShellAppRunsRoute: typeof appShellAppRunsRoute
+  appShellAppWorkflowsRoute: typeof appShellAppWorkflowsRoute
+  appShellAppIndexRoute: typeof appShellAppIndexRoute
 }
 
-const appAppRouteWithChildren =
-  appAppRoute._addFileChildren(appAppRouteChildren)
+const appShellRouteChildren: appShellRouteChildren = {
+  appShellSettingsRoute: appShellSettingsRoute,
+  appShellTrashRoute: appShellTrashRoute,
+  appShellPProjectSlugRouteRoute: appShellPProjectSlugRouteRouteWithChildren,
+  appShellAppProjectsRoute: appShellAppProjectsRoute,
+  appShellAppRunsRoute: appShellAppRunsRoute,
+  appShellAppWorkflowsRoute: appShellAppWorkflowsRoute,
+  appShellAppIndexRoute: appShellAppIndexRoute,
+}
+
+const appShellRouteWithChildren = appShellRoute._addFileChildren(
+  appShellRouteChildren,
+)
 
 interface appRouteRouteChildren {
-  appAppRoute: typeof appAppRouteWithChildren
+  appShellRoute: typeof appShellRouteWithChildren
+  appPProjectSlugWorkflowIdIndexRoute: typeof appPProjectSlugWorkflowIdIndexRoute
+  appPProjectSlugWorkflowIdRunsRunIdRoute: typeof appPProjectSlugWorkflowIdRunsRunIdRoute
 }
 
 const appRouteRouteChildren: appRouteRouteChildren = {
-  appAppRoute: appAppRouteWithChildren,
+  appShellRoute: appShellRouteWithChildren,
+  appPProjectSlugWorkflowIdIndexRoute: appPProjectSlugWorkflowIdIndexRoute,
+  appPProjectSlugWorkflowIdRunsRunIdRoute:
+    appPProjectSlugWorkflowIdRunsRunIdRoute,
 }
 
 const appRouteRouteWithChildren = appRouteRoute._addFileChildren(
@@ -331,6 +618,9 @@ const rootRouteChildren: RootRouteChildren = {
   authRouteRoute: authRouteRouteWithChildren,
   publicRouteRoute: publicRouteRouteWithChildren,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiHooksTokenRoute: ApiHooksTokenRoute,
+  ApiHooksTestTokenRoute: ApiHooksTestTokenRoute,
+  ApiRunsRunIdEventsRoute: ApiRunsRunIdEventsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

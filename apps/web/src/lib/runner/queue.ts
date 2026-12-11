@@ -1,0 +1,65 @@
+import type { JsonValue } from '@repo/engine/graph'
+import { and, eq } from 'drizzle-orm'
+
+import { db } from '~/lib/db'
+import { run } from '~/lib/db/schema'
+import type { RunTrigger } from '~/lib/db/schema'
+import { uuidv7 } from '~/lib/id'
+import { toRunView } from '~/lib/runs/views'
+
+import { publishRunEvent } from './events'
+import { armTestListener, finishHeldRequest } from './held-requests'
+import { runnerState } from './state'
+import { kickWorker } from './worker'
+
+export type EnqueueInput = {
+  workflowId: string
+  projectId: string
+  snapshotId: string
+  trigger: RunTrigger
+  triggerNodeId: string
+  input: JsonValue
+  parentRunId?: string
+}
+
+export async function enqueueRunWithId(id: string, input: EnqueueInput) {
+  await db.insert(run).values({
+    id,
+    workflowId: input.workflowId,
+    projectId: input.projectId,
+    snapshotId: input.snapshotId,
+    trigger: input.trigger,
+    triggerNodeId: input.triggerNodeId,
+    parentRunId: input.parentRunId,
+    input: input.input,
+  })
+  kickWorker()
+  return id
+}
+
+export async function enqueueRun(input: EnqueueInput): Promise<string> {
+  return enqueueRunWithId(uuidv7(), input)
+}
+
+export async function cancelRun(runId: string): Promise<void> {
+  const controller = runnerState.active.get(runId)
+  if (controller) {
+    controller.abort('canceled')
+    return
+  }
+  const [canceled] = await db
+    .update(run)
+    .set({ status: 'canceled', finishedAt: new Date() })
+    .where(and(eq(run.id, runId), eq(run.status, 'queued')))
+    .returning()
+  if (!canceled) return
+  publishRunEvent(runId, { type: 'finished', run: toRunView(canceled) })
+  finishHeldRequest(runId, 'canceled')
+}
+
+export async function waitForTestWebhook(
+  token: string,
+  timeoutMs: number,
+): Promise<string | null> {
+  return armTestListener(token, timeoutMs)
+}

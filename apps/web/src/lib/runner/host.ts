@@ -1,0 +1,134 @@
+import type { EngineHost, JsonValue } from '@repo/engine'
+import { and, eq, isNull } from 'drizzle-orm'
+
+import { db } from '~/lib/db'
+import { run, storageEntry, workflow, workflowSnapshot } from '~/lib/db/schema'
+import { uuidv7 } from '~/lib/id'
+
+import { respondToHeldRequest } from './held-requests'
+
+const maxDepth = 5
+const maxValueBytes = 256 * 1024
+
+type RunRow = typeof run.$inferSelect
+
+export type RunContext = {
+  row: RunRow
+  rootRunId: string
+  depth: number
+  signal: AbortSignal
+}
+
+type ExecuteChild = (row: RunRow, parent: RunContext) => Promise<{ output: JsonValue; error: string | null }>
+
+function entryKey(projectId: string, key: string) {
+  return and(eq(storageEntry.projectId, projectId), eq(storageEntry.key, key))
+}
+
+export function createHost(context: RunContext, executeChild: ExecuteChild): EngineHost {
+  const projectId = context.row.projectId
+
+  async function write(key: string, value: JsonValue) {
+    if (JSON.stringify(value ?? null).length > maxValueBytes) {
+      throw new Error('A stored value can be at most 256 KB.')
+    }
+    await db
+      .insert(storageEntry)
+      .values({ projectId, key, value })
+      .onConflictDoUpdate({
+        target: [storageEntry.projectId, storageEntry.key],
+        set: { value, updatedAt: new Date() },
+      })
+  }
+
+  return {
+    storage: {
+      async get(key) {
+        const [entry] = await db
+          .select({ value: storageEntry.value })
+          .from(storageEntry)
+          .where(entryKey(projectId, key))
+        return entry?.value ?? null
+      },
+      set: write,
+      async delete(key) {
+        await db.delete(storageEntry).where(entryKey(projectId, key))
+      },
+      increment(key, by) {
+        return db.transaction(
+          async (tx) => {
+            const [entry] = await tx
+              .select({ value: storageEntry.value })
+              .from(storageEntry)
+              .where(entryKey(projectId, key))
+            const current = entry?.value ?? 0
+            if (typeof current !== 'number') {
+              throw new Error(`The value stored under ${key} is not a number.`)
+            }
+            const next = current + by
+            await tx
+              .insert(storageEntry)
+              .values({ projectId, key, value: next })
+              .onConflictDoUpdate({
+                target: [storageEntry.projectId, storageEntry.key],
+                set: { value: next, updatedAt: new Date() },
+              })
+            return next
+          },
+          { behavior: 'immediate' },
+        )
+      },
+    },
+    async runWorkflow(workflowId, input) {
+      if (context.depth + 1 >= maxDepth) {
+        throw new Error(`Workflows can call each other at most ${maxDepth} levels deep.`)
+      }
+      const [target] = await db
+        .select({
+          id: workflow.id,
+          name: workflow.name,
+          snapshotId: workflowSnapshot.id,
+          graph: workflowSnapshot.graph,
+        })
+        .from(workflow)
+        .leftJoin(workflowSnapshot, eq(workflowSnapshot.id, workflow.publishedSnapshotId))
+        .where(
+          and(
+            eq(workflow.id, workflowId),
+            eq(workflow.projectId, projectId),
+            isNull(workflow.deletedAt),
+          ),
+        )
+      if (!target) throw new Error('The workflow to run was not found in this project.')
+      if (!target.snapshotId || !target.graph) {
+        throw new Error(`Publish ${target.name} before running it from another workflow.`)
+      }
+      const entry = target.graph.nodes.find((node) => node.type === 'manual_trigger')
+      if (!entry) {
+        throw new Error(`${target.name} needs a Manual Trigger to be run from another workflow.`)
+      }
+      const [child] = await db
+        .insert(run)
+        .values({
+          id: uuidv7(),
+          workflowId: target.id,
+          projectId,
+          snapshotId: target.snapshotId,
+          trigger: 'workflow',
+          triggerNodeId: entry.id,
+          parentRunId: context.row.id,
+          status: 'running',
+          input,
+          startedAt: new Date(),
+        })
+        .returning()
+      if (!child) throw new Error('Could not start the workflow.')
+      const result = await executeChild(child, context)
+      if (result.error) throw new Error(`${target.name} failed: ${result.error}`)
+      return result.output
+    },
+    respond(response) {
+      respondToHeldRequest(context.rootRunId, response)
+    },
+  }
+}
