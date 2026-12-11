@@ -20,6 +20,7 @@ const statusVariants = {
 const triggerLabels: Record<RunTrigger, string> = {
   manual: 'Manual',
   webhook: 'Webhook',
+  schedule: 'Schedule',
   workflow: 'Another workflow',
   mcp: 'AI agent',
 }

@@ -4,6 +4,7 @@ import { ownedProject, ownedProjectBySlug } from '~/lib/access'
 import { db } from '~/lib/db'
 import { project, workflow } from '~/lib/db/schema'
 import { uuidv7 } from '~/lib/id'
+import { syncSchedulesOfProject } from '~/lib/runner/schedules'
 
 import { availableSlug, ensureDefaultProject } from './default-project'
 import type { CreateProjectInput, UpdateProjectInput } from './schemas'
@@ -72,4 +73,5 @@ export async function trashProject(userId: string, projectId: string) {
     .update(workflow)
     .set({ isActive: false })
     .where(eq(workflow.projectId, current.id))
+  await syncSchedulesOfProject(current.id)
 }

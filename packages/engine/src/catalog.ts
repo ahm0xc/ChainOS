@@ -9,6 +9,19 @@ export type Pair = z.infer<typeof pairSchema>
 
 export const httpMethods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const
 
+export const scheduleFrequencies = ['minutes', 'hours', 'days', 'weeks', 'cron'] as const
+const minuteSteps = ['1', '2', '5', '10', '15', '20', '30'] as const
+const hourSteps = ['1', '2', '3', '4', '6', '8', '12'] as const
+const weekdays = [
+  { value: '1', label: 'Monday' },
+  { value: '2', label: 'Tuesday' },
+  { value: '3', label: 'Wednesday' },
+  { value: '4', label: 'Thursday' },
+  { value: '5', label: 'Friday' },
+  { value: '6', label: 'Saturday' },
+  { value: '0', label: 'Sunday' },
+]
+
 export const configSchemas = {
   manual_trigger: z.object({
     input: z.string().default('{}'),
@@ -16,6 +29,16 @@ export const configSchemas = {
   webhook_trigger: z.object({
     method: z.enum(['ANY', ...httpMethods]).default('ANY'),
     respond: z.enum(['immediately', 'node']).default('immediately'),
+  }),
+  schedule_trigger: z.object({
+    frequency: z.enum(scheduleFrequencies).default('days'),
+    everyMinutes: z.enum(minuteSteps).default('15'),
+    everyHours: z.enum(hourSteps).default('1'),
+    minute: z.string().default('0'),
+    time: z.string().default('09:00'),
+    weekday: z.enum(['0', '1', '2', '3', '4', '5', '6']).default('1'),
+    cron: z.string().default('0 9 * * 1-5'),
+    timezone: z.string().default('UTC'),
   }),
   http_request: z.object({
     method: z.enum(httpMethods).default('GET'),
@@ -89,6 +112,7 @@ export type FieldSpec =
   | (FieldBase & { kind: 'pairs'; keyPlaceholder: string; valuePlaceholder: string })
   | (FieldBase & { kind: 'cases' })
   | (FieldBase & { kind: 'workflow' })
+  | (FieldBase & { kind: 'timezone' })
 
 export type NodeCategory = 'trigger' | 'action' | 'logic' | 'data'
 
@@ -150,6 +174,79 @@ export const nodeCatalog: Record<NodeType, NodeDefinition> = {
           { value: 'node', label: 'With a Respond to Webhook node' },
         ],
       },
+    ],
+  },
+  schedule_trigger: {
+    type: 'schedule_trigger',
+    label: 'Schedule Trigger',
+    description: 'Start the workflow on a schedule.',
+    category: 'trigger',
+    isTrigger: true,
+    keyPrefix: 'schedule',
+    fields: [
+      {
+        kind: 'select',
+        name: 'frequency',
+        label: 'Run',
+        options: [
+          { value: 'minutes', label: 'Every few minutes' },
+          { value: 'hours', label: 'Every few hours' },
+          { value: 'days', label: 'Every day' },
+          { value: 'weeks', label: 'Every week' },
+          { value: 'cron', label: 'Custom cron expression' },
+        ],
+      },
+      {
+        kind: 'select',
+        name: 'everyMinutes',
+        label: 'Every',
+        options: minuteSteps.map((step) => ({
+          value: step,
+          label: step === '1' ? '1 minute' : `${step} minutes`,
+        })),
+        showWhen: { field: 'frequency', equals: ['minutes'] },
+      },
+      {
+        kind: 'select',
+        name: 'everyHours',
+        label: 'Every',
+        options: hourSteps.map((step) => ({
+          value: step,
+          label: step === '1' ? '1 hour' : `${step} hours`,
+        })),
+        showWhen: { field: 'frequency', equals: ['hours'] },
+      },
+      {
+        kind: 'text',
+        name: 'minute',
+        label: 'Minute past the hour',
+        placeholder: '0',
+        showWhen: { field: 'frequency', equals: ['hours'] },
+      },
+      {
+        kind: 'select',
+        name: 'weekday',
+        label: 'Day',
+        options: weekdays,
+        showWhen: { field: 'frequency', equals: ['weeks'] },
+      },
+      {
+        kind: 'text',
+        name: 'time',
+        label: 'Time',
+        placeholder: '09:00',
+        help: 'In 24-hour time, for example 17:30.',
+        showWhen: { field: 'frequency', equals: ['days', 'weeks'] },
+      },
+      {
+        kind: 'text',
+        name: 'cron',
+        label: 'Cron expression',
+        placeholder: '0 9 * * 1-5',
+        help: 'Five fields: minute, hour, day of month, month, day of week.',
+        showWhen: { field: 'frequency', equals: ['cron'] },
+      },
+      { kind: 'timezone', name: 'timezone', label: 'Time zone' },
     ],
   },
   http_request: {

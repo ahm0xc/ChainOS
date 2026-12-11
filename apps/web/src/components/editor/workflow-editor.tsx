@@ -1,6 +1,11 @@
 import { defaultHandle, isTriggerType } from '@repo/engine/graph'
 import type { JsonValue, NodeType } from '@repo/engine/graph'
-import { CursorClickIcon, PlusIcon, WebhooksLogoIcon } from '@phosphor-icons/react'
+import {
+  ClockIcon,
+  CursorClickIcon,
+  PlusIcon,
+  WebhooksLogoIcon,
+} from '@phosphor-icons/react'
 import {
   Panel,
   ReactFlowProvider,
@@ -80,8 +85,8 @@ function EmptyCanvas({ onPick }: { onPick: (type: NodeType) => void }) {
           </EmptyMedia>
           <EmptyTitle>Choose a trigger</EmptyTitle>
           <EmptyDescription>
-            Every workflow starts with a trigger. Run it by hand, or let an
-            HTTP request start it.
+            Every workflow starts with a trigger. Run it by hand, let an HTTP
+            request start it, or run it on a schedule.
           </EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
@@ -93,6 +98,10 @@ function EmptyCanvas({ onPick }: { onPick: (type: NodeType) => void }) {
             <Button variant="secondary" onClick={() => onPick('webhook_trigger')}>
               <WebhooksLogoIcon weight="fill" data-icon="inline-start" />
               Webhook Trigger
+            </Button>
+            <Button variant="secondary" onClick={() => onPick('schedule_trigger')}>
+              <ClockIcon weight="fill" data-icon="inline-start" />
+              Schedule Trigger
             </Button>
           </div>
         </EmptyContent>
@@ -146,11 +155,11 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
   const hasManualTrigger = nodes.some(
     (node) => node.data.nodeType === 'manual_trigger',
   )
-  const triggerOptions: TriggerOption[] = triggerNodesOf(nodes).map((node) => ({
-    nodeId: node.id,
-    key: node.data.key,
-    type: node.data.nodeType === 'webhook_trigger' ? 'webhook_trigger' : 'manual_trigger',
-  }))
+  const triggerOptions: TriggerOption[] = triggerNodesOf(nodes).flatMap((node) =>
+    isTriggerType(node.data.nodeType)
+      ? [{ nodeId: node.id, key: node.data.key, type: node.data.nodeType }]
+      : [],
+  )
   const locked = autosave.status === 'conflict'
 
   function positionFor(type: NodeType, from: AddNodeSource | undefined) {

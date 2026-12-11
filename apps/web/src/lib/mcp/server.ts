@@ -14,10 +14,10 @@ import { runTools } from './tools/runs'
 import { workflowTools } from './tools/workflows'
 
 const instructions = [
-  'Chainos runs automation workflows. A workflow is a graph of nodes started by a trigger (manual or webhook).',
+  'Chainos runs automation workflows. A workflow is a graph of nodes started by a trigger (manual, webhook or schedule).',
   'Projects hold workflows, secrets and stored values. Most tools take a project id or slug from list_projects.',
   'To build a workflow: read list_node_types, then create_workflow or edit_workflow, then run_workflow in draft mode to test it, then publish_workflow and set_workflow_active.',
-  'Changes are saved as a draft; nothing goes live until it is published and turned on.',
+  'Changes are saved as a draft; nothing goes live until it is published and turned on. That includes schedules: a Schedule Trigger fires only on the published version of an active workflow.',
 ].join('\n')
 
 export async function buildServer(authInfo: AuthInfo | undefined) {

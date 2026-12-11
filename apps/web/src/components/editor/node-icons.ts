@@ -2,6 +2,7 @@ import type { NodeType } from '@repo/engine/graph'
 import {
   ArrowsSplitIcon,
   BracketsCurlyIcon,
+  ClockIcon,
   CodeIcon,
   CursorClickIcon,
   DatabaseIcon,
@@ -18,6 +19,7 @@ import type { Icon } from '@phosphor-icons/react'
 export const nodeIcons: Record<NodeType, Icon> = {
   manual_trigger: CursorClickIcon,
   webhook_trigger: WebhooksLogoIcon,
+  schedule_trigger: ClockIcon,
   http_request: GlobeIcon,
   code: CodeIcon,
   set: BracketsCurlyIcon,

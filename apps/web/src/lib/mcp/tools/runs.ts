@@ -47,7 +47,7 @@ export const runTools = [
     description: [
       'Start a run and, by default, wait for it to finish and return each step result.',
       'mode draft runs the current draft (good for testing changes); mode published runs the published version.',
-      'The trigger defaults to the Manual Trigger, or the only trigger. For a Webhook Trigger, input becomes the request body.',
+      'The trigger defaults to the Manual Trigger, or the only trigger. For a Webhook Trigger, input becomes the request body. A Schedule Trigger runs at once, with { scheduledAt, firedAt, cron, timezone } as the trigger unless input is given.',
     ].join(' '),
     scope: 'chainos:run',
     input: z.object({

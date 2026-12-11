@@ -1,3 +1,4 @@
+import type { TriggerNodeType } from '@repo/engine/graph'
 import { Link } from '@tanstack/react-router'
 import {
   ArrowLeftIcon,
@@ -37,7 +38,7 @@ const saveLabels: Record<SaveStatus, string> = {
 export type TriggerOption = {
   nodeId: string
   key: string
-  type: 'manual_trigger' | 'webhook_trigger'
+  type: TriggerNodeType
 }
 
 function NameField({ name, onRename }: { name: string; onRename: (name: string) => void }) {

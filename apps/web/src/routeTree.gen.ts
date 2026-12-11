@@ -27,6 +27,7 @@ import { Route as appShellRunsRouteImport } from './routes/(app)/_shell/runs'
 import { Route as appShellSettingsRouteRouteImport } from './routes/(app)/_shell/settings/route'
 import { Route as appShellWorkflowsRouteImport } from './routes/(app)/_shell/workflows'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiCronTickRouteImport } from './routes/api/cron/tick'
 import { Route as ApiHooksTokenRouteImport } from './routes/api/hooks/$token'
 import { Route as appShellPProjectSlugRouteRouteImport } from './routes/(app)/_shell/p/$projectSlug/route'
 import { Route as appShellSettingsIndexRouteImport } from './routes/(app)/_shell/settings/index'
@@ -127,6 +128,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronTickRoute = ApiCronTickRouteImport.update({
+  id: '/api/cron/tick',
+  path: '/api/cron/tick',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiHooksTokenRoute = ApiHooksTokenRouteImport.update({
   id: '/api/hooks/$token',
   path: '/api/hooks/$token',
@@ -216,6 +222,7 @@ export interface FileRoutesByFullPath {
   '/runs': typeof appShellRunsRoute
   '/workflows': typeof appShellWorkflowsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/tick': typeof ApiCronTickRoute
   '/api/hooks/$token': typeof ApiHooksTokenRoute
   '/p/$projectSlug': typeof appShellPProjectSlugRouteRouteWithChildren
   '/settings/trash': typeof appShellSettingsTrashRoute
@@ -244,6 +251,7 @@ export interface FileRoutesByTo {
   '/runs': typeof appShellRunsRoute
   '/workflows': typeof appShellWorkflowsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/tick': typeof ApiCronTickRoute
   '/api/hooks/$token': typeof ApiHooksTokenRoute
   '/settings/trash': typeof appShellSettingsTrashRoute
   '/api/hooks/test/$token': typeof ApiHooksTestTokenRoute
@@ -276,6 +284,7 @@ export interface FileRoutesById {
   '/(app)/_shell/runs': typeof appShellRunsRoute
   '/(app)/_shell/workflows': typeof appShellWorkflowsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/tick': typeof ApiCronTickRoute
   '/api/hooks/$token': typeof ApiHooksTokenRoute
   '/(app)/_shell/': typeof appShellIndexRoute
   '/(app)/_shell/p/$projectSlug': typeof appShellPProjectSlugRouteRouteWithChildren
@@ -308,6 +317,7 @@ export interface FileRouteTypes {
     | '/runs'
     | '/workflows'
     | '/api/auth/$'
+    | '/api/cron/tick'
     | '/api/hooks/$token'
     | '/p/$projectSlug'
     | '/settings/trash'
@@ -336,6 +346,7 @@ export interface FileRouteTypes {
     | '/runs'
     | '/workflows'
     | '/api/auth/$'
+    | '/api/cron/tick'
     | '/api/hooks/$token'
     | '/settings/trash'
     | '/api/hooks/test/$token'
@@ -367,6 +378,7 @@ export interface FileRouteTypes {
     | '/(app)/_shell/runs'
     | '/(app)/_shell/workflows'
     | '/api/auth/$'
+    | '/api/cron/tick'
     | '/api/hooks/$token'
     | '/(app)/_shell/'
     | '/(app)/_shell/p/$projectSlug'
@@ -391,6 +403,7 @@ export interface RootRouteChildren {
   DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
   OauthConsentRoute: typeof OauthConsentRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiCronTickRoute: typeof ApiCronTickRoute
   ApiHooksTokenRoute: typeof ApiHooksTokenRoute
   ApiHooksTestTokenRoute: typeof ApiHooksTestTokenRoute
   ApiRunsRunIdEventsRoute: typeof ApiRunsRunIdEventsRoute
@@ -522,6 +535,13 @@ declare module '@tanstack/react-router' {
       path: '/api/auth/$'
       fullPath: '/api/auth/$'
       preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cron/tick': {
+      id: '/api/cron/tick'
+      path: '/api/cron/tick'
+      fullPath: '/api/cron/tick'
+      preLoaderRoute: typeof ApiCronTickRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/hooks/$token': {
@@ -732,6 +752,7 @@ const rootRouteChildren: RootRouteChildren = {
   DotwellKnownSplatRoute: DotwellKnownSplatRoute,
   OauthConsentRoute: OauthConsentRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiCronTickRoute: ApiCronTickRoute,
   ApiHooksTokenRoute: ApiHooksTokenRoute,
   ApiHooksTestTokenRoute: ApiHooksTestTokenRoute,
   ApiRunsRunIdEventsRoute: ApiRunsRunIdEventsRoute,

@@ -77,6 +77,12 @@ export function uniqueKey(prefix: string, taken: Iterable<string>) {
   return `${prefix}_${index}`
 }
 
+function initialConfigOf(type: NodeType) {
+  const config = defaultConfigOf(type)
+  if (type !== 'schedule_trigger') return config
+  return { ...config, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }
+}
+
 export function createFlowNode(
   type: NodeType,
   position: { x: number; y: number },
@@ -93,7 +99,7 @@ export function createFlowNode(
         nodeCatalog[type].keyPrefix,
         nodes.map((node) => node.data.key),
       ),
-      config: defaultConfigOf(type),
+      config: initialConfigOf(type),
       onError: 'stop',
     },
   }

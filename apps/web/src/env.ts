@@ -18,6 +18,8 @@ export const env = createEnv({
     WEBHOOK_BODY_LIMIT_KB: z.coerce.number().int().min(1).max(10240).default(1024),
     MAX_QUEUED_RUNS_PER_WORKFLOW: z.coerce.number().int().min(1).max(10000).default(100),
     ALLOW_PRIVATE_NETWORK: z.enum(['true', 'false']).default('false'),
+    SCHEDULER: z.enum(['internal', 'external']).default('internal'),
+    CRON_SECRET: z.string().min(16).optional(),
   },
 
   /**

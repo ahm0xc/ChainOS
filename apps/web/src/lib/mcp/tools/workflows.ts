@@ -1,10 +1,12 @@
 import { workflowGraphSchema } from '@repo/engine/graph'
 import type { WorkflowGraph } from '@repo/engine/graph'
+import { nextRunsOf, scheduleOf } from '@repo/engine/schedule'
 import { validateGraph } from '@repo/engine/validate'
 import { z } from 'zod'
 
 import { env } from '~/env'
 import { resolveProject } from '~/lib/mcp/context'
+import { liveSchedulesOf } from '~/lib/runner/schedules'
 import { defineTool } from '~/lib/mcp/define-tool'
 import { applyOperations, configIssues, graphOperation } from '~/lib/mcp/graph-edit'
 import { expressionGuide, nodeTypeGuide } from '~/lib/mcp/node-guide'
@@ -25,6 +27,29 @@ function webhookUrls(triggers: { nodeId: string; token: string }[]) {
     url: `${origin}/api/hooks/${trigger.token}`,
     testUrl: `${origin}/api/hooks/test/${trigger.token}`,
   }))
+}
+
+function draftSchedulesOf(graph: WorkflowGraph) {
+  const now = new Date()
+  return graph.nodes
+    .filter((node) => node.type === 'schedule_trigger')
+    .map((node) => {
+      try {
+        const schedule = scheduleOf(node.config)
+        return {
+          nodeId: node.id,
+          key: node.key,
+          ...schedule,
+          nextRuns: nextRunsOf(schedule, now, 3).map((date) => date.toISOString()),
+        }
+      } catch (error) {
+        return {
+          nodeId: node.id,
+          key: node.key,
+          error: error instanceof Error ? error.message : 'The schedule is not valid.',
+        }
+      }
+    })
 }
 
 function outline(graph: WorkflowGraph) {
@@ -57,6 +82,8 @@ async function workflowView(userId: string, id: string) {
     graph: found.draftGraph,
     issues: issuesOf(found.draftGraph),
     webhooks: webhookUrls(found.triggers),
+    schedules: draftSchedulesOf(found.draftGraph),
+    liveSchedules: await liveSchedulesOf(found.id),
     secretNames: found.secretNames,
     otherWorkflows: found.workflows,
   }
@@ -116,7 +143,7 @@ export const workflowTools = [
   defineTool({
     name: 'get_workflow',
     title: 'Get a workflow',
-    description: 'Get a workflow draft: its graph (nodes with config, and connections), revision, published version, validation issues, webhook URLs and the secret names it can use.',
+    description: 'Get a workflow draft: its graph (nodes with config, and connections), revision, published version, validation issues, webhook URLs, schedules and the secret names it can use. schedules previews the next runs of the draft; liveSchedules lists the schedules that are actually armed, which exist only while the workflow is published and on.',
     scope: 'chainos:read',
     input: z.object({ workflowId }),
     annotations: readOnly,
@@ -174,6 +201,7 @@ export const workflowTools = [
         issues: issuesOf(parsed),
         ...outline(parsed),
         webhooks: webhookUrls(saved.triggers),
+        schedules: draftSchedulesOf(parsed),
       }
     },
   }),
@@ -225,24 +253,34 @@ export const workflowTools = [
   defineTool({
     name: 'publish_workflow',
     title: 'Publish a workflow',
-    description: 'Publish the current draft as a new version. Webhooks and other workflows use the published version once the workflow is on.',
+    description: 'Publish the current draft as a new version. Webhooks, schedules and other workflows use the published version once the workflow is on. A changed schedule takes effect only after publishing.',
     scope: 'chainos:run',
     input: z.object({ workflowId }),
     annotations: idempotent,
     run: async (context, args) => {
       const published = await workflows.publishWorkflow(context.userId, args.workflowId)
-      return { version: published.version, webhooks: webhookUrls(published.triggers) }
+      return {
+        version: published.version,
+        webhooks: webhookUrls(published.triggers),
+        liveSchedules: await liveSchedulesOf(args.workflowId),
+      }
     },
   }),
   defineTool({
     name: 'set_workflow_active',
     title: 'Turn a workflow on or off',
-    description: 'Turn a published workflow on, so its webhooks start runs, or off.',
+    description: 'Turn a published workflow on, so its webhooks and schedules start runs, or off. The result lists the armed schedules with their next run time.',
     scope: 'chainos:run',
     input: z.object({ workflowId, isActive: z.boolean() }),
     annotations: idempotent,
-    run: (context, args) =>
-      workflows.setWorkflowActive(context.userId, args.workflowId, args.isActive),
+    run: async (context, args) => {
+      const result = await workflows.setWorkflowActive(
+        context.userId,
+        args.workflowId,
+        args.isActive,
+      )
+      return { ...result, liveSchedules: await liveSchedulesOf(args.workflowId) }
+    },
   }),
   defineTool({
     name: 'trash_workflow',

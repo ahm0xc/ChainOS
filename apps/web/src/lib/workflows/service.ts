@@ -7,6 +7,7 @@ import { db } from '~/lib/db'
 import { project, secret, workflow, workflowSnapshot } from '~/lib/db/schema'
 import type { RunStatus } from '~/lib/db/schema'
 import { uuidv7 } from '~/lib/id'
+import { syncSchedules } from '~/lib/runner/schedules'
 import { graphHash, upsertSnapshot } from '~/lib/runner/snapshots'
 
 import type { CreateWorkflowInput, SaveDraftInput } from './schemas'
@@ -160,6 +161,7 @@ export async function publishWorkflow(userId: string, workflowId: string) {
     .set({ publishedSnapshotId: snapshot.id })
     .where(eq(workflow.id, found.workflow.id))
   await pruneTriggers(found.workflow.id, graph)
+  await syncSchedules(found.workflow.id)
   return {
     snapshotId: snapshot.id,
     version,
@@ -178,6 +180,7 @@ export async function setWorkflowActive(
     throw new Error('Publish the workflow before turning it on.')
   }
   await db.update(workflow).set({ isActive }).where(eq(workflow.id, found.workflow.id))
+  await syncSchedules(found.workflow.id)
   return { isActive }
 }
 
@@ -187,4 +190,5 @@ export async function trashWorkflow(userId: string, workflowId: string) {
     .update(workflow)
     .set({ deletedAt: new Date(), isActive: false })
     .where(eq(workflow.id, found.workflow.id))
+  await syncSchedules(found.workflow.id)
 }

@@ -230,6 +230,7 @@ const storage: Runner = async ({ node, evaluate, host, setInput }) => {
 export const runners: Record<Exclude<GraphNode['type'], 'loop'>, Runner> = {
   manual_trigger: trigger,
   webhook_trigger: trigger,
+  schedule_trigger: trigger,
   http_request: httpRequest,
   code,
   set,

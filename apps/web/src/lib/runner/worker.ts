@@ -6,6 +6,7 @@ import { run } from '~/lib/db/schema'
 
 import { executeRun } from './execute-run'
 import { startMaintenance } from './maintenance'
+import { kickScheduler } from './scheduler'
 import { runnerState } from './state'
 
 async function recover() {
@@ -58,13 +59,17 @@ async function pump() {
   }
 }
 
+export function startRunner() {
+  if (runnerState.ready) return
+  runnerState.ready = recover().catch((error: unknown) => {
+    console.error('Could not recover interrupted runs', error)
+  })
+  startMaintenance()
+  kickScheduler()
+}
+
 export function kickWorker() {
-  if (!runnerState.ready) {
-    runnerState.ready = recover().catch((error: unknown) => {
-      console.error('Could not recover interrupted runs', error)
-    })
-    startMaintenance()
-  }
+  startRunner()
   void pump().catch((error: unknown) => {
     console.error('The run worker stopped unexpectedly', error)
   })

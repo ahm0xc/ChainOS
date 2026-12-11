@@ -1,5 +1,6 @@
 import { isTriggerType } from '@repo/engine/graph'
 import type { JsonValue } from '@repo/engine/graph'
+import { schedulePayloadOf, scheduleOf } from '@repo/engine/schedule'
 import { notFound } from '@tanstack/react-router'
 import { and, desc, eq, isNull, lt } from 'drizzle-orm'
 
@@ -133,10 +134,13 @@ export async function startRun(
     throw new Error('Pick a trigger to start the run from.')
   }
 
+  const now = new Date()
   const payload: JsonValue =
     node.type === 'manual_trigger'
       ? (input.input ?? parseManualInput(node.config.input))
-      : { method: 'POST', headers: {}, query: {}, body: input.input ?? {} }
+      : node.type === 'schedule_trigger'
+        ? (input.input ?? schedulePayloadOf(scheduleOf(node.config), now, now))
+        : { method: 'POST', headers: {}, query: {}, body: input.input ?? {} }
 
   const runId = await enqueueRun({
     workflowId: found.workflow.id,

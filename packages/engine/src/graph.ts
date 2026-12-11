@@ -3,6 +3,7 @@ import { z } from 'zod'
 export const nodeTypes = [
   'manual_trigger',
   'webhook_trigger',
+  'schedule_trigger',
   'http_request',
   'code',
   'set',
@@ -17,7 +18,11 @@ export const nodeTypes = [
 
 export type NodeType = (typeof nodeTypes)[number]
 
-export const triggerNodeTypes = ['manual_trigger', 'webhook_trigger'] as const
+export const triggerNodeTypes = [
+  'manual_trigger',
+  'webhook_trigger',
+  'schedule_trigger',
+] as const
 
 export type TriggerNodeType = (typeof triggerNodeTypes)[number]
 

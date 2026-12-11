@@ -27,7 +27,7 @@ function updatedAt() {
     .notNull()
 }
 
-export const runTriggers = ['manual', 'webhook', 'workflow', 'mcp'] as const
+export const runTriggers = ['manual', 'webhook', 'schedule', 'workflow', 'mcp'] as const
 export const runStatuses = [
   'queued',
   'running',
@@ -125,6 +125,29 @@ export const workflowTrigger = sqliteTable(
       table.workflowId,
       table.nodeId,
     ),
+  ],
+)
+
+export const workflowSchedule = sqliteTable(
+  'workflow_schedule',
+  {
+    id: text('id').primaryKey(),
+    workflowId: text('workflow_id')
+      .notNull()
+      .references(() => workflow.id, { onDelete: 'cascade' }),
+    nodeId: text('node_id').notNull(),
+    cron: text('cron').notNull(),
+    timezone: text('timezone').notNull(),
+    nextRunAt: integer('next_run_at', { mode: 'timestamp_ms' }).notNull(),
+    lastRunAt: integer('last_run_at', { mode: 'timestamp_ms' }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex('workflow_schedule_workflow_node_idx').on(
+      table.workflowId,
+      table.nodeId,
+    ),
+    index('workflow_schedule_next_run_idx').on(table.nextRunAt),
   ],
 )
 

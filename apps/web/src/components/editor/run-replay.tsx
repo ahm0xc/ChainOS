@@ -41,6 +41,7 @@ export type ReplayRun = Awaited<ReturnType<typeof getRun>>
 const triggerLabels: Record<RunTrigger, string> = {
   manual: 'Started by hand',
   webhook: 'Started by a webhook',
+  schedule: 'Started by a schedule',
   workflow: 'Started by another workflow',
   mcp: 'Started by an AI agent',
 }

@@ -1,5 +1,6 @@
 import { isTriggerType } from './graph.ts'
 import type { WorkflowGraph } from './graph.ts'
+import { scheduleOf } from './schedule.ts'
 
 export type GraphIssue = { nodeId: string | null; message: string }
 
@@ -21,6 +22,16 @@ export function validateGraph(graph: WorkflowGraph): GraphIssue[] {
   }
   if (triggers.filter((node) => node.type === 'manual_trigger').length > 1) {
     issues.push({ nodeId: null, message: 'A workflow can have only one Manual Trigger.' })
+  }
+
+  for (const node of graph.nodes) {
+    if (node.type !== 'schedule_trigger') continue
+    try {
+      scheduleOf(node.config)
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'The schedule is not valid.'
+      issues.push({ nodeId: node.id, message: `${node.key}: ${reason}` })
+    }
   }
 
   for (const edge of graph.edges) {

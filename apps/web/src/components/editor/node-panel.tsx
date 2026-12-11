@@ -29,6 +29,7 @@ import { upstreamNodeIds } from './graph-model'
 import type { FlowEdge, FlowNode } from './graph-model'
 import { nodeIcons } from './node-icons'
 import { StepDetails } from './step-details'
+import { SchedulePreview } from './schedule-preview'
 import { WebhookUrls } from './webhook-urls'
 
 const errorModes = [
@@ -260,6 +261,9 @@ export function NodePanel({
                 }
               />
             ))}
+            {node.data.nodeType === 'schedule_trigger' ? (
+              <SchedulePreview config={node.data.config} />
+            ) : null}
             {definition.isTrigger ? null : (
               <Field>
                 <FieldLabel htmlFor={`${node.id}-on-error`}>On error</FieldLabel>

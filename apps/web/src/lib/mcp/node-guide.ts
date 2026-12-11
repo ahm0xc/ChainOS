@@ -10,6 +10,8 @@ const outputsByType: Record<string, string> = {
 const resultsByType: Record<string, string> = {
   manual_trigger: 'The run input JSON.',
   webhook_trigger: '{ method, headers, query, body } of the HTTP request.',
+  schedule_trigger:
+    '{ scheduledAt, firedAt, cron, timezone }. Runs only while the workflow is published and on. Set timezone to an IANA name such as Europe/Berlin; it defaults to UTC. With frequency cron, cron takes five fields and runs at most once a minute.',
   http_request: '{ status, headers, body }. body is parsed JSON when the response is JSON.',
   code: 'Whatever the code returns.',
   set: 'The object built from fields, or the parsed JSON.',

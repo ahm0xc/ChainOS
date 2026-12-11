@@ -18,6 +18,9 @@ type RunnerState = {
   held: Map<string, (outcome: HeldOutcome) => void>
   testListeners: Map<string, (runId: string) => void>
   maintenanceTimer: ReturnType<typeof setInterval> | null
+  schedulerTimer: ReturnType<typeof setTimeout> | null
+  scheduling: boolean
+  scheduleAgain: boolean
 }
 
 const holder = globalThis as typeof globalThis & { __chainosRunner?: RunnerState }
@@ -33,4 +36,7 @@ export const runnerState: RunnerState = (holder.__chainosRunner ??= {
   held: new Map(),
   testListeners: new Map(),
   maintenanceTimer: null,
+  schedulerTimer: null,
+  scheduling: false,
+  scheduleAgain: false,
 })

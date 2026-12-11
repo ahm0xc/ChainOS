@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./catalog": "./src/catalog.ts",
     "./graph": "./src/graph.ts",
+    "./schedule": "./src/schedule.ts",
     "./validate": "./src/validate.ts"
   },
   "scripts": {
@@ -15,6 +16,7 @@
   },
   "dependencies": {
     "@jitl/quickjs-singlefile-mjs-release-sync": "^0.32.0",
+    "croner": "^10.0.1",
     "quickjs-emscripten-core": "^0.32.0",
     "zod": "^4.6.7"
   }
