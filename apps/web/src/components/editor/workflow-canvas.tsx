@@ -1,6 +1,6 @@
 import '@xyflow/react/dist/base.css'
 
-import { CornersOutIcon, MinusIcon, PlusIcon } from '@phosphor-icons/react'
+import { BroomIcon, CornersOutIcon, MinusIcon, PlusIcon } from '@phosphor-icons/react'
 import {
   Background,
   BackgroundVariant,
@@ -64,11 +64,16 @@ function FitView({
   return null
 }
 
-function ZoomControls() {
+function ZoomControls({ onTidy }: { onTidy?: () => void }) {
   const flow = useReactFlow()
 
+  function tidy() {
+    onTidy?.()
+    requestAnimationFrame(() => void flow.fitView({ ...fitViewOptions, duration: 200 }))
+  }
+
   return (
-    <Panel position="bottom-left">
+    <Panel position="bottom-left" className="flex gap-2">
       <ButtonGroup>
         <Button
           variant="outline"
@@ -95,6 +100,11 @@ function ZoomControls() {
           <CornersOutIcon />
         </Button>
       </ButtonGroup>
+      {onTidy ? (
+        <Button variant="outline" size="icon-sm" aria-label="Tidy up nodes" onClick={tidy}>
+          <BroomIcon />
+        </Button>
+      ) : null}
     </Panel>
   )
 }
@@ -107,6 +117,7 @@ export function WorkflowCanvas({
   onEdgesChange,
   onConnect,
   isValidConnection,
+  onTidy,
   children,
 }: {
   nodes: FlowNode[]
@@ -116,6 +127,7 @@ export function WorkflowCanvas({
   onEdgesChange: OnEdgesChange<FlowEdge>
   onConnect?: OnConnect
   isValidConnection?: IsValidConnection<FlowEdge>
+  onTidy?: () => void
   children?: ReactNode
 }) {
   const editable = !context.readOnly
@@ -147,7 +159,7 @@ export function WorkflowCanvas({
         >
           <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
           <FitView follow={context.readOnly} target={wrapper} />
-          <ZoomControls />
+          <ZoomControls onTidy={editable && nodes.length > 1 ? onTidy : undefined} />
           {children}
         </ReactFlow>
       </div>

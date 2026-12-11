@@ -60,6 +60,7 @@ import type { FlowEdge, FlowNode } from './graph-model'
 import { NodePanel } from './node-panel'
 import type { NodePanelActions } from './node-panel'
 import { nodeStatusesOf, stepsOfNode } from './run-state'
+import { tidyLayout } from './tidy-layout'
 import { WorkflowCanvas } from './workflow-canvas'
 
 export type EditorWorkflow = Awaited<ReturnType<typeof getWorkflow>>
@@ -222,6 +223,17 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
         },
       ])
     }
+  }
+
+  function tidy() {
+    if (locked) return
+    const layout = tidyLayout(flow.getNodes(), flow.getEdges())
+    setNodes((existing) =>
+      existing.map((node) => {
+        const position = layout.get(node.id)
+        return position ? { ...node, position } : node
+      }),
+    )
   }
 
   function connect(connection: Connection) {
@@ -412,6 +424,7 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
               onConnect={connect}
+              onTidy={tidy}
               isValidConnection={(connection) =>
                 isConnectionAllowed(connection, flow.getNodes(), flow.getEdges())
               }
