@@ -6,10 +6,12 @@ import {
 import { useTransition } from 'react'
 
 import { AuthShell } from '~/components/auth/auth-shell'
+import { LastUsedBadge } from '~/components/auth/last-used-badge'
 import { Button } from '~/components/ui/button'
 import { Field, FieldGroup, FieldLabel } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { toast } from '~/components/ui/toast'
+import { useLastLoginMethod } from '~/hooks/use-last-login-method'
 import { authClient } from '~/lib/auth/client'
 import { getSocialProviders } from '~/lib/auth/functions'
 
@@ -22,6 +24,7 @@ function Login() {
   const { github } = Route.useLoaderData()
   const router = useRouter()
   const [pending, startTransition] = useTransition()
+  const lastMethod = useLastLoginMethod()
 
   function signIn(formData: FormData) {
     startTransition(async () => {
@@ -44,6 +47,7 @@ function Login() {
   return (
     <AuthShell
       github={github}
+      lastMethod={lastMethod}
       title="Sign in to Chainos"
       description="Welcome back."
       footer={
@@ -80,9 +84,12 @@ function Login() {
               required
             />
           </Field>
-          <Button type="submit" disabled={pending}>
-            Sign in
-          </Button>
+          <div className="relative">
+            {lastMethod === 'email' && <LastUsedBadge />}
+            <Button type="submit" className="w-full" disabled={pending}>
+              Sign in
+            </Button>
+          </div>
         </FieldGroup>
       </form>
     </AuthShell>

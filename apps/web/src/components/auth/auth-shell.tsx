@@ -1,5 +1,6 @@
 import { GithubLogoIcon } from '@phosphor-icons/react'
 
+import { LastUsedBadge } from '~/components/auth/last-used-badge'
 import { Button } from '~/components/ui/button'
 import { FieldSeparator } from '~/components/ui/field'
 import { authClient } from '~/lib/auth/client'
@@ -10,12 +11,14 @@ function AuthShell({
   children,
   footer,
   github,
+  lastMethod,
 }: {
   title: string
   description: string
   children: React.ReactNode
   footer: React.ReactNode
   github: boolean
+  lastMethod?: string | null
 }) {
   return (
     <div className="flex min-h-svh flex-col items-center justify-center bg-surface-main p-8">
@@ -32,18 +35,22 @@ function AuthShell({
         {github && (
           <>
             <FieldSeparator>or</FieldSeparator>
-            <Button
-              variant="secondary"
-              onClick={() =>
-                authClient.signIn.social({
-                  provider: 'github',
-                  callbackURL: '/',
-                })
-              }
-            >
-              <GithubLogoIcon data-icon="inline-start" weight="fill" />
-              Continue with GitHub
-            </Button>
+            <div className="relative">
+              {lastMethod === 'github' && <LastUsedBadge />}
+              <Button
+                variant="secondary"
+                className="w-full"
+                onClick={() =>
+                  authClient.signIn.social({
+                    provider: 'github',
+                    callbackURL: '/',
+                  })
+                }
+              >
+                <GithubLogoIcon data-icon="inline-start" weight="fill" />
+                Continue with GitHub
+              </Button>
+            </div>
           </>
         )}
         <p className="text-center text-[13px]/5 font-medium tracking-[-0.005em] text-fg-muted">
