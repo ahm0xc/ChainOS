@@ -24,6 +24,7 @@ import { githubPlugin } from "./github/index.ts";
 import { gmailPlugin } from "./gmail/index.ts";
 import { openrouterPlugin } from "./openrouter/index.ts";
 import { revenuecatPlugin } from "./revenuecat/index.ts";
+import { youtubePlugin } from "./youtube/index.ts";
 
 export type RegisteredPlugin = {
   id: string;
@@ -228,6 +229,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   revenuecatPlugin,
   clerkPlugin,
   githubPlugin,
+  youtubePlugin,
 ];
 
 export const registry = createRegistry(builtInPlugins);

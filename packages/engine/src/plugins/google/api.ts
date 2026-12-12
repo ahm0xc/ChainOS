@@ -138,7 +138,10 @@ export function failureOf(service: GoogleService, response: HttpResponseOutput, 
   const error = errorOf(response);
   const detail = typeof error?.message === "string" ? error.message : null;
   const text = JSON.stringify(error ?? {});
-  if (response.status === 401) return `Google did not accept the connection. ${reconnectHint}`;
+  const explained = service.explain?.({ status: response.status, text, detail, scope });
+  if (response.status === 401) {
+    return explained ?? `Google did not accept the connection. ${reconnectHint}`;
+  }
   if (response.status === 403 && /accessNotConfigured|SERVICE_DISABLED/.test(text)) {
     return `The ${service.apiName} is not turned on in your Google Cloud project. Enable it in the API Library, then try again.`;
   }
@@ -150,7 +153,6 @@ export function failureOf(service: GoogleService, response: HttpResponseOutput, 
   }
   if (isRateLimit(response))
     return `${service.name} is rate limiting these requests. Try again in a moment.`;
-  const explained = service.explain?.({ status: response.status, text, detail, scope });
   if (explained) return explained;
   if (response.status === 404) {
     return detail
