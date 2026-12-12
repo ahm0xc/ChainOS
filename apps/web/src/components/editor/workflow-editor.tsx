@@ -1,4 +1,4 @@
-import { ClockIcon, CursorClickIcon, PlusIcon, WebhooksLogoIcon } from "@phosphor-icons/react";
+import { PlusIcon } from "@phosphor-icons/react";
 import { defaultHandle } from "@repo/engine/graph";
 import type { JsonValue, NodeType } from "@repo/engine/graph";
 import { isTriggerType, nodeOf } from "@repo/engine/registry";
@@ -13,14 +13,6 @@ import type { Connection } from "@xyflow/react";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "~/components/ui/button";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "~/components/ui/empty";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "~/components/ui/resizable";
 import { toast } from "~/components/ui/toast";
 import { useAutosave } from "~/hooks/use-autosave";
@@ -49,6 +41,7 @@ import { NodePanel } from "./node-panel";
 import type { NodePanelActions } from "./node-panel";
 import { nodeStatusesOf, stepsOfNode } from "./run-state";
 import { tidyLayout } from "./tidy-layout";
+import { TriggerPicker } from "./trigger-picker";
 import { WorkflowCanvas } from "./workflow-canvas";
 
 export type EditorWorkflow = Awaited<ReturnType<typeof getWorkflow>>;
@@ -65,41 +58,6 @@ function messageOf(error: unknown) {
 
 function report(title: string, error: unknown) {
   toast.add({ type: "error", title, description: messageOf(error) });
-}
-
-function EmptyCanvas({ onPick }: { onPick: (type: NodeType) => void }) {
-  return (
-    <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
-      <Empty className="bg-surface-card shadow-card pointer-events-auto max-w-md flex-none border-[0.5px] border-solid">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <CursorClickIcon weight="fill" />
-          </EmptyMedia>
-          <EmptyTitle>Choose a trigger</EmptyTitle>
-          <EmptyDescription>
-            Every workflow starts with a trigger. Run it by hand, let an HTTP request start it, or
-            run it on a schedule.
-          </EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <Button variant="secondary" onClick={() => onPick("manual_trigger")}>
-              <CursorClickIcon weight="fill" data-icon="inline-start" />
-              Manual Trigger
-            </Button>
-            <Button variant="secondary" onClick={() => onPick("webhook_trigger")}>
-              <WebhooksLogoIcon weight="fill" data-icon="inline-start" />
-              Webhook Trigger
-            </Button>
-            <Button variant="secondary" onClick={() => onPick("schedule_trigger")}>
-              <ClockIcon weight="fill" data-icon="inline-start" />
-              Schedule Trigger
-            </Button>
-          </div>
-        </EmptyContent>
-      </Empty>
-    </div>
-  );
 }
 
 function Editor({ workflow }: { workflow: EditorWorkflow }) {
@@ -465,7 +423,14 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
                 </Panel>
               ) : null}
             </WorkflowCanvas>
-            {nodes.length === 0 ? <EmptyCanvas onPick={(type) => addNode(type)} /> : null}
+            {nodes.length === 0 ? (
+              <TriggerPicker
+                projectSlug={workflow.project.slug}
+                installedPlugins={workflow.installedPlugins}
+                disabled={locked}
+                onPick={(type) => addNode(type)}
+              />
+            ) : null}
           </div>
         </ResizablePanel>
         {selectedNode ? (
