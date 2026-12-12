@@ -1,5 +1,6 @@
 import { defaultHandle } from "../graph.ts";
 import type { JsonValue, WorkflowGraph } from "../graph.ts";
+import { clerkPlugin } from "./clerk/index.ts";
 import type {
   ActionDefinition,
   AnyPlugin,
@@ -224,6 +225,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   drivePlugin,
   openrouterPlugin,
   revenuecatPlugin,
+  clerkPlugin,
 ];
 
 export const registry = createRegistry(builtInPlugins);
