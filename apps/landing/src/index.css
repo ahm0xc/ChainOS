@@ -17,8 +17,21 @@
   --color-glow: #d5dbf7;
   --color-tint-deep: #1f2850;
   --color-tint-pale: #c6cbe8;
+  --color-canvas: #161618;
+  --color-well: #0e0e10;
+  --color-ok: #3ecf73;
+  --color-ok-soft: #12301f;
+  --color-ok-line: #1f5a37;
+  --color-bad: #f0616d;
+  --color-bad-soft: #3a1a1e;
+  --color-bad-line: #6b2a31;
 
-  --animate-rise: rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --shadow-control: inset 0 0 0 0.5px var(--color-line), 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-window: 0 0 0 0.5px var(--color-line), 0 24px 60px rgb(0 0 0 / 0.35);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  --animate-rise: rise 0.7s var(--ease-out) both;
 
   @keyframes rise {
     from {
@@ -30,6 +43,7 @@
 
 @layer base {
   html {
+    interpolate-size: allow-keywords;
     scroll-behavior: smooth;
     scroll-padding-top: 88px;
     background: var(--color-page);
@@ -54,6 +68,21 @@
 
   summary::-webkit-details-marker {
     display: none;
+  }
+
+  details::details-content {
+    block-size: 0;
+    overflow: clip;
+    opacity: 0;
+    transition:
+      block-size 280ms var(--ease-out),
+      opacity 200ms ease,
+      content-visibility 280ms allow-discrete;
+  }
+
+  details[open]::details-content {
+    block-size: auto;
+    opacity: 1;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -90,5 +119,75 @@
   .horizon-ground {
     background: var(--color-page);
     filter: blur(28px);
+  }
+
+  .reveal,
+  .reveal-child {
+    opacity: 0;
+    transform: translateY(14px);
+    transition:
+      opacity 600ms var(--ease-out),
+      transform 600ms var(--ease-out);
+  }
+
+  .reveal-child {
+    transform: translateY(6px);
+    transition-duration: 320ms;
+  }
+
+  .reveal[data-inview],
+  [data-inview] .reveal-child {
+    opacity: 1;
+    transform: none;
+  }
+
+  .dot-grid {
+    background-image: radial-gradient(var(--color-line) 1px, transparent 1px);
+    background-size: 16px 16px;
+    background-position: 8px 8px;
+  }
+
+  .swap {
+    display: inline-grid;
+    align-items: center;
+  }
+
+  .swap > * {
+    grid-area: 1 / 1;
+    opacity: 0;
+    transform: scale(0.8);
+    filter: blur(2px);
+    transition:
+      opacity 180ms var(--ease-out),
+      transform 180ms var(--ease-out),
+      filter 180ms var(--ease-out);
+  }
+
+  [data-state="pending"] .swap > [data-when="pending"],
+  [data-state="running"] .swap > [data-when="running"],
+  [data-state="done"] .swap > [data-when="done"] {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+
+  .edge-fill {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+
+  .edge-bar {
+    transform: scaleY(0);
+    transform-origin: top;
+  }
+
+  [data-state="done"] .edge-fill {
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 260ms var(--ease-out);
+  }
+
+  [data-state="done"] .edge-bar {
+    transform: none;
+    transition: transform 260ms var(--ease-out);
   }
 }

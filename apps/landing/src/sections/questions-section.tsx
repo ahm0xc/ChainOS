@@ -36,7 +36,7 @@ export function QuestionsSection() {
                 <PlusIcon
                   size={14}
                   weight="bold"
-                  className="shrink-0 transition-transform duration-200 group-open:rotate-45"
+                  className="text-muted shrink-0 transition-transform duration-200 ease-out group-open:rotate-45"
                 />
               </summary>
               <p className="text-muted max-w-[560px] pb-6 text-[14px]/6">{item.answer}</p>
