@@ -13,6 +13,7 @@ const logos: Record<string, Logo> = {
   gmail: { src: "/plugin-icons/gmail.svg" },
   openrouter: { src: "/plugin-icons/openrouter.svg", tinted: true },
   revenuecat: { src: "/plugin-icons/revenuecat.svg" },
+  youtube: { src: "/plugin-icons/youtube.svg" },
 };
 
 export function PluginLogo({

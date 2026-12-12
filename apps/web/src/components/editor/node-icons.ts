@@ -22,6 +22,7 @@ import {
   UserCircleIcon,
   WarningCircleIcon,
   WebhooksLogoIcon,
+  YoutubeLogoIcon,
 } from "@phosphor-icons/react";
 import type { Icon } from "@phosphor-icons/react";
 import { nodeOf } from "@repo/engine/registry";
@@ -49,6 +50,7 @@ const icons: Record<string, Icon> = {
   TreeStructure: TreeStructureIcon,
   UserCircle: UserCircleIcon,
   WebhooksLogo: WebhooksLogoIcon,
+  YoutubeLogo: YoutubeLogoIcon,
 };
 
 export function iconOf(name: string): Icon {
