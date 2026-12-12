@@ -9,6 +9,7 @@ const logos: Record<string, Logo> = {
   clerk: { src: "/plugin-icons/clerk.svg" },
   discord: { src: "/plugin-icons/discord.svg" },
   drive: { src: "/plugin-icons/drive.svg" },
+  github: { src: "/plugin-icons/github.svg", tinted: true },
   gmail: { src: "/plugin-icons/gmail.svg" },
   openrouter: { src: "/plugin-icons/openrouter.svg", tinted: true },
   revenuecat: { src: "/plugin-icons/revenuecat.svg" },
