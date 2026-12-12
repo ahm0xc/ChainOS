@@ -11,6 +11,7 @@ export const expressionGuide = [
   "- secrets.<NAME>: a project secret, for example Bearer {{ secrets.API_KEY }}.",
   "Nodes from a plugin other than core have a type of <plugin>.<node>. A node can be used only when the plugin setup it needs is installed in the project. A node with a plugin field needs the id of an installed plugin of the type named in requiresPlugin; list_node_types and list_plugins give the ids, and install_plugin adds one.",
   "- loop.item and loop.index: the current item inside a Loop each branch.",
+  "- today(), daysAgo(n), monthStart(monthsAgo) and monthEnd(monthsAgo): a date as YYYY-MM-DD, relative to the day the run started. daysAgo(1) is yesterday, monthStart(1) and monthEnd(1) span last month. On a Schedule Trigger the day is the scheduled day in the schedule's time zone; on other triggers it is the current UTC day.",
   "A field holding only one expression keeps the value type (object, number, list); mixed text becomes a string.",
   "The Code node body is plain JavaScript with the same names available; return the value the node outputs.",
   "Every workflow needs one trigger. Nodes run in connection order; an If, Switch or Loop picks which outputs continue.",

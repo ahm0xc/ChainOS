@@ -736,14 +736,14 @@ export const revenuecatPlugin = definePlugin({
           name: "startDate",
           label: "From",
           placeholder: "2026-12-01",
-          help: "The first day, as YYYY-MM-DD.",
+          help: "The first day, as YYYY-MM-DD. Use {{ daysAgo(7) }} for a week ago.",
         },
         {
           kind: "text",
           name: "endDate",
           label: "To",
           placeholder: "2026-12-31",
-          help: "The last day, as YYYY-MM-DD.",
+          help: "The last day, as YYYY-MM-DD. Use {{ daysAgo(1) }} for yesterday.",
         },
         {
           kind: "select",

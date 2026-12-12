@@ -332,6 +332,59 @@ describe("loops", () => {
   });
 });
 
+describe("relative dates", () => {
+  const dates = (type: NodeType, payload: JsonValue) =>
+    run(
+      {
+        nodes: [
+          node("start", type),
+          node("out", "set", {
+            mode: "json",
+            json: '{ "today": "{{ today() }}", "yesterday": "{{ daysAgo(1) }}", "weekAgo": "{{ daysAgo(7) }}", "from": "{{ monthStart(1) }}", "to": "{{ monthEnd(1) }}" }',
+          }),
+        ],
+        edges: [edge("start", "out")],
+      },
+      { payload },
+    );
+
+  test("a schedule run counts from the scheduled day in its time zone", async () => {
+    const { result } = await dates("schedule_trigger", {
+      scheduledAt: "2026-03-01T19:00:00.000Z",
+      firedAt: "2026-03-05T00:00:00.000Z",
+      cron: "0 1 * * *",
+      timezone: "Asia/Dhaka",
+    });
+    expect(result.output).toEqual({
+      today: "2026-03-02",
+      yesterday: "2026-03-01",
+      weekAgo: "2026-02-23",
+      from: "2026-02-01",
+      to: "2026-02-28",
+    });
+  });
+
+  test("other triggers count from the current UTC day", async () => {
+    const { result } = await dates("manual_trigger", {
+      scheduledAt: "2020-01-01T00:00:00.000Z",
+      timezone: "Asia/Dhaka",
+    });
+    const now = new Date().toISOString().slice(0, 10);
+    const before = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const output = result.output as { today: string; yesterday: string };
+    expect([now, before]).toContain(output.today);
+    expect(output.yesterday < output.today).toBe(true);
+  });
+
+  test("a count that is not a whole number fails the node", async () => {
+    const { result } = await run({
+      nodes: [node("start", "manual_trigger"), node("js", "code", { code: "return daysAgo('x')" })],
+      edges: [edge("start", "js")],
+    });
+    expect(result.error?.message).toContain("daysAgo takes a whole number of days");
+  });
+});
+
 describe("code node and sandbox limits", () => {
   const graph = (code: string): WorkflowGraph => ({
     nodes: [node("start", "manual_trigger"), node("js", "code", { code })],

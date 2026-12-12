@@ -311,7 +311,7 @@ export const corePlugin = definePlugin({
           language: "javascript",
           name: "code",
           label: "JavaScript",
-          help: "trigger, nodes, secrets and loop are available. Return the value this node outputs.",
+          help: "trigger, nodes, secrets and loop are available, with today() and daysAgo(n) for dates. Return the value this node outputs.",
         },
       ],
       run: async ({ config, runCode, setInput }) => {

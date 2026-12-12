@@ -113,6 +113,8 @@ function availablePathsOf(
       .map((other) => `nodes.${other.data.key}`),
     ...(before.some((other) => other.data.nodeType === "loop") ? ["loop.item", "loop.index"] : []),
     ...secretNames.map((name) => `secrets.${name}`),
+    "today()",
+    "daysAgo(1)",
   ];
 }
 

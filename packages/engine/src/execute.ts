@@ -11,6 +11,7 @@ import type { RegisteredNode } from "./plugins/registry.ts";
 import { createRedactor } from "./redact.ts";
 import { createSandbox } from "./sandbox.ts";
 import type { Sandbox } from "./sandbox.ts";
+import { dayIn, isTimeZone } from "./schedule.ts";
 import type { ExecuteOptions, ExecuteResult, StepRecord } from "./types.ts";
 import { hasCycle } from "./validate.ts";
 
@@ -34,6 +35,18 @@ function failed(message: string, nodeId: string | null, output: JsonValue = null
   return { status: "error", output, error: { message, nodeId } };
 }
 
+function todayOf(triggerType: string, payload: JsonValue) {
+  const record =
+    triggerType === "schedule_trigger" && payload && typeof payload === "object" ? payload : {};
+  const scheduledAt = "scheduledAt" in record ? record.scheduledAt : null;
+  const timezone = "timezone" in record ? record.timezone : null;
+  const time = typeof scheduledAt === "string" ? Date.parse(scheduledAt) : Number.NaN;
+  return dayIn(
+    Number.isNaN(time) ? new Date() : new Date(time),
+    typeof timezone === "string" && isTimeZone(timezone) ? timezone : "UTC",
+  );
+}
+
 export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteResult> {
   const { graph, limits, host, signal } = options;
   const registry = options.registry ?? builtInRegistry;
@@ -47,6 +60,8 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
   if (!trigger || !registry.isTriggerType(trigger.type)) {
     return failed("The trigger this run started from is no longer in the workflow.", null);
   }
+
+  const today = todayOf(trigger.type, options.triggerPayload);
 
   const outgoing = new Map<string, GraphEdge[]>();
   const incoming = new Map<string, GraphEdge[]>();
@@ -133,6 +148,7 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
       sandbox = await createSandbox({
         memoryBytes: limits.sandboxMemoryBytes,
         timeoutMs: limits.codeTimeoutMs,
+        today,
       });
       sandbox.setGlobal("trigger", options.triggerPayload);
       sandbox.setGlobal("secrets", options.secrets);

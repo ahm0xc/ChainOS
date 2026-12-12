@@ -49,6 +49,17 @@ export function isTimeZone(value: string) {
   }
 }
 
+export function dayIn(date: Date, timezone: string) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
 function cronFor(schedule: Schedule) {
   return new Cron(schedule.cron, { mode: "5-part", timezone: schedule.timezone, paused: true });
 }

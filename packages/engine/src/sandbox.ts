@@ -18,7 +18,7 @@ export type Sandbox = {
   dispose: () => void;
 };
 
-type SandboxOptions = { memoryBytes: number; timeoutMs: number };
+type SandboxOptions = { memoryBytes: number; timeoutMs: number; today: string };
 
 const pageBytes = 64 * 1024;
 const minimumPages = 256;
@@ -46,6 +46,28 @@ globalThis.__encode = (value) => {
   const text = JSON.stringify(value)
   return text === undefined ? 'null' : text
 }
+;(() => {
+  const dayOf = (year, month, day) => new Date(Date.UTC(year, month, day)).toISOString().slice(0, 10)
+  const partsOf = () => globalThis.__today.split('-').map(Number)
+  const countOf = (value, name, unit) => {
+    const count = Number(value)
+    if (!Number.isInteger(count)) throw new Error(name + ' takes a whole number of ' + unit + ', such as ' + name + '(1).')
+    return count
+  }
+  globalThis.today = () => globalThis.__today
+  globalThis.daysAgo = (days = 0) => {
+    const [year, month, day] = partsOf()
+    return dayOf(year, month - 1, day - countOf(days, 'daysAgo', 'days'))
+  }
+  globalThis.monthStart = (monthsAgo = 0) => {
+    const [year, month] = partsOf()
+    return dayOf(year, month - 1 - countOf(monthsAgo, 'monthStart', 'months'), 1)
+  }
+  globalThis.monthEnd = (monthsAgo = 0) => {
+    const [year, month] = partsOf()
+    return dayOf(year, month - countOf(monthsAgo, 'monthEnd', 'months'), 0)
+  }
+})()
 `;
 
 function literal(value: JsonValue) {
@@ -130,6 +152,7 @@ export async function createSandbox(options: SandboxOptions): Promise<Sandbox> {
     }
   }
 
+  run(`globalThis.__today = ${JSON.stringify(options.today)}`);
   run(bootstrap);
 
   return {
