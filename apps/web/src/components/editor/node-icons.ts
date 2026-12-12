@@ -18,6 +18,7 @@ import {
   RepeatIcon,
   SparkleIcon,
   TreeStructureIcon,
+  UserCircleIcon,
   WarningCircleIcon,
   WebhooksLogoIcon,
 } from "@phosphor-icons/react";
@@ -44,6 +45,7 @@ const icons: Record<string, Icon> = {
   Repeat: RepeatIcon,
   Sparkle: SparkleIcon,
   TreeStructure: TreeStructureIcon,
+  UserCircle: UserCircleIcon,
   WebhooksLogo: WebhooksLogoIcon,
 };
 
