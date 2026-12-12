@@ -107,6 +107,7 @@ describe('discord plugin', () => {
     const send = (config: Record<string, JsonValue>) =>
       runAction('discord.send_message', config, bot)
     await expect(send({ channelId: 'general', content: 'hi' })).rejects.toThrow('general is not a Discord ID')
+    // oxlint-disable-next-line no-loss-of-precision
     await expect(send({ channelId: 222222222222222222, content: 'hi' })).rejects.toThrow('Pass it as text')
     await expect(send({ channelId: '222222222222222222' })).rejects.toThrow('Enter a message or an embed.')
     await expect(send({ channelId: '222222222222222222', content: 'x'.repeat(2001) })).rejects.toThrow(

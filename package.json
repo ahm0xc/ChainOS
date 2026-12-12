@@ -10,12 +10,14 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
-    "lint": "turbo run lint",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
     "test": "turbo run test",
     "check-types": "turbo run check-types"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
+    "oxlint": "^1.97.0",
     "turbo": "^2.11.14",
     "typescript": "^7.0.2"
   }
