@@ -1,3 +1,4 @@
+import { LightningIcon } from "@phosphor-icons/react";
 import type { NodeType } from "@repo/engine/graph";
 import type { NodeCategory } from "@repo/engine/plugins";
 import { nodeDefinitions, plugins } from "@repo/engine/registry";
@@ -19,7 +20,6 @@ import type { InstalledKind } from "~/lib/plugins/availability";
 import { iconOf } from "./node-icons";
 
 const categories: { id: NodeCategory; heading: string }[] = [
-  { id: "trigger", heading: "Triggers" },
   { id: "action", heading: "Actions" },
   { id: "logic", heading: "Logic" },
   { id: "data", heading: "Data" },
@@ -35,25 +35,21 @@ function matchNode(label: string, search: string, keywords?: string[]) {
 export function AddNodeMenu({
   trigger,
   onPick,
-  includeTriggers,
-  hasManualTrigger,
+  onAddTrigger,
   installedPlugins,
   side = "bottom",
   align = "start",
 }: {
   trigger: ReactElement;
   onPick: (type: NodeType) => void;
-  includeTriggers: boolean;
-  hasManualTrigger: boolean;
+  onAddTrigger?: () => void;
   installedPlugins: InstalledKind[];
   side?: "bottom" | "right";
   align?: "start" | "center";
 }) {
   const [open, setOpen] = useState(false);
   const available = nodeDefinitions.filter(
-    (definition) =>
-      (includeTriggers || !definition.isTrigger) &&
-      isNodeAvailable(definition.type, installedPlugins),
+    (definition) => !definition.isTrigger && isNodeAvailable(definition.type, installedPlugins),
   );
   const coreGroups = categories.map((category) => ({
     id: category.id,
@@ -79,6 +75,21 @@ export function AddNodeMenu({
           <CommandInput placeholder="Search nodes" />
           <CommandList>
             <CommandEmpty>No node matches that search.</CommandEmpty>
+            {onAddTrigger ? (
+              <CommandGroup>
+                <CommandItem
+                  value="Add trigger"
+                  keywords={["start", "manual", "webhook", "schedule", "event"]}
+                  onSelect={() => {
+                    setOpen(false);
+                    onAddTrigger();
+                  }}
+                >
+                  <LightningIcon weight="fill" />
+                  <span className="truncate">Add trigger</span>
+                </CommandItem>
+              </CommandGroup>
+            ) : null}
             {groups.map((group) => (
               <CommandGroup key={group.id} heading={group.heading}>
                 {group.items.map((definition) => {
@@ -88,7 +99,6 @@ export function AddNodeMenu({
                       key={definition.type}
                       value={`${definition.label} ${definition.type}`}
                       keywords={[definition.description, group.heading]}
-                      disabled={definition.type === "manual_trigger" && hasManualTrigger}
                       onSelect={() => {
                         setOpen(false);
                         onPick(definition.type);

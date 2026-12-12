@@ -60,8 +60,6 @@ function SourceHandle({ nodeId, handleId }: { nodeId: string; handleId: string }
           <AddNodeMenu
             side="right"
             align="center"
-            includeTriggers={false}
-            hasManualTrigger={canvas.hasManualTrigger}
             installedPlugins={canvas.installedPlugins}
             onPick={(type) => canvas.onAddNode(type, { nodeId, handleId })}
             trigger={

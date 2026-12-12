@@ -55,9 +55,11 @@ function countLabel(count: number) {
 
 function TriggerItem({
   definition,
+  disabled,
   onPick,
 }: {
   definition: RegisteredNode;
+  disabled: boolean;
   onPick: (type: NodeType) => void;
 }) {
   const Icon = iconOf(definition.icon);
@@ -66,7 +68,7 @@ function TriggerItem({
     <Item
       size="sm"
       role="listitem"
-      render={<button type="button" onClick={() => onPick(definition.type)} />}
+      render={<button type="button" disabled={disabled} onClick={() => onPick(definition.type)} />}
     >
       {definition.plugin.isCore ? (
         <ItemMedia variant="icon">
@@ -79,7 +81,9 @@ function TriggerItem({
       )}
       <ItemContent>
         <ItemTitle>{definition.label}</ItemTitle>
-        <ItemDescription>{definition.description}</ItemDescription>
+        <ItemDescription>
+          {disabled ? "This workflow already has one." : definition.description}
+        </ItemDescription>
       </ItemContent>
     </Item>
   );
@@ -119,18 +123,19 @@ function Note({ children }: { children: ReactNode }) {
   return <p className="text-fg-tertiary px-3 py-2 text-[13px]/5">{children}</p>;
 }
 
-export function TriggerPicker({
+function TriggerSheetBody({
   projectSlug,
   installedPlugins,
-  disabled,
+  hasManualTrigger,
   onPick,
+  onClose,
 }: {
   projectSlug: string;
   installedPlugins: InstalledKind[];
-  disabled: boolean;
+  hasManualTrigger: boolean;
   onPick: (type: NodeType) => void;
+  onClose: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [pluginId, setPluginId] = useState<string | null>(null);
 
@@ -154,14 +159,8 @@ export function TriggerPicker({
       matches(query, definition.label, definition.description, definition.plugin.name),
   );
 
-  function show() {
-    setSearch("");
-    setPluginId(null);
-    setOpen(true);
-  }
-
   function pick(type: NodeType) {
-    setOpen(false);
+    onClose();
     onPick(type);
   }
 
@@ -174,7 +173,12 @@ export function TriggerPicker({
     return (
       <ItemGroup>
         {triggers.map((definition) => (
-          <TriggerItem key={definition.type} definition={definition} onPick={pick} />
+          <TriggerItem
+            key={definition.type}
+            definition={definition}
+            disabled={hasManualTrigger && definition.type === "manual_trigger"}
+            onPick={pick}
+          />
         ))}
       </ItemGroup>
     );
@@ -191,12 +195,140 @@ export function TriggerPicker({
   }
 
   return (
+    <>
+      <SheetHeader className="gap-3">
+        {openGroup ? (
+          <div className="flex items-center gap-2.5 pr-8">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Back to all triggers"
+              className="text-fg-tertiary -ml-1.5"
+              onClick={() => setPluginId(null)}
+            >
+              <ArrowLeftIcon />
+            </Button>
+            <PluginLogo plugin={openGroup.plugin} className="size-7 rounded-[7px]" />
+            <div className="flex min-w-0 flex-col">
+              <SheetTitle className="truncate">{openGroup.plugin.name}</SheetTitle>
+              <SheetDescription>{countLabel(openGroup.triggers.length)}</SheetDescription>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-1">
+            <SheetTitle>Choose a trigger</SheetTitle>
+            <SheetDescription>
+              Every workflow starts with a trigger. Pick what sets this one off.
+            </SheetDescription>
+          </div>
+        )}
+        <InputGroup>
+          <InputGroupAddon>
+            <MagnifyingGlassIcon />
+          </InputGroupAddon>
+          <InputGroupInput
+            type="search"
+            aria-label="Search apps and triggers"
+            placeholder="Search apps and triggers"
+            value={search}
+            autoComplete="off"
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </InputGroup>
+      </SheetHeader>
+      <div className="flex min-h-0 grow flex-col gap-5 overflow-y-auto px-2 pb-5">
+        {query ? (
+          matchingGroups.length + matchingTriggers.length > 0 ? (
+            <>
+              {matchingGroups.length > 0 ? (
+                <Section heading="Apps">{appList(matchingGroups)}</Section>
+              ) : null}
+              {matchingTriggers.length > 0 ? (
+                <Section heading="Triggers">{triggerList(matchingTriggers)}</Section>
+              ) : null}
+            </>
+          ) : (
+            <Note>No app or trigger matches that search.</Note>
+          )
+        ) : openGroup ? (
+          triggerList(openGroup.triggers)
+        ) : (
+          <>
+            <Section heading="Core">{triggerList(coreTriggers)}</Section>
+            <Section heading="Apps">
+              {groups.length > 0 ? (
+                appList(groups)
+              ) : (
+                <Note>
+                  No app triggers yet. Apps show up here once you add a plugin that has one.
+                </Note>
+              )}
+            </Section>
+          </>
+        )}
+      </div>
+      {hasMoreApps && !openGroup ? (
+        <SheetFooter className="border-edge-row border-t-[0.5px]">
+          <p className="text-fg-tertiary text-[12.5px]/[18px]">
+            Plugins bring their own triggers, such as an event from an app you use.
+          </p>
+          <Button
+            variant="secondary"
+            nativeButton={false}
+            render={<Link to="/p/$projectSlug/plugins" params={{ projectSlug }} />}
+          >
+            Browse plugins
+          </Button>
+        </SheetFooter>
+      ) : null}
+    </>
+  );
+}
+
+export function TriggerSheet({
+  open,
+  onOpenChange,
+  projectSlug,
+  installedPlugins,
+  hasManualTrigger,
+  onPick,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  projectSlug: string;
+  installedPlugins: InstalledKind[];
+  hasManualTrigger: boolean;
+  onPick: (type: NodeType) => void;
+}) {
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent>
+        <TriggerSheetBody
+          projectSlug={projectSlug}
+          installedPlugins={installedPlugins}
+          hasManualTrigger={hasManualTrigger}
+          onPick={onPick}
+          onClose={() => onOpenChange(false)}
+        />
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+export function TriggerPlaceholder({
+  disabled,
+  onOpen,
+}: {
+  disabled: boolean;
+  onOpen: () => void;
+}) {
+  return (
     <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
       <button
         type="button"
         disabled={disabled}
         aria-haspopup="dialog"
-        onClick={show}
+        onClick={onOpen}
         className="border-edge-strong bg-surface-card/60 hover:border-brand hover:bg-surface-card focus-visible:outline-ring pointer-events-auto flex w-56 cursor-pointer items-center gap-2.5 rounded-[10px] border border-dashed p-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-55"
       >
         <span className="border-edge-tile bg-surface-tile text-fg-secondary shadow-tile flex size-8 shrink-0 items-center justify-center rounded-[8px] border-[0.5px]">
@@ -209,95 +341,6 @@ export function TriggerPicker({
           <span className="text-fg-muted truncate text-[11.5px]/4">Choose how it starts</span>
         </span>
       </button>
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent>
-          <SheetHeader className="gap-3">
-            {openGroup ? (
-              <div className="flex items-center gap-2.5 pr-8">
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Back to all triggers"
-                  className="text-fg-tertiary -ml-1.5"
-                  onClick={() => setPluginId(null)}
-                >
-                  <ArrowLeftIcon />
-                </Button>
-                <PluginLogo plugin={openGroup.plugin} className="size-7 rounded-[7px]" />
-                <div className="flex min-w-0 flex-col">
-                  <SheetTitle className="truncate">{openGroup.plugin.name}</SheetTitle>
-                  <SheetDescription>{countLabel(openGroup.triggers.length)}</SheetDescription>
-                </div>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-1">
-                <SheetTitle>Choose a trigger</SheetTitle>
-                <SheetDescription>
-                  Every workflow starts with a trigger. Pick what sets this one off.
-                </SheetDescription>
-              </div>
-            )}
-            <InputGroup>
-              <InputGroupAddon>
-                <MagnifyingGlassIcon />
-              </InputGroupAddon>
-              <InputGroupInput
-                type="search"
-                aria-label="Search apps and triggers"
-                placeholder="Search apps and triggers"
-                value={search}
-                autoComplete="off"
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            </InputGroup>
-          </SheetHeader>
-          <div className="flex min-h-0 grow flex-col gap-5 overflow-y-auto px-2 pb-5">
-            {query ? (
-              matchingGroups.length + matchingTriggers.length > 0 ? (
-                <>
-                  {matchingGroups.length > 0 ? (
-                    <Section heading="Apps">{appList(matchingGroups)}</Section>
-                  ) : null}
-                  {matchingTriggers.length > 0 ? (
-                    <Section heading="Triggers">{triggerList(matchingTriggers)}</Section>
-                  ) : null}
-                </>
-              ) : (
-                <Note>No app or trigger matches that search.</Note>
-              )
-            ) : openGroup ? (
-              triggerList(openGroup.triggers)
-            ) : (
-              <>
-                <Section heading="Core">{triggerList(coreTriggers)}</Section>
-                <Section heading="Apps">
-                  {groups.length > 0 ? (
-                    appList(groups)
-                  ) : (
-                    <Note>
-                      No app triggers yet. Apps show up here once you add a plugin that has one.
-                    </Note>
-                  )}
-                </Section>
-              </>
-            )}
-          </div>
-          {hasMoreApps && !openGroup ? (
-            <SheetFooter className="border-edge-row border-t-[0.5px]">
-              <p className="text-fg-tertiary text-[12.5px]/[18px]">
-                Plugins bring their own triggers, such as an event from an app you use.
-              </p>
-              <Button
-                variant="secondary"
-                nativeButton={false}
-                render={<Link to="/p/$projectSlug/plugins" params={{ projectSlug }} />}
-              >
-                Browse plugins
-              </Button>
-            </SheetFooter>
-          ) : null}
-        </SheetContent>
-      </Sheet>
     </div>
   );
 }

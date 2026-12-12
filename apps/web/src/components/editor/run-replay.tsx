@@ -209,7 +209,6 @@ function Replay({ data }: { data: ReplayRun }) {
                 readOnly: true,
                 dimIdle: true,
                 statuses,
-                hasManualTrigger: true,
                 installedPlugins: [],
                 onAddNode: () => {},
               }}

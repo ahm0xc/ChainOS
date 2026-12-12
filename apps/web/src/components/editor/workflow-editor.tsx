@@ -41,7 +41,7 @@ import { NodePanel } from "./node-panel";
 import type { NodePanelActions } from "./node-panel";
 import { nodeStatusesOf, stepsOfNode } from "./run-state";
 import { tidyLayout } from "./tidy-layout";
-import { TriggerPicker } from "./trigger-picker";
+import { TriggerPlaceholder, TriggerSheet } from "./trigger-picker";
 import { WorkflowCanvas } from "./workflow-canvas";
 
 export type EditorWorkflow = Awaited<ReturnType<typeof getWorkflow>>;
@@ -77,6 +77,7 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
   const [starting, setStarting] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [listeningNodeId, setListeningNodeId] = useState<string | null>(null);
+  const [triggerSheetOpen, setTriggerSheetOpen] = useState(false);
   const listenAttempt = useRef(0);
   const canvasRef = useRef<HTMLDivElement>(null);
 
@@ -394,7 +395,6 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
                 readOnly: locked,
                 dimIdle: false,
                 statuses,
-                hasManualTrigger,
                 installedPlugins: workflow.installedPlugins,
                 onAddNode: addNode,
               }}
@@ -409,8 +409,7 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
               {nodes.length > 0 && !locked ? (
                 <Panel position="top-left">
                   <AddNodeMenu
-                    includeTriggers
-                    hasManualTrigger={hasManualTrigger}
+                    onAddTrigger={() => setTriggerSheetOpen(true)}
                     installedPlugins={workflow.installedPlugins}
                     onPick={(type) => addNode(type)}
                     trigger={
@@ -424,13 +423,16 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
               ) : null}
             </WorkflowCanvas>
             {nodes.length === 0 ? (
-              <TriggerPicker
-                projectSlug={workflow.project.slug}
-                installedPlugins={workflow.installedPlugins}
-                disabled={locked}
-                onPick={(type) => addNode(type)}
-              />
+              <TriggerPlaceholder disabled={locked} onOpen={() => setTriggerSheetOpen(true)} />
             ) : null}
+            <TriggerSheet
+              open={triggerSheetOpen}
+              onOpenChange={setTriggerSheetOpen}
+              projectSlug={workflow.project.slug}
+              installedPlugins={workflow.installedPlugins}
+              hasManualTrigger={hasManualTrigger}
+              onPick={(type) => addNode(type)}
+            />
           </div>
         </ResizablePanel>
         {selectedNode ? (
