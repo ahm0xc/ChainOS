@@ -1,13 +1,14 @@
 import { ArrowRightIcon } from "@phosphor-icons/react";
 
 import { Container } from "../components/container.tsx";
+import { CopyButton } from "../components/copy-button.tsx";
 import { LinkButton } from "../components/link-button.tsx";
 import { links, selfHost } from "../content.ts";
 
 function CommandLine({ command }: { command: string }) {
   const [program, ...rest] = command.split(" ");
   return (
-    <code className="min-w-0 font-mono text-[13px]/6 break-words">
+    <code className="min-w-0 flex-1 font-mono text-[13px]/6 break-words">
       <span className="text-faint select-none">$ </span>
       <span className="text-code">{program}</span>
       <span className="text-soft"> {rest.join(" ")}</span>
@@ -34,25 +35,28 @@ export function SelfHostSection() {
             </LinkButton>
           </div>
         </div>
-        <div className="lg:pt-1.5">
-          <p className="font-mono text-[13px]/6">
-            <span className="text-code">you@server</span>
-            <span className="text-muted">:~/chainos</span>
+        <div>
+          <div className="bg-canvas shadow-window overflow-hidden rounded-[10px]">
+            <p className="px-4 py-3 font-mono text-[12px]/5 shadow-[0_0.5px_0_var(--color-line)]">
+              <span className="text-code">you@server</span>
+              <span className="text-muted">:~/chainos</span>
+            </p>
+            <ol className="py-2">
+              {selfHost.commands.map((item) => (
+                <li key={item.command} className="flex items-center gap-4 py-1 pr-2 pl-4">
+                  <span className="text-muted w-12 shrink-0 text-[12px]/5">{item.step}</span>
+                  <CommandLine command={item.command} />
+                  <CopyButton
+                    text={item.command}
+                    label={`Copy ${item.step.toLowerCase()} command`}
+                  />
+                </li>
+              ))}
+            </ol>
+          </div>
+          <p className="text-muted mt-5 max-w-[560px] text-[14px]/[22px] text-pretty">
+            {selfHost.note}
           </p>
-          <ol className="mt-4">
-            {selfHost.commands.map((item) => (
-              <li
-                key={item.command}
-                className="flex items-baseline justify-between gap-6 py-2.5 shadow-[0_0.5px_0_var(--color-line)]"
-              >
-                <CommandLine command={item.command} />
-                <span className="text-ink decoration-faint shrink-0 text-[13px]/5 underline decoration-dotted underline-offset-4">
-                  {item.step}
-                </span>
-              </li>
-            ))}
-          </ol>
-          <p className="text-muted mt-6 max-w-[560px] text-[14px]/[22px]">{selfHost.note}</p>
         </div>
       </Container>
     </section>

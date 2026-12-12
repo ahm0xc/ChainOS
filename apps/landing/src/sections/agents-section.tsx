@@ -1,5 +1,6 @@
 import { FeatureBlock } from "../components/feature-block.tsx";
 import { agents } from "../content.ts";
+import { AgentsDemo } from "./agents-demo.tsx";
 
 export function AgentsSection() {
   return (
@@ -7,11 +8,11 @@ export function AgentsSection() {
       id="agents"
       title={agents.title}
       lead={agents.lead}
-      screen={agents.screen}
-      alt={agents.alt}
       tint="pale"
-      focus={agents.focus}
+      layout="left"
       points={agents.steps}
-    />
+    >
+      <AgentsDemo />
+    </FeatureBlock>
   );
 }

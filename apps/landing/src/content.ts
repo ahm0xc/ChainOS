@@ -21,9 +21,37 @@ export const hero = {
 export const editor = {
   title: "A canvas for triggers, logic and code.",
   lead: "Start a workflow from the Run button, a webhook or a schedule. Branch with If and Switch, repeat with Loop, pause with Wait, and call any API with HTTP Request.",
-  screen: "/screens/editor-window.webp",
-  focus: { x: 0.55, y: 0.545, zoom: 1.45 },
-  alt: "The Chainos editor with three connected nodes: Clerk Event, Code and Send Webhook Message",
+  demo: {
+    project: "Personal",
+    workflow: "Clerk New User to Discord",
+    duration: "706 ms",
+    steps: [
+      {
+        id: "clerk_event",
+        title: "Clerk Event",
+        icon: "/plugin-icons/clerk.svg",
+        output: "user.created",
+        took: "12 ms",
+        work: 450,
+      },
+      {
+        id: "format_signup",
+        title: "Code",
+        icon: "",
+        output: "returned 1 item",
+        took: "41 ms",
+        work: 550,
+      },
+      {
+        id: "discord_notify",
+        title: "Send Webhook Message",
+        icon: "/plugin-icons/discord.svg",
+        output: "204 No Content",
+        took: "653 ms",
+        work: 800,
+      },
+    ],
+  },
   points: [
     {
       title: "Three triggers",
@@ -43,9 +71,51 @@ export const editor = {
 export const agents = {
   title: "Your coding agent builds the workflow.",
   lead: "Chainos runs an MCP server. Claude Code, Codex, opencode, Cursor or any MCP client can build, publish and run workflows in your account.",
-  screen: "/screens/connect-window.webp",
-  focus: { x: 0.585, y: 0.4, zoom: 1.5 },
-  alt: "The Connect page in Chainos with setup commands for Claude Code, Codex, opencode and Cursor",
+  demo: {
+    clients: [
+      {
+        id: "claude-code",
+        label: "Claude Code",
+        icon: "/agent-icons/claude-ai.svg",
+        invert: false,
+        snippet: "claude mcp add --transport http chainos http://localhost:5690/mcp",
+        hint: "Run this, then use /mcp in Claude Code to sign in.",
+      },
+      {
+        id: "codex",
+        label: "Codex",
+        icon: "/agent-icons/codex.svg",
+        invert: false,
+        snippet: "codex mcp add chainos --url http://localhost:5690/mcp",
+        hint: "Run this, then codex mcp login chainos to sign in.",
+      },
+      {
+        id: "opencode",
+        label: "opencode",
+        icon: "/agent-icons/opencode-dark.svg",
+        invert: false,
+        snippet:
+          '{ "mcp": { "servers": { "chainos": { "type": "remote", "url": "http://localhost:5690/mcp" } } } }',
+        hint: "Put this in opencode.json, then run opencode mcp auth chainos.",
+      },
+      {
+        id: "cursor",
+        label: "Cursor",
+        icon: "/agent-icons/cursor.svg",
+        invert: true,
+        snippet: '{ "mcpServers": { "chainos": { "url": "http://localhost:5690/mcp" } } }',
+        hint: "Put this in .cursor/mcp.json, then press Connect in Cursor settings.",
+      },
+    ],
+    prompt: "Post every new Clerk sign-up to our Discord channel.",
+    calls: [
+      { tool: "create_workflow", result: "Clerk New User to Discord" },
+      { tool: "validate_workflow", result: "3 nodes, no problems" },
+      { tool: "publish_workflow", result: "published" },
+      { tool: "run_workflow", result: "started" },
+      { tool: "wait_for_run", result: "succeeded in 706 ms" },
+    ],
+  },
   steps: [
     {
       title: "Connect an AI app",
@@ -108,9 +178,44 @@ export const plugins = {
 export const runs = {
   title: "Every run, secret and schedule on record.",
   lead: "See what ran, what started it and how long it took, without reading server logs.",
-  screen: "/screens/secrets-window.webp",
-  focus: { x: 0.578, y: 0.4, zoom: 1.5 },
-  alt: "The Secrets tab of a Chainos project listing secret names without their values",
+  demo: {
+    runs: [
+      {
+        status: "Succeeded",
+        workflow: "Clerk New User to Discord",
+        trigger: "AI agent",
+        started: "2 minutes ago",
+        duration: "706 ms",
+      },
+      {
+        status: "Succeeded",
+        workflow: "Weekly revenue digest",
+        trigger: "Schedule",
+        started: "3 hours ago",
+        duration: "2.4 s",
+      },
+      {
+        status: "Failed",
+        workflow: "Sync Drive invoices",
+        trigger: "Webhook",
+        started: "9 hours ago",
+        duration: "318 ms",
+      },
+      {
+        status: "Succeeded",
+        workflow: "Gmail Test",
+        trigger: "Manual",
+        started: "20 hours ago",
+        duration: "932 ms",
+      },
+    ],
+    secrets: [
+      { name: "DISCORD_WEBHOOK_URL", saved: "2 days ago" },
+      { name: "CLERK_SECRET_KEY", saved: "2 days ago" },
+      { name: "OPENROUTER_API_KEY", saved: "Last week" },
+      { name: "REVENUECAT_API_KEY", saved: "Last week" },
+    ],
+  },
   cards: [
     {
       title: "Lists every run",

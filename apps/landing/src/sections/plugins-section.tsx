@@ -8,7 +8,10 @@ function PluginCells({ items }: { items: typeof plugins.items }) {
   return (
     <ul className="bg-line grid grid-cols-2 gap-px">
       {items.map((item) => (
-        <li key={item.name} className="bg-page flex min-h-[128px] flex-col justify-center p-5">
+        <li
+          key={item.name}
+          className="bg-page hover:bg-canvas flex min-h-[128px] flex-col justify-center p-5 transition-colors duration-150"
+        >
           <span className="flex items-center gap-2.5 text-[15px]/6 font-medium tracking-[-0.01em]">
             <img src={item.icon} width={20} height={20} alt="" className="size-5" />
             {item.name}
