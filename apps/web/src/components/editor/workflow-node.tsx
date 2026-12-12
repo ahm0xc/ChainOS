@@ -6,6 +6,7 @@ import { Handle, Position, useNodeConnections, useUpdateNodeInternals } from "@x
 import type { NodeProps } from "@xyflow/react";
 import { useEffect } from "react";
 
+import { NodeGlyph } from "~/components/app/plugin-logo";
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
 
@@ -87,7 +88,6 @@ export function WorkflowNode({ id, data, selected }: NodeProps<FlowNode>) {
   const canvas = useCanvas();
   const updateNodeInternals = useUpdateNodeInternals();
   const view = nodeViewOf(data.nodeType);
-  const Icon = view.Icon;
   const handles = outputHandlesOf(data.nodeType, data.config);
   const branches = handles.filter((handle) => handle.label !== null);
   const handleIds = handles.map((handle) => handle.id).join(" ");
@@ -116,7 +116,7 @@ export function WorkflowNode({ id, data, selected }: NodeProps<FlowNode>) {
       )}
       <div className="relative flex items-center gap-2.5 p-2.5">
         <span className="border-edge-tile bg-surface-tile text-fg-secondary shadow-tile flex size-8 shrink-0 items-center justify-center rounded-[8px] border-[0.5px]">
-          <Icon weight="fill" className="size-4" />
+          <NodeGlyph definition={view.definition} className="size-[18px]" />
         </span>
         <div className="flex min-w-0 grow flex-col">
           <span className="text-fg-primary truncate text-[13px]/5 font-medium tracking-[-0.01em]">

@@ -4,6 +4,7 @@ import type { JsonValue } from "@repo/engine/graph";
 import { isTriggerType } from "@repo/engine/registry";
 import { useState } from "react";
 
+import { NodeGlyph } from "~/components/app/plugin-logo";
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Button } from "~/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "~/components/ui/empty";
@@ -184,7 +185,7 @@ export function NodePanel({
   actions: NodePanelActions;
 }) {
   const view = nodeViewOf(node.data.nodeType);
-  const { Icon, definition } = view;
+  const { definition } = view;
   const fields = (definition?.fields ?? []).filter((spec) =>
     isFieldVisible(spec, node.data.config),
   );
@@ -196,7 +197,7 @@ export function NodePanel({
     >
       <header className="flex shrink-0 items-center gap-2.5 px-4 pt-3.5 pb-3">
         <span className="border-edge-tile bg-surface-tile text-fg-secondary shadow-tile flex size-8 shrink-0 items-center justify-center rounded-[8px] border-[0.5px]">
-          <Icon weight="fill" className="size-4" />
+          <NodeGlyph definition={definition} className="size-[18px]" />
         </span>
         <div className="flex min-w-0 grow flex-col">
           <h2 className="text-fg-primary truncate text-[13px]/5 font-medium tracking-[-0.01em]">

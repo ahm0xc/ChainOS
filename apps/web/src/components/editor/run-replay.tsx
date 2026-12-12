@@ -9,6 +9,7 @@ import { Link } from "@tanstack/react-router";
 import { ReactFlowProvider, useEdgesState, useNodesState } from "@xyflow/react";
 import { useState } from "react";
 
+import { NodeGlyph } from "~/components/app/plugin-logo";
 import { RunStatusBadge } from "~/components/app/run-status";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -56,7 +57,7 @@ function StepRow({
   related: boolean;
   onSelect: () => void;
 }) {
-  const Icon = node ? nodeViewOf(node.data.nodeType).Icon : null;
+  const definition = node ? nodeViewOf(node.data.nodeType).definition : null;
 
   return (
     <li>
@@ -70,7 +71,7 @@ function StepRow({
         <span className="text-fg-faint w-5 shrink-0 text-right font-mono text-[11.5px]/4 tabular-nums">
           {position}
         </span>
-        {Icon ? <Icon weight="fill" className="text-fg-tertiary size-4 shrink-0" /> : null}
+        {node ? <NodeGlyph definition={definition} className="text-fg-tertiary size-4" /> : null}
         <span className="min-w-0 grow truncate">
           {node ? nodeViewOf(node.data.nodeType).label : "Removed node"}
           {node ? (

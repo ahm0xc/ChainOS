@@ -20,7 +20,6 @@ import {
   SparkleIcon,
   TreeStructureIcon,
   UserCircleIcon,
-  WarningCircleIcon,
   WebhooksLogoIcon,
   YoutubeLogoIcon,
 } from "@phosphor-icons/react";
@@ -60,7 +59,6 @@ export function iconOf(name: string): Icon {
 export type NodeView = {
   label: string;
   description: string;
-  Icon: Icon;
   isTrigger: boolean;
   definition: RegisteredNode | null;
 };
@@ -71,7 +69,6 @@ export function nodeViewOf(type: string): NodeView {
     return {
       label: "Unavailable node",
       description: `${type} is not available in this app. Remove this node to run the workflow.`,
-      Icon: WarningCircleIcon,
       isTrigger: false,
       definition: null,
     };
@@ -79,7 +76,6 @@ export function nodeViewOf(type: string): NodeView {
   return {
     label: definition.label,
     description: definition.description,
-    Icon: iconOf(definition.icon),
     isTrigger: definition.isTrigger,
     definition,
   };

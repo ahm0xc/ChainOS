@@ -7,13 +7,12 @@ import type { RegisteredNode } from "@repo/engine/registry";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
-import { PluginLogo } from "~/components/app/plugin-logo";
+import { NodeGlyph, PluginLogo } from "~/components/app/plugin-logo";
 import { Button } from "~/components/ui/button";
 import { ItemGroup, ItemMedia } from "~/components/ui/item";
 import { isNodeAvailable } from "~/lib/plugins/availability";
 import type { InstalledKind } from "~/lib/plugins/availability";
 
-import { iconOf } from "./node-icons";
 import {
   countLabel,
   matchesQuery,
@@ -109,16 +108,19 @@ export function AddNodePanel({
     );
   }
 
-  function nodeRow(definition: RegisteredNode, media?: ReactNode) {
-    const NodeIcon = iconOf(definition.icon);
+  function nodeRow(definition: RegisteredNode) {
     return (
       <PickerRow
         key={definition.type}
         media={
-          media ?? (
+          definition.plugin.isCore ? (
             <PickerIcon>
-              <NodeIcon weight="fill" />
+              <NodeGlyph definition={definition} className="size-4" />
             </PickerIcon>
+          ) : (
+            <ItemMedia>
+              <PluginLogo plugin={definition.plugin} className="size-[30px] rounded-[7px]" />
+            </ItemMedia>
           )
         }
         title={definition.label}
@@ -162,11 +164,7 @@ export function AddNodePanel({
             ) : null}
             {matchingNodes.length > 0 ? (
               <PickerSection heading="Nodes">
-                <ItemGroup>
-                  {matchingNodes.map(({ definition, group }) =>
-                    nodeRow(definition, definition.plugin.isCore ? undefined : group.media),
-                  )}
-                </ItemGroup>
+                <ItemGroup>{matchingNodes.map(({ definition }) => nodeRow(definition))}</ItemGroup>
               </PickerSection>
             ) : null}
           </>
