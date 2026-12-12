@@ -1,7 +1,8 @@
-import { CheckCircleIcon, CircleNotchIcon, CodeIcon, PlayIcon } from "@phosphor-icons/react";
+import { CodeIcon, PlayIcon } from "@phosphor-icons/react";
 import { useRef } from "react";
 
 import { DemoWindow } from "../components/demo-window.tsx";
+import { StepStatus } from "../components/step-status.tsx";
 import { editor } from "../content.ts";
 import { useInView } from "../hooks/use-in-view.ts";
 
@@ -10,18 +11,6 @@ const edges = ["M0 24 C20 24 20 40 40 40", "M0 40 C20 40 20 24 40 24"];
 
 function wait(ms: number) {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
-}
-
-function StepStatus() {
-  return (
-    <span className="swap shrink-0">
-      <span data-when="pending" className="border-faint size-3 rounded-full border-[1.5px]" />
-      <span data-when="running">
-        <CircleNotchIcon size={15} weight="bold" className="text-code animate-spin" />
-      </span>
-      <CheckCircleIcon data-when="done" size={16} weight="fill" className="text-ok" />
-    </span>
-  );
 }
 
 function Edge({ index }: { index: number }) {

@@ -11,11 +11,59 @@ export const navWords = [
 ];
 
 export const hero = {
+  star: { label: "Star Chainos on GitHub", href: "https://github.com/ahm0xc/ChainOS" },
   title: "Self-hosted workflow automation",
-  lead: "A lightweight n8n alternative with 13 built-in nodes and 8 plugins. Build on a canvas, or let your coding agent build over MCP.",
+  lead: "A lightweight n8n alternative you run on your own server. Build workflows on a canvas, or let your coding agent build them over MCP.",
   command: "git clone https://github.com/ahm0xc/ChainOS.git",
-  screen: "/screens/overview-window.webp",
-  alt: "The Chainos overview with workflow counts, recent runs and recently edited workflows",
+  demo: {
+    project: "Personal",
+    workflow: "Weekly revenue digest",
+    duration: "2.4 s",
+    pages: ["Overview", "Projects", "Workflows", "Runs", "Secrets", "Plugins"],
+    currentPage: "Workflows",
+    steps: [
+      {
+        id: "every_monday",
+        title: "Schedule Trigger",
+        icon: "",
+        output: "0 9 * * 1",
+        took: "3 ms",
+        work: 380,
+      },
+      {
+        id: "list_customers",
+        title: "List Customers",
+        icon: "/plugin-icons/revenuecat.svg",
+        output: "returned 148 items",
+        took: "418 ms",
+        work: 620,
+      },
+      {
+        id: "write_digest",
+        title: "Chat Completion",
+        icon: "/plugin-icons/openrouter-light.svg",
+        output: "1 message",
+        took: "1.6 s",
+        work: 1100,
+      },
+      {
+        id: "email_digest",
+        title: "Send Email",
+        icon: "/plugin-icons/gmail.svg",
+        output: "sent",
+        took: "352 ms",
+        work: 700,
+      },
+      {
+        id: "post_digest",
+        title: "Send Message",
+        icon: "/plugin-icons/discord.svg",
+        output: "200 OK",
+        took: "291 ms",
+        work: 520,
+      },
+    ],
+  },
 };
 
 export const editor = {
