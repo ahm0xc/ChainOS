@@ -213,8 +213,8 @@ export type AnyPlugin = {
   icon: IconName
   hosts: string[]
   installs?: Record<string, InstallDefinition>
-  actions?: Record<string, ActionDefinition<any>>
-  triggers?: Record<string, TriggerDefinition<any>>
+  actions?: Record<string, ActionDefinition>
+  triggers?: Record<string, TriggerDefinition>
 }
 
 export function definePlugin<

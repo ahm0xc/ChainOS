@@ -1,5 +1,5 @@
 import type { WorkflowGraph } from '@repo/engine/graph'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { toast } from '~/components/ui/toast'
 import { saveDraft } from '~/lib/workflows/functions'
@@ -89,7 +89,9 @@ export function useAutosave({
     return current.pendingJson === null && !current.stopped
   }
 
-  function notify(json: string) {
+  const flushRef = useRef(flush)
+
+  const notify = useCallback((json: string) => {
     const current = store.current
     if (current.stopped) return
     clearTimeout(current.timer)
@@ -100,10 +102,8 @@ export function useAutosave({
     }
     current.pendingJson = json
     setStatus('unsaved')
-    current.timer = setTimeout(() => void flush(), debounceMs)
-  }
-
-  const flushRef = useRef(flush)
+    current.timer = setTimeout(() => void flushRef.current(), debounceMs)
+  }, [])
 
   useEffect(() => {
     onSavedRef.current = onSaved

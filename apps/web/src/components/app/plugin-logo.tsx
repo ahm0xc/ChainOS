@@ -1,4 +1,5 @@
 import { cn } from 'cn'
+import { createElement } from 'react'
 
 import { iconOf } from '~/components/editor/node-icons'
 
@@ -16,7 +17,6 @@ export function PluginLogo({
   className?: string
 }) {
   const logo = plugin ? logos[plugin.id] : undefined
-  const Icon = iconOf(plugin?.icon ?? '')
   return (
     <span
       className={cn(
@@ -27,7 +27,10 @@ export function PluginLogo({
       {logo ? (
         <img src={logo} alt="" className="size-[55%] object-contain" />
       ) : (
-        <Icon weight="fill" className="size-1/2" />
+        createElement(iconOf(plugin?.icon ?? ''), {
+          weight: 'fill',
+          className: 'size-1/2',
+        })
       )}
     </span>
   )

@@ -16,7 +16,7 @@
         "caughtErrorsIgnorePattern": "^_"
       }
     ],
-    "no-console": "warn",
+    "no-console": ["warn", { "allow": ["error"] }],
     "no-debugger": "error",
     "eqeqeq": ["error", "always", { "null": "ignore" }],
     "prefer-const": "warn",

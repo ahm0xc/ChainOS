@@ -146,10 +146,9 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
   })
   const notify = autosave.notify
 
-  // notify only reads refs, so the copy from the render that changed the graph is the right one to call.
   useEffect(() => {
     notify(graphJson)
-  }, [graphJson])
+  }, [graphJson, notify])
 
   const stream = useRunStream(runId)
   const statuses = nodeStatusesOf(stream.steps, stream.runningNodeIds)

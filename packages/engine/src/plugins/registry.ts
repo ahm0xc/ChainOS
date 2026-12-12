@@ -50,10 +50,10 @@ export type RegisteredNode = {
   templates: 'resolve' | 'raw'
   docs: NodeDocs
   isTrigger: boolean
-  trigger: { kind: TriggerKind; webhook: WebhookTriggerSpec<any> | null } | null
+  trigger: { kind: TriggerKind; webhook: WebhookTriggerSpec<Record<string, unknown>> | null } | null
   outputs: (config: Record<string, JsonValue>) => OutputHandle[]
   validate: (config: Record<string, JsonValue>) => string | null
-  run: ActionDefinition<any>['run'] | null
+  run: ActionDefinition['run'] | null
 }
 
 export const installedPluginField = 'plugin'
@@ -66,7 +66,7 @@ function registerNode(
   plugin: AnyPlugin,
   registered: RegisteredPlugin,
   name: string,
-  definition: ActionDefinition<any> | TriggerDefinition<any>,
+  definition: ActionDefinition | TriggerDefinition,
   isTrigger: boolean,
 ): RegisteredNode {
   const type = nodeTypeOf(plugin.id, name)
