@@ -1,224 +1,229 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { z } from 'zod'
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import { executeWorkflow } from '../execute.ts'
-import type { GraphEdge, GraphNode, JsonValue, WorkflowGraph } from '../graph.ts'
-import { defaultLimits } from '../types.ts'
-import type { EngineHost, StepRecord } from '../types.ts'
-import { validateGraph } from '../validate.ts'
-import { definePlugin } from './contract.ts'
-import type { InstalledPlugin } from './contract.ts'
-import { corePlugin } from './core/index.ts'
-import { createRegistry } from './registry.ts'
+import { z } from "zod";
 
-let server: ReturnType<typeof Bun.serve>
-let base = ''
+import { executeWorkflow } from "../execute.ts";
+import type { GraphEdge, GraphNode, JsonValue, WorkflowGraph } from "../graph.ts";
+import { defaultLimits } from "../types.ts";
+import type { EngineHost, StepRecord } from "../types.ts";
+import { validateGraph } from "../validate.ts";
+import { definePlugin } from "./contract.ts";
+import type { InstalledPlugin } from "./contract.ts";
+import { corePlugin } from "./core/index.ts";
+import { createRegistry } from "./registry.ts";
+
+let server: ReturnType<typeof Bun.serve>;
+let base = "";
 
 beforeAll(() => {
   server = Bun.serve({
     port: 0,
-    hostname: '127.0.0.1',
+    hostname: "127.0.0.1",
     fetch: async (request) =>
       Response.json({
-        auth: request.headers.get('authorization'),
+        auth: request.headers.get("authorization"),
         body: await request.text(),
       }),
-  })
-  base = `http://127.0.0.1:${server.port}`
-})
+  });
+  base = `http://127.0.0.1:${server.port}`;
+});
 
 afterAll(() => {
-  server.stop(true)
-})
+  server.stop(true);
+});
 
 const fixturePlugin = definePlugin({
-  id: 'fixture',
-  name: 'Fixture',
-  description: 'A plugin used only by these tests.',
-  icon: 'Flask',
-  hosts: ['127.0.0.1'],
+  id: "fixture",
+  name: "Fixture",
+  description: "A plugin used only by these tests.",
+  icon: "Flask",
+  hosts: ["127.0.0.1"],
   installs: {
     account: {
-      label: 'Fixture account',
-      fields: [{ kind: 'secret', name: 'token', label: 'Token' }],
+      label: "Fixture account",
+      fields: [{ kind: "secret", name: "token", label: "Token" }],
     },
   },
   actions: {
     send: {
-      label: 'Send',
-      description: 'Post a message with the account token.',
-      keyPrefix: 'send',
-      install: 'account',
-      config: z.object({ text: z.string().default(''), url: z.string().default('') }),
-      fields: [{ kind: 'text', name: 'text', label: 'Text' }],
+      label: "Send",
+      description: "Post a message with the account token.",
+      keyPrefix: "send",
+      install: "account",
+      config: z.object({ text: z.string().default(""), url: z.string().default("") }),
+      fields: [{ kind: "text", name: "text", label: "Text" }],
       run: async ({ config, installed, http }) => {
         const response = await http.request({
-          method: 'POST',
+          method: "POST",
           url: config.url,
           headers: { Authorization: `Bearer ${installed?.token}` },
-          json: { text: config.text, token: installed?.token ?? '' },
-        })
-        return { output: response.body }
+          json: { text: config.text, token: installed?.token ?? "" },
+        });
+        return { output: response.body };
       },
     },
     remember: {
-      label: 'Remember',
-      description: 'Store a value.',
-      keyPrefix: 'remember',
-      config: z.object({ key: z.string().default(''), value: z.string().default('') }),
+      label: "Remember",
+      description: "Store a value.",
+      keyPrefix: "remember",
+      config: z.object({ key: z.string().default(""), value: z.string().default("") }),
       fields: [],
       run: async ({ config, storage }) => {
-        await storage.set(config.key, config.value)
-        return { output: await storage.get(config.key) }
+        await storage.set(config.key, config.value);
+        return { output: await storage.get(config.key) };
       },
     },
   },
-})
+});
 
-const registry = createRegistry([corePlugin, fixturePlugin])
+const registry = createRegistry([corePlugin, fixturePlugin]);
 
 const installed: InstalledPlugin = {
-  id: 'conn_1',
-  plugin: 'fixture',
-  type: 'account',
-  name: 'Main account',
-  values: { token: 'fixture-token-12345' },
-}
+  id: "conn_1",
+  plugin: "fixture",
+  type: "account",
+  name: "Main account",
+  values: { token: "fixture-token-12345" },
+};
 
 function node(id: string, type: string, config: Record<string, JsonValue> = {}): GraphNode {
-  return { id, type, key: id, position: { x: 0, y: 0 }, config, onError: 'stop' }
+  return { id, type, key: id, position: { x: 0, y: 0 }, config, onError: "stop" };
 }
 
 function edge(source: string, target: string): GraphEdge {
-  return { id: `${source}:out:${target}`, source, sourceHandle: 'out', target }
+  return { id: `${source}:out:${target}`, source, sourceHandle: "out", target };
 }
 
 function createHost() {
-  const store = new Map<string, JsonValue>()
+  const store = new Map<string, JsonValue>();
   const host: EngineHost = {
     storage: {
       get: async (key) => store.get(key) ?? null,
       set: async (key, value) => {
-        store.set(key, value)
+        store.set(key, value);
       },
       delete: async (key) => {
-        store.delete(key)
+        store.delete(key);
       },
       increment: async (key, by) => {
-        const next = Number(store.get(key) ?? 0) + by
-        store.set(key, next)
-        return next
+        const next = Number(store.get(key) ?? 0) + by;
+        store.set(key, next);
+        return next;
       },
     },
     runWorkflow: async () => null,
     respond: () => {},
-  }
-  return { host, store }
+  };
+  return { host, store };
 }
 
 async function run(graph: WorkflowGraph, installedPlugins: Record<string, InstalledPlugin> = {}) {
-  const steps: StepRecord[] = []
-  const { host, store } = createHost()
+  const steps: StepRecord[] = [];
+  const { host, store } = createHost();
   const result = await executeWorkflow({
     graph,
-    triggerNodeId: 'start',
-    triggerPayload: { text: 'hello' },
+    triggerNodeId: "start",
+    triggerPayload: { text: "hello" },
     secrets: {},
     installedPlugins,
     registry,
     host,
     limits: { ...defaultLimits, allowPrivateNetwork: true },
     onStep: (step) => {
-      steps.push(step)
+      steps.push(step);
     },
-  })
-  return { result, steps, store }
+  });
+  return { result, steps, store };
 }
 
 function sendGraph(config: Record<string, JsonValue>): WorkflowGraph {
   return {
-    nodes: [node('start', 'manual_trigger'), node('send', 'fixture.send', config)],
-    edges: [edge('start', 'send')],
-  }
+    nodes: [node("start", "manual_trigger"), node("send", "fixture.send", config)],
+    edges: [edge("start", "send")],
+  };
 }
 
-describe('plugins', () => {
-  test('a plugin action runs with its plugin and resolved config', async () => {
+describe("plugins", () => {
+  test("a plugin action runs with its plugin and resolved config", async () => {
     const { result } = await run(
-      sendGraph({ plugin: 'conn_1', text: '{{ trigger.text }} world', url: `${base}/send` }),
+      sendGraph({ plugin: "conn_1", text: "{{ trigger.text }} world", url: `${base}/send` }),
       { conn_1: installed },
-    )
-    expect(result.status).toBe('success')
-    expect(result.output).toMatchObject({ auth: 'Bearer fixture-token-12345' })
-  })
+    );
+    expect(result.status).toBe("success");
+    expect(result.output).toMatchObject({ auth: "Bearer fixture-token-12345" });
+  });
 
-  test('a node without a plugin or with a deleted one fails clearly', async () => {
-    const missing = await run(sendGraph({ plugin: '', url: `${base}/send` }))
-    expect(missing.result.error?.message).toBe('Choose a Fixture account plugin for send.')
-    const deleted = await run(sendGraph({ plugin: 'gone', url: `${base}/send` }), {
+  test("a node without a plugin or with a deleted one fails clearly", async () => {
+    const missing = await run(sendGraph({ plugin: "", url: `${base}/send` }));
+    expect(missing.result.error?.message).toBe("Choose a Fixture account plugin for send.");
+    const deleted = await run(sendGraph({ plugin: "gone", url: `${base}/send` }), {
       conn_1: installed,
-    })
-    expect(deleted.result.error?.message).toContain('was deleted')
-  })
+    });
+    expect(deleted.result.error?.message).toContain("was deleted");
+  });
 
-  test('a call to a host outside the declared hosts is rejected', async () => {
-    const { result } = await run(
-      sendGraph({ plugin: 'conn_1', url: 'https://example.com/send' }),
-      { conn_1: installed },
-    )
-    expect(result.status).toBe('error')
-    expect(result.error?.message).toContain('example.com was blocked because Fixture may only call 127.0.0.1')
-  })
+  test("a call to a host outside the declared hosts is rejected", async () => {
+    const { result } = await run(sendGraph({ plugin: "conn_1", url: "https://example.com/send" }), {
+      conn_1: installed,
+    });
+    expect(result.status).toBe("error");
+    expect(result.error?.message).toContain(
+      "example.com was blocked because Fixture may only call 127.0.0.1",
+    );
+  });
 
-  test('plugin values are redacted from recorded steps', async () => {
+  test("plugin values are redacted from recorded steps", async () => {
     const { result, steps } = await run(
-      sendGraph({ plugin: 'conn_1', text: 'hi', url: `${base}/send` }),
+      sendGraph({ plugin: "conn_1", text: "hi", url: `${base}/send` }),
       { conn_1: installed },
-    )
-    expect(result.status).toBe('success')
-    const recorded = JSON.stringify(steps)
-    expect(recorded).not.toContain('fixture-token-12345')
-    expect(recorded).toContain('[secret]')
-  })
+    );
+    expect(result.status).toBe("success");
+    const recorded = JSON.stringify(steps);
+    expect(recorded).not.toContain("fixture-token-12345");
+    expect(recorded).toContain("[secret]");
+  });
 
-  test('plugin storage keys are prefixed with the plugin id', async () => {
+  test("plugin storage keys are prefixed with the plugin id", async () => {
     const { result, store } = await run({
       nodes: [
-        node('start', 'manual_trigger'),
-        node('remember', 'fixture.remember', { key: 'last', value: '{{ trigger.text }}' }),
+        node("start", "manual_trigger"),
+        node("remember", "fixture.remember", { key: "last", value: "{{ trigger.text }}" }),
       ],
-      edges: [edge('start', 'remember')],
-    })
-    expect(result.output).toBe('hello')
-    expect([...store.keys()]).toEqual(['fixture:last'])
-  })
+      edges: [edge("start", "remember")],
+    });
+    expect(result.output).toBe("hello");
+    expect([...store.keys()]).toEqual(["fixture:last"]);
+  });
 
-  test('an unknown node type fails validation with a readable message and fails the run', async () => {
+  test("an unknown node type fails validation with a readable message and fails the run", async () => {
     const graph: WorkflowGraph = {
-      nodes: [node('start', 'manual_trigger'), node('ghost', 'missing.node')],
-      edges: [edge('start', 'ghost')],
-    }
+      nodes: [node("start", "manual_trigger"), node("ghost", "missing.node")],
+      edges: [edge("start", "ghost")],
+    };
     expect(validateGraph(graph, registry)).toContainEqual({
-      nodeId: 'ghost',
+      nodeId: "ghost",
       message:
-        'ghost is a missing.node node, which is not available. Remove it or replace it with another node.',
-    })
-    const { result } = await run(graph)
-    expect(result.status).toBe('error')
+        "ghost is a missing.node node, which is not available. Remove it or replace it with another node.",
+    });
+    const { result } = await run(graph);
+    expect(result.status).toBe("error");
     expect(result.error).toEqual({
-      nodeId: 'ghost',
-      message: 'ghost is a missing.node node, which is not available in this app.',
-    })
-  })
+      nodeId: "ghost",
+      message: "ghost is a missing.node node, which is not available in this app.",
+    });
+  });
 
-  test('a plugin node without a plugin fails validation', () => {
-    const issues = validateGraph(sendGraph({ plugin: '' }), registry)
-    expect(issues).toContainEqual({ nodeId: 'send', message: 'send: Choose a Fixture account plugin.' })
-  })
+  test("a plugin node without a plugin fails validation", () => {
+    const issues = validateGraph(sendGraph({ plugin: "" }), registry);
+    expect(issues).toContainEqual({
+      nodeId: "send",
+      message: "send: Choose a Fixture account plugin.",
+    });
+  });
 
-  test('nodes are namespaced by plugin and core keeps its ids', () => {
-    expect(registry.nodeOf('fixture.send')?.install?.label).toBe('Fixture account')
-    expect(registry.nodeOf('http_request')?.plugin.id).toBe('core')
-    expect(registry.defaultConfigOf('fixture.send')).toEqual({ plugin: '', text: '', url: '' })
-  })
-})
+  test("nodes are namespaced by plugin and core keeps its ids", () => {
+    expect(registry.nodeOf("fixture.send")?.install?.label).toBe("Fixture account");
+    expect(registry.nodeOf("http_request")?.plugin.id).toBe("core");
+    expect(registry.defaultConfigOf("fixture.send")).toEqual({ plugin: "", text: "", url: "" });
+  });
+});

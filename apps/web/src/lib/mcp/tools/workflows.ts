@@ -1,30 +1,30 @@
-import { workflowGraphSchema } from '@repo/engine/graph'
-import type { WorkflowGraph } from '@repo/engine/graph'
-import { nextRunsOf, scheduleOf } from '@repo/engine/schedule'
-import { validateGraph } from '@repo/engine/validate'
-import { z } from 'zod'
+import { workflowGraphSchema } from "@repo/engine/graph";
+import type { WorkflowGraph } from "@repo/engine/graph";
+import { nextRunsOf, scheduleOf } from "@repo/engine/schedule";
+import { validateGraph } from "@repo/engine/validate";
+import { z } from "zod";
 
-import { env } from '~/env'
-import { resolveProject } from '~/lib/mcp/context'
-import { liveSchedulesOf } from '~/lib/runner/schedules'
-import { defineTool } from '~/lib/mcp/define-tool'
+import { env } from "~/env";
+import { resolveProject } from "~/lib/mcp/context";
+import { defineTool } from "~/lib/mcp/define-tool";
 import {
   applyOperations,
   configIssues,
   graphOperation,
   missingPluginIssues,
-} from '~/lib/mcp/graph-edit'
-import { expressionGuide, nodeTypeGuide } from '~/lib/mcp/node-guide'
-import { installedPluginOptionsOf } from '~/lib/plugins/service'
-import { workflowNameSchema } from '~/lib/workflows/schemas'
-import * as workflows from '~/lib/workflows/service'
+} from "~/lib/mcp/graph-edit";
+import { expressionGuide, nodeTypeGuide } from "~/lib/mcp/node-guide";
+import { installedPluginOptionsOf } from "~/lib/plugins/service";
+import { liveSchedulesOf } from "~/lib/runner/schedules";
+import { workflowNameSchema } from "~/lib/workflows/schemas";
+import * as workflows from "~/lib/workflows/service";
 
-import { additive, destructive, idempotent, projectRef, readOnly, workflowId } from './shared'
+import { additive, destructive, idempotent, projectRef, readOnly, workflowId } from "./shared";
 
-const origin = new URL(env.BETTER_AUTH_URL).origin
+const origin = new URL(env.BETTER_AUTH_URL).origin;
 
 function issuesOf(graph: WorkflowGraph) {
-  return [...validateGraph(graph), ...configIssues(graph)]
+  return [...validateGraph(graph), ...configIssues(graph)];
 }
 
 function webhookUrls(triggers: { nodeId: string; token: string }[]) {
@@ -32,34 +32,34 @@ function webhookUrls(triggers: { nodeId: string; token: string }[]) {
     nodeId: trigger.nodeId,
     url: `${origin}/api/hooks/${trigger.token}`,
     testUrl: `${origin}/api/hooks/test/${trigger.token}`,
-  }))
+  }));
 }
 
 function draftSchedulesOf(graph: WorkflowGraph) {
-  const now = new Date()
+  const now = new Date();
   return graph.nodes
-    .filter((node) => node.type === 'schedule_trigger')
+    .filter((node) => node.type === "schedule_trigger")
     .map((node) => {
       try {
-        const schedule = scheduleOf(node.config)
+        const schedule = scheduleOf(node.config);
         return {
           nodeId: node.id,
           key: node.key,
           ...schedule,
           nextRuns: nextRunsOf(schedule, now, 3).map((date) => date.toISOString()),
-        }
+        };
       } catch (error) {
         return {
           nodeId: node.id,
           key: node.key,
-          error: error instanceof Error ? error.message : 'The schedule is not valid.',
-        }
+          error: error instanceof Error ? error.message : "The schedule is not valid.",
+        };
       }
-    })
+    });
 }
 
 function outline(graph: WorkflowGraph) {
-  const keyOf = new Map(graph.nodes.map((node) => [node.id, node.key]))
+  const keyOf = new Map(graph.nodes.map((node) => [node.id, node.key]));
   return {
     nodes: graph.nodes.map((node) => ({ id: node.id, key: node.key, type: node.type })),
     connections: graph.edges.map((edge) => ({
@@ -67,11 +67,11 @@ function outline(graph: WorkflowGraph) {
       output: edge.sourceHandle,
       to: keyOf.get(edge.target) ?? edge.target,
     })),
-  }
+  };
 }
 
 async function workflowView(userId: string, id: string) {
-  const found = await workflows.getWorkflow(userId, id)
+  const found = await workflows.getWorkflow(userId, id);
   return {
     id: found.id,
     name: found.name,
@@ -93,7 +93,7 @@ async function workflowView(userId: string, id: string) {
     secretNames: found.secretNames,
     installedPlugins: found.installedPlugins,
     otherWorkflows: found.workflows,
-  }
+  };
 }
 
 async function saveGraph(
@@ -102,69 +102,73 @@ async function saveGraph(
   revision: number | undefined,
   graph: WorkflowGraph,
 ) {
-  const current = await workflows.getWorkflow(userId, id)
+  const current = await workflows.getWorkflow(userId, id);
   if (revision !== undefined && revision !== current.draftRevision) {
     throw new Error(
       `The workflow changed since revision ${revision} (it is now ${current.draftRevision}). Call get_workflow and try again.`,
-    )
+    );
   }
-  const parsed = workflowGraphSchema.parse(graph)
+  const parsed = workflowGraphSchema.parse(graph);
   const saved = await workflows.saveDraft(userId, {
     workflowId: id,
     revision: current.draftRevision,
     graph: parsed,
-  })
-  return { saved, parsed }
+  });
+  return { saved, parsed };
 }
 
 const operationsInput = z
   .array(graphOperation)
   .min(1)
   .max(100)
-  .describe('Changes applied in order, all or nothing.')
+  .describe("Changes applied in order, all or nothing.");
 
 export const workflowTools = [
   defineTool({
-    name: 'list_node_types',
-    title: 'List node types',
-    description: 'Every node type a workflow in this project can use: its fields, outputs, result shape and config JSON Schema, plus how {{ expressions }} work. A plugin node is listed only when the plugin setup it needs is installed in the project; list_plugins shows the plugins that can be installed. Read this before building or editing a workflow.',
-    scope: 'chainos:read',
+    name: "list_node_types",
+    title: "List node types",
+    description:
+      "Every node type a workflow in this project can use: its fields, outputs, result shape and config JSON Schema, plus how {{ expressions }} work. A plugin node is listed only when the plugin setup it needs is installed in the project; list_plugins shows the plugins that can be installed. Read this before building or editing a workflow.",
+    scope: "chainos:read",
     input: z.object({ project: projectRef }),
     annotations: readOnly,
     run: async (context, args) => {
-      const found = await resolveProject(context.userId, args.project)
-      const installedPlugins = await installedPluginOptionsOf(found.id)
-      return { expressions: expressionGuide, nodeTypes: nodeTypeGuide(installedPlugins) }
+      const found = await resolveProject(context.userId, args.project);
+      const installedPlugins = await installedPluginOptionsOf(found.id);
+      return { expressions: expressionGuide, nodeTypes: nodeTypeGuide(installedPlugins) };
     },
   }),
   defineTool({
-    name: 'list_workflows',
-    title: 'List workflows',
-    description: 'List workflows, newest change first, with whether each is published and on, and its last run. Pass a project to list only that project.',
-    scope: 'chainos:read',
+    name: "list_workflows",
+    title: "List workflows",
+    description:
+      "List workflows, newest change first, with whether each is published and on, and its last run. Pass a project to list only that project.",
+    scope: "chainos:read",
     input: z.object({ project: projectRef.optional() }),
     annotations: readOnly,
     run: async (context, args) => {
       const slug = args.project
         ? (await resolveProject(context.userId, args.project)).slug
-        : undefined
-      return { workflows: await workflows.listWorkflows(context.userId, slug) }
+        : undefined;
+      return { workflows: await workflows.listWorkflows(context.userId, slug) };
     },
   }),
   defineTool({
-    name: 'get_workflow',
-    title: 'Get a workflow',
-    description: 'Get a workflow draft: its graph (nodes with config, and connections), revision, published version, validation issues, webhook URLs, schedules, the secret names it can use and the installed plugins its nodes can pick. schedules previews the next runs of the draft; liveSchedules lists the schedules that are actually armed, which exist only while the workflow is published and on.',
-    scope: 'chainos:read',
+    name: "get_workflow",
+    title: "Get a workflow",
+    description:
+      "Get a workflow draft: its graph (nodes with config, and connections), revision, published version, validation issues, webhook URLs, schedules, the secret names it can use and the installed plugins its nodes can pick. schedules previews the next runs of the draft; liveSchedules lists the schedules that are actually armed, which exist only while the workflow is published and on.",
+    scope: "chainos:read",
     input: z.object({ workflowId }),
     annotations: readOnly,
     run: (context, args) => workflowView(context.userId, args.workflowId),
   }),
   defineTool({
-    name: 'create_workflow',
-    title: 'Create a workflow',
-    description: 'Create a workflow in a project, optionally building its graph in the same call with the operations edit_workflow takes. It starts as an unpublished draft that is off.',
-    scope: 'chainos:write',
+    name: "create_workflow",
+    title: "Create a workflow",
+    description:
+      "Create a workflow in a project, optionally building its graph in the same call with the operations edit_workflow takes. It starts as an unpublished draft that is off.",
+    scope: "chainos:write",
     input: z.object({
       project: projectRef,
       name: workflowNameSchema.optional(),
@@ -172,30 +176,30 @@ export const workflowTools = [
     }),
     annotations: additive,
     run: async (context, args) => {
-      const found = await resolveProject(context.userId, args.project)
-      const installedPlugins = await installedPluginOptionsOf(found.id)
+      const found = await resolveProject(context.userId, args.project);
+      const installedPlugins = await installedPluginOptionsOf(found.id);
       const edit = applyOperations(
         { nodes: [], edges: [] },
         args.operations ?? [],
         installedPlugins,
-      )
+      );
       const created = await workflows.createWorkflow(context.userId, {
         projectId: found.id,
         name: args.name,
         graph: workflowGraphSchema.parse(edit.graph),
-      })
-      return { changes: edit.changes, ...(await workflowView(context.userId, created.id)) }
+      });
+      return { changes: edit.changes, ...(await workflowView(context.userId, created.id)) };
     },
   }),
   defineTool({
-    name: 'edit_workflow',
-    title: 'Edit a workflow',
+    name: "edit_workflow",
+    title: "Edit a workflow",
     description: [
-      'Change a workflow draft with a list of operations: add_node, update_node, remove_node, connect, disconnect.',
-      'Refer to nodes by id or key. New nodes get a key and position automatically; use after to connect and place a node after another one.',
-      'Pass the revision from get_workflow to avoid overwriting someone else\'s change. The draft is saved; publish it with publish_workflow.',
-    ].join(' '),
-    scope: 'chainos:write',
+      "Change a workflow draft with a list of operations: add_node, update_node, remove_node, connect, disconnect.",
+      "Refer to nodes by id or key. New nodes get a key and position automatically; use after to connect and place a node after another one.",
+      "Pass the revision from get_workflow to avoid overwriting someone else's change. The draft is saved; publish it with publish_workflow.",
+    ].join(" "),
+    scope: "chainos:write",
     input: z.object({
       workflowId,
       revision: z.number().int().optional(),
@@ -203,18 +207,14 @@ export const workflowTools = [
     }),
     annotations: additive,
     run: async (context, args) => {
-      const current = await workflows.getWorkflow(context.userId, args.workflowId)
-      const edit = applyOperations(
-        current.draftGraph,
-        args.operations,
-        current.installedPlugins,
-      )
+      const current = await workflows.getWorkflow(context.userId, args.workflowId);
+      const edit = applyOperations(current.draftGraph, args.operations, current.installedPlugins);
       const { saved, parsed } = await saveGraph(
         context.userId,
         args.workflowId,
         args.revision,
         edit.graph,
-      )
+      );
       return {
         revision: saved.revision,
         changes: edit.changes,
@@ -222,14 +222,15 @@ export const workflowTools = [
         ...outline(parsed),
         webhooks: webhookUrls(saved.triggers),
         schedules: draftSchedulesOf(parsed),
-      }
+      };
     },
   }),
   defineTool({
-    name: 'replace_workflow_graph',
-    title: 'Replace a workflow graph',
-    description: 'Overwrite the whole draft graph. Prefer edit_workflow; use this only to rewrite a workflow from scratch. Requires the current revision.',
-    scope: 'chainos:write',
+    name: "replace_workflow_graph",
+    title: "Replace a workflow graph",
+    description:
+      "Overwrite the whole draft graph. Prefer edit_workflow; use this only to rewrite a workflow from scratch. Requires the current revision.",
+    scope: "chainos:write",
     input: z.object({
       workflowId,
       revision: z.number().int(),
@@ -237,64 +238,66 @@ export const workflowTools = [
     }),
     annotations: { ...destructive, idempotentHint: true },
     run: async (context, args) => {
-      const current = await workflows.getWorkflow(context.userId, args.workflowId)
+      const current = await workflows.getWorkflow(context.userId, args.workflowId);
       const problems = [
         ...missingPluginIssues(args.graph, current.installedPlugins),
         ...configIssues(args.graph),
-      ]
-      if (problems.length > 0) throw new Error(problems.map((issue) => issue.message).join('\n'))
+      ];
+      if (problems.length > 0) throw new Error(problems.map((issue) => issue.message).join("\n"));
       const { saved, parsed } = await saveGraph(
         context.userId,
         args.workflowId,
         args.revision,
         args.graph,
-      )
-      return { revision: saved.revision, issues: issuesOf(parsed), ...outline(parsed) }
+      );
+      return { revision: saved.revision, issues: issuesOf(parsed), ...outline(parsed) };
     },
   }),
   defineTool({
-    name: 'validate_workflow',
-    title: 'Check a workflow',
-    description: 'List the problems that would stop the draft from being published.',
-    scope: 'chainos:read',
+    name: "validate_workflow",
+    title: "Check a workflow",
+    description: "List the problems that would stop the draft from being published.",
+    scope: "chainos:read",
     input: z.object({ workflowId }),
     annotations: readOnly,
     run: async (context, args) => {
-      const found = await workflows.getWorkflow(context.userId, args.workflowId)
-      const issues = issuesOf(found.draftGraph)
-      return { valid: issues.length === 0, issues }
+      const found = await workflows.getWorkflow(context.userId, args.workflowId);
+      const issues = issuesOf(found.draftGraph);
+      return { valid: issues.length === 0, issues };
     },
   }),
   defineTool({
-    name: 'rename_workflow',
-    title: 'Rename a workflow',
-    description: 'Change a workflow name.',
-    scope: 'chainos:write',
+    name: "rename_workflow",
+    title: "Rename a workflow",
+    description: "Change a workflow name.",
+    scope: "chainos:write",
     input: z.object({ workflowId, name: workflowNameSchema }),
     annotations: idempotent,
     run: (context, args) => workflows.renameWorkflow(context.userId, args.workflowId, args.name),
   }),
   defineTool({
-    name: 'publish_workflow',
-    title: 'Publish a workflow',
-    description: 'Publish the current draft as a new version. Webhooks, schedules and other workflows use the published version once the workflow is on. A changed schedule takes effect only after publishing.',
-    scope: 'chainos:run',
+    name: "publish_workflow",
+    title: "Publish a workflow",
+    description:
+      "Publish the current draft as a new version. Webhooks, schedules and other workflows use the published version once the workflow is on. A changed schedule takes effect only after publishing.",
+    scope: "chainos:run",
     input: z.object({ workflowId }),
     annotations: idempotent,
     run: async (context, args) => {
-      const published = await workflows.publishWorkflow(context.userId, args.workflowId)
+      const published = await workflows.publishWorkflow(context.userId, args.workflowId);
       return {
         version: published.version,
         webhooks: webhookUrls(published.triggers),
         liveSchedules: await liveSchedulesOf(args.workflowId),
-      }
+      };
     },
   }),
   defineTool({
-    name: 'set_workflow_active',
-    title: 'Turn a workflow on or off',
-    description: 'Turn a published workflow on, so its webhooks and schedules start runs, or off. The result lists the armed schedules with their next run time.',
-    scope: 'chainos:run',
+    name: "set_workflow_active",
+    title: "Turn a workflow on or off",
+    description:
+      "Turn a published workflow on, so its webhooks and schedules start runs, or off. The result lists the armed schedules with their next run time.",
+    scope: "chainos:run",
     input: z.object({ workflowId, isActive: z.boolean() }),
     annotations: idempotent,
     run: async (context, args) => {
@@ -302,20 +305,21 @@ export const workflowTools = [
         context.userId,
         args.workflowId,
         args.isActive,
-      )
-      return { ...result, liveSchedules: await liveSchedulesOf(args.workflowId) }
+      );
+      return { ...result, liveSchedules: await liveSchedulesOf(args.workflowId) };
     },
   }),
   defineTool({
-    name: 'trash_workflow',
-    title: 'Move a workflow to the trash',
-    description: 'Move a workflow to the trash and turn it off. It can be restored with restore_workflow.',
-    scope: 'chainos:write',
+    name: "trash_workflow",
+    title: "Move a workflow to the trash",
+    description:
+      "Move a workflow to the trash and turn it off. It can be restored with restore_workflow.",
+    scope: "chainos:write",
     input: z.object({ workflowId }),
     annotations: destructive,
     run: async (context, args) => {
-      await workflows.trashWorkflow(context.userId, args.workflowId)
-      return { trashed: true, workflowId: args.workflowId }
+      await workflows.trashWorkflow(context.userId, args.workflowId);
+      return { trashed: true, workflowId: args.workflowId };
     },
   }),
-]
+];

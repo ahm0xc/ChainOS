@@ -1,6 +1,6 @@
-import type { run, runStep } from '~/lib/db/schema'
+import type { run, runStep } from "~/lib/db/schema";
 
-import type { RunView, StepView } from './types'
+import type { RunView, StepView } from "./types";
 
 export function toRunView(row: typeof run.$inferSelect): RunView {
   return {
@@ -13,7 +13,7 @@ export function toRunView(row: typeof run.$inferSelect): RunView {
     createdAt: row.createdAt.getTime(),
     startedAt: row.startedAt?.getTime() ?? null,
     finishedAt: row.finishedAt?.getTime() ?? null,
-  }
+  };
 }
 
 export function toStepView(row: typeof runStep.$inferSelect): StepView {
@@ -27,5 +27,5 @@ export function toStepView(row: typeof runStep.$inferSelect): StepView {
     error: row.error,
     startedAt: row.startedAt.getTime(),
     finishedAt: row.finishedAt.getTime(),
-  }
+  };
 }

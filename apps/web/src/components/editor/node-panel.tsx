@@ -1,62 +1,51 @@
-import { nodeKeyPattern } from '@repo/engine/graph'
-import type { JsonValue } from '@repo/engine/graph'
-import { isTriggerType } from '@repo/engine/registry'
-import { TrashIcon, WarningCircleIcon, XIcon } from '@phosphor-icons/react'
-import { useState } from 'react'
+import { TrashIcon, WarningCircleIcon, XIcon } from "@phosphor-icons/react";
+import { nodeKeyPattern } from "@repo/engine/graph";
+import type { JsonValue } from "@repo/engine/graph";
+import { isTriggerType } from "@repo/engine/registry";
+import { useState } from "react";
 
-import { Alert, AlertDescription, AlertTitle } from '~/components/ui/alert'
-import { Button } from '~/components/ui/button'
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from '~/components/ui/empty'
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from '~/components/ui/field'
-import { Input } from '~/components/ui/input'
-import { Separator } from '~/components/ui/separator'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
-import type { StepView } from '~/lib/runs/types'
+import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
+import { Button } from "~/components/ui/button";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "~/components/ui/empty";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "~/components/ui/field";
+import { Input } from "~/components/ui/input";
+import { Separator } from "~/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
+import type { StepView } from "~/lib/runs/types";
 
-import { AvailableData } from './available-data'
-import { ConfigField, OptionSelect, isFieldVisible } from './config-fields'
-import type { InstalledPluginOption } from './config-fields'
-import { upstreamNodeIds } from './graph-model'
-import type { FlowEdge, FlowNode } from './graph-model'
-import { nodeViewOf } from './node-icons'
-import { StepDetails } from './step-details'
-import { SchedulePreview } from './schedule-preview'
-import { WebhookUrls } from './webhook-urls'
+import { AvailableData } from "./available-data";
+import { ConfigField, OptionSelect, isFieldVisible } from "./config-fields";
+import type { InstalledPluginOption } from "./config-fields";
+import { upstreamNodeIds } from "./graph-model";
+import type { FlowEdge, FlowNode } from "./graph-model";
+import { nodeViewOf } from "./node-icons";
+import { SchedulePreview } from "./schedule-preview";
+import { StepDetails } from "./step-details";
+import { WebhookUrls } from "./webhook-urls";
 
 const errorModes = [
-  { value: 'stop', label: 'Stop the run' },
-  { value: 'continue', label: 'Continue' },
-]
+  { value: "stop", label: "Stop the run" },
+  { value: "continue", label: "Continue" },
+];
 
 export type NodePanelActions = {
-  onConfigChange: (nodeId: string, name: string, value: JsonValue) => void
-  onKeyChange: (nodeId: string, key: string) => void
-  onErrorModeChange: (nodeId: string, mode: 'stop' | 'continue') => void
-  onDelete: (nodeId: string) => void
-  onClose: () => void
-  onListen: (nodeId: string) => void
-  onCancelListen: () => void
-}
+  onConfigChange: (nodeId: string, name: string, value: JsonValue) => void;
+  onKeyChange: (nodeId: string, key: string) => void;
+  onErrorModeChange: (nodeId: string, mode: "stop" | "continue") => void;
+  onDelete: (nodeId: string) => void;
+  onClose: () => void;
+  onListen: (nodeId: string) => void;
+  onCancelListen: () => void;
+};
 
 function keyIssueOf(key: string, node: FlowNode, nodes: FlowNode[]) {
   if (!nodeKeyPattern.test(key) || key.length > 64) {
-    return 'Use letters, numbers and underscores, starting with a letter.'
+    return "Use letters, numbers and underscores, starting with a letter.";
   }
   if (nodes.some((other) => other.id !== node.id && other.data.key === key)) {
-    return 'Another node already uses this key.'
+    return "Another node already uses this key.";
   }
-  return null
+  return null;
 }
 
 function KeyField({
@@ -65,19 +54,19 @@ function KeyField({
   disabled,
   onCommit,
 }: {
-  node: FlowNode
-  nodes: FlowNode[]
-  disabled: boolean
-  onCommit: (key: string) => void
+  node: FlowNode;
+  nodes: FlowNode[];
+  disabled: boolean;
+  onCommit: (key: string) => void;
 }) {
-  const [draft, setDraft] = useState(node.data.key)
-  const issue = draft === node.data.key ? null : keyIssueOf(draft, node, nodes)
-  const id = `${node.id}-key`
+  const [draft, setDraft] = useState(node.data.key);
+  const issue = draft === node.data.key ? null : keyIssueOf(draft, node, nodes);
+  const id = `${node.id}-key`;
 
   function commit() {
-    if (draft === node.data.key) return
-    if (issue) return
-    onCommit(draft)
+    if (draft === node.data.key) return;
+    if (issue) return;
+    onCommit(draft);
   }
 
   return (
@@ -94,8 +83,8 @@ function KeyField({
         onChange={(event) => setDraft(event.target.value)}
         onBlur={commit}
         onKeyDown={(event) => {
-          if (event.key === 'Enter') event.currentTarget.blur()
-          if (event.key === 'Escape') setDraft(node.data.key)
+          if (event.key === "Enter") event.currentTarget.blur();
+          if (event.key === "Escape") setDraft(node.data.key);
         }}
       />
       {issue ? (
@@ -106,7 +95,7 @@ function KeyField({
         </FieldDescription>
       )}
     </Field>
-  )
+  );
 }
 
 function availablePathsOf(
@@ -115,37 +104,35 @@ function availablePathsOf(
   edges: FlowEdge[],
   secretNames: string[],
 ) {
-  const upstream = upstreamNodeIds(node.id, edges)
-  const before = nodes.filter((other) => upstream.has(other.id))
+  const upstream = upstreamNodeIds(node.id, edges);
+  const before = nodes.filter((other) => upstream.has(other.id));
   return [
-    'trigger',
+    "trigger",
     ...before
       .filter((other) => !isTriggerType(other.data.nodeType))
       .map((other) => `nodes.${other.data.key}`),
-    ...(before.some((other) => other.data.nodeType === 'loop')
-      ? ['loop.item', 'loop.index']
-      : []),
+    ...(before.some((other) => other.data.nodeType === "loop") ? ["loop.item", "loop.index"] : []),
     ...secretNames.map((name) => `secrets.${name}`),
-  ]
+  ];
 }
 
 function OutputTab({ steps, running }: { steps: StepView[]; running: boolean }) {
-  const [picked, setPicked] = useState<string | null>(null)
-  const step = steps.find((item) => item.id === picked) ?? steps.at(-1)
+  const [picked, setPicked] = useState<string | null>(null);
+  const step = steps.find((item) => item.id === picked) ?? steps.at(-1);
 
   if (!step) {
     return (
       <Empty className="p-6">
         <EmptyHeader>
-          <EmptyTitle>{running ? 'Running' : 'Nothing to show yet'}</EmptyTitle>
+          <EmptyTitle>{running ? "Running" : "Nothing to show yet"}</EmptyTitle>
           <EmptyDescription>
             {running
-              ? 'This node’s input and output appear as soon as it finishes.'
-              : 'Run the workflow to see what this node receives and returns.'}
+              ? "This node’s input and output appear as soon as it finishes."
+              : "Run the workflow to see what this node receives and returns."}
           </EmptyDescription>
         </EmptyHeader>
       </Empty>
-    )
+    );
   }
 
   return (
@@ -162,7 +149,7 @@ function OutputTab({ steps, running }: { steps: StepView[]; running: boolean }) 
       ) : null}
       <StepDetails step={step} />
     </div>
-  )
+  );
 }
 
 export function NodePanel({
@@ -180,40 +167,40 @@ export function NodePanel({
   canListen,
   actions,
 }: {
-  node: FlowNode
-  nodes: FlowNode[]
-  edges: FlowEdge[]
-  readOnly: boolean
-  token: string | undefined
-  secretNames: string[]
-  workflows: { id: string; name: string }[]
-  installedPlugins: InstalledPluginOption[]
-  steps: StepView[]
-  running: boolean
-  listening: boolean
-  canListen: boolean
-  actions: NodePanelActions
+  node: FlowNode;
+  nodes: FlowNode[];
+  edges: FlowEdge[];
+  readOnly: boolean;
+  token: string | undefined;
+  secretNames: string[];
+  workflows: { id: string; name: string }[];
+  installedPlugins: InstalledPluginOption[];
+  steps: StepView[];
+  running: boolean;
+  listening: boolean;
+  canListen: boolean;
+  actions: NodePanelActions;
 }) {
-  const view = nodeViewOf(node.data.nodeType)
-  const { Icon, definition } = view
+  const view = nodeViewOf(node.data.nodeType);
+  const { Icon, definition } = view;
   const fields = (definition?.fields ?? []).filter((spec) =>
     isFieldVisible(spec, node.data.config),
-  )
+  );
 
   return (
     <aside
       aria-label={`${view.label} settings`}
-      className="flex h-full min-w-0 flex-col bg-surface-main"
+      className="bg-surface-main flex h-full min-w-0 flex-col"
     >
       <header className="flex shrink-0 items-center gap-2.5 px-4 pt-3.5 pb-3">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-[8px] border-[0.5px] border-edge-tile bg-surface-tile text-fg-secondary shadow-tile">
+        <span className="border-edge-tile bg-surface-tile text-fg-secondary shadow-tile flex size-8 shrink-0 items-center justify-center rounded-[8px] border-[0.5px]">
           <Icon weight="fill" className="size-4" />
         </span>
         <div className="flex min-w-0 grow flex-col">
-          <h2 className="truncate text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary">
+          <h2 className="text-fg-primary truncate text-[13px]/5 font-medium tracking-[-0.01em]">
             {view.label}
           </h2>
-          <p className="truncate text-[12.5px]/[18px] tracking-[-0.005em] text-fg-tertiary">
+          <p className="text-fg-tertiary truncate text-[12.5px]/[18px] tracking-[-0.005em]">
             {view.description}
           </p>
         </div>
@@ -253,7 +240,7 @@ export function NodePanel({
                 </AlertDescription>
               </Alert>
             )}
-            {definition?.trigger?.kind === 'webhook' ? (
+            {definition?.trigger?.kind === "webhook" ? (
               <WebhookUrls
                 token={token}
                 listening={listening}
@@ -271,12 +258,10 @@ export function NodePanel({
                 workflows={workflows}
                 installedPlugins={installedPlugins}
                 disabled={readOnly}
-                onChange={(name, value) =>
-                  actions.onConfigChange(node.id, name, value)
-                }
+                onChange={(name, value) => actions.onConfigChange(node.id, name, value)}
               />
             ))}
-            {node.data.nodeType === 'schedule_trigger' ? (
+            {node.data.nodeType === "schedule_trigger" ? (
               <SchedulePreview config={node.data.config} />
             ) : null}
             {view.isTrigger ? null : (
@@ -288,10 +273,7 @@ export function NodePanel({
                   options={errorModes}
                   disabled={readOnly}
                   onChange={(mode) =>
-                    actions.onErrorModeChange(
-                      node.id,
-                      mode === 'continue' ? 'continue' : 'stop',
-                    )
+                    actions.onErrorModeChange(node.id, mode === "continue" ? "continue" : "stop")
                   }
                 />
                 <FieldDescription>
@@ -302,7 +284,7 @@ export function NodePanel({
             {view.isTrigger ? null : (
               <AvailableData
                 paths={availablePathsOf(node, nodes, edges, secretNames)}
-                wrap={node.data.nodeType !== 'code'}
+                wrap={node.data.nodeType !== "code"}
               />
             )}
             {readOnly ? null : (
@@ -322,5 +304,5 @@ export function NodePanel({
         </TabsContent>
       </Tabs>
     </aside>
-  )
+  );
 }

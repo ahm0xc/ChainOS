@@ -1,9 +1,9 @@
-import { useRouter } from '@tanstack/react-router'
-import { useState, useTransition } from 'react'
-import type { FormEvent, ReactElement } from 'react'
+import { useRouter } from "@tanstack/react-router";
+import { useState, useTransition } from "react";
+import type { FormEvent, ReactElement } from "react";
 
-import { notifyError } from '~/components/app/notify'
-import { Button } from '~/components/ui/button'
+import { notifyError } from "~/components/app/notify";
+import { Button } from "~/components/ui/button";
 import {
   Dialog,
   DialogClose,
@@ -13,43 +13,43 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '~/components/ui/dialog'
-import { Field, FieldLabel } from '~/components/ui/field'
-import { Input } from '~/components/ui/input'
-import { createProject } from '~/lib/projects/functions'
+} from "~/components/ui/dialog";
+import { Field, FieldLabel } from "~/components/ui/field";
+import { Input } from "~/components/ui/input";
+import { createProject } from "~/lib/projects/functions";
 
 export function NewProjectDialog({
   trigger,
   open: openProp,
   onOpenChange,
 }: {
-  trigger?: ReactElement
-  open?: boolean
-  onOpenChange?: (open: boolean) => void
+  trigger?: ReactElement;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
-  const router = useRouter()
-  const [internalOpen, setInternalOpen] = useState(false)
-  const open = openProp ?? internalOpen
-  const setOpen = onOpenChange ?? setInternalOpen
-  const [pending, startTransition] = useTransition()
+  const router = useRouter();
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = openProp ?? internalOpen;
+  const setOpen = onOpenChange ?? setInternalOpen;
+  const [pending, startTransition] = useTransition();
 
   function create(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const name = String(new FormData(event.currentTarget).get('name') ?? '').trim()
-    if (!name) return
+    event.preventDefault();
+    const name = String(new FormData(event.currentTarget).get("name") ?? "").trim();
+    if (!name) return;
     startTransition(async () => {
       try {
-        const created = await createProject({ data: { name } })
-        setOpen(false)
-        await router.invalidate()
+        const created = await createProject({ data: { name } });
+        setOpen(false);
+        await router.invalidate();
         await router.navigate({
-          to: '/p/$projectSlug',
+          to: "/p/$projectSlug",
           params: { projectSlug: created.slug },
-        })
+        });
       } catch (error) {
-        notifyError('Couldn’t create the project', error)
+        notifyError("Couldn’t create the project", error);
       }
-    })
+    });
   }
 
   return (
@@ -60,8 +60,7 @@ export function NewProjectDialog({
           <DialogHeader>
             <DialogTitle>New project</DialogTitle>
             <DialogDescription>
-              A project groups workflows with the secrets and stored values
-              they share.
+              A project groups workflows with the secrets and stored values they share.
             </DialogDescription>
           </DialogHeader>
           <Field>
@@ -76,9 +75,7 @@ export function NewProjectDialog({
             />
           </Field>
           <DialogFooter>
-            <DialogClose render={<Button variant="secondary" />}>
-              Cancel
-            </DialogClose>
+            <DialogClose render={<Button variant="secondary" />}>Cancel</DialogClose>
             <Button type="submit" disabled={pending}>
               Create project
             </Button>
@@ -86,5 +83,5 @@ export function NewProjectDialog({
         </form>
       </DialogContent>
     </Dialog>
-  )
+  );
 }

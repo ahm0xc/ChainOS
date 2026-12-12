@@ -1,34 +1,37 @@
-import type { EngineHost, JsonValue } from '@repo/engine'
-import { and, eq, isNull } from 'drizzle-orm'
+import type { EngineHost, JsonValue } from "@repo/engine";
+import { and, eq, isNull } from "drizzle-orm";
 
-import { db } from '~/lib/db'
-import { run, storageEntry, workflow, workflowSnapshot } from '~/lib/db/schema'
-import { uuidv7 } from '~/lib/id'
-import { maxStoredValueBytes } from '~/lib/storage/schemas'
+import { db } from "~/lib/db";
+import { run, storageEntry, workflow, workflowSnapshot } from "~/lib/db/schema";
+import { uuidv7 } from "~/lib/id";
+import { maxStoredValueBytes } from "~/lib/storage/schemas";
 
-import { respondToHeldRequest } from './held-requests'
+import { respondToHeldRequest } from "./held-requests";
 
-const maxDepth = 5
+const maxDepth = 5;
 
-type RunRow = typeof run.$inferSelect
+type RunRow = typeof run.$inferSelect;
 
 export type RunContext = {
-  row: RunRow
-  rootRunId: string
-  depth: number
-  signal: AbortSignal
-}
+  row: RunRow;
+  rootRunId: string;
+  depth: number;
+  signal: AbortSignal;
+};
 
-type ExecuteChild = (row: RunRow, parent: RunContext) => Promise<{ output: JsonValue; error: string | null }>
+type ExecuteChild = (
+  row: RunRow,
+  parent: RunContext,
+) => Promise<{ output: JsonValue; error: string | null }>;
 
 function entryKey(projectId: string, key: string) {
-  return and(eq(storageEntry.projectId, projectId), eq(storageEntry.key, key))
+  return and(eq(storageEntry.projectId, projectId), eq(storageEntry.key, key));
 }
 
-export function createProjectStorage(projectId: string): EngineHost['storage'] {
+export function createProjectStorage(projectId: string): EngineHost["storage"] {
   async function write(key: string, value: JsonValue) {
     if (JSON.stringify(value ?? null).length > maxStoredValueBytes) {
-      throw new Error('A stored value can be at most 256 KB.')
+      throw new Error("A stored value can be at most 256 KB.");
     }
     await db
       .insert(storageEntry)
@@ -36,7 +39,7 @@ export function createProjectStorage(projectId: string): EngineHost['storage'] {
       .onConflictDoUpdate({
         target: [storageEntry.projectId, storageEntry.key],
         set: { value, updatedAt: new Date() },
-      })
+      });
   }
 
   return {
@@ -44,12 +47,12 @@ export function createProjectStorage(projectId: string): EngineHost['storage'] {
       const [entry] = await db
         .select({ value: storageEntry.value })
         .from(storageEntry)
-        .where(entryKey(projectId, key))
-      return entry?.value ?? null
+        .where(entryKey(projectId, key));
+      return entry?.value ?? null;
     },
     set: write,
     async delete(key) {
-      await db.delete(storageEntry).where(entryKey(projectId, key))
+      await db.delete(storageEntry).where(entryKey(projectId, key));
     },
     increment(key, by) {
       return db.transaction(
@@ -57,35 +60,35 @@ export function createProjectStorage(projectId: string): EngineHost['storage'] {
           const [entry] = await tx
             .select({ value: storageEntry.value })
             .from(storageEntry)
-            .where(entryKey(projectId, key))
-          const current = entry?.value ?? 0
-          if (typeof current !== 'number') {
-            throw new Error(`The value stored under ${key} is not a number.`)
+            .where(entryKey(projectId, key));
+          const current = entry?.value ?? 0;
+          if (typeof current !== "number") {
+            throw new Error(`The value stored under ${key} is not a number.`);
           }
-          const next = current + by
+          const next = current + by;
           await tx
             .insert(storageEntry)
             .values({ projectId, key, value: next })
             .onConflictDoUpdate({
               target: [storageEntry.projectId, storageEntry.key],
               set: { value: next, updatedAt: new Date() },
-            })
-          return next
+            });
+          return next;
         },
-        { behavior: 'immediate' },
-      )
+        { behavior: "immediate" },
+      );
     },
-  }
+  };
 }
 
 export function createHost(context: RunContext, executeChild: ExecuteChild): EngineHost {
-  const projectId = context.row.projectId
+  const projectId = context.row.projectId;
 
   return {
     storage: createProjectStorage(projectId),
     async runWorkflow(workflowId, input) {
       if (context.depth + 1 >= maxDepth) {
-        throw new Error(`Workflows can call each other at most ${maxDepth} levels deep.`)
+        throw new Error(`Workflows can call each other at most ${maxDepth} levels deep.`);
       }
       const [target] = await db
         .select({
@@ -102,14 +105,14 @@ export function createHost(context: RunContext, executeChild: ExecuteChild): Eng
             eq(workflow.projectId, projectId),
             isNull(workflow.deletedAt),
           ),
-        )
-      if (!target) throw new Error('The workflow to run was not found in this project.')
+        );
+      if (!target) throw new Error("The workflow to run was not found in this project.");
       if (!target.snapshotId || !target.graph) {
-        throw new Error(`Publish ${target.name} before running it from another workflow.`)
+        throw new Error(`Publish ${target.name} before running it from another workflow.`);
       }
-      const entry = target.graph.nodes.find((node) => node.type === 'manual_trigger')
+      const entry = target.graph.nodes.find((node) => node.type === "manual_trigger");
       if (!entry) {
-        throw new Error(`${target.name} needs a Manual Trigger to be run from another workflow.`)
+        throw new Error(`${target.name} needs a Manual Trigger to be run from another workflow.`);
       }
       const [child] = await db
         .insert(run)
@@ -118,21 +121,21 @@ export function createHost(context: RunContext, executeChild: ExecuteChild): Eng
           workflowId: target.id,
           projectId,
           snapshotId: target.snapshotId,
-          trigger: 'workflow',
+          trigger: "workflow",
           triggerNodeId: entry.id,
           parentRunId: context.row.id,
-          status: 'running',
+          status: "running",
           input,
           startedAt: new Date(),
         })
-        .returning()
-      if (!child) throw new Error('Could not start the workflow.')
-      const result = await executeChild(child, context)
-      if (result.error) throw new Error(`${target.name} failed: ${result.error}`)
-      return result.output
+        .returning();
+      if (!child) throw new Error("Could not start the workflow.");
+      const result = await executeChild(child, context);
+      if (result.error) throw new Error(`${target.name} failed: ${result.error}`);
+      return result.output;
     },
     respond(response) {
-      respondToHeldRequest(context.rootRunId, response)
+      respondToHeldRequest(context.rootRunId, response);
     },
-  }
+  };
 }

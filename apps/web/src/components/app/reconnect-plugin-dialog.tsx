@@ -1,10 +1,10 @@
-import { installOf } from '@repo/engine/registry'
-import { useState, useTransition } from 'react'
-import type { FormEvent, ReactElement } from 'react'
+import { installOf } from "@repo/engine/registry";
+import { useState, useTransition } from "react";
+import type { FormEvent, ReactElement } from "react";
 
-import { notifyError } from '~/components/app/notify'
-import { ScopeFields, customScopesOf } from '~/components/app/oauth-connect-fields'
-import { Button } from '~/components/ui/button'
+import { notifyError } from "~/components/app/notify";
+import { ScopeFields, customScopesOf } from "~/components/app/oauth-connect-fields";
+import { Button } from "~/components/ui/button";
 import {
   Dialog,
   DialogClose,
@@ -14,41 +14,43 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '~/components/ui/dialog'
-import { startPluginOAuth } from '~/lib/plugins/functions'
+} from "~/components/ui/dialog";
+import { startPluginOAuth } from "~/lib/plugins/functions";
 
 export function ReconnectPluginDialog({
   installed,
   trigger,
 }: {
-  installed: { id: string; name: string; plugin: string; type: string; scopes: string | null }
-  trigger: ReactElement
+  installed: { id: string; name: string; plugin: string; type: string; scopes: string | null };
+  trigger: ReactElement;
 }) {
-  const [open, setOpen] = useState(false)
-  const [pending, startTransition] = useTransition()
-  const oauth = installOf(installed.plugin, installed.type)?.oauth
-  if (!oauth) return null
-  const granted = installed.scopes?.split(/\s+/).filter(Boolean) ?? []
+  const [open, setOpen] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const oauth = installOf(installed.plugin, installed.type)?.oauth;
+  if (!oauth) return null;
+  const granted = installed.scopes?.split(/\s+/).filter(Boolean) ?? [];
   const isDefault =
     oauth.defaultScopes.every((scope) => granted.includes(scope)) &&
-    granted.every((scope) => oauth.defaultScopes.includes(scope) || oauth.requiredScopes.includes(scope))
+    granted.every(
+      (scope) => oauth.defaultScopes.includes(scope) || oauth.requiredScopes.includes(scope),
+    );
   const initialScopes = isDefault
     ? null
-    : granted.filter((scope) => !oauth.requiredScopes.includes(scope)).join('\n')
+    : granted.filter((scope) => !oauth.requiredScopes.includes(scope)).join("\n");
 
   function reconnect(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const customScopes = customScopesOf(event.currentTarget)
+    event.preventDefault();
+    const customScopes = customScopesOf(event.currentTarget);
     startTransition(async () => {
       try {
         const { url } = await startPluginOAuth({
           data: { installedPluginId: installed.id, customScopes },
-        })
-        window.location.assign(url)
+        });
+        window.location.assign(url);
       } catch (error) {
-        notifyError(`Couldn’t reconnect ${installed.name}`, error)
+        notifyError(`Couldn’t reconnect ${installed.name}`, error);
       }
-    })
+    });
   }
 
   return (
@@ -77,5 +79,5 @@ export function ReconnectPluginDialog({
         </form>
       </DialogContent>
     </Dialog>
-  )
+  );
 }

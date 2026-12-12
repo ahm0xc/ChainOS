@@ -1,21 +1,19 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from "@tanstack/react-router";
 
-import { RunReplay } from '~/components/editor/run-replay'
-import { getRun } from '~/lib/runs/functions'
+import { RunReplay } from "~/components/editor/run-replay";
+import { getRun } from "~/lib/runs/functions";
 
-export const Route = createFileRoute(
-  '/(app)/p/$projectSlug/$workflowId/runs/$runId',
-)({
+export const Route = createFileRoute("/(app)/p/$projectSlug/$workflowId/runs/$runId")({
   loader: ({ params }) => getRun({ data: { runId: params.runId } }),
   gcTime: 0,
   head: ({ loaderData }) => ({
-    meta: [{ title: `Run · ${loaderData?.workflowName ?? 'Workflow'} · Chainos` }],
+    meta: [{ title: `Run · ${loaderData?.workflowName ?? "Workflow"} · Chainos` }],
   }),
   component: RunRoute,
-})
+});
 
 function RunRoute() {
-  const data = Route.useLoaderData()
+  const data = Route.useLoaderData();
 
-  return <RunReplay key={data.run.id} data={data} />
+  return <RunReplay key={data.run.id} data={data} />;
 }

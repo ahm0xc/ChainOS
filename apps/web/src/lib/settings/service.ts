@@ -1,11 +1,11 @@
-import { db } from '~/lib/db'
-import { userSettings } from '~/lib/db/schema'
+import { db } from "~/lib/db";
+import { userSettings } from "~/lib/db/schema";
 
-import { settingsOf } from './queries'
-import type { PatchSettingsInput, UpdateSettingsInput } from './schemas'
+import { settingsOf } from "./queries";
+import type { PatchSettingsInput, UpdateSettingsInput } from "./schemas";
 
 export function getSettings(userId: string) {
-  return settingsOf(userId)
+  return settingsOf(userId);
 }
 
 export async function updateSettings(userId: string, input: UpdateSettingsInput) {
@@ -15,11 +15,11 @@ export async function updateSettings(userId: string, input: UpdateSettingsInput)
     .onConflictDoUpdate({
       target: userSettings.userId,
       set: { ...input, updatedAt: new Date() },
-    })
-  return input
+    });
+  return input;
 }
 
 export async function patchSettings(userId: string, input: PatchSettingsInput) {
-  const current = await settingsOf(userId)
-  return updateSettings(userId, { ...current, ...input })
+  const current = await settingsOf(userId);
+  return updateSettings(userId, { ...current, ...input });
 }

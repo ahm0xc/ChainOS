@@ -16,4 +16,3 @@ If the host stops the process between requests (serverless platforms, or contain
 ```
 
 Each due slot is claimed in the database before it runs, so several app instances, or the internal scheduler together with the endpoint, never start the same run twice. When the server was down past a scheduled time, the workflow runs once when it comes back rather than once for every missed slot.
-

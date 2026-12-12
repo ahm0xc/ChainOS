@@ -1,5 +1,5 @@
-import { defineRelations } from 'drizzle-orm/relations'
-import * as schema from './schema.ts'
+import { defineRelations } from "drizzle-orm/relations";
 
-export const relations = defineRelations(schema, () => ({
-}))
+import * as schema from "./schema.ts";
+
+export const relations = defineRelations(schema, () => ({}));

@@ -1,12 +1,12 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from "@tanstack/react-router";
 
-import { handleWebhook } from '~/lib/runner/webhook'
+import { handleWebhook } from "~/lib/runner/webhook";
 
 function handle({ request, params }: { request: Request; params: { token: string } }) {
-  return handleWebhook(request, params.token, 'live')
+  return handleWebhook(request, params.token, "live");
 }
 
-export const Route = createFileRoute('/api/hooks/$token')({
+export const Route = createFileRoute("/api/hooks/$token")({
   server: {
     handlers: {
       GET: handle,
@@ -16,4 +16,4 @@ export const Route = createFileRoute('/api/hooks/$token')({
       DELETE: handle,
     },
   },
-})
+});

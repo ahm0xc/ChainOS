@@ -1,9 +1,9 @@
-import type { FieldSpec, Pair } from '@repo/engine/plugins'
-import type { JsonValue } from '@repo/engine/graph'
-import { PlusIcon, XIcon } from '@phosphor-icons/react'
-import type { KeyboardEvent } from 'react'
+import { PlusIcon, XIcon } from "@phosphor-icons/react";
+import type { JsonValue } from "@repo/engine/graph";
+import type { FieldSpec, Pair } from "@repo/engine/plugins";
+import type { KeyboardEvent } from "react";
 
-import { Button } from '~/components/ui/button'
+import { Button } from "~/components/ui/button";
 import {
   Combobox,
   ComboboxContent,
@@ -11,9 +11,9 @@ import {
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
-} from '~/components/ui/combobox'
-import { Field, FieldDescription, FieldLabel } from '~/components/ui/field'
-import { Input } from '~/components/ui/input'
+} from "~/components/ui/combobox";
+import { Field, FieldDescription, FieldLabel } from "~/components/ui/field";
+import { Input } from "~/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -21,54 +21,54 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '~/components/ui/select'
-import { Textarea } from '~/components/ui/textarea'
+} from "~/components/ui/select";
+import { Textarea } from "~/components/ui/textarea";
 
-import { shortId } from './graph-model'
+import { shortId } from "./graph-model";
 
-type Option = { value: string; label: string }
+type Option = { value: string; label: string };
 
-export type InstalledPluginOption = { id: string; name: string; plugin: string; type: string }
-type Case = { id: string; value: string }
+export type InstalledPluginOption = { id: string; name: string; plugin: string; type: string };
+type Case = { id: string; value: string };
 
-const monoText = 'font-mono text-[12.5px]/5 md:text-[12.5px]/5'
+const monoText = "font-mono text-[12.5px]/5 md:text-[12.5px]/5";
 
 function textOf(value: JsonValue | undefined) {
-  if (value === undefined || value === null) return ''
-  return typeof value === 'string' ? value : String(value)
+  if (value === undefined || value === null) return "";
+  return typeof value === "string" ? value : String(value);
 }
 
 function pairsOf(value: JsonValue | undefined): Pair[] {
-  if (!Array.isArray(value)) return []
+  if (!Array.isArray(value)) return [];
   return value.flatMap((item) =>
-    item && typeof item === 'object' && !Array.isArray(item)
+    item && typeof item === "object" && !Array.isArray(item)
       ? [{ key: textOf(item.key), value: textOf(item.value) }]
       : [],
-  )
+  );
 }
 
 function casesOf(value: JsonValue | undefined): Case[] {
-  if (!Array.isArray(value)) return []
+  if (!Array.isArray(value)) return [];
   return value.flatMap((item) =>
-    item && typeof item === 'object' && !Array.isArray(item)
+    item && typeof item === "object" && !Array.isArray(item)
       ? [{ id: textOf(item.id) || shortId(6), value: textOf(item.value) }]
       : [],
-  )
+  );
 }
 
 export function isFieldVisible(spec: FieldSpec, config: Record<string, JsonValue>) {
-  if (!spec.showWhen) return true
-  return spec.showWhen.equals.includes(textOf(config[spec.showWhen.field]))
+  if (!spec.showWhen) return true;
+  return spec.showWhen.equals.includes(textOf(config[spec.showWhen.field]));
 }
 
 function indentOnTab(event: KeyboardEvent<HTMLTextAreaElement>, onChange: (value: string) => void) {
-  if (event.key !== 'Tab' || event.shiftKey) return
-  event.preventDefault()
-  const area = event.currentTarget
-  const start = area.selectionStart
-  const next = `${area.value.slice(0, start)}  ${area.value.slice(area.selectionEnd)}`
-  onChange(next)
-  requestAnimationFrame(() => area.setSelectionRange(start + 2, start + 2))
+  if (event.key !== "Tab" || event.shiftKey) return;
+  event.preventDefault();
+  const area = event.currentTarget;
+  const start = area.selectionStart;
+  const next = `${area.value.slice(0, start)}  ${area.value.slice(area.selectionEnd)}`;
+  onChange(next);
+  requestAnimationFrame(() => area.setSelectionRange(start + 2, start + 2));
 }
 
 export function OptionSelect({
@@ -79,12 +79,12 @@ export function OptionSelect({
   disabled,
   onChange,
 }: {
-  id?: string
-  value: string
-  options: Option[]
-  placeholder?: string
-  disabled?: boolean
-  onChange: (value: string) => void
+  id?: string;
+  value: string;
+  options: Option[];
+  placeholder?: string;
+  disabled?: boolean;
+  onChange: (value: string) => void;
 }) {
   return (
     <Select
@@ -92,7 +92,7 @@ export function OptionSelect({
       value={options.some((option) => option.value === value) ? value : null}
       disabled={disabled}
       onValueChange={(next) => {
-        if (typeof next === 'string') onChange(next)
+        if (typeof next === "string") onChange(next);
       }}
     >
       <SelectTrigger id={id} className="w-full">
@@ -108,7 +108,7 @@ export function OptionSelect({
         </SelectGroup>
       </SelectContent>
     </Select>
-  )
+  );
 }
 
 function PairsField({
@@ -119,15 +119,15 @@ function PairsField({
   disabled,
   onChange,
 }: {
-  pairs: Pair[]
-  keyPlaceholder: string
-  valuePlaceholder: string
-  label: string
-  disabled: boolean
-  onChange: (pairs: Pair[]) => void
+  pairs: Pair[];
+  keyPlaceholder: string;
+  valuePlaceholder: string;
+  label: string;
+  disabled: boolean;
+  onChange: (pairs: Pair[]) => void;
 }) {
   function update(index: number, patch: Partial<Pair>) {
-    onChange(pairs.map((pair, at) => (at === index ? { ...pair, ...patch } : pair)))
+    onChange(pairs.map((pair, at) => (at === index ? { ...pair, ...patch } : pair)));
   }
 
   return (
@@ -168,13 +168,13 @@ function PairsField({
         size="sm"
         className="self-start"
         disabled={disabled}
-        onClick={() => onChange([...pairs, { key: '', value: '' }])}
+        onClick={() => onChange([...pairs, { key: "", value: "" }])}
       >
         <PlusIcon data-icon="inline-start" />
         Add
       </Button>
     </div>
-  )
+  );
 }
 
 function CasesField({
@@ -182,9 +182,9 @@ function CasesField({
   disabled,
   onChange,
 }: {
-  cases: Case[]
-  disabled: boolean
-  onChange: (cases: Case[]) => void
+  cases: Case[];
+  disabled: boolean;
+  onChange: (cases: Case[]) => void;
 }) {
   return (
     <div className="flex flex-col gap-1.5">
@@ -200,9 +200,7 @@ function CasesField({
             onChange={(event) =>
               onChange(
                 cases.map((current) =>
-                  current.id === item.id
-                    ? { ...current, value: event.target.value }
-                    : current,
+                  current.id === item.id ? { ...current, value: event.target.value } : current,
                 ),
               )
             }
@@ -223,18 +221,18 @@ function CasesField({
         size="sm"
         className="self-start"
         disabled={disabled || cases.length >= 20}
-        onClick={() => onChange([...cases, { id: shortId(6), value: '' }])}
+        onClick={() => onChange([...cases, { id: shortId(6), value: "" }])}
       >
         <PlusIcon data-icon="inline-start" />
         Add case
       </Button>
     </div>
-  )
+  );
 }
 
 function timeZoneNames() {
-  const names = Intl.supportedValuesOf('timeZone')
-  return names.includes('UTC') ? names : ['UTC', ...names]
+  const names = Intl.supportedValuesOf("timeZone");
+  return names.includes("UTC") ? names : ["UTC", ...names];
 }
 
 function TimeZoneField({
@@ -243,10 +241,10 @@ function TimeZoneField({
   disabled,
   onChange,
 }: {
-  id: string
-  value: string
-  disabled: boolean
-  onChange: (value: string) => void
+  id: string;
+  value: string;
+  disabled: boolean;
+  onChange: (value: string) => void;
 }) {
   return (
     <Combobox
@@ -254,7 +252,7 @@ function TimeZoneField({
       value={value}
       disabled={disabled}
       onValueChange={(next) => {
-        if (typeof next === 'string') onChange(next)
+        if (typeof next === "string") onChange(next);
       }}
     >
       <ComboboxInput id={id} placeholder="Find a time zone" className="w-full" />
@@ -269,7 +267,7 @@ function TimeZoneField({
         </ComboboxList>
       </ComboboxContent>
     </Combobox>
-  )
+  );
 }
 
 export function ConfigField({
@@ -281,21 +279,21 @@ export function ConfigField({
   disabled,
   onChange,
 }: {
-  spec: FieldSpec
-  nodeId: string
-  config: Record<string, JsonValue>
-  workflows: { id: string; name: string }[]
-  installedPlugins: InstalledPluginOption[]
-  disabled: boolean
-  onChange: (name: string, value: JsonValue) => void
+  spec: FieldSpec;
+  nodeId: string;
+  config: Record<string, JsonValue>;
+  workflows: { id: string; name: string }[];
+  installedPlugins: InstalledPluginOption[];
+  disabled: boolean;
+  onChange: (name: string, value: JsonValue) => void;
 }) {
-  const id = `${nodeId}-${spec.name}`
-  const value = config[spec.name]
-  const set = (next: JsonValue) => onChange(spec.name, next)
-  let control
-  let help = spec.help
+  const id = `${nodeId}-${spec.name}`;
+  const value = config[spec.name];
+  const set = (next: JsonValue) => onChange(spec.name, next);
+  let control;
+  let help = spec.help;
 
-  if (spec.kind === 'text') {
+  if (spec.kind === "text") {
     control = (
       <Input
         id={id}
@@ -307,8 +305,8 @@ export function ConfigField({
         className={monoText}
         onChange={(event) => set(event.target.value)}
       />
-    )
-  } else if (spec.kind === 'textarea' || spec.kind === 'code') {
+    );
+  } else if (spec.kind === "textarea" || spec.kind === "code") {
     control = (
       <Textarea
         id={id}
@@ -316,13 +314,13 @@ export function ConfigField({
         placeholder={spec.placeholder}
         disabled={disabled}
         spellCheck={false}
-        rows={spec.kind === 'textarea' ? (spec.rows ?? 4) : 10}
-        className={`${monoText} ${spec.kind === 'code' ? 'min-h-48 whitespace-pre' : 'min-h-20'} max-h-[420px] overflow-auto`}
+        rows={spec.kind === "textarea" ? (spec.rows ?? 4) : 10}
+        className={`${monoText} ${spec.kind === "code" ? "min-h-48 whitespace-pre" : "min-h-20"} max-h-[420px] overflow-auto`}
         onChange={(event) => set(event.target.value)}
         onKeyDown={(event) => indentOnTab(event, set)}
       />
-    )
-  } else if (spec.kind === 'select') {
+    );
+  } else if (spec.kind === "select") {
     control = (
       <OptionSelect
         id={id}
@@ -331,8 +329,8 @@ export function ConfigField({
         disabled={disabled}
         onChange={set}
       />
-    )
-  } else if (spec.kind === 'pairs') {
+    );
+  } else if (spec.kind === "pairs") {
     control = (
       <PairsField
         pairs={pairsOf(value)}
@@ -342,46 +340,42 @@ export function ConfigField({
         disabled={disabled}
         onChange={set}
       />
-    )
-  } else if (spec.kind === 'cases') {
-    control = <CasesField cases={casesOf(value)} disabled={disabled} onChange={set} />
-  } else if (spec.kind === 'timezone') {
-    control = (
-      <TimeZoneField id={id} value={textOf(value)} disabled={disabled} onChange={set} />
-    )
-  } else if (spec.kind === 'plugin') {
+    );
+  } else if (spec.kind === "cases") {
+    control = <CasesField cases={casesOf(value)} disabled={disabled} onChange={set} />;
+  } else if (spec.kind === "timezone") {
+    control = <TimeZoneField id={id} value={textOf(value)} disabled={disabled} onChange={set} />;
+  } else if (spec.kind === "plugin") {
     const matching = installedPlugins.filter(
       (item) => item.plugin === spec.plugin && item.type === spec.install,
-    )
-    const current = textOf(value)
+    );
+    const current = textOf(value);
     if (matching.length === 0) {
-      help = `Add a ${spec.label} plugin on the project’s Plugins page first.`
+      help = `Add a ${spec.label} plugin on the project’s Plugins page first.`;
     } else if (current && !matching.some((item) => item.id === current)) {
-      help = 'The plugin this node used was deleted. Choose another one.'
+      help = "The plugin this node used was deleted. Choose another one.";
     }
     control = (
       <OptionSelect
         id={id}
         value={current}
-        placeholder={matching.length > 0 ? 'Choose a plugin' : 'No plugins yet'}
+        placeholder={matching.length > 0 ? "Choose a plugin" : "No plugins yet"}
         options={matching.map((item) => ({ value: item.id, label: item.name }))}
         disabled={disabled || matching.length === 0}
         onChange={set}
       />
-    )
+    );
   } else {
     control = (
       <OptionSelect
         id={id}
         value={textOf(value)}
-        placeholder={
-          workflows.length > 0 ? 'Choose a workflow' : 'No other workflows yet'
-        }
+        placeholder={workflows.length > 0 ? "Choose a workflow" : "No other workflows yet"}
         options={workflows.map((item) => ({ value: item.id, label: item.name }))}
         disabled={disabled || workflows.length === 0}
         onChange={set}
       />
-    )
+    );
   }
 
   return (
@@ -390,5 +384,5 @@ export function ConfigField({
       {control}
       {help ? <FieldDescription>{help}</FieldDescription> : null}
     </Field>
-  )
+  );
 }

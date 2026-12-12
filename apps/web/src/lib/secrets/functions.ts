@@ -1,29 +1,29 @@
-import { createServerFn } from '@tanstack/react-start'
+import { createServerFn } from "@tanstack/react-start";
 
-import { requireUser } from '~/lib/auth/session'
+import { requireUser } from "~/lib/auth/session";
 
-import { deleteSecretInput, listSecretsInput, setSecretInput } from './schemas'
-import * as service from './service'
+import { deleteSecretInput, listSecretsInput, setSecretInput } from "./schemas";
+import * as service from "./service";
 
-export { secretNamePattern } from './schemas'
+export { secretNamePattern } from "./schemas";
 
-export const listSecrets = createServerFn({ method: 'GET' })
+export const listSecrets = createServerFn({ method: "GET" })
   .validator(listSecretsInput)
   .handler(async ({ data }) => {
-    const user = await requireUser()
-    return service.listSecrets(user.id, data.projectId)
-  })
+    const user = await requireUser();
+    return service.listSecrets(user.id, data.projectId);
+  });
 
-export const setSecret = createServerFn({ method: 'POST' })
+export const setSecret = createServerFn({ method: "POST" })
   .validator(setSecretInput)
   .handler(async ({ data }) => {
-    const user = await requireUser()
-    await service.setSecret(user.id, data)
-  })
+    const user = await requireUser();
+    await service.setSecret(user.id, data);
+  });
 
-export const deleteSecret = createServerFn({ method: 'POST' })
+export const deleteSecret = createServerFn({ method: "POST" })
   .validator(deleteSecretInput)
   .handler(async ({ data }) => {
-    const user = await requireUser()
-    await service.deleteSecret(user.id, data.secretId)
-  })
+    const user = await requireUser();
+    await service.deleteSecret(user.id, data.secretId);
+  });

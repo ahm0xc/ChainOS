@@ -1,22 +1,20 @@
-import { BroadcastIcon } from '@phosphor-icons/react'
+import { BroadcastIcon } from "@phosphor-icons/react";
 
-import { Button } from '~/components/ui/button'
+import { Button } from "~/components/ui/button";
 import {
   CodeBlock,
   CodeBlockActions,
   CodeBlockContent,
   CodeBlockCopyButton,
   CodeBlockLine,
-} from '~/components/ui/code-block'
-import { Spinner } from '~/components/ui/spinner'
-import { useOrigin } from '~/hooks/use-origin'
+} from "~/components/ui/code-block";
+import { Spinner } from "~/components/ui/spinner";
+import { useOrigin } from "~/hooks/use-origin";
 
 function UrlRow({ label, help, url }: { label: string; help: string; url: string }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary">
-        {label}
-      </span>
+      <span className="text-fg-primary text-[13px]/5 font-medium tracking-[-0.01em]">{label}</span>
       <CodeBlock size="sm">
         <CodeBlockActions>
           <CodeBlockCopyButton value={url} aria-label={`Copy the ${label.toLowerCase()}`} />
@@ -25,11 +23,9 @@ function UrlRow({ label, help, url }: { label: string; help: string; url: string
           <CodeBlockLine>{url}</CodeBlockLine>
         </CodeBlockContent>
       </CodeBlock>
-      <span className="text-[12.5px]/[18px] tracking-[-0.005em] text-fg-tertiary">
-        {help}
-      </span>
+      <span className="text-fg-tertiary text-[12.5px]/[18px] tracking-[-0.005em]">{help}</span>
     </div>
-  )
+  );
 }
 
 export function WebhookUrls({
@@ -39,20 +35,20 @@ export function WebhookUrls({
   onListen,
   onCancelListen,
 }: {
-  token: string | undefined
-  listening: boolean
-  canListen: boolean
-  onListen: () => void
-  onCancelListen: () => void
+  token: string | undefined;
+  listening: boolean;
+  canListen: boolean;
+  onListen: () => void;
+  onCancelListen: () => void;
 }) {
-  const origin = useOrigin()
+  const origin = useOrigin();
 
   if (!token) {
     return (
-      <p className="text-[12.5px]/[18px] tracking-[-0.005em] text-fg-tertiary">
+      <p className="text-fg-tertiary text-[12.5px]/[18px] tracking-[-0.005em]">
         The webhook address appears here once the workflow is saved.
       </p>
-    )
+    );
   }
 
   return (
@@ -73,16 +69,11 @@ export function WebhookUrls({
           Stop listening
         </Button>
       ) : (
-        <Button
-          variant="secondary"
-          className="self-start"
-          disabled={!canListen}
-          onClick={onListen}
-        >
+        <Button variant="secondary" className="self-start" disabled={!canListen} onClick={onListen}>
           <BroadcastIcon data-icon="inline-start" />
           Listen for test request
         </Button>
       )}
     </div>
-  )
+  );
 }

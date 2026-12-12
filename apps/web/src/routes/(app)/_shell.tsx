@@ -1,17 +1,17 @@
-import { Outlet, createFileRoute } from '@tanstack/react-router'
+import { Outlet, createFileRoute } from "@tanstack/react-router";
 
-import { AppSidebar } from '~/components/app/app-sidebar'
-import { SidebarInset, SidebarProvider } from '~/components/ui/sidebar'
-import { listProjects } from '~/lib/projects/functions'
+import { AppSidebar } from "~/components/app/app-sidebar";
+import { SidebarInset, SidebarProvider } from "~/components/ui/sidebar";
+import { listProjects } from "~/lib/projects/functions";
 
-export const Route = createFileRoute('/(app)/_shell')({
+export const Route = createFileRoute("/(app)/_shell")({
   loader: () => listProjects(),
   component: RouteComponent,
-})
+});
 
 function RouteComponent() {
-  const { user } = Route.useRouteContext()
-  const projects = Route.useLoaderData()
+  const { user } = Route.useRouteContext();
+  const projects = Route.useLoaderData();
 
   return (
     <SidebarProvider>
@@ -20,5 +20,5 @@ function RouteComponent() {
         <Outlet />
       </SidebarInset>
     </SidebarProvider>
-  )
+  );
 }

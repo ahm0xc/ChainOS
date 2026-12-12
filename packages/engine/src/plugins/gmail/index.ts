@@ -1,152 +1,152 @@
-import { z } from 'zod'
+import { z } from "zod";
 
-import { textOf } from '../../expressions.ts'
-import type { JsonValue } from '../../graph.ts'
-import { definePlugin } from '../contract.ts'
-import type { FieldSpec, InstallValues, PluginHttp } from '../contract.ts'
-import { accountOf, googleAuthorizeUrl, googleTokenUrl, isRecord } from '../google/api.ts'
-import type { JsonRecord } from '../google/api.ts'
-import { callGmail } from './api.ts'
+import { textOf } from "../../expressions.ts";
+import type { JsonValue } from "../../graph.ts";
+import { definePlugin } from "../contract.ts";
+import type { FieldSpec, InstallValues, PluginHttp } from "../contract.ts";
+import { accountOf, googleAuthorizeUrl, googleTokenUrl, isRecord } from "../google/api.ts";
+import type { JsonRecord } from "../google/api.ts";
+import { callGmail } from "./api.ts";
+import { emailOf, headerOf, replyHeaders, sentOf, summaryHeaders, summaryOf } from "./message.ts";
 import {
   buildRawMessage,
   decodeHeader,
   formatMailbox,
   mailboxesOf,
   mailboxesOfHeader,
-} from './mime.ts'
-import type { Mailbox, MessageFormat } from './mime.ts'
-import { emailOf, headerOf, replyHeaders, sentOf, summaryHeaders, summaryOf } from './message.ts'
+} from "./mime.ts";
+import type { Mailbox, MessageFormat } from "./mime.ts";
 
 type Call = {
-  http: PluginHttp
-  installed: InstallValues | null
-  signal?: AbortSignal
-}
+  http: PluginHttp;
+  installed: InstallValues | null;
+  signal?: AbortSignal;
+};
 
-const defaultScope = 'https://www.googleapis.com/auth/gmail.modify'
-const maxSearchResults = 50
-const metadataBatchSize = 5
+const defaultScope = "https://www.googleapis.com/auth/gmail.modify";
+const maxSearchResults = 50;
+const metadataBatchSize = 5;
 
-const formats = ['text', 'html'] as const
+const formats = ["text", "html"] as const;
 
 const updateActions = [
-  'mark_read',
-  'mark_unread',
-  'star',
-  'unstar',
-  'archive',
-  'move_to_inbox',
-  'add_labels',
-  'remove_labels',
-  'trash',
-  'untrash',
-] as const
+  "mark_read",
+  "mark_unread",
+  "star",
+  "unstar",
+  "archive",
+  "move_to_inbox",
+  "add_labels",
+  "remove_labels",
+  "trash",
+  "untrash",
+] as const;
 
-type UpdateAction = (typeof updateActions)[number]
+type UpdateAction = (typeof updateActions)[number];
 
 const labelChanges: Partial<Record<UpdateAction, { add?: string[]; remove?: string[] }>> = {
-  mark_read: { remove: ['UNREAD'] },
-  mark_unread: { add: ['UNREAD'] },
-  star: { add: ['STARRED'] },
-  unstar: { remove: ['STARRED'] },
-  archive: { remove: ['INBOX'] },
-  move_to_inbox: { add: ['INBOX'] },
-}
+  mark_read: { remove: ["UNREAD"] },
+  mark_unread: { add: ["UNREAD"] },
+  star: { add: ["STARRED"] },
+  unstar: { remove: ["STARRED"] },
+  archive: { remove: ["INBOX"] },
+  move_to_inbox: { add: ["INBOX"] },
+};
 
 const composeConfig = {
-  to: z.json().default(''),
-  cc: z.json().default(''),
-  bcc: z.json().default(''),
-  subject: z.json().default(''),
-  body: z.json().default(''),
-  format: z.enum(formats).default('text'),
-}
+  to: z.json().default(""),
+  cc: z.json().default(""),
+  bcc: z.json().default(""),
+  subject: z.json().default(""),
+  body: z.json().default(""),
+  format: z.enum(formats).default("text"),
+};
 
 const bodyFields: FieldSpec[] = [
   {
-    kind: 'textarea',
-    name: 'body',
-    label: 'Message',
+    kind: "textarea",
+    name: "body",
+    label: "Message",
     rows: 8,
-    placeholder: 'Hi {{ trigger.body.name }}, thanks for your order.',
+    placeholder: "Hi {{ trigger.body.name }}, thanks for your order.",
   },
   {
-    kind: 'select',
-    name: 'format',
-    label: 'Message format',
+    kind: "select",
+    name: "format",
+    label: "Message format",
     options: [
-      { value: 'text', label: 'Plain text' },
-      { value: 'html', label: 'HTML' },
+      { value: "text", label: "Plain text" },
+      { value: "html", label: "HTML" },
     ],
   },
-]
+];
 
 const recipientFields: FieldSpec[] = [
   {
-    kind: 'text',
-    name: 'to',
-    label: 'To',
-    placeholder: 'ada@example.com, Grace Hopper <grace@example.com>',
-    help: 'One or more addresses, separated by commas.',
+    kind: "text",
+    name: "to",
+    label: "To",
+    placeholder: "ada@example.com, Grace Hopper <grace@example.com>",
+    help: "One or more addresses, separated by commas.",
   },
-  { kind: 'text', name: 'cc', label: 'Cc', help: 'Optional.' },
-  { kind: 'text', name: 'bcc', label: 'Bcc', help: 'Optional.' },
-  { kind: 'text', name: 'subject', label: 'Subject' },
-]
+  { kind: "text", name: "cc", label: "Cc", help: "Optional." },
+  { kind: "text", name: "bcc", label: "Bcc", help: "Optional." },
+  { kind: "text", name: "subject", label: "Subject" },
+];
 
 const messageIdField: FieldSpec = {
-  kind: 'text',
-  name: 'messageId',
-  label: 'Message ID',
-  placeholder: '{{ trigger.body.id }}',
-  help: 'The Gmail ID of the email, as returned by Search Emails or Get Email.',
-}
+  kind: "text",
+  name: "messageId",
+  label: "Message ID",
+  placeholder: "{{ trigger.body.id }}",
+  help: "The Gmail ID of the email, as returned by Search Emails or Get Email.",
+};
 
 const emailDocs =
-  '{ id, threadId, from, to, cc, subject, date, snippet, labelIds } of the email. Get Email also returns messageId, text, html, attachments and receivedAt.'
+  "{ id, threadId, from, to, cc, subject, date, snippet, labelIds } of the email. Get Email also returns messageId, text, html, attachments and receivedAt.";
 
 function isBlank(value: JsonValue | undefined) {
-  return value === undefined || value === null || (typeof value === 'string' && !value.trim())
+  return value === undefined || value === null || (typeof value === "string" && !value.trim());
 }
 
 function messageIdOf(value: JsonValue) {
-  const id = textOf(value).trim()
-  if (!id) throw new Error('Enter a message ID.')
-  if (!/^[\w-]+$/.test(id)) throw new Error(`${id} is not a Gmail message ID.`)
-  return id
+  const id = textOf(value).trim();
+  if (!id) throw new Error("Enter a message ID.");
+  if (!/^[\w-]+$/.test(id)) throw new Error(`${id} is not a Gmail message ID.`);
+  return id;
 }
 
 function limitOf(value: JsonValue) {
-  const text = textOf(value).trim()
-  if (!text) return 10
-  const count = Number(text)
+  const text = textOf(value).trim();
+  if (!text) return 10;
+  const count = Number(text);
   if (!Number.isInteger(count) || count < 1 || count > maxSearchResults) {
-    throw new Error(`Max results must be a whole number from 1 to ${maxSearchResults}.`)
+    throw new Error(`Max results must be a whole number from 1 to ${maxSearchResults}.`);
   }
-  return count
+  return count;
 }
 
 function validateCompose(config: Record<string, JsonValue>) {
   if (isBlank(config.to) && isBlank(config.cc) && isBlank(config.bcc)) {
-    return 'Enter at least one recipient.'
+    return "Enter at least one recipient.";
   }
-  return isBlank(config.subject) && isBlank(config.body) ? 'Enter a subject or a message.' : null
+  return isBlank(config.subject) && isBlank(config.body) ? "Enter a subject or a message." : null;
 }
 
 function composeOf(
   config: {
-    to: JsonValue
-    cc: JsonValue
-    bcc: JsonValue
-    subject: JsonValue
-    body: JsonValue
-    format: MessageFormat
+    to: JsonValue;
+    cc: JsonValue;
+    bcc: JsonValue;
+    subject: JsonValue;
+    body: JsonValue;
+    format: MessageFormat;
   },
   extra: { replyTo?: Mailbox[] } = {},
 ) {
-  const to = mailboxesOf(config.to, 'To')
-  const cc = mailboxesOf(config.cc, 'Cc')
-  const bcc = mailboxesOf(config.bcc, 'Bcc')
+  const to = mailboxesOf(config.to, "To");
+  const cc = mailboxesOf(config.cc, "Cc");
+  const bcc = mailboxesOf(config.bcc, "Bcc");
   return {
     recipientCount: to.length + cc.length + bcc.length,
     message: {
@@ -158,107 +158,113 @@ function composeOf(
       body: textOf(config.body),
       format: config.format,
     },
-  }
+  };
 }
 
-async function messageOf(call: Call, id: string, format: 'full' | 'metadata', headers: string[]) {
+async function messageOf(call: Call, id: string, format: "full" | "metadata", headers: string[]) {
   return callGmail({
     ...call,
-    scope: 'gmail.readonly',
+    scope: "gmail.readonly",
     request: {
       path: `/messages/${id}`,
-      query: format === 'metadata' ? { format, metadataHeaders: headers } : { format },
+      query: format === "metadata" ? { format, metadataHeaders: headers } : { format },
     },
-  })
+  });
 }
 
 async function labelsOf(call: Call) {
   const body = await callGmail({
     ...call,
-    scope: 'gmail.labels',
-    request: { path: '/labels' },
-  })
-  const list = isRecord(body) && Array.isArray(body.labels) ? body.labels : []
+    scope: "gmail.labels",
+    request: { path: "/labels" },
+  });
+  const list = isRecord(body) && Array.isArray(body.labels) ? body.labels : [];
   return list.flatMap((label) =>
-    isRecord(label) && typeof label.id === 'string' && typeof label.name === 'string'
-      ? [{ id: label.id, name: label.name, type: typeof label.type === 'string' ? label.type : 'user' }]
+    isRecord(label) && typeof label.id === "string" && typeof label.name === "string"
+      ? [
+          {
+            id: label.id,
+            name: label.name,
+            type: typeof label.type === "string" ? label.type : "user",
+          },
+        ]
       : [],
-  )
+  );
 }
 
 async function labelIdsOf(call: Call, value: JsonValue) {
   const wanted = (Array.isArray(value) ? value.map(textOf) : textOf(value).split(/[,\n]/))
     .map((item) => item.trim())
-    .filter(Boolean)
-  if (wanted.length === 0) throw new Error('Enter at least one label.')
-  const labels = await labelsOf(call)
-  const unknown: string[] = []
+    .filter(Boolean);
+  if (wanted.length === 0) throw new Error("Enter at least one label.");
+  const labels = await labelsOf(call);
+  const unknown: string[] = [];
   const ids = wanted.flatMap((item) => {
     const found =
       labels.find((label) => label.id === item) ??
-      labels.find((label) => label.name.toLowerCase() === item.toLowerCase())
-    if (!found) unknown.push(item)
-    return found ? [found.id] : []
-  })
+      labels.find((label) => label.name.toLowerCase() === item.toLowerCase());
+    if (!found) unknown.push(item);
+    return found ? [found.id] : [];
+  });
   if (unknown.length > 0) {
-    throw new Error(`Gmail has no label called ${unknown.join(', ')}. Run List Labels to see the names.`)
+    throw new Error(
+      `Gmail has no label called ${unknown.join(", ")}. Run List Labels to see the names.`,
+    );
   }
-  return ids
+  return ids;
 }
 
 async function ownAddressOf(call: Call) {
-  const stored = call.installed?.account?.trim().toLowerCase()
-  if (stored) return stored
-  const body = await callGmail({ ...call, scope: 'gmail.readonly', request: { path: '/profile' } })
-  return isRecord(body) && typeof body.emailAddress === 'string' ? body.emailAddress.toLowerCase() : ''
+  const stored = call.installed?.account?.trim().toLowerCase();
+  if (stored) return stored;
+  const body = await callGmail({ ...call, scope: "gmail.readonly", request: { path: "/profile" } });
+  return isRecord(body) && typeof body.emailAddress === "string"
+    ? body.emailAddress.toLowerCase()
+    : "";
 }
 
 function withoutRepeats(mailboxes: Mailbox[], excluded: Set<string>) {
-  const kept: Mailbox[] = []
+  const kept: Mailbox[] = [];
   for (const mailbox of mailboxes) {
-    const key = mailbox.email.toLowerCase()
-    if (excluded.has(key)) continue
-    excluded.add(key)
-    kept.push(mailbox)
+    const key = mailbox.email.toLowerCase();
+    if (excluded.has(key)) continue;
+    excluded.add(key);
+    kept.push(mailbox);
   }
-  return kept
+  return kept;
 }
 
 function replySubjectOf(subject: string) {
-  return /^re:/i.test(subject.trim()) ? subject.trim() : `Re: ${subject.trim()}`
+  return /^re:/i.test(subject.trim()) ? subject.trim() : `Re: ${subject.trim()}`;
 }
 
 export const gmailPlugin = definePlugin({
-  id: 'gmail',
-  name: 'Gmail',
-  description: 'Send, read, search and organize email in a Gmail account.',
-  icon: 'EnvelopeSimple',
-  hosts: [
-    'gmail.googleapis.com',
-    'oauth2.googleapis.com',
-    'openidconnect.googleapis.com',
-  ],
+  id: "gmail",
+  name: "Gmail",
+  description: "Send, read, search and organize email in a Gmail account.",
+  icon: "EnvelopeSimple",
+  hosts: ["gmail.googleapis.com", "oauth2.googleapis.com", "openidconnect.googleapis.com"],
   installs: {
     account: {
-      label: 'Gmail account',
+      label: "Gmail account",
       description:
-        'Connects one Gmail account through a Google Cloud project you own. Create an OAuth client of type Web application, enable the Gmail API, add the redirect URI shown below, then paste the client ID and client secret.',
+        "Connects one Gmail account through a Google Cloud project you own. Create an OAuth client of type Web application, enable the Gmail API, add the redirect URI shown below, then paste the client ID and client secret.",
       fields: [
         {
-          kind: 'text',
-          name: 'clientId',
-          label: 'Client ID',
-          placeholder: '1234567890-abc.apps.googleusercontent.com',
+          kind: "text",
+          name: "clientId",
+          label: "Client ID",
+          placeholder: "1234567890-abc.apps.googleusercontent.com",
         },
-        { kind: 'secret', name: 'clientSecret', label: 'Client secret' },
+        { kind: "secret", name: "clientSecret", label: "Client secret" },
       ],
       oauth: {
-        apiName: 'Gmail API',
+        apiName: "Gmail API",
         authorizeUrl: googleAuthorizeUrl,
         tokenUrl: googleTokenUrl,
         defaultScopes: [defaultScope],
-        requiredScopes: ['openid', 'email'],
-        authorizeParams: { access_type: 'offline', prompt: 'consent' },
+        requiredScopes: ["openid", "email"],
+        authorizeParams: { access_type: "offline", prompt: "consent" },
         account: async ({ values, http }) => accountOf(http, values),
       },
       test: async ({ values, http }) => `Connected as ${await accountOf(http, values)}.`,
@@ -266,310 +272,333 @@ export const gmailPlugin = definePlugin({
   },
   actions: {
     send_email: {
-      label: 'Send Email',
-      description: 'Send an email from your Gmail account.',
-      keyPrefix: 'gmail_send',
-      install: 'account',
-      docs: { result: '{ id, threadId, labelIds } of the sent email.' },
-      config: z.object({ ...composeConfig, replyTo: z.json().default('') }),
+      label: "Send Email",
+      description: "Send an email from your Gmail account.",
+      keyPrefix: "gmail_send",
+      install: "account",
+      docs: { result: "{ id, threadId, labelIds } of the sent email." },
+      config: z.object({ ...composeConfig, replyTo: z.json().default("") }),
       fields: [
         ...recipientFields,
         ...bodyFields,
-        { kind: 'text', name: 'replyTo', label: 'Reply-To', help: 'Optional. Where replies should go.' },
+        {
+          kind: "text",
+          name: "replyTo",
+          label: "Reply-To",
+          help: "Optional. Where replies should go.",
+        },
       ],
       validate: validateCompose,
       run: async ({ config, installed, http, signal }) => {
         const { recipientCount, message } = composeOf(config, {
-          replyTo: mailboxesOf(config.replyTo, 'Reply-To'),
-        })
-        if (recipientCount === 0) throw new Error('Enter at least one recipient.')
+          replyTo: mailboxesOf(config.replyTo, "Reply-To"),
+        });
+        if (recipientCount === 0) throw new Error("Enter at least one recipient.");
         const sent = await callGmail({
           http,
           installed,
           signal,
-          scope: 'gmail.send',
-          request: { method: 'POST', path: '/messages/send', json: { raw: buildRawMessage(message) } },
-        })
-        return { output: sentOf(sent) }
+          scope: "gmail.send",
+          request: {
+            method: "POST",
+            path: "/messages/send",
+            json: { raw: buildRawMessage(message) },
+          },
+        });
+        return { output: sentOf(sent) };
       },
     },
     reply_to_email: {
-      label: 'Reply to Email',
-      description: 'Reply to an email in its conversation.',
-      keyPrefix: 'gmail_reply',
-      install: 'account',
-      docs: { result: '{ id, threadId, labelIds } of the reply.' },
+      label: "Reply to Email",
+      description: "Reply to an email in its conversation.",
+      keyPrefix: "gmail_reply",
+      install: "account",
+      docs: { result: "{ id, threadId, labelIds } of the reply." },
       config: z.object({
-        messageId: z.json().default(''),
-        body: z.json().default(''),
-        format: z.enum(formats).default('text'),
-        recipients: z.enum(['sender', 'all']).default('sender'),
+        messageId: z.json().default(""),
+        body: z.json().default(""),
+        format: z.enum(formats).default("text"),
+        recipients: z.enum(["sender", "all"]).default("sender"),
       }),
       fields: [
         messageIdField,
         ...bodyFields,
         {
-          kind: 'select',
-          name: 'recipients',
-          label: 'Reply to',
+          kind: "select",
+          name: "recipients",
+          label: "Reply to",
           options: [
-            { value: 'sender', label: 'The sender' },
-            { value: 'all', label: 'Everyone on the email' },
+            { value: "sender", label: "The sender" },
+            { value: "all", label: "Everyone on the email" },
           ],
         },
       ],
       validate: (config) =>
         isBlank(config.messageId)
-          ? 'Enter a message ID.'
+          ? "Enter a message ID."
           : isBlank(config.body)
-            ? 'Enter a message.'
+            ? "Enter a message."
             : null,
       run: async ({ config, installed, http, signal }) => {
-        const call = { http, installed, signal }
-        const id = messageIdOf(config.messageId)
+        const call = { http, installed, signal };
+        const id = messageIdOf(config.messageId);
         const original = await callGmail({
           ...call,
-          scope: 'gmail.modify',
+          scope: "gmail.modify",
           request: {
             path: `/messages/${id}`,
-            query: { format: 'metadata', metadataHeaders: replyHeaders },
+            query: { format: "metadata", metadataHeaders: replyHeaders },
           },
-        })
-        const header = (name: string) => headerOf(original, name)
-        const own = new Set<string>([await ownAddressOf(call)])
-        const sender = mailboxesOfHeader(header('Reply-To') ?? header('From'))
-        const to = withoutRepeats(sender, new Set())
+        });
+        const header = (name: string) => headerOf(original, name);
+        const own = new Set<string>([await ownAddressOf(call)]);
+        const sender = mailboxesOfHeader(header("Reply-To") ?? header("From"));
+        const to = withoutRepeats(sender, new Set());
         const everyone =
-          config.recipients === 'all'
-            ? [...mailboxesOfHeader(header('To')), ...mailboxesOfHeader(header('Cc'))]
-            : []
-        const cc = withoutRepeats(everyone, new Set([...own, ...to.map((item) => item.email.toLowerCase())]))
-        if (to.length === 0) throw new Error('The email has no sender to reply to.')
-        const messageId = header('Message-Id')
-        const references = [header('References'), messageId].filter(Boolean).join(' ')
+          config.recipients === "all"
+            ? [...mailboxesOfHeader(header("To")), ...mailboxesOfHeader(header("Cc"))]
+            : [];
+        const cc = withoutRepeats(
+          everyone,
+          new Set([...own, ...to.map((item) => item.email.toLowerCase())]),
+        );
+        if (to.length === 0) throw new Error("The email has no sender to reply to.");
+        const messageId = header("Message-Id");
+        const references = [header("References"), messageId].filter(Boolean).join(" ");
         const raw = buildRawMessage({
           to,
           cc,
           bcc: [],
           replyTo: [],
-          subject: replySubjectOf(decodeHeader(header('Subject') ?? '')),
+          subject: replySubjectOf(decodeHeader(header("Subject") ?? "")),
           body: textOf(config.body),
           format: config.format,
           ...(messageId ? { inReplyTo: messageId } : {}),
           ...(references ? { references } : {}),
-        })
+        });
         const threadId =
-          isRecord(original) && typeof original.threadId === 'string' ? original.threadId : undefined
+          isRecord(original) && typeof original.threadId === "string"
+            ? original.threadId
+            : undefined;
         const sent = await callGmail({
           ...call,
-          scope: 'gmail.modify',
+          scope: "gmail.modify",
           request: {
-            method: 'POST',
-            path: '/messages/send',
+            method: "POST",
+            path: "/messages/send",
             json: { raw, ...(threadId ? { threadId } : {}) },
           },
-        })
-        return { output: { ...sentOf(sent), to: to.map(formatMailbox), cc: cc.map(formatMailbox) } }
+        });
+        return {
+          output: { ...sentOf(sent), to: to.map(formatMailbox), cc: cc.map(formatMailbox) },
+        };
       },
     },
     create_draft: {
-      label: 'Create Draft',
-      description: 'Save an email as a draft without sending it.',
-      keyPrefix: 'gmail_draft',
-      install: 'account',
-      docs: { result: '{ id, messageId, threadId } of the draft.' },
+      label: "Create Draft",
+      description: "Save an email as a draft without sending it.",
+      keyPrefix: "gmail_draft",
+      install: "account",
+      docs: { result: "{ id, messageId, threadId } of the draft." },
       config: z.object(composeConfig),
       fields: [...recipientFields, ...bodyFields],
       validate: (config) =>
-        isBlank(config.subject) && isBlank(config.body) ? 'Enter a subject or a message.' : null,
+        isBlank(config.subject) && isBlank(config.body) ? "Enter a subject or a message." : null,
       run: async ({ config, installed, http, signal }) => {
-        const { message } = composeOf(config)
+        const { message } = composeOf(config);
         const draft = await callGmail({
           http,
           installed,
           signal,
-          scope: 'gmail.compose',
+          scope: "gmail.compose",
           request: {
-            method: 'POST',
-            path: '/drafts',
+            method: "POST",
+            path: "/drafts",
             json: { message: { raw: buildRawMessage(message) } },
           },
-        })
-        const record = isRecord(draft) ? draft : {}
-        const inner = isRecord(record.message) ? record.message : {}
+        });
+        const record = isRecord(draft) ? draft : {};
+        const inner = isRecord(record.message) ? record.message : {};
         return {
           output: {
-            id: typeof record.id === 'string' ? record.id : null,
-            messageId: typeof inner.id === 'string' ? inner.id : null,
-            threadId: typeof inner.threadId === 'string' ? inner.threadId : null,
+            id: typeof record.id === "string" ? record.id : null,
+            messageId: typeof inner.id === "string" ? inner.id : null,
+            threadId: typeof inner.threadId === "string" ? inner.threadId : null,
           },
-        }
+        };
       },
     },
     get_email: {
-      label: 'Get Email',
-      description: 'Read one email, with its text, HTML and attachment list.',
-      keyPrefix: 'gmail_get',
-      install: 'account',
+      label: "Get Email",
+      description: "Read one email, with its text, HTML and attachment list.",
+      keyPrefix: "gmail_get",
+      install: "account",
       docs: { result: emailDocs },
-      config: z.object({ messageId: z.json().default('') }),
+      config: z.object({ messageId: z.json().default("") }),
       fields: [messageIdField],
-      validate: (config) => (isBlank(config.messageId) ? 'Enter a message ID.' : null),
+      validate: (config) => (isBlank(config.messageId) ? "Enter a message ID." : null),
       run: async ({ config, installed, http, signal }) => {
         const message = await messageOf(
           { http, installed, signal },
           messageIdOf(config.messageId),
-          'full',
+          "full",
           [],
-        )
-        return { output: emailOf(message) }
+        );
+        return { output: emailOf(message) };
       },
     },
     search_emails: {
-      label: 'Search Emails',
-      description: 'Find emails with a Gmail search query.',
-      keyPrefix: 'gmail_search',
-      install: 'account',
+      label: "Search Emails",
+      description: "Find emails with a Gmail search query.",
+      keyPrefix: "gmail_search",
+      install: "account",
       docs: {
         result:
-          '{ emails, count, hasMore }. Each email is { id, threadId, from, to, cc, subject, date, snippet, labelIds }. Use Get Email for the full text.',
+          "{ emails, count, hasMore }. Each email is { id, threadId, from, to, cc, subject, date, snippet, labelIds }. Use Get Email for the full text.",
       },
-      config: z.object({ query: z.json().default(''), maxResults: z.json().default('10') }),
+      config: z.object({ query: z.json().default(""), maxResults: z.json().default("10") }),
       fields: [
         {
-          kind: 'text',
-          name: 'query',
-          label: 'Search',
-          placeholder: 'is:unread from:billing@example.com newer_than:1d',
-          help: 'Any search you can type in Gmail. Leave empty for the latest emails.',
+          kind: "text",
+          name: "query",
+          label: "Search",
+          placeholder: "is:unread from:billing@example.com newer_than:1d",
+          help: "Any search you can type in Gmail. Leave empty for the latest emails.",
         },
         {
-          kind: 'text',
-          name: 'maxResults',
-          label: 'Max results',
-          placeholder: '10',
+          kind: "text",
+          name: "maxResults",
+          label: "Max results",
+          placeholder: "10",
           help: `From 1 to ${maxSearchResults}.`,
         },
       ],
       run: async ({ config, installed, http, signal }) => {
-        const call = { http, installed, signal }
-        const limit = limitOf(config.maxResults)
-        const query = textOf(config.query).trim()
+        const call = { http, installed, signal };
+        const limit = limitOf(config.maxResults);
+        const query = textOf(config.query).trim();
         const listed = await callGmail({
           ...call,
-          scope: 'gmail.readonly',
+          scope: "gmail.readonly",
           request: {
-            path: '/messages',
+            path: "/messages",
             query: { maxResults: String(limit), ...(query ? { q: query } : {}) },
           },
-        })
-        const record = isRecord(listed) ? listed : {}
+        });
+        const record = isRecord(listed) ? listed : {};
         const ids = (Array.isArray(record.messages) ? record.messages : []).flatMap((item) =>
-          isRecord(item) && typeof item.id === 'string' ? [item.id] : [],
-        )
-        const emails: JsonRecord[] = []
+          isRecord(item) && typeof item.id === "string" ? [item.id] : [],
+        );
+        const emails: JsonRecord[] = [];
         for (let start = 0; start < ids.length; start += metadataBatchSize) {
           const batch = await Promise.all(
             ids
               .slice(start, start + metadataBatchSize)
-              .map((id) => messageOf(call, id, 'metadata', summaryHeaders)),
-          )
-          emails.push(...batch.map(summaryOf))
+              .map((id) => messageOf(call, id, "metadata", summaryHeaders)),
+          );
+          emails.push(...batch.map(summaryOf));
         }
         return {
-          output: { emails, count: emails.length, hasMore: typeof record.nextPageToken === 'string' },
-        }
+          output: {
+            emails,
+            count: emails.length,
+            hasMore: typeof record.nextPageToken === "string",
+          },
+        };
       },
     },
     update_email: {
-      label: 'Update Email',
-      description: 'Mark, star, archive, label or trash an email.',
-      keyPrefix: 'gmail_update',
-      install: 'account',
+      label: "Update Email",
+      description: "Mark, star, archive, label or trash an email.",
+      keyPrefix: "gmail_update",
+      install: "account",
       docs: {
         result:
-          '{ id, threadId, labelIds } of the email after the change. Trash only moves the email to Trash, where Gmail deletes it after 30 days.',
+          "{ id, threadId, labelIds } of the email after the change. Trash only moves the email to Trash, where Gmail deletes it after 30 days.",
       },
       config: z.object({
-        messageId: z.json().default(''),
-        action: z.enum(updateActions).default('mark_read'),
-        labels: z.json().default(''),
+        messageId: z.json().default(""),
+        action: z.enum(updateActions).default("mark_read"),
+        labels: z.json().default(""),
       }),
       fields: [
         messageIdField,
         {
-          kind: 'select',
-          name: 'action',
-          label: 'Action',
+          kind: "select",
+          name: "action",
+          label: "Action",
           options: [
-            { value: 'mark_read', label: 'Mark as read' },
-            { value: 'mark_unread', label: 'Mark as unread' },
-            { value: 'star', label: 'Star' },
-            { value: 'unstar', label: 'Remove star' },
-            { value: 'archive', label: 'Archive' },
-            { value: 'move_to_inbox', label: 'Move to Inbox' },
-            { value: 'add_labels', label: 'Add labels' },
-            { value: 'remove_labels', label: 'Remove labels' },
-            { value: 'trash', label: 'Move to Trash' },
-            { value: 'untrash', label: 'Restore from Trash' },
+            { value: "mark_read", label: "Mark as read" },
+            { value: "mark_unread", label: "Mark as unread" },
+            { value: "star", label: "Star" },
+            { value: "unstar", label: "Remove star" },
+            { value: "archive", label: "Archive" },
+            { value: "move_to_inbox", label: "Move to Inbox" },
+            { value: "add_labels", label: "Add labels" },
+            { value: "remove_labels", label: "Remove labels" },
+            { value: "trash", label: "Move to Trash" },
+            { value: "untrash", label: "Restore from Trash" },
           ],
         },
         {
-          kind: 'text',
-          name: 'labels',
-          label: 'Labels',
-          placeholder: 'Receipts, Clients/Acme',
-          help: 'Label names or IDs, separated by commas.',
-          showWhen: { field: 'action', equals: ['add_labels', 'remove_labels'] },
+          kind: "text",
+          name: "labels",
+          label: "Labels",
+          placeholder: "Receipts, Clients/Acme",
+          help: "Label names or IDs, separated by commas.",
+          showWhen: { field: "action", equals: ["add_labels", "remove_labels"] },
         },
       ],
       validate: (config) => {
-        if (isBlank(config.messageId)) return 'Enter a message ID.'
-        const needsLabels = config.action === 'add_labels' || config.action === 'remove_labels'
-        return needsLabels && isBlank(config.labels) ? 'Enter at least one label.' : null
+        if (isBlank(config.messageId)) return "Enter a message ID.";
+        const needsLabels = config.action === "add_labels" || config.action === "remove_labels";
+        return needsLabels && isBlank(config.labels) ? "Enter at least one label." : null;
       },
       run: async ({ config, installed, http, signal }) => {
-        const call = { http, installed, signal }
-        const id = messageIdOf(config.messageId)
-        if (config.action === 'trash' || config.action === 'untrash') {
+        const call = { http, installed, signal };
+        const id = messageIdOf(config.messageId);
+        if (config.action === "trash" || config.action === "untrash") {
           const moved = await callGmail({
             ...call,
-            scope: 'gmail.modify',
-            request: { method: 'POST', path: `/messages/${id}/${config.action}` },
-          })
-          return { output: sentOf(moved) }
+            scope: "gmail.modify",
+            request: { method: "POST", path: `/messages/${id}/${config.action}` },
+          });
+          return { output: sentOf(moved) };
         }
-        const fixed = labelChanges[config.action]
+        const fixed = labelChanges[config.action];
         const chosen =
-          config.action === 'add_labels' || config.action === 'remove_labels'
+          config.action === "add_labels" || config.action === "remove_labels"
             ? await labelIdsOf(call, config.labels)
-            : []
-        const add = config.action === 'add_labels' ? chosen : (fixed?.add ?? [])
-        const remove = config.action === 'remove_labels' ? chosen : (fixed?.remove ?? [])
+            : [];
+        const add = config.action === "add_labels" ? chosen : (fixed?.add ?? []);
+        const remove = config.action === "remove_labels" ? chosen : (fixed?.remove ?? []);
         const changed = await callGmail({
           ...call,
-          scope: 'gmail.modify',
+          scope: "gmail.modify",
           request: {
-            method: 'POST',
+            method: "POST",
             path: `/messages/${id}/modify`,
             json: { addLabelIds: add, removeLabelIds: remove },
           },
-        })
-        return { output: sentOf(changed) }
+        });
+        return { output: sentOf(changed) };
       },
     },
     list_labels: {
-      label: 'List Labels',
-      description: 'List the labels in the Gmail account.',
-      keyPrefix: 'gmail_labels',
-      install: 'account',
-      docs: { result: '{ labels, count }. Each label is { id, name, type }, where type is system or user.' },
+      label: "List Labels",
+      description: "List the labels in the Gmail account.",
+      keyPrefix: "gmail_labels",
+      install: "account",
+      docs: {
+        result:
+          "{ labels, count }. Each label is { id, name, type }, where type is system or user.",
+      },
       config: z.object({}),
       fields: [],
       run: async ({ installed, http, signal }) => {
-        const labels = await labelsOf({ http, installed, signal })
-        return { output: { labels, count: labels.length } }
+        const labels = await labelsOf({ http, installed, signal });
+        return { output: { labels, count: labels.length } };
       },
     },
   },
-})
+});

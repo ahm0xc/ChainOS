@@ -1,82 +1,82 @@
-import { z } from 'zod'
+import { z } from "zod";
 
-export const pairSchema = z.object({ key: z.string(), value: z.string() })
+export const pairSchema = z.object({ key: z.string(), value: z.string() });
 
-export const httpMethods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const
+export const httpMethods = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 
-export const scheduleFrequencies = ['minutes', 'hours', 'days', 'weeks', 'cron'] as const
-export const minuteSteps = ['1', '2', '5', '10', '15', '20', '30'] as const
-export const hourSteps = ['1', '2', '3', '4', '6', '8', '12'] as const
+export const scheduleFrequencies = ["minutes", "hours", "days", "weeks", "cron"] as const;
+export const minuteSteps = ["1", "2", "5", "10", "15", "20", "30"] as const;
+export const hourSteps = ["1", "2", "3", "4", "6", "8", "12"] as const;
 
 export const coreConfigSchemas = {
   manual_trigger: z.object({
-    input: z.string().default('{}'),
+    input: z.string().default("{}"),
   }),
   webhook_trigger: z.object({
-    method: z.enum(['ANY', ...httpMethods]).default('ANY'),
-    respond: z.enum(['immediately', 'node']).default('immediately'),
+    method: z.enum(["ANY", ...httpMethods]).default("ANY"),
+    respond: z.enum(["immediately", "node"]).default("immediately"),
   }),
   schedule_trigger: z.object({
-    frequency: z.enum(scheduleFrequencies).default('days'),
-    everyMinutes: z.enum(minuteSteps).default('15'),
-    everyHours: z.enum(hourSteps).default('1'),
-    minute: z.string().default('0'),
-    time: z.string().default('09:00'),
-    weekday: z.enum(['0', '1', '2', '3', '4', '5', '6']).default('1'),
-    cron: z.string().default('0 9 * * 1-5'),
-    timezone: z.string().default('UTC'),
+    frequency: z.enum(scheduleFrequencies).default("days"),
+    everyMinutes: z.enum(minuteSteps).default("15"),
+    everyHours: z.enum(hourSteps).default("1"),
+    minute: z.string().default("0"),
+    time: z.string().default("09:00"),
+    weekday: z.enum(["0", "1", "2", "3", "4", "5", "6"]).default("1"),
+    cron: z.string().default("0 9 * * 1-5"),
+    timezone: z.string().default("UTC"),
   }),
   http_request: z.object({
-    method: z.enum(httpMethods).default('GET'),
-    url: z.string().default(''),
+    method: z.enum(httpMethods).default("GET"),
+    url: z.string().default(""),
     headers: z.array(pairSchema).default([]),
     query: z.array(pairSchema).default([]),
-    bodyType: z.enum(['none', 'json', 'text', 'form']).default('none'),
-    body: z.string().default(''),
+    bodyType: z.enum(["none", "json", "text", "form"]).default("none"),
+    body: z.string().default(""),
     timeoutSeconds: z.coerce.number().min(1).max(120).default(30),
     retries: z.coerce.number().int().min(0).max(3).default(0),
-    failOnErrorStatus: z.enum(['yes', 'no']).default('yes'),
+    failOnErrorStatus: z.enum(["yes", "no"]).default("yes"),
   }),
   code: z.object({
-    code: z.string().default(''),
+    code: z.string().default(""),
   }),
   set: z.object({
-    mode: z.enum(['fields', 'json']).default('fields'),
+    mode: z.enum(["fields", "json"]).default("fields"),
     fields: z.array(pairSchema).default([]),
-    json: z.string().default('{}'),
+    json: z.string().default("{}"),
   }),
   if: z.object({
-    condition: z.string().default(''),
+    condition: z.string().default(""),
   }),
   switch: z.object({
-    value: z.string().default(''),
+    value: z.string().default(""),
     cases: z
       .array(z.object({ id: z.string().min(1), value: z.string() }))
       .max(20)
       .default([]),
   }),
   loop: z.object({
-    items: z.string().default(''),
+    items: z.string().default(""),
   }),
   wait: z.object({
-    seconds: z.string().default('5'),
+    seconds: z.string().default("5"),
   }),
   respond_webhook: z.object({
-    status: z.string().default('200'),
+    status: z.string().default("200"),
     headers: z.array(pairSchema).default([]),
-    body: z.string().default(''),
+    body: z.string().default(""),
   }),
   run_workflow: z.object({
-    workflowId: z.string().default(''),
-    input: z.string().default(''),
+    workflowId: z.string().default(""),
+    input: z.string().default(""),
   }),
   storage: z.object({
-    operation: z.enum(['get', 'set', 'delete', 'increment']).default('get'),
-    key: z.string().default(''),
-    value: z.string().default(''),
+    operation: z.enum(["get", "set", "delete", "increment"]).default("get"),
+    key: z.string().default(""),
+    value: z.string().default(""),
   }),
-}
+};
 
 export function options(values: readonly string[]) {
-  return values.map((value) => ({ value, label: value }))
+  return values.map((value) => ({ value, label: value }));
 }

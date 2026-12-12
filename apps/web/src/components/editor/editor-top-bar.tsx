@@ -1,4 +1,3 @@
-import { Link } from '@tanstack/react-router'
 import {
   ArrowLeftIcon,
   BroadcastIcon,
@@ -6,51 +5,52 @@ import {
   ClockCounterClockwiseIcon,
   PlayIcon,
   StopIcon,
-} from '@phosphor-icons/react'
-import { useState } from 'react'
+} from "@phosphor-icons/react";
+import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 
-import { RunStatusBadge } from '~/components/app/run-status'
-import { Badge } from '~/components/ui/badge'
-import { Button } from '~/components/ui/button'
+import { RunStatusBadge } from "~/components/app/run-status";
+import { Badge } from "~/components/ui/badge";
+import { Button } from "~/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
-import { Input } from '~/components/ui/input'
-import { Label } from '~/components/ui/label'
-import { Spinner } from '~/components/ui/spinner'
-import { Switch } from '~/components/ui/switch'
-import type { SaveStatus } from '~/hooks/use-autosave'
-import type { RunView } from '~/lib/runs/types'
-import { isFinished } from '~/lib/runs/types'
+} from "~/components/ui/dropdown-menu";
+import { Input } from "~/components/ui/input";
+import { Label } from "~/components/ui/label";
+import { Spinner } from "~/components/ui/spinner";
+import { Switch } from "~/components/ui/switch";
+import type { SaveStatus } from "~/hooks/use-autosave";
+import type { RunView } from "~/lib/runs/types";
+import { isFinished } from "~/lib/runs/types";
 
 const saveLabels: Record<SaveStatus, string> = {
-  saved: 'Saved',
-  saving: 'Saving…',
-  unsaved: 'Not saved',
-  conflict: 'Autosave stopped',
-}
+  saved: "Saved",
+  saving: "Saving…",
+  unsaved: "Not saved",
+  conflict: "Autosave stopped",
+};
 
 export type TriggerOption = {
-  nodeId: string
-  key: string
-  type: string
-  isWebhook: boolean
-}
+  nodeId: string;
+  key: string;
+  type: string;
+  isWebhook: boolean;
+};
 
 function NameField({ name, onRename }: { name: string; onRename: (name: string) => void }) {
-  const [draft, setDraft] = useState(name)
+  const [draft, setDraft] = useState(name);
 
   function commit() {
-    const next = draft.trim()
+    const next = draft.trim();
     if (!next) {
-      setDraft(name)
-      return
+      setDraft(name);
+      return;
     }
-    if (next !== name) onRename(next)
+    if (next !== name) onRename(next);
   }
 
   return (
@@ -58,15 +58,15 @@ function NameField({ name, onRename }: { name: string; onRename: (name: string) 
       aria-label="Workflow name"
       value={draft}
       maxLength={80}
-      className="h-7 w-auto max-w-36 min-w-24 field-sizing-content border-transparent bg-transparent px-1.5 font-medium tracking-[-0.01em] shadow-none hover:border-edge-field focus-visible:bg-surface-field sm:max-w-72"
+      className="hover:border-edge-field focus-visible:bg-surface-field field-sizing-content h-7 w-auto max-w-36 min-w-24 border-transparent bg-transparent px-1.5 font-medium tracking-[-0.01em] shadow-none sm:max-w-72"
       onChange={(event) => setDraft(event.target.value)}
       onBlur={commit}
       onKeyDown={(event) => {
-        if (event.key === 'Enter') event.currentTarget.blur()
-        if (event.key === 'Escape') setDraft(name)
+        if (event.key === "Enter") event.currentTarget.blur();
+        if (event.key === "Escape") setDraft(name);
       }}
     />
-  )
+  );
 }
 
 function RunControl({
@@ -75,12 +75,12 @@ function RunControl({
   onRun,
   onListen,
 }: {
-  triggers: TriggerOption[]
-  busy: boolean
-  onRun: (nodeId: string) => void
-  onListen: (nodeId: string) => void
+  triggers: TriggerOption[];
+  busy: boolean;
+  onRun: (nodeId: string) => void;
+  onListen: (nodeId: string) => void;
 }) {
-  const [only] = triggers
+  const [only] = triggers;
 
   if (triggers.length <= 1 && !only?.isWebhook) {
     return (
@@ -92,7 +92,7 @@ function RunControl({
         <PlayIcon weight="fill" data-icon="inline-start" />
         Run
       </Button>
-    )
+    );
   }
 
   return (
@@ -102,7 +102,7 @@ function RunControl({
           <Button variant="secondary" disabled={busy}>
             <PlayIcon weight="fill" data-icon="inline-start" />
             Run
-            <CaretDownIcon data-icon="inline-end" className="size-3 text-fg-muted" />
+            <CaretDownIcon data-icon="inline-end" className="text-fg-muted size-3" />
           </Button>
         }
       />
@@ -125,7 +125,7 @@ function RunControl({
               >
                 <BroadcastIcon weight="fill" />
                 <span className="truncate">
-                  Listen for a test request on{' '}
+                  Listen for a test request on{" "}
                   <span className="font-mono text-[12.5px]">{trigger.key}</span>
                 </span>
               </DropdownMenuItem>
@@ -133,7 +133,7 @@ function RunControl({
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
-  )
+  );
 }
 
 export function EditorTopBar({
@@ -158,32 +158,32 @@ export function EditorTopBar({
   onStop,
   onPublish,
 }: {
-  workflowId: string
-  projectSlug: string
-  projectName: string
-  name: string
-  saveStatus: SaveStatus
-  published: { version: number | null } | null
-  isActive: boolean
-  triggers: TriggerOption[]
-  run: RunView | null
-  runId: string | null
-  starting: boolean
-  listening: boolean
-  publishing: boolean
-  onRename: (name: string) => void
-  onActiveChange: (isActive: boolean) => void
-  onRun: (nodeId: string) => void
-  onListen: (nodeId: string) => void
-  onCancelListen: () => void
-  onStop: () => void
-  onPublish: () => void
+  workflowId: string;
+  projectSlug: string;
+  projectName: string;
+  name: string;
+  saveStatus: SaveStatus;
+  published: { version: number | null } | null;
+  isActive: boolean;
+  triggers: TriggerOption[];
+  run: RunView | null;
+  runId: string | null;
+  starting: boolean;
+  listening: boolean;
+  publishing: boolean;
+  onRename: (name: string) => void;
+  onActiveChange: (isActive: boolean) => void;
+  onRun: (nodeId: string) => void;
+  onListen: (nodeId: string) => void;
+  onCancelListen: () => void;
+  onStop: () => void;
+  onPublish: () => void;
 }) {
-  const isPublished = published !== null
-  const runInProgress = runId !== null && (run === null || !isFinished(run.status))
+  const isPublished = published !== null;
+  const runInProgress = runId !== null && (run === null || !isFinished(run.status));
 
   return (
-    <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b-[0.5px] border-edge bg-surface-main px-3 py-2">
+    <header className="border-edge bg-surface-main flex min-h-12 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b-[0.5px] px-3 py-2">
       <div className="flex min-w-0 flex-1 items-center gap-1">
         <Button
           variant="ghost"
@@ -197,11 +197,11 @@ export function EditorTopBar({
         <Link
           to="/p/$projectSlug"
           params={{ projectSlug }}
-          className="truncate rounded-[6px] px-1.5 text-[13px]/7 tracking-[-0.005em] text-fg-tertiary transition-colors duration-150 hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="text-fg-tertiary hover:text-fg-primary focus-visible:outline-ring truncate rounded-[6px] px-1.5 text-[13px]/7 tracking-[-0.005em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           {projectName}
         </Link>
-        <span aria-hidden className="text-[13px]/5 text-fg-faint">
+        <span aria-hidden className="text-fg-faint text-[13px]/5">
           /
         </span>
         <NameField key={name} name={name} onRename={onRename} />
@@ -210,7 +210,7 @@ export function EditorTopBar({
         {saveLabels[saveStatus]}
       </span>
       <div className="ms-auto flex w-full shrink-0 flex-wrap items-center justify-end gap-2 min-[760px]:w-auto min-[760px]:flex-nowrap">
-        {saveStatus === 'conflict' ? (
+        {saveStatus === "conflict" ? (
           <Button variant="secondary" size="xs" onClick={() => window.location.reload()}>
             Reload
           </Button>
@@ -273,7 +273,7 @@ export function EditorTopBar({
           />
           <Label
             htmlFor="workflow-active"
-            className="sr-only font-normal text-fg-secondary sm:not-sr-only"
+            className="text-fg-secondary sr-only font-normal sm:not-sr-only"
           >
             Active
           </Label>
@@ -290,5 +290,5 @@ export function EditorTopBar({
         </Button>
       </div>
     </header>
-  )
+  );
 }

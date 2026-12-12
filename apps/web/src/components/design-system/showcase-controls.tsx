@@ -6,14 +6,14 @@ import {
   PlugIcon,
   PlusIcon,
   TrashIcon,
-} from "@phosphor-icons/react"
+} from "@phosphor-icons/react";
 
-import { Showcase } from "~/components/design-system/showcase"
-import { Avatar, AvatarFallback, AvatarGroup } from "~/components/ui/avatar"
-import { Badge } from "~/components/ui/badge"
-import { Button } from "~/components/ui/button"
-import { ButtonGroup } from "~/components/ui/button-group"
-import { Checkbox } from "~/components/ui/checkbox"
+import { Showcase } from "~/components/design-system/showcase";
+import { Avatar, AvatarFallback, AvatarGroup } from "~/components/ui/avatar";
+import { Badge } from "~/components/ui/badge";
+import { Button } from "~/components/ui/button";
+import { ButtonGroup } from "~/components/ui/button-group";
+import { Checkbox } from "~/components/ui/checkbox";
 import {
   Combobox,
   ComboboxContent,
@@ -21,34 +21,25 @@ import {
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
-} from "~/components/ui/combobox"
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "~/components/ui/field"
-import { Input } from "~/components/ui/input"
+} from "~/components/ui/combobox";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "~/components/ui/field";
+import { Input } from "~/components/ui/input";
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
   InputGroupText,
-} from "~/components/ui/input-group"
+} from "~/components/ui/input-group";
 import {
   InputOTP,
   InputOTPGroup,
   InputOTPSeparator,
   InputOTPSlot,
-} from "~/components/ui/input-otp"
-import { Kbd, KbdGroup } from "~/components/ui/kbd"
-import { Label } from "~/components/ui/label"
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "~/components/ui/native-select"
+} from "~/components/ui/input-otp";
+import { Kbd, KbdGroup } from "~/components/ui/kbd";
+import { Label } from "~/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select";
 import {
   Select,
   SelectContent,
@@ -57,27 +48,20 @@ import {
   SelectLabel,
   SelectTrigger,
   SelectValue,
-} from "~/components/ui/select"
-import { Slider } from "~/components/ui/slider"
-import { Spinner } from "~/components/ui/spinner"
-import { Switch } from "~/components/ui/switch"
-import { Textarea } from "~/components/ui/textarea"
+} from "~/components/ui/select";
+import { Slider } from "~/components/ui/slider";
+import { Spinner } from "~/components/ui/spinner";
+import { Switch } from "~/components/ui/switch";
+import { Textarea } from "~/components/ui/textarea";
 
 const roles = [
   { label: "Owner", value: "owner" },
   { label: "Admin", value: "admin" },
   { label: "Member", value: "member" },
   { label: "Viewer", value: "viewer" },
-]
+];
 
-const regions = [
-  "Frankfurt",
-  "Helsinki",
-  "London",
-  "New York",
-  "Singapore",
-  "Sydney",
-]
+const regions = ["Frankfurt", "Helsinki", "London", "New York", "Singapore", "Sydney"];
 
 function ControlShowcases() {
   return (
@@ -158,7 +142,7 @@ function ControlShowcases() {
           <Input
             id="ds-address"
             readOnly
-            className="font-mono tracking-normal text-fg-tertiary"
+            className="text-fg-tertiary font-mono tracking-normal"
             defaultValue="chainos.dev/acme"
           />
         </div>
@@ -182,11 +166,7 @@ function ControlShowcases() {
           <InputGroupInput placeholder="status.acme.dev" />
         </InputGroup>
         <InputGroup>
-          <InputGroupInput
-            readOnly
-            className="font-mono"
-            defaultValue="cos_live_8f2k1x9q"
-          />
+          <InputGroupInput readOnly className="font-mono" defaultValue="cos_live_8f2k1x9q" />
           <InputGroupAddon align="inline-end">
             <InputGroupButton size="icon-xs" aria-label="Copy token">
               <CopyIcon />
@@ -198,11 +178,7 @@ function ControlShowcases() {
       <Showcase title="Textarea" align="stretch" className="justify-center">
         <div className="flex flex-col gap-2">
           <Label htmlFor="ds-note">Deploy note</Label>
-          <Textarea
-            id="ds-note"
-            className="min-h-24"
-            placeholder="What changed in this release?"
-          />
+          <Textarea id="ds-note" className="min-h-24" placeholder="What changed in this release?" />
         </div>
       </Showcase>
 
@@ -211,9 +187,7 @@ function ControlShowcases() {
           <Field>
             <FieldLabel htmlFor="ds-email">Email address</FieldLabel>
             <Input id="ds-email" placeholder="sam@company.com" />
-            <FieldDescription>
-              They get a link to join. It expires after 7 days.
-            </FieldDescription>
+            <FieldDescription>They get a link to join. It expires after 7 days.</FieldDescription>
           </Field>
           <Field data-invalid>
             <FieldLabel htmlFor="ds-domain">Domain</FieldLabel>
@@ -275,10 +249,10 @@ function ControlShowcases() {
         <label className="flex items-start gap-3">
           <Checkbox defaultChecked className="mt-0.5" />
           <span className="flex flex-col">
-            <span className="text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary">
+            <span className="text-fg-primary text-[13px]/5 font-medium tracking-[-0.01em]">
               Security updates
             </span>
-            <span className="text-[12.5px]/[18px] text-fg-tertiary">
+            <span className="text-fg-tertiary text-[12.5px]/[18px]">
               Install as soon as they are published.
             </span>
           </span>
@@ -286,41 +260,35 @@ function ControlShowcases() {
         <label className="flex items-start gap-3">
           <Checkbox className="mt-0.5" />
           <span className="flex flex-col">
-            <span className="text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary">
+            <span className="text-fg-primary text-[13px]/5 font-medium tracking-[-0.01em]">
               Kernel updates
             </span>
-            <span className="text-[12.5px]/[18px] text-fg-tertiary">
-              These need a restart.
-            </span>
+            <span className="text-fg-tertiary text-[12.5px]/[18px]">These need a restart.</span>
           </span>
         </label>
         <label className="flex items-center gap-3">
           <Checkbox disabled />
-          <span className="text-[13px]/5 text-fg-faint">Managed by policy</span>
+          <span className="text-fg-faint text-[13px]/5">Managed by policy</span>
         </label>
       </Showcase>
 
       <Showcase title="Switch" align="stretch" className="justify-center">
         <div className="flex items-center gap-3.5">
           <div className="flex min-w-0 grow flex-col">
-            <span className="text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary">
+            <span className="text-fg-primary text-[13px]/5 font-medium tracking-[-0.01em]">
               Email
             </span>
-            <span className="text-[12.5px]/[18px] text-fg-tertiary">
-              To owners and admins
-            </span>
+            <span className="text-fg-tertiary text-[12.5px]/[18px]">To owners and admins</span>
           </div>
           <Switch defaultChecked aria-label="Email alerts" />
         </div>
-        <div className="h-px bg-edge-row" />
+        <div className="bg-edge-row h-px" />
         <div className="flex items-center gap-3.5">
           <div className="flex min-w-0 grow flex-col">
-            <span className="text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary">
+            <span className="text-fg-primary text-[13px]/5 font-medium tracking-[-0.01em]">
               Weekly summary
             </span>
-            <span className="text-[12.5px]/[18px] text-fg-tertiary">
-              Every Monday morning
-            </span>
+            <span className="text-fg-tertiary text-[12.5px]/[18px]">Every Monday morning</span>
           </div>
           <Switch aria-label="Weekly summary" />
         </div>
@@ -330,9 +298,7 @@ function ControlShowcases() {
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <Label>Alert when disk is above</Label>
-            <span className="font-mono text-[12px]/4 text-fg-tertiary">
-              80%
-            </span>
+            <span className="text-fg-tertiary font-mono text-[12px]/4">80%</span>
           </div>
           <Slider defaultValue={[80]} aria-label="Disk threshold" />
         </div>
@@ -356,7 +322,7 @@ function ControlShowcases() {
             <InputOTPSlot index={5} />
           </InputOTPGroup>
         </InputOTP>
-        <span className="text-[12.5px]/[18px] text-fg-tertiary">
+        <span className="text-fg-tertiary text-[12.5px]/[18px]">
           Enter the code from your authenticator app.
         </span>
       </Showcase>
@@ -416,7 +382,7 @@ function ControlShowcases() {
         </div>
       </Showcase>
     </>
-  )
+  );
 }
 
-export { ControlShowcases }
+export { ControlShowcases };

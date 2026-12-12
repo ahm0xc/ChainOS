@@ -1,7 +1,7 @@
-import { definePlugin } from 'nitro'
+import { definePlugin } from "nitro";
 
-import { startRunner } from '~/lib/runner/worker'
+import { startRunner } from "~/lib/runner/worker";
 
 export default definePlugin(() => {
-  startRunner()
-})
+  startRunner();
+});

@@ -1,38 +1,39 @@
-import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
+import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router";
 
-import globalsCss from '../globals.css?url'
-import { TooltipProvider } from '~/components/ui/tooltip'
-import { Toaster } from '~/components/ui/toast'
-import { themeInitScript } from '~/hooks/use-theme'
+import { Toaster } from "~/components/ui/toast";
+import { TooltipProvider } from "~/components/ui/tooltip";
+import { themeInitScript } from "~/hooks/use-theme";
+
+import globalsCss from "../globals.css?url";
 
 export const Route = createRootRoute({
   head: () => ({
     meta: [
       {
-        charSet: 'utf-8',
+        charSet: "utf-8",
       },
       {
-        name: 'viewport',
-        content: 'width=device-width, initial-scale=1',
+        name: "viewport",
+        content: "width=device-width, initial-scale=1",
       },
       {
-        title: 'Chainos',
+        title: "Chainos",
       },
     ],
     links: [
       {
-        rel: 'icon',
-        type: 'image/x-icon',
-        href: '/favicon.ico',
+        rel: "icon",
+        type: "image/x-icon",
+        href: "/favicon.ico",
       },
       {
-        rel: 'stylesheet',
+        rel: "stylesheet",
         href: globalsCss,
       },
     ],
   }),
   shellComponent: RootDocument,
-})
+});
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (
@@ -48,5 +49,5 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <Scripts />
       </body>
     </html>
-  )
+  );
 }

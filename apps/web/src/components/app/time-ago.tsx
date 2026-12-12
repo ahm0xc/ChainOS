@@ -1,7 +1,7 @@
-import { formatDateTime, formatRelativeTime } from '~/lib/format'
+import { formatDateTime, formatRelativeTime } from "~/lib/format";
 
 export function TimeAgo({ timestamp }: { timestamp: number | null }) {
-  if (timestamp === null) return <span className="text-fg-faint">Never</span>
+  if (timestamp === null) return <span className="text-fg-faint">Never</span>;
   return (
     <time
       dateTime={new Date(timestamp).toISOString()}
@@ -10,5 +10,5 @@ export function TimeAgo({ timestamp }: { timestamp: number | null }) {
     >
       {formatRelativeTime(timestamp)}
     </time>
-  )
+  );
 }

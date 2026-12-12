@@ -1,5 +1,5 @@
-import { useState, useTransition } from 'react'
-import type { ReactElement, ReactNode } from 'react'
+import { useState, useTransition } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 import {
   AlertDialog,
@@ -11,7 +11,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '~/components/ui/alert-dialog'
+} from "~/components/ui/alert-dialog";
 
 export function ConfirmDialog({
   trigger,
@@ -21,21 +21,21 @@ export function ConfirmDialog({
   cancelLabel,
   onConfirm,
 }: {
-  trigger: ReactElement
-  title: string
-  description: ReactNode
-  confirmLabel: string
-  cancelLabel: string
-  onConfirm: () => Promise<void>
+  trigger: ReactElement;
+  title: string;
+  description: ReactNode;
+  confirmLabel: string;
+  cancelLabel: string;
+  onConfirm: () => Promise<void>;
 }) {
-  const [open, setOpen] = useState(false)
-  const [pending, startTransition] = useTransition()
+  const [open, setOpen] = useState(false);
+  const [pending, startTransition] = useTransition();
 
   function confirm() {
     startTransition(async () => {
-      await onConfirm()
-      setOpen(false)
-    })
+      await onConfirm();
+      setOpen(false);
+    });
   }
 
   return (
@@ -48,15 +48,11 @@ export function ConfirmDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            disabled={pending}
-            onClick={confirm}
-          >
+          <AlertDialogAction variant="destructive" disabled={pending} onClick={confirm}>
             {confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  )
+  );
 }

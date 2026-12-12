@@ -1,24 +1,24 @@
-import { and, eq, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 
-import { db } from '~/lib/db'
-import { project, run, user, workflow, workflowSnapshot } from '~/lib/db/schema'
-import { pruneActivity } from '~/lib/mcp/activity'
-import { settingsOf } from '~/lib/settings/queries'
+import { db } from "~/lib/db";
+import { project, run, user, workflow, workflowSnapshot } from "~/lib/db/schema";
+import { pruneActivity } from "~/lib/mcp/activity";
+import { settingsOf } from "~/lib/settings/queries";
 
-import { runnerState } from './state'
+import { runnerState } from "./state";
 
-const day = 24 * 60 * 60 * 1000
-const hour = 60 * 60 * 1000
-const finished = ['success', 'error', 'canceled'] as const
+const day = 24 * 60 * 60 * 1000;
+const hour = 60 * 60 * 1000;
+const finished = ["success", "error", "canceled"] as const;
 
 export async function runMaintenance() {
-  const owners = await db.select({ id: user.id }).from(user)
+  const owners = await db.select({ id: user.id }).from(user);
   for (const owner of owners) {
-    const settings = await settingsOf(owner.id)
+    const settings = await settingsOf(owner.id);
     const ownedProjects = db
       .select({ id: project.id })
       .from(project)
-      .where(eq(project.ownerId, owner.id))
+      .where(eq(project.ownerId, owner.id));
 
     await db
       .delete(run)
@@ -28,9 +28,9 @@ export async function runMaintenance() {
           inArray(run.status, finished),
           lt(run.createdAt, new Date(Date.now() - settings.runRetentionDays * day)),
         ),
-      )
+      );
 
-    await pruneActivity(owner.id, new Date(Date.now() - settings.runRetentionDays * day))
+    await pruneActivity(owner.id, new Date(Date.now() - settings.runRetentionDays * day));
 
     await db.delete(run).where(
       and(
@@ -46,9 +46,9 @@ export async function runMaintenance() {
           where ranked.position > ${settings.maxRunsPerWorkflow}
         )`,
       ),
-    )
+    );
 
-    const trashCutoff = new Date(Date.now() - settings.trashRetentionDays * day)
+    const trashCutoff = new Date(Date.now() - settings.trashRetentionDays * day);
     await db
       .delete(workflow)
       .where(
@@ -57,7 +57,7 @@ export async function runMaintenance() {
           isNotNull(workflow.deletedAt),
           lt(workflow.deletedAt, trashCutoff),
         ),
-      )
+      );
     await db
       .delete(project)
       .where(
@@ -66,28 +66,30 @@ export async function runMaintenance() {
           isNotNull(project.deletedAt),
           lt(project.deletedAt, trashCutoff),
         ),
-      )
+      );
   }
 
   // The hour of grace keeps a snapshot that was just created for a run whose row is not inserted yet.
-  await db.delete(workflowSnapshot).where(
-    and(
-      isNull(workflowSnapshot.version),
-      lt(workflowSnapshot.createdAt, new Date(Date.now() - hour)),
-      sql`${workflowSnapshot.id} not in (select snapshot_id from run)`,
-      sql`${workflowSnapshot.id} not in (select published_snapshot_id from workflow where published_snapshot_id is not null)`,
-    ),
-  )
+  await db
+    .delete(workflowSnapshot)
+    .where(
+      and(
+        isNull(workflowSnapshot.version),
+        lt(workflowSnapshot.createdAt, new Date(Date.now() - hour)),
+        sql`${workflowSnapshot.id} not in (select snapshot_id from run)`,
+        sql`${workflowSnapshot.id} not in (select published_snapshot_id from workflow where published_snapshot_id is not null)`,
+      ),
+    );
 }
 
 export function startMaintenance() {
-  if (runnerState.maintenanceTimer) return
+  if (runnerState.maintenanceTimer) return;
   const tick = () => {
     void runMaintenance().catch((error: unknown) => {
-      console.error('Maintenance failed', error)
-    })
-  }
-  runnerState.maintenanceTimer = setInterval(tick, hour)
-  runnerState.maintenanceTimer.unref?.()
-  tick()
+      console.error("Maintenance failed", error);
+    });
+  };
+  runnerState.maintenanceTimer = setInterval(tick, hour);
+  runnerState.maintenanceTimer.unref?.();
+  tick();
 }

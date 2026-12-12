@@ -1,6 +1,6 @@
-import { and, desc, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, sql } from "drizzle-orm";
 
-import { db } from '~/lib/db'
+import { db } from "~/lib/db";
 import {
   mcpActivity,
   oauthAccessToken,
@@ -8,17 +8,17 @@ import {
   oauthConsent,
   oauthRefreshToken,
   userSettings,
-} from '~/lib/db/schema'
+} from "~/lib/db/schema";
 
-import { isMcpScope } from './scopes'
+import { isMcpScope } from "./scopes";
 
 export async function hasConsent(userId: string, clientId: string) {
   const [found] = await db
     .select({ id: oauthConsent.id })
     .from(oauthConsent)
     .where(and(eq(oauthConsent.userId, userId), eq(oauthConsent.clientId, clientId)))
-    .limit(1)
-  return Boolean(found)
+    .limit(1);
+  return Boolean(found);
 }
 
 export async function clientSummary(clientId: string) {
@@ -32,38 +32,38 @@ export async function clientSummary(clientId: string) {
       disabled: oauthClient.disabled,
     })
     .from(oauthClient)
-    .where(eq(oauthClient.clientId, clientId))
-  if (!found || found.disabled) return null
+    .where(eq(oauthClient.clientId, clientId));
+  if (!found || found.disabled) return null;
   const redirectHosts = [
     ...new Set(
       ((found.redirectUris as string[] | null) ?? []).flatMap((uri) => {
         try {
-          return [new URL(uri).host || new URL(uri).protocol.replace(':', '')]
+          return [new URL(uri).host || new URL(uri).protocol.replace(":", "")];
         } catch {
-          return []
+          return [];
         }
       }),
     ),
-  ]
+  ];
   return {
     clientId: found.clientId,
     name: found.name,
     uri: found.uri,
     icon: found.icon,
     redirectHosts,
-  }
+  };
 }
 
 export async function listConnections(userId: string) {
   const lastUsed = db
     .select({
       clientId: mcpActivity.clientId,
-      lastUsedAt: sql<number | null>`max(${mcpActivity.createdAt})`.as('last_used_at'),
+      lastUsedAt: sql<number | null>`max(${mcpActivity.createdAt})`.as("last_used_at"),
     })
     .from(mcpActivity)
     .where(eq(mcpActivity.userId, userId))
     .groupBy(mcpActivity.clientId)
-    .as('last_used')
+    .as("last_used");
   const rows = await db
     .select({
       clientId: oauthConsent.clientId,
@@ -77,7 +77,7 @@ export async function listConnections(userId: string) {
     .innerJoin(oauthClient, eq(oauthClient.clientId, oauthConsent.clientId))
     .leftJoin(lastUsed, eq(lastUsed.clientId, oauthConsent.clientId))
     .where(eq(oauthConsent.userId, userId))
-    .orderBy(desc(oauthConsent.createdAt))
+    .orderBy(desc(oauthConsent.createdAt));
   return rows.map((row) => ({
     clientId: row.clientId,
     name: row.name,
@@ -85,7 +85,7 @@ export async function listConnections(userId: string) {
     scopes: ((row.scopes as string[] | null) ?? []).filter(isMcpScope),
     createdAt: row.createdAt?.getTime() ?? null,
     lastUsedAt: row.lastUsedAt === null ? null : Number(row.lastUsedAt),
-  }))
+  }));
 }
 
 export async function revokeConnection(userId: string, clientId: string) {
@@ -99,7 +99,7 @@ export async function revokeConnection(userId: string, clientId: string) {
     db
       .delete(oauthConsent)
       .where(and(eq(oauthConsent.userId, userId), eq(oauthConsent.clientId, clientId))),
-  ])
+  ]);
 }
 
 export async function setActivityLog(userId: string, enabled: boolean) {
@@ -109,5 +109,5 @@ export async function setActivityLog(userId: string, enabled: boolean) {
     .onConflictDoUpdate({
       target: userSettings.userId,
       set: { mcpActivityLog: enabled, updatedAt: new Date() },
-    })
+    });
 }

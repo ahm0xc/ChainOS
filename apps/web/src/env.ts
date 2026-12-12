@@ -1,5 +1,5 @@
-import { createEnv } from '@t3-oss/env-core'
-import {z} from "zod"
+import { createEnv } from "@t3-oss/env-core";
+import { z } from "zod";
 
 export const env = createEnv({
   server: {
@@ -17,8 +17,8 @@ export const env = createEnv({
     MAX_LOOP_ITERATIONS: z.coerce.number().int().min(1).max(100000).default(1000),
     WEBHOOK_BODY_LIMIT_KB: z.coerce.number().int().min(1).max(10240).default(1024),
     MAX_QUEUED_RUNS_PER_WORKFLOW: z.coerce.number().int().min(1).max(10000).default(100),
-    ALLOW_PRIVATE_NETWORK: z.enum(['true', 'false']).default('false'),
-    SCHEDULER: z.enum(['internal', 'external']).default('internal'),
+    ALLOW_PRIVATE_NETWORK: z.enum(["true", "false"]).default("false"),
+    SCHEDULER: z.enum(["internal", "external"]).default("internal"),
     CRON_SECRET: z.string().min(16).optional(),
   },
 
@@ -26,10 +26,9 @@ export const env = createEnv({
    * The prefix that client-side variables must have. This is enforced both at
    * a type-level and at runtime.
    */
-  clientPrefix: 'VITE_',
+  clientPrefix: "VITE_",
 
-  client: {
-  },
+  client: {},
 
   /**
    * What object holds the environment variables at runtime. This is usually
@@ -51,4 +50,4 @@ export const env = createEnv({
    * explicitly specify this option as true.
    */
   emptyStringAsUndefined: true,
-})
+});

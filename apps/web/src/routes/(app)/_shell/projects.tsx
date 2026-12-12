@@ -1,10 +1,10 @@
-import { Link, createFileRoute, getRouteApi } from '@tanstack/react-router'
-import { PlusIcon } from '@phosphor-icons/react'
+import { PlusIcon } from "@phosphor-icons/react";
+import { Link, createFileRoute, getRouteApi } from "@tanstack/react-router";
 
-import { NewProjectDialog } from '~/components/app/new-project-dialog'
-import { PageBody, PageHeader } from '~/components/app/page'
-import { Badge } from '~/components/ui/badge'
-import { Button } from '~/components/ui/button'
+import { NewProjectDialog } from "~/components/app/new-project-dialog";
+import { PageBody, PageHeader } from "~/components/app/page";
+import { Badge } from "~/components/ui/badge";
+import { Button } from "~/components/ui/button";
 import {
   Card,
   CardAction,
@@ -12,16 +12,16 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from '~/components/ui/card'
+} from "~/components/ui/card";
 
-const shellRoute = getRouteApi('/(app)/_shell')
+const shellRoute = getRouteApi("/(app)/_shell");
 
-export const Route = createFileRoute('/(app)/_shell/projects')({
+export const Route = createFileRoute("/(app)/_shell/projects")({
   component: Projects,
-})
+});
 
 function Projects() {
-  const projects = shellRoute.useLoaderData()
+  const projects = shellRoute.useLoaderData();
 
   return (
     <>
@@ -46,8 +46,7 @@ function Projects() {
                 </CardDescription>
                 <CardAction>
                   <Badge variant="secondary">
-                    {project.workflowCount}{' '}
-                    {project.workflowCount === 1 ? 'workflow' : 'workflows'}
+                    {project.workflowCount} {project.workflowCount === 1 ? "workflow" : "workflows"}
                   </Badge>
                 </CardAction>
               </CardHeader>
@@ -56,12 +55,7 @@ function Projects() {
                   variant="secondary"
                   size="sm"
                   nativeButton={false}
-                  render={
-                    <Link
-                      to="/p/$projectSlug"
-                      params={{ projectSlug: project.slug }}
-                    />
-                  }
+                  render={<Link to="/p/$projectSlug" params={{ projectSlug: project.slug }} />}
                 >
                   Open project
                 </Button>
@@ -71,5 +65,5 @@ function Projects() {
         </div>
       </PageBody>
     </>
-  )
+  );
 }

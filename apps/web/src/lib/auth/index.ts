@@ -1,16 +1,16 @@
-import { cimd } from '@better-auth/cimd'
-import { fetchClientMetadataResource } from '@better-auth/cimd/node'
-import { drizzleAdapter } from '@better-auth/drizzle-adapter/relations-v2'
-import { mcp } from '@better-auth/mcp'
-import { betterAuth } from 'better-auth/minimal'
-import { jwt, lastLoginMethod } from 'better-auth/plugins'
-import { tanstackStartCookies } from 'better-auth/tanstack-start'
+import { cimd } from "@better-auth/cimd";
+import { fetchClientMetadataResource } from "@better-auth/cimd/node";
+import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
+import { mcp } from "@better-auth/mcp";
+import { betterAuth } from "better-auth/minimal";
+import { jwt, lastLoginMethod } from "better-auth/plugins";
+import { tanstackStartCookies } from "better-auth/tanstack-start";
 
-import { env } from '~/env'
-import { db } from '~/lib/db'
-import * as schema from '~/lib/db/auth-schema'
-import { identityScopes, mcpScopes } from '~/lib/mcp/scopes'
-import { ensureDefaultProject } from '~/lib/projects/default-project'
+import { env } from "~/env";
+import { db } from "~/lib/db";
+import * as schema from "~/lib/db/auth-schema";
+import { identityScopes, mcpScopes } from "~/lib/mcp/scopes";
+import { ensureDefaultProject } from "~/lib/projects/default-project";
 
 const github =
   env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET
@@ -18,24 +18,24 @@ const github =
         clientId: env.GITHUB_CLIENT_ID,
         clientSecret: env.GITHUB_CLIENT_SECRET,
       }
-    : undefined
+    : undefined;
 
-export const socialProviders = { github: Boolean(github) }
+export const socialProviders = { github: Boolean(github) };
 
-export const mcpResource = new URL('/mcp', env.BETTER_AUTH_URL).toString()
+export const mcpResource = new URL("/mcp", env.BETTER_AUTH_URL).toString();
 
 export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
   secret: env.BETTER_AUTH_SECRET,
-  database: drizzleAdapter(db, { provider: 'sqlite', schema }),
+  database: drizzleAdapter(db, { provider: "sqlite", schema }),
   emailAndPassword: { enabled: true },
   socialProviders: github ? { github } : {},
-  disabledPaths: ['/token'],
+  disabledPaths: ["/token"],
   databaseHooks: {
     user: {
       create: {
         after: async (user) => {
-          await ensureDefaultProject(user.id)
+          await ensureDefaultProject(user.id);
         },
       },
     },
@@ -44,16 +44,16 @@ export const auth = betterAuth({
     lastLoginMethod({ storeInDatabase: true }),
     jwt({ disableSettingJwtHeader: true }),
     mcp({
-      loginPage: '/login',
-      consentPage: '/oauth/consent',
+      loginPage: "/login",
+      consentPage: "/oauth/consent",
       resource: mcpResource,
       scopes: [...identityScopes, ...mcpScopes],
       allowDynamicClientRegistration: true,
       allowUnauthenticatedClientRegistration: true,
-      clientRegistrationDefaultApplicationType: 'infer',
-      clientRegistrationDefaultScopes: ['offline_access', ...mcpScopes],
+      clientRegistrationDefaultApplicationType: "infer",
+      clientRegistrationDefaultScopes: ["offline_access", ...mcpScopes],
     }),
-    cimd({ fetchClientMetadataResource, metadataProfile: 'mcp-2026-07-28' }),
+    cimd({ fetchClientMetadataResource, metadataProfile: "mcp-2026-07-28" }),
     tanstackStartCookies(),
   ],
-})
+});

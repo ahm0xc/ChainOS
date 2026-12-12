@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "singleQuote": false,
+  "semi": true,
+  "sortPackageJson": false,
+  "sortImports": true,
+  "sortTailwindcss": true,
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/coverage/**",
+    "**/.output/**",
+    "**/.turbo/**",
+    "**/.tanstack/**",
+    "**/*.gen.ts",
+    "**/drizzle/**",
+    "**/node_modules/**"
+  ]
+}

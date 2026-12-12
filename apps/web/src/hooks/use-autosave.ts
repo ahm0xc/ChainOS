@@ -1,17 +1,17 @@
-import type { WorkflowGraph } from '@repo/engine/graph'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import type { WorkflowGraph } from "@repo/engine/graph";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import { toast } from '~/components/ui/toast'
-import { saveDraft } from '~/lib/workflows/functions'
+import { toast } from "~/components/ui/toast";
+import { saveDraft } from "~/lib/workflows/functions";
 
-export type SaveStatus = 'saved' | 'saving' | 'unsaved' | 'conflict'
+export type SaveStatus = "saved" | "saving" | "unsaved" | "conflict";
 
-export type SavedDraft = Awaited<ReturnType<typeof saveDraft>>
+export type SavedDraft = Awaited<ReturnType<typeof saveDraft>>;
 
-const debounceMs = 800
+const debounceMs = 800;
 
 function messageOf(error: unknown) {
-  return error instanceof Error ? error.message : 'Something went wrong.'
+  return error instanceof Error ? error.message : "Something went wrong.";
 }
 
 export function useAutosave({
@@ -20,13 +20,13 @@ export function useAutosave({
   savedJson,
   onSaved,
 }: {
-  workflowId: string
-  revision: number
-  savedJson: string
-  onSaved: (saved: SavedDraft) => void
+  workflowId: string;
+  revision: number;
+  savedJson: string;
+  onSaved: (saved: SavedDraft) => void;
 }) {
-  const [status, setStatus] = useState<SaveStatus>('saved')
-  const onSavedRef = useRef(onSaved)
+  const [status, setStatus] = useState<SaveStatus>("saved");
+  const onSavedRef = useRef(onSaved);
   const store = useRef({
     revision,
     savedJson,
@@ -34,10 +34,10 @@ export function useAutosave({
     timer: undefined as ReturnType<typeof setTimeout> | undefined,
     inFlight: null as Promise<void> | null,
     stopped: false,
-  })
+  });
 
   async function send(json: string) {
-    const current = store.current
+    const current = store.current;
     try {
       const saved = await saveDraft({
         data: {
@@ -45,82 +45,82 @@ export function useAutosave({
           revision: current.revision,
           graph: JSON.parse(json) as WorkflowGraph,
         },
-      })
-      current.revision = saved.revision
-      current.savedJson = json
-      onSavedRef.current(saved)
-      setStatus(current.pendingJson === null ? 'saved' : 'unsaved')
+      });
+      current.revision = saved.revision;
+      current.savedJson = json;
+      onSavedRef.current(saved);
+      setStatus(current.pendingJson === null ? "saved" : "unsaved");
     } catch (error) {
-      const message = messageOf(error)
-      if (message.includes('changed somewhere else')) {
-        current.stopped = true
-        current.pendingJson = null
-        setStatus('conflict')
+      const message = messageOf(error);
+      if (message.includes("changed somewhere else")) {
+        current.stopped = true;
+        current.pendingJson = null;
+        setStatus("conflict");
         toast.add({
-          type: 'error',
-          title: 'Autosave stopped',
+          type: "error",
+          title: "Autosave stopped",
           description: message,
-        })
-        return
+        });
+        return;
       }
-      current.pendingJson ??= json
-      setStatus('unsaved')
+      current.pendingJson ??= json;
+      setStatus("unsaved");
       toast.add({
-        type: 'error',
-        title: 'Couldn’t save the workflow',
+        type: "error",
+        title: "Couldn’t save the workflow",
         description: message,
-      })
+      });
     }
   }
 
   async function flush() {
-    const current = store.current
-    clearTimeout(current.timer)
-    if (current.inFlight) await current.inFlight
-    if (current.stopped) return false
-    const json = current.pendingJson
-    if (json === null) return true
-    current.pendingJson = null
-    setStatus('saving')
+    const current = store.current;
+    clearTimeout(current.timer);
+    if (current.inFlight) await current.inFlight;
+    if (current.stopped) return false;
+    const json = current.pendingJson;
+    if (json === null) return true;
+    current.pendingJson = null;
+    setStatus("saving");
     current.inFlight = send(json).finally(() => {
-      current.inFlight = null
-    })
-    await current.inFlight
-    return current.pendingJson === null && !current.stopped
+      current.inFlight = null;
+    });
+    await current.inFlight;
+    return current.pendingJson === null && !current.stopped;
   }
 
-  const flushRef = useRef(flush)
+  const flushRef = useRef(flush);
 
   const notify = useCallback((json: string) => {
-    const current = store.current
-    if (current.stopped) return
-    clearTimeout(current.timer)
+    const current = store.current;
+    if (current.stopped) return;
+    clearTimeout(current.timer);
     if (json === current.savedJson && !current.inFlight) {
-      current.pendingJson = null
-      setStatus('saved')
-      return
+      current.pendingJson = null;
+      setStatus("saved");
+      return;
     }
-    current.pendingJson = json
-    setStatus('unsaved')
-    current.timer = setTimeout(() => void flushRef.current(), debounceMs)
-  }, [])
+    current.pendingJson = json;
+    setStatus("unsaved");
+    current.timer = setTimeout(() => void flushRef.current(), debounceMs);
+  }, []);
 
   useEffect(() => {
-    onSavedRef.current = onSaved
-    flushRef.current = flush
-  })
+    onSavedRef.current = onSaved;
+    flushRef.current = flush;
+  });
 
   useEffect(() => {
-    const current = store.current
+    const current = store.current;
     function warn(event: BeforeUnloadEvent) {
-      if (current.pendingJson !== null || current.inFlight) event.preventDefault()
+      if (current.pendingJson !== null || current.inFlight) event.preventDefault();
     }
-    window.addEventListener('beforeunload', warn)
+    window.addEventListener("beforeunload", warn);
     return () => {
-      window.removeEventListener('beforeunload', warn)
-      void flushRef.current()
-    }
-  }, [])
+      window.removeEventListener("beforeunload", warn);
+      void flushRef.current();
+    };
+  }, []);
 
-  return { status, notify, flush }
+  return { status, notify, flush };
 }

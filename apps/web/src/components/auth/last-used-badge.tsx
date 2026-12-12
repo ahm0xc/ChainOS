@@ -1,4 +1,4 @@
-import { Badge } from '~/components/ui/badge'
+import { Badge } from "~/components/ui/badge";
 
 function LastUsedBadge() {
   return (
@@ -8,7 +8,7 @@ function LastUsedBadge() {
     >
       Last used
     </Badge>
-  )
+  );
 }
 
-export { LastUsedBadge }
+export { LastUsedBadge };

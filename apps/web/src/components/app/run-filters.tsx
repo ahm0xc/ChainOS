@@ -1,26 +1,21 @@
-import { runStatusLabel, runStatusOptions } from '~/components/app/run-status'
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from '~/components/ui/native-select'
-import type { RunStatus } from '~/lib/db/schema'
+import { runStatusLabel, runStatusOptions } from "~/components/app/run-status";
+import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select";
+import type { RunStatus } from "~/lib/db/schema";
 
 export function RunStatusFilter({
   value,
   onChange,
 }: {
-  value: RunStatus | undefined
-  onChange: (status: RunStatus | undefined) => void
+  value: RunStatus | undefined;
+  onChange: (status: RunStatus | undefined) => void;
 }) {
   return (
     <NativeSelect
       size="sm"
       aria-label="Filter by status"
-      value={value ?? ''}
+      value={value ?? ""}
       onChange={(event) =>
-        onChange(
-          runStatusOptions.find((status) => status === event.target.value),
-        )
+        onChange(runStatusOptions.find((status) => status === event.target.value))
       }
     >
       <NativeSelectOption value="">All statuses</NativeSelectOption>
@@ -30,7 +25,7 @@ export function RunStatusFilter({
         </NativeSelectOption>
       ))}
     </NativeSelect>
-  )
+  );
 }
 
 export function RunWorkflowFilter({
@@ -38,16 +33,16 @@ export function RunWorkflowFilter({
   value,
   onChange,
 }: {
-  workflows: { id: string; name: string }[]
-  value: string | undefined
-  onChange: (workflowId: string | undefined) => void
+  workflows: { id: string; name: string }[];
+  value: string | undefined;
+  onChange: (workflowId: string | undefined) => void;
 }) {
   return (
     <NativeSelect
       size="sm"
       aria-label="Filter by workflow"
       className="max-w-[220px]"
-      value={value ?? ''}
+      value={value ?? ""}
       onChange={(event) => onChange(event.target.value || undefined)}
     >
       <NativeSelectOption value="">All workflows</NativeSelectOption>
@@ -57,5 +52,5 @@ export function RunWorkflowFilter({
         </NativeSelectOption>
       ))}
     </NativeSelect>
-  )
+  );
 }

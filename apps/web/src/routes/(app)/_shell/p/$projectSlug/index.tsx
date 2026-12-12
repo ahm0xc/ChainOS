@@ -1,36 +1,29 @@
-import { createFileRoute, getRouteApi } from '@tanstack/react-router'
-import { GraphIcon } from '@phosphor-icons/react'
+import { GraphIcon } from "@phosphor-icons/react";
+import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 
-import { NewWorkflowButton } from '~/components/app/new-workflow-button'
-import { PageBody } from '~/components/app/page'
-import { WorkflowsTable } from '~/components/app/workflows-table'
+import { NewWorkflowButton } from "~/components/app/new-workflow-button";
+import { PageBody } from "~/components/app/page";
+import { WorkflowsTable } from "~/components/app/workflows-table";
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from '~/components/ui/empty'
-import {
-  Tray,
-  TrayDescription,
-  TrayHeader,
-  TrayPanel,
-  TrayTitle,
-} from '~/components/ui/tray'
-import { listWorkflows } from '~/lib/workflows/functions'
+} from "~/components/ui/empty";
+import { Tray, TrayDescription, TrayHeader, TrayPanel, TrayTitle } from "~/components/ui/tray";
+import { listWorkflows } from "~/lib/workflows/functions";
 
-const projectRoute = getRouteApi('/(app)/_shell/p/$projectSlug')
+const projectRoute = getRouteApi("/(app)/_shell/p/$projectSlug");
 
-export const Route = createFileRoute('/(app)/_shell/p/$projectSlug/')({
-  loader: ({ params }) =>
-    listWorkflows({ data: { projectSlug: params.projectSlug } }),
+export const Route = createFileRoute("/(app)/_shell/p/$projectSlug/")({
+  loader: ({ params }) => listWorkflows({ data: { projectSlug: params.projectSlug } }),
   component: ProjectWorkflows,
-})
+});
 
 function ProjectWorkflows() {
-  const workflows = Route.useLoaderData()
-  const project = projectRoute.useLoaderData()
+  const workflows = Route.useLoaderData();
+  const project = projectRoute.useLoaderData();
 
   return (
     <PageBody>
@@ -40,7 +33,7 @@ function ProjectWorkflows() {
           <TrayTitle>Workflows</TrayTitle>
           <TrayDescription>
             {workflows.length === 1
-              ? '1 workflow in this project'
+              ? "1 workflow in this project"
               : `${workflows.length} workflows in this project`}
           </TrayDescription>
           <NewWorkflowButton project={project} size="sm" />
@@ -64,5 +57,5 @@ function ProjectWorkflows() {
         </TrayPanel>
       </Tray>
     </PageBody>
-  )
+  );
 }

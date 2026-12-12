@@ -1,44 +1,44 @@
-import { Badge } from '~/components/ui/badge'
-import type { RunStatus, RunTrigger } from '~/lib/db/schema'
+import { Badge } from "~/components/ui/badge";
+import type { RunStatus, RunTrigger } from "~/lib/db/schema";
 
 const statusLabels: Record<RunStatus, string> = {
-  queued: 'Queued',
-  running: 'Running',
-  success: 'Succeeded',
-  error: 'Failed',
-  canceled: 'Canceled',
-}
+  queued: "Queued",
+  running: "Running",
+  success: "Succeeded",
+  error: "Failed",
+  canceled: "Canceled",
+};
 
 const statusVariants = {
-  queued: 'warning',
-  running: 'info',
-  success: 'success',
-  error: 'destructive',
-  canceled: 'secondary',
-} as const
+  queued: "warning",
+  running: "info",
+  success: "success",
+  error: "destructive",
+  canceled: "secondary",
+} as const;
 
 const triggerLabels: Record<RunTrigger, string> = {
-  manual: 'Manual',
-  webhook: 'Webhook',
-  schedule: 'Schedule',
-  workflow: 'Another workflow',
-  mcp: 'AI agent',
-}
+  manual: "Manual",
+  webhook: "Webhook",
+  schedule: "Schedule",
+  workflow: "Another workflow",
+  mcp: "AI agent",
+};
 
-export const runStatusOptions = Object.keys(statusLabels) as RunStatus[]
+export const runStatusOptions = Object.keys(statusLabels) as RunStatus[];
 
 export function parseRunStatus(value: unknown): RunStatus | undefined {
-  return runStatusOptions.find((status) => status === value)
+  return runStatusOptions.find((status) => status === value);
 }
 
 export function runStatusLabel(status: RunStatus) {
-  return statusLabels[status]
+  return statusLabels[status];
 }
 
 export function runTriggerLabel(trigger: RunTrigger) {
-  return triggerLabels[trigger]
+  return triggerLabels[trigger];
 }
 
 export function RunStatusBadge({ status }: { status: RunStatus }) {
-  return <Badge variant={statusVariants[status]}>{statusLabels[status]}</Badge>
+  return <Badge variant={statusVariants[status]}>{statusLabels[status]}</Badge>;
 }

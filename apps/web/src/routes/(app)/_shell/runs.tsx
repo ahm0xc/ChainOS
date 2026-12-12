@@ -1,40 +1,34 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { PlayIcon } from '@phosphor-icons/react'
+import { PlayIcon } from "@phosphor-icons/react";
+import { createFileRoute } from "@tanstack/react-router";
 
-import { PageBody, PageHeader } from '~/components/app/page'
-import { RunStatusFilter } from '~/components/app/run-filters'
-import { parseRunStatus } from '~/components/app/run-status'
-import { PagedRunsTable } from '~/components/app/runs-table'
+import { PageBody, PageHeader } from "~/components/app/page";
+import { RunStatusFilter } from "~/components/app/run-filters";
+import { parseRunStatus } from "~/components/app/run-status";
+import { PagedRunsTable } from "~/components/app/runs-table";
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from '~/components/ui/empty'
-import {
-  Tray,
-  TrayDescription,
-  TrayHeader,
-  TrayPanel,
-  TrayTitle,
-} from '~/components/ui/tray'
-import type { RunStatus } from '~/lib/db/schema'
-import { listRuns } from '~/lib/runs/functions'
+} from "~/components/ui/empty";
+import { Tray, TrayDescription, TrayHeader, TrayPanel, TrayTitle } from "~/components/ui/tray";
+import type { RunStatus } from "~/lib/db/schema";
+import { listRuns } from "~/lib/runs/functions";
 
-export const Route = createFileRoute('/(app)/_shell/runs')({
+export const Route = createFileRoute("/(app)/_shell/runs")({
   validateSearch: (search: Record<string, unknown>): { status?: RunStatus } => ({
     status: parseRunStatus(search.status),
   }),
   loaderDeps: ({ search }) => ({ status: search.status }),
   loader: ({ deps }) => listRuns({ data: { status: deps.status } }),
   component: Runs,
-})
+});
 
 function Runs() {
-  const firstPage = Route.useLoaderData()
-  const { status } = Route.useSearch()
-  const navigate = Route.useNavigate()
+  const firstPage = Route.useLoaderData();
+  const { status } = Route.useSearch();
+  const navigate = Route.useNavigate();
 
   return (
     <>
@@ -52,24 +46,18 @@ function Runs() {
           </TrayHeader>
           <TrayPanel>
             {firstPage.runs.length > 0 ? (
-              <PagedRunsTable
-                firstPage={firstPage}
-                filters={{ status }}
-                showProject
-              />
+              <PagedRunsTable firstPage={firstPage} filters={{ status }} showProject />
             ) : (
               <Empty>
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
                     <PlayIcon weight="fill" />
                   </EmptyMedia>
-                  <EmptyTitle>
-                    {status ? 'No runs with this status' : 'No runs yet'}
-                  </EmptyTitle>
+                  <EmptyTitle>{status ? "No runs with this status" : "No runs yet"}</EmptyTitle>
                   <EmptyDescription>
                     {status
-                      ? 'Choose another status, or All statuses to see every run.'
-                      : 'Runs show up here as soon as a workflow is started by hand or by a webhook.'}
+                      ? "Choose another status, or All statuses to see every run."
+                      : "Runs show up here as soon as a workflow is started by hand or by a webhook."}
                   </EmptyDescription>
                 </EmptyHeader>
               </Empty>
@@ -78,5 +66,5 @@ function Runs() {
         </Tray>
       </PageBody>
     </>
-  )
+  );
 }

@@ -1,13 +1,13 @@
-import { useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from "react";
 
 function subscribe() {
-  return () => {}
+  return () => {};
 }
 
 export function useOrigin() {
   return useSyncExternalStore(
     subscribe,
     () => window.location.origin,
-    () => '',
-  )
+    () => "",
+  );
 }

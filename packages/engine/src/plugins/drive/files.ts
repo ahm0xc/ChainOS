@@ -1,122 +1,126 @@
-import { textOf } from '../../expressions.ts'
-import type { JsonValue } from '../../graph.ts'
-import type { EngineLimits } from '../../types.ts'
-import { bytesOfFile, bytesOfText, isFileValue } from '../files.ts'
-import { isRecord } from '../google/api.ts'
-import type { JsonRecord } from '../google/api.ts'
+import { textOf } from "../../expressions.ts";
+import type { JsonValue } from "../../graph.ts";
+import type { EngineLimits } from "../../types.ts";
+import { bytesOfFile, bytesOfText, isFileValue } from "../files.ts";
+import { isRecord } from "../google/api.ts";
+import type { JsonRecord } from "../google/api.ts";
 
-export const folderMimeType = 'application/vnd.google-apps.folder'
-export const googleAppsPrefix = 'application/vnd.google-apps.'
+export const folderMimeType = "application/vnd.google-apps.folder";
+export const googleAppsPrefix = "application/vnd.google-apps.";
 
 export const fileFields =
-  'id,name,mimeType,size,parents,trashed,starred,shared,createdTime,modifiedTime,webViewLink,driveId,md5Checksum,owners(emailAddress)'
+  "id,name,mimeType,size,parents,trashed,starred,shared,createdTime,modifiedTime,webViewLink,driveId,md5Checksum,owners(emailAddress)";
 
-const mimeTypePattern = /^[\w!#$&^.+-]+\/[\w!#$&^.+-]+$/
-const idPattern = /^[\w-]+$/
-const uploadOverheadBytes = 4096
+const mimeTypePattern = /^[\w!#$&^.+-]+\/[\w!#$&^.+-]+$/;
+const idPattern = /^[\w-]+$/;
+const uploadOverheadBytes = 4096;
 
-export type ExportFormat = { mimeType: string; extension: string }
+export type ExportFormat = { mimeType: string; extension: string };
 
 export const exportFormats: Record<string, ExportFormat> = {
-  text: { mimeType: 'text/plain', extension: 'txt' },
-  markdown: { mimeType: 'text/markdown', extension: 'md' },
-  html: { mimeType: 'text/html', extension: 'html' },
-  csv: { mimeType: 'text/csv', extension: 'csv' },
-  pdf: { mimeType: 'application/pdf', extension: 'pdf' },
+  text: { mimeType: "text/plain", extension: "txt" },
+  markdown: { mimeType: "text/markdown", extension: "md" },
+  html: { mimeType: "text/html", extension: "html" },
+  csv: { mimeType: "text/csv", extension: "csv" },
+  pdf: { mimeType: "application/pdf", extension: "pdf" },
   docx: {
-    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    extension: 'docx',
+    mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    extension: "docx",
   },
   xlsx: {
-    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    extension: 'xlsx',
+    mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    extension: "xlsx",
   },
   pptx: {
-    mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-    extension: 'pptx',
+    mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    extension: "pptx",
   },
-  png: { mimeType: 'image/png', extension: 'png' },
-  svg: { mimeType: 'image/svg+xml', extension: 'svg' },
-}
+  png: { mimeType: "image/png", extension: "png" },
+  svg: { mimeType: "image/svg+xml", extension: "svg" },
+};
 
-export const nativeExports: Record<string, { label: string; fallback: string; allowed: string[] }> = {
-  'application/vnd.google-apps.document': {
-    label: 'Google Doc',
-    fallback: 'text',
-    allowed: ['text', 'markdown', 'html', 'pdf', 'docx'],
-  },
-  'application/vnd.google-apps.spreadsheet': {
-    label: 'Google Sheet',
-    fallback: 'csv',
-    allowed: ['csv', 'pdf', 'xlsx'],
-  },
-  'application/vnd.google-apps.presentation': {
-    label: 'Google Slides file',
-    fallback: 'text',
-    allowed: ['text', 'pdf', 'pptx'],
-  },
-  'application/vnd.google-apps.drawing': {
-    label: 'Google Drawing',
-    fallback: 'png',
-    allowed: ['png', 'svg', 'pdf'],
-  },
-}
+export const nativeExports: Record<string, { label: string; fallback: string; allowed: string[] }> =
+  {
+    "application/vnd.google-apps.document": {
+      label: "Google Doc",
+      fallback: "text",
+      allowed: ["text", "markdown", "html", "pdf", "docx"],
+    },
+    "application/vnd.google-apps.spreadsheet": {
+      label: "Google Sheet",
+      fallback: "csv",
+      allowed: ["csv", "pdf", "xlsx"],
+    },
+    "application/vnd.google-apps.presentation": {
+      label: "Google Slides file",
+      fallback: "text",
+      allowed: ["text", "pdf", "pptx"],
+    },
+    "application/vnd.google-apps.drawing": {
+      label: "Google Drawing",
+      fallback: "png",
+      allowed: ["png", "svg", "pdf"],
+    },
+  };
 
 export const conversions = {
   none: null,
-  document: 'application/vnd.google-apps.document',
-  spreadsheet: 'application/vnd.google-apps.spreadsheet',
-} as const
+  document: "application/vnd.google-apps.document",
+  spreadsheet: "application/vnd.google-apps.spreadsheet",
+} as const;
 
-export type Content = { bytes: Uint8Array; mimeType: string | null; name: string | null }
+export type Content = { bytes: Uint8Array; mimeType: string | null; name: string | null };
 
 export function isBlank(value: JsonValue | undefined) {
-  return value === undefined || value === null || (typeof value === 'string' && !value.trim())
+  return value === undefined || value === null || (typeof value === "string" && !value.trim());
 }
 
 export function idOf(value: JsonValue, label: string) {
-  const text = textOf(value).trim()
-  if (!text) throw new Error(`Enter ${label}.`)
+  const text = textOf(value).trim();
+  if (!text) throw new Error(`Enter ${label}.`);
   const fromUrl = /^https?:\/\//i.test(text)
     ? (/\/(?:d|folders)\/([\w-]+)/.exec(text)?.[1] ?? /[?&]id=([\w-]+)/.exec(text)?.[1])
-    : text
+    : text;
   if (!fromUrl || !idPattern.test(fromUrl)) {
-    throw new Error(`${text} is not a Google Drive ID. Use the ID or the link of the file or folder.`)
+    throw new Error(
+      `${text} is not a Google Drive ID. Use the ID or the link of the file or folder.`,
+    );
   }
-  return fromUrl
+  return fromUrl;
 }
 
 export function optionalIdOf(value: JsonValue, label: string) {
-  return isBlank(value) ? null : idOf(value, label)
+  return isBlank(value) ? null : idOf(value, label);
 }
 
 export function mimeTypeOf(value: JsonValue) {
-  const text = textOf(value).trim()
-  if (!text) return null
-  if (!mimeTypePattern.test(text)) throw new Error(`${text} is not a valid content type, like text/plain.`)
-  return text
+  const text = textOf(value).trim();
+  if (!text) return null;
+  if (!mimeTypePattern.test(text))
+    throw new Error(`${text} is not a valid content type, like text/plain.`);
+  return text;
 }
 
 export function nameOf(value: JsonValue, label: string) {
-  const text = textOf(value).trim()
-  if (!text) throw new Error(`Enter ${label}.`)
-  if (/[\r\n]/.test(text)) throw new Error(`${label} cannot contain line breaks.`)
-  return text
+  const text = textOf(value).trim();
+  if (!text) throw new Error(`Enter ${label}.`);
+  if (/[\r\n]/.test(text)) throw new Error(`${label} cannot contain line breaks.`);
+  return text;
 }
 
 export function uploadLimitOf(limits: EngineLimits) {
-  return limits.maxHttpRequestBytes - uploadOverheadBytes
+  return limits.maxHttpRequestBytes - uploadOverheadBytes;
 }
 
 function megabytes(bytes: number) {
-  return Math.round(bytes / 1024 / 1024)
+  return Math.round(bytes / 1024 / 1024);
 }
 
 export function assertUploadSize(bytes: Uint8Array, limits: EngineLimits) {
   if (bytes.byteLength > uploadLimitOf(limits)) {
     throw new Error(
       `The content is larger than ${megabytes(limits.maxHttpRequestBytes)} MB, which is the most a node can upload.`,
-    )
+    );
   }
 }
 
@@ -124,49 +128,49 @@ export function assertDownloadSize(size: number | null, limits: EngineLimits) {
   if (size !== null && size > limits.maxHttpResponseBytes) {
     throw new Error(
       `This file is ${(size / 1024 / 1024).toFixed(1)} MB, and a node can download at most ${megabytes(limits.maxHttpResponseBytes)} MB.`,
-    )
+    );
   }
 }
 
 export function contentOf(value: JsonValue, limits: EngineLimits): Content {
   if (isFileValue(value)) {
-    const bytes = bytesOfFile(value)
-    assertUploadSize(bytes, limits)
-    return { bytes, mimeType: value.mimeType || null, name: value.name || null }
+    const bytes = bytesOfFile(value);
+    assertUploadSize(bytes, limits);
+    return { bytes, mimeType: value.mimeType || null, name: value.name || null };
   }
-  const asJson = typeof value === 'object' && value !== null
-  const bytes = bytesOfText(textOf(value))
-  assertUploadSize(bytes, limits)
-  return { bytes, mimeType: asJson ? 'application/json' : null, name: null }
+  const asJson = typeof value === "object" && value !== null;
+  const bytes = bytesOfText(textOf(value));
+  assertUploadSize(bytes, limits);
+  return { bytes, mimeType: asJson ? "application/json" : null, name: null };
 }
 
 export function multipartOf(metadata: JsonRecord, mimeType: string, bytes: Uint8Array) {
-  const boundary = `chainos-${crypto.randomUUID()}`
-  const head = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: ${mimeType}\r\n\r\n`
-  const tail = `\r\n--${boundary}--`
+  const boundary = `chainos-${crypto.randomUUID()}`;
+  const head = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: ${mimeType}\r\n\r\n`;
+  const tail = `\r\n--${boundary}--`;
   return {
     contentType: `multipart/related; boundary=${boundary}`,
     bytes: new Uint8Array(Buffer.concat([Buffer.from(head), bytes, Buffer.from(tail)])),
-  }
+  };
 }
 
 export function stringOf(value: JsonValue | undefined) {
-  return typeof value === 'string' ? value : null
+  return typeof value === "string" ? value : null;
 }
 
 function sizeOf(value: JsonValue | undefined) {
-  const size = typeof value === 'string' ? Number(value) : value
-  return typeof size === 'number' && Number.isFinite(size) ? size : null
+  const size = typeof value === "string" ? Number(value) : value;
+  return typeof size === "number" && Number.isFinite(size) ? size : null;
 }
 
 export function fileSizeOf(file: JsonValue) {
-  return isRecord(file) ? sizeOf(file.size) : null
+  return isRecord(file) ? sizeOf(file.size) : null;
 }
 
 export function summaryOf(file: JsonValue): JsonRecord {
-  const record = isRecord(file) ? file : {}
-  const owners = Array.isArray(record.owners) ? record.owners : []
-  const mimeType = stringOf(record.mimeType)
+  const record = isRecord(file) ? file : {};
+  const owners = Array.isArray(record.owners) ? record.owners : [];
+  const mimeType = stringOf(record.mimeType);
   return {
     id: stringOf(record.id),
     name: stringOf(record.name),
@@ -179,17 +183,17 @@ export function summaryOf(file: JsonValue): JsonRecord {
     shared: record.shared === true,
     driveId: stringOf(record.driveId),
     owners: owners.flatMap((owner) =>
-      isRecord(owner) && typeof owner.emailAddress === 'string' ? [owner.emailAddress] : [],
+      isRecord(owner) && typeof owner.emailAddress === "string" ? [owner.emailAddress] : [],
     ),
     createdTime: stringOf(record.createdTime),
     modifiedTime: stringOf(record.modifiedTime),
     webViewLink: stringOf(record.webViewLink),
     md5Checksum: stringOf(record.md5Checksum),
-  }
+  };
 }
 
 export function permissionOf(permission: JsonValue): JsonRecord {
-  const record = isRecord(permission) ? permission : {}
+  const record = isRecord(permission) ? permission : {};
   return {
     id: stringOf(record.id),
     type: stringOf(record.type),
@@ -197,18 +201,18 @@ export function permissionOf(permission: JsonValue): JsonRecord {
     emailAddress: stringOf(record.emailAddress),
     displayName: stringOf(record.displayName),
     domain: stringOf(record.domain),
-  }
+  };
 }
 
 export function exportedNameOf(name: string, format: ExportFormat) {
-  return name.toLowerCase().endsWith(`.${format.extension}`) ? name : `${name}.${format.extension}`
+  return name.toLowerCase().endsWith(`.${format.extension}`) ? name : `${name}.${format.extension}`;
 }
 
-const emailPattern = /^[^\s@<>(),;:"[\]\\]+@[^\s@<>(),;:"[\]\\]+\.[^\s@<>(),;:"[\]\\]+$/
+const emailPattern = /^[^\s@<>(),;:"[\]\\]+@[^\s@<>(),;:"[\]\\]+\.[^\s@<>(),;:"[\]\\]+$/;
 
 export function emailOf(value: JsonValue) {
-  const text = textOf(value).trim()
-  if (!text) throw new Error('Enter the email address to share with.')
-  if (!emailPattern.test(text)) throw new Error(`${text} is not an email address.`)
-  return text
+  const text = textOf(value).trim();
+  if (!text) throw new Error("Enter the email address to share with.");
+  if (!emailPattern.test(text)) throw new Error(`${text} is not an email address.`);
+  return text;
 }

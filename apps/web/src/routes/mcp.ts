@@ -1,12 +1,12 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from "@tanstack/react-router";
 
-import { corsHeaders, handleMcpRequest, withCors } from '~/lib/mcp/handler'
+import { corsHeaders, handleMcpRequest, withCors } from "~/lib/mcp/handler";
 
 function notAllowed() {
-  return new Response(null, { status: 405, headers: { ...corsHeaders, Allow: 'POST, OPTIONS' } })
+  return new Response(null, { status: 405, headers: { ...corsHeaders, Allow: "POST, OPTIONS" } });
 }
 
-export const Route = createFileRoute('/mcp')({
+export const Route = createFileRoute("/mcp")({
   server: {
     handlers: {
       POST: async ({ request }) => withCors(await handleMcpRequest(request)),
@@ -15,4 +15,4 @@ export const Route = createFileRoute('/mcp')({
       OPTIONS: () => new Response(null, { status: 204, headers: corsHeaders }),
     },
   },
-})
+});

@@ -1,12 +1,12 @@
-import { z } from 'zod'
+import { z } from "zod";
 
-export const nodeTypePattern = /^[a-z][a-z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)?$/
+export const nodeTypePattern = /^[a-z][a-z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)?$/;
 
-export type NodeType = string
+export type NodeType = string;
 
-export const defaultHandle = 'out'
+export const defaultHandle = "out";
 
-export const nodeKeyPattern = /^[a-zA-Z_][a-zA-Z0-9_]*$/
+export const nodeKeyPattern = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 
 export type JsonValue =
   | string
@@ -14,9 +14,9 @@ export type JsonValue =
   | boolean
   | null
   | JsonValue[]
-  | { [key: string]: JsonValue }
+  | { [key: string]: JsonValue };
 
-export const jsonSchema: z.ZodType<JsonValue> = z.json()
+export const jsonSchema: z.ZodType<JsonValue> = z.json();
 
 export const graphNodeSchema = z.object({
   id: z.string().min(1).max(64),
@@ -24,40 +24,40 @@ export const graphNodeSchema = z.object({
   key: z.string().regex(nodeKeyPattern).max(64),
   position: z.object({ x: z.number(), y: z.number() }),
   config: z.record(z.string(), jsonSchema),
-  onError: z.enum(['stop', 'continue']).default('stop'),
-})
+  onError: z.enum(["stop", "continue"]).default("stop"),
+});
 
 export const graphEdgeSchema = z.object({
   id: z.string().min(1).max(160),
   source: z.string().min(1).max(64),
   sourceHandle: z.string().min(1).max(64).default(defaultHandle),
   target: z.string().min(1).max(64),
-})
+});
 
 export const workflowGraphSchema = z.object({
   nodes: z.array(graphNodeSchema).max(200),
   edges: z.array(graphEdgeSchema).max(600),
-})
+});
 
-export type GraphNode = z.infer<typeof graphNodeSchema>
-export type GraphEdge = z.infer<typeof graphEdgeSchema>
-export type WorkflowGraph = z.infer<typeof workflowGraphSchema>
+export type GraphNode = z.infer<typeof graphNodeSchema>;
+export type GraphEdge = z.infer<typeof graphEdgeSchema>;
+export type WorkflowGraph = z.infer<typeof workflowGraphSchema>;
 
-export const emptyGraph: WorkflowGraph = { nodes: [], edges: [] }
+export const emptyGraph: WorkflowGraph = { nodes: [], edges: [] };
 
 function escapeRegExp(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 function rewriteStrings(value: JsonValue, rewrite: (text: string) => string): JsonValue {
-  if (typeof value === 'string') return rewrite(value)
-  if (Array.isArray(value)) return value.map((item) => rewriteStrings(item, rewrite))
-  if (value && typeof value === 'object') {
+  if (typeof value === "string") return rewrite(value);
+  if (Array.isArray(value)) return value.map((item) => rewriteStrings(item, rewrite));
+  if (value && typeof value === "object") {
     return Object.fromEntries(
       Object.entries(value).map(([name, inner]) => [name, rewriteStrings(inner, rewrite)]),
-    )
+    );
   }
-  return value
+  return value;
 }
 
 export function renameKeyReferences(
@@ -65,14 +65,14 @@ export function renameKeyReferences(
   previousKey: string,
   nextKey: string,
 ): Record<string, JsonValue> {
-  const escaped = escapeRegExp(previousKey)
-  const dotted = new RegExp(`\\bnodes\\.${escaped}(?![a-zA-Z0-9_])`, 'g')
-  const bracketed = new RegExp(`\\bnodes\\[(['"])${escaped}\\1\\]`, 'g')
+  const escaped = escapeRegExp(previousKey);
+  const dotted = new RegExp(`\\bnodes\\.${escaped}(?![a-zA-Z0-9_])`, "g");
+  const bracketed = new RegExp(`\\bnodes\\[(['"])${escaped}\\1\\]`, "g");
   const rewrite = (text: string) =>
     text
       .replace(dotted, `nodes.${nextKey}`)
-      .replace(bracketed, (_match, quote: string) => `nodes[${quote}${nextKey}${quote}]`)
-  return rewriteStrings(config, rewrite) as Record<string, JsonValue>
+      .replace(bracketed, (_match, quote: string) => `nodes[${quote}${nextKey}${quote}]`);
+  return rewriteStrings(config, rewrite) as Record<string, JsonValue>;
 }
 
 export function canonicalGraphJson(graph: WorkflowGraph) {
@@ -85,7 +85,7 @@ export function canonicalGraphJson(graph: WorkflowGraph) {
       position: { x: node.position.x, y: node.position.y },
       config: sortKeysDeep(node.config),
       onError: node.onError,
-    }))
+    }));
   const edges = [...graph.edges]
     .sort((a, b) => a.id.localeCompare(b.id))
     .map((edge) => ({
@@ -93,18 +93,18 @@ export function canonicalGraphJson(graph: WorkflowGraph) {
       source: edge.source,
       sourceHandle: edge.sourceHandle,
       target: edge.target,
-    }))
-  return JSON.stringify({ nodes, edges })
+    }));
+  return JSON.stringify({ nodes, edges });
 }
 
 function sortKeysDeep(value: JsonValue): JsonValue {
-  if (Array.isArray(value)) return value.map(sortKeysDeep)
-  if (value && typeof value === 'object') {
+  if (Array.isArray(value)) return value.map(sortKeysDeep);
+  if (value && typeof value === "object") {
     return Object.fromEntries(
       Object.entries(value)
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([key, inner]) => [key, sortKeysDeep(inner)]),
-    )
+    );
   }
-  return value
+  return value;
 }

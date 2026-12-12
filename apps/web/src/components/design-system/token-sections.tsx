@@ -1,58 +1,43 @@
-import {
-  colorGroups,
-  radii,
-  shadows,
-  typeScale,
-} from "~/components/design-system/token-data"
+import { colorGroups, radii, shadows, typeScale } from "~/components/design-system/token-data";
 
 function writeComputedValue(token: string) {
   return (element: HTMLElement | null) => {
     if (!element) {
-      return
+      return;
     }
-    element.textContent = getComputedStyle(element)
-      .getPropertyValue(`--${token}`)
-      .trim()
-  }
+    element.textContent = getComputedStyle(element).getPropertyValue(`--${token}`).trim();
+  };
 }
 
-function SectionHeading({
-  title,
-  description,
-}: {
-  title: string
-  description: string
-}) {
+function SectionHeading({ title, description }: { title: string; description: string }) {
   return (
-    <header className="flex flex-col gap-1 border-t-[0.5px] border-edge-tabs pt-7 pb-5">
-      <h2 className="text-[20px]/7 font-medium tracking-[-0.015em] text-fg-primary">
-        {title}
-      </h2>
-      <p className="max-w-[60ch] text-[13px]/5 tracking-[-0.005em] text-fg-tertiary">
+    <header className="border-edge-tabs flex flex-col gap-1 border-t-[0.5px] pt-7 pb-5">
+      <h2 className="text-fg-primary text-[20px]/7 font-medium tracking-[-0.015em]">{title}</h2>
+      <p className="text-fg-tertiary max-w-[60ch] text-[13px]/5 tracking-[-0.005em]">
         {description}
       </p>
     </header>
-  )
+  );
 }
 
 function Swatch({ token }: { token: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <div
-        className="h-14 rounded-[8px] border-[0.5px] border-edge-strong shadow-card"
+        className="border-edge-strong shadow-card h-14 rounded-[8px] border-[0.5px]"
         style={{ backgroundColor: `var(--${token})` }}
       />
       <div className="flex min-w-0 flex-col">
-        <span className="truncate text-[12.5px]/[18px] font-medium tracking-[-0.005em] text-fg-primary">
+        <span className="text-fg-primary truncate text-[12.5px]/[18px] font-medium tracking-[-0.005em]">
           {token}
         </span>
         <span
           ref={writeComputedValue(token)}
-          className="truncate font-mono text-[11px]/4 text-fg-muted"
+          className="text-fg-muted truncate font-mono text-[11px]/4"
         />
       </div>
     </div>
-  )
+  );
 }
 
 function ColorTokens() {
@@ -64,15 +49,12 @@ function ColorTokens() {
       />
       <div className="flex flex-col gap-8">
         {colorGroups.map((group) => (
-          <div
-            key={group.title}
-            className="grid gap-x-10 gap-y-3 lg:grid-cols-[200px_1fr]"
-          >
+          <div key={group.title} className="grid gap-x-10 gap-y-3 lg:grid-cols-[200px_1fr]">
             <div className="flex flex-col gap-0.5">
-              <h3 className="text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary">
+              <h3 className="text-fg-primary text-[13px]/5 font-medium tracking-[-0.01em]">
                 {group.title}
               </h3>
-              <p className="text-[12.5px]/[18px] tracking-[-0.005em] text-fg-tertiary">
+              <p className="text-fg-tertiary text-[12.5px]/[18px] tracking-[-0.005em]">
                 {group.description}
               </p>
             </div>
@@ -85,47 +67,35 @@ function ColorTokens() {
         ))}
       </div>
     </section>
-  )
+  );
 }
 
-function Typeface({
-  name,
-  role,
-  className,
-}: {
-  name: string
-  role: string
-  className: string
-}) {
+function Typeface({ name, role, className }: { name: string; role: string; className: string }) {
   return (
-    <div className="flex flex-col rounded-[14px] border-[0.5px] border-edge-tray bg-surface-tray px-[5px] pb-[5px] shadow-card">
+    <div className="border-edge-tray bg-surface-tray shadow-card flex flex-col rounded-[14px] border-[0.5px] px-[5px] pb-[5px]">
       <div className="flex min-h-[43px] items-center gap-2 px-[13px]">
-        <span className="text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary">
+        <span className="text-fg-primary text-[13px]/5 font-medium tracking-[-0.005em]">
           {name}
         </span>
-        <span className="text-[13px]/5 tracking-[-0.005em] text-fg-muted">
-          {role}
-        </span>
+        <span className="text-fg-muted text-[13px]/5 tracking-[-0.005em]">{role}</span>
       </div>
       <div
-        className={`flex flex-col gap-5 rounded-[10px] border-[0.5px] border-edge-tray-panel bg-surface-tray-panel p-6 shadow-tray-panel ${className}`}
+        className={`border-edge-tray-panel bg-surface-tray-panel shadow-tray-panel flex flex-col gap-5 rounded-[10px] border-[0.5px] p-6 ${className}`}
       >
-        <span className="text-[72px]/[72px] font-medium tracking-[-0.04em] text-fg-primary">
+        <span className="text-fg-primary text-[72px]/[72px] font-medium tracking-[-0.04em]">
           Aa
         </span>
-        <div className="flex flex-col gap-1 text-[15px]/6 text-fg-secondary">
+        <div className="text-fg-secondary flex flex-col gap-1 text-[15px]/6">
           <span className="font-normal">Regular 400 · Deploys in seconds</span>
           <span className="font-medium">Medium 500 · Deploys in seconds</span>
-          <span className="font-semibold">
-            Semibold 600 · Deploys in seconds
-          </span>
+          <span className="font-semibold">Semibold 600 · Deploys in seconds</span>
         </div>
-        <span className="text-[13px]/5 break-all text-fg-muted">
+        <span className="text-fg-muted text-[13px]/5 break-all">
           ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789
         </span>
       </div>
     </div>
-  )
+  );
 }
 
 function TypographyTokens() {
@@ -137,39 +107,29 @@ function TypographyTokens() {
       />
       <div className="grid gap-4 md:grid-cols-2">
         <Typeface name="Geist" role="Interface and headings" className="" />
-        <Typeface
-          name="Geist Mono"
-          role="Code, addresses, shortcuts"
-          className="font-mono"
-        />
+        <Typeface name="Geist Mono" role="Code, addresses, shortcuts" className="font-mono" />
       </div>
       <div className="mt-6 flex flex-col">
         {typeScale.map((step) => (
           <div
             key={step.name}
-            className="grid items-baseline gap-x-6 gap-y-1 border-b-[0.5px] border-edge-row py-4 last:border-b-0 md:grid-cols-[200px_1fr]"
+            className="border-edge-row grid items-baseline gap-x-6 gap-y-1 border-b-[0.5px] py-4 last:border-b-0 md:grid-cols-[200px_1fr]"
           >
             <div className="flex flex-col">
-              <span className="text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary">
+              <span className="text-fg-primary text-[13px]/5 font-medium tracking-[-0.01em]">
                 {step.name}
               </span>
-              <span className="text-[12.5px]/[18px] text-fg-tertiary">
-                {step.usage}
-              </span>
-              <span className="font-mono text-[11px]/4 text-fg-muted">
-                {step.spec}
-              </span>
+              <span className="text-fg-tertiary text-[12.5px]/[18px]">{step.usage}</span>
+              <span className="text-fg-muted font-mono text-[11px]/4">{step.spec}</span>
             </div>
-            <span
-              className={`min-w-0 truncate text-fg-primary ${step.className}`}
-            >
+            <span className={`text-fg-primary min-w-0 truncate ${step.className}`}>
               {step.sample}
             </span>
           </div>
         ))}
       </div>
     </section>
-  )
+  );
 }
 
 function ShapeTokens() {
@@ -183,39 +143,29 @@ function ShapeTokens() {
         {radii.map((radius) => (
           <div key={radius.px} className="flex flex-col gap-2">
             <div
-              className="h-16 border-[0.5px] border-edge-strong bg-surface-raised"
+              className="border-edge-strong bg-surface-raised h-16 border-[0.5px]"
               style={{ borderRadius: radius.px }}
             />
             <div className="flex flex-col">
-              <span className="font-mono text-[12px]/4 text-fg-primary">
-                {radius.px}px
-              </span>
-              <span className="text-[12px]/4 text-fg-tertiary">
-                {radius.usage}
-              </span>
+              <span className="text-fg-primary font-mono text-[12px]/4">{radius.px}px</span>
+              <span className="text-fg-tertiary text-[12px]/4">{radius.usage}</span>
             </div>
           </div>
         ))}
       </div>
-      <div className="mt-8 grid grid-cols-2 gap-x-3 gap-y-6 rounded-[14px] border-[0.5px] border-edge-tray bg-surface-canvas p-6 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="border-edge-tray bg-surface-canvas mt-8 grid grid-cols-2 gap-x-3 gap-y-6 rounded-[14px] border-[0.5px] p-6 sm:grid-cols-3 lg:grid-cols-6">
         {shadows.map((shadow) => (
           <div key={shadow.name} className="flex flex-col gap-3">
-            <div
-              className={`h-16 rounded-[10px] bg-surface-card ${shadow.className}`}
-            />
+            <div className={`bg-surface-card h-16 rounded-[10px] ${shadow.className}`} />
             <div className="flex flex-col">
-              <span className="font-mono text-[12px]/4 text-fg-primary">
-                {shadow.name}
-              </span>
-              <span className="text-[12px]/4 text-fg-tertiary">
-                {shadow.usage}
-              </span>
+              <span className="text-fg-primary font-mono text-[12px]/4">{shadow.name}</span>
+              <span className="text-fg-tertiary text-[12px]/4">{shadow.usage}</span>
             </div>
           </div>
         ))}
       </div>
     </section>
-  )
+  );
 }
 
-export { ColorTokens, SectionHeading, ShapeTokens, TypographyTokens }
+export { ColorTokens, SectionHeading, ShapeTokens, TypographyTokens };

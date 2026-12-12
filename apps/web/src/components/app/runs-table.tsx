@@ -1,11 +1,11 @@
-import { Link, useRouter } from '@tanstack/react-router'
-import { useState, useTransition } from 'react'
+import { Link, useRouter } from "@tanstack/react-router";
+import { useState, useTransition } from "react";
 
-import { notifyError } from '~/components/app/notify'
-import { RunStatusBadge, runTriggerLabel } from '~/components/app/run-status'
-import { TimeAgo } from '~/components/app/time-ago'
-import { Button } from '~/components/ui/button'
-import { Spinner } from '~/components/ui/spinner'
+import { notifyError } from "~/components/app/notify";
+import { RunStatusBadge, runTriggerLabel } from "~/components/app/run-status";
+import { TimeAgo } from "~/components/app/time-ago";
+import { Button } from "~/components/ui/button";
+import { Spinner } from "~/components/ui/spinner";
 import {
   Table,
   TableBody,
@@ -13,28 +13,28 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '~/components/ui/table'
-import type { RunStatus } from '~/lib/db/schema'
-import { durationOf, formatDuration } from '~/lib/format'
-import { listRuns } from '~/lib/runs/functions'
+} from "~/components/ui/table";
+import type { RunStatus } from "~/lib/db/schema";
+import { durationOf, formatDuration } from "~/lib/format";
+import { listRuns } from "~/lib/runs/functions";
 
-export type RunsPage = Awaited<ReturnType<typeof listRuns>>
-export type RunRow = RunsPage['runs'][number]
+export type RunsPage = Awaited<ReturnType<typeof listRuns>>;
+export type RunRow = RunsPage["runs"][number];
 
 export type RunFilters = {
-  projectSlug?: string
-  workflowId?: string
-  status?: RunStatus
-}
+  projectSlug?: string;
+  workflowId?: string;
+  status?: RunStatus;
+};
 
 export function RunsTable({
   runs,
   showProject = false,
 }: {
-  runs: RunRow[]
-  showProject?: boolean
+  runs: RunRow[];
+  showProject?: boolean;
 }) {
-  const router = useRouter()
+  const router = useRouter();
 
   return (
     <Table>
@@ -54,14 +54,14 @@ export function RunsTable({
             projectSlug: run.projectSlug,
             workflowId: run.workflowId,
             runId: run.id,
-          }
+          };
           return (
             <TableRow
               key={run.id}
               className="cursor-pointer"
               onClick={() =>
                 router.navigate({
-                  to: '/p/$projectSlug/$workflowId/runs/$runId',
+                  to: "/p/$projectSlug/$workflowId/runs/$runId",
                   params,
                 })
               }
@@ -69,11 +69,11 @@ export function RunsTable({
               <TableCell>
                 <RunStatusBadge status={run.status} />
               </TableCell>
-              <TableCell className="max-w-[320px] truncate font-medium text-fg-primary">
+              <TableCell className="text-fg-primary max-w-[320px] truncate font-medium">
                 <Link
                   to="/p/$projectSlug/$workflowId/runs/$runId"
                   params={params}
-                  className="rounded-[4px] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="focus-visible:outline-ring rounded-[4px] outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
                   onClick={(event) => event.stopPropagation()}
                 >
                   {run.workflowName}
@@ -88,11 +88,11 @@ export function RunsTable({
                 {formatDuration(durationOf(run.startedAt, run.finishedAt))}
               </TableCell>
             </TableRow>
-          )
+          );
         })}
       </TableBody>
     </Table>
-  )
+  );
 }
 
 export function PagedRunsTable({
@@ -100,27 +100,27 @@ export function PagedRunsTable({
   filters,
   showProject = false,
 }: {
-  firstPage: RunsPage
-  filters: RunFilters
-  showProject?: boolean
+  firstPage: RunsPage;
+  filters: RunFilters;
+  showProject?: boolean;
 }) {
-  const [pending, startTransition] = useTransition()
+  const [pending, startTransition] = useTransition();
   const [more, setMore] = useState({
     source: firstPage,
     runs: [] as RunRow[],
     nextCursor: firstPage.nextCursor,
-  })
+  });
 
   if (more.source !== firstPage) {
-    setMore({ source: firstPage, runs: [], nextCursor: firstPage.nextCursor })
+    setMore({ source: firstPage, runs: [], nextCursor: firstPage.nextCursor });
   }
 
   function loadMore() {
-    const cursor = more.nextCursor
-    if (!cursor) return
+    const cursor = more.nextCursor;
+    if (!cursor) return;
     startTransition(async () => {
       try {
-        const page = await listRuns({ data: { ...filters, cursor } })
+        const page = await listRuns({ data: { ...filters, cursor } });
         setMore((current) =>
           current.source === firstPage
             ? {
@@ -129,32 +129,24 @@ export function PagedRunsTable({
                 nextCursor: page.nextCursor,
               }
             : current,
-        )
+        );
       } catch (error) {
-        notifyError('Couldn’t load more runs', error)
+        notifyError("Couldn’t load more runs", error);
       }
-    })
+    });
   }
 
   return (
     <>
-      <RunsTable
-        runs={[...firstPage.runs, ...more.runs]}
-        showProject={showProject}
-      />
+      <RunsTable runs={[...firstPage.runs, ...more.runs]} showProject={showProject} />
       {more.nextCursor && (
-        <div className="flex justify-center border-t-[0.5px] border-edge-row bg-surface-card-footer py-2.5">
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={pending}
-            onClick={loadMore}
-          >
+        <div className="border-edge-row bg-surface-card-footer flex justify-center border-t-[0.5px] py-2.5">
+          <Button variant="secondary" size="sm" disabled={pending} onClick={loadMore}>
             {pending && <Spinner className="text-current" />}
             Load more
           </Button>
         </div>
       )}
     </>
-  )
+  );
 }

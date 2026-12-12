@@ -1,6 +1,3 @@
-import { installOf, installs, plugins } from '@repo/engine/registry'
-import type { RegisteredPlugin } from '@repo/engine/registry'
-import { createFileRoute, getRouteApi, useNavigate, useRouter } from '@tanstack/react-router'
 import {
   MagnifyingGlassIcon,
   ArrowsClockwiseIcon,
@@ -9,20 +6,23 @@ import {
   PlusIcon,
   PulseIcon,
   TrashIcon,
-} from '@phosphor-icons/react'
-import { useEffect, useState, useTransition } from 'react'
+} from "@phosphor-icons/react";
+import { installOf, installs, plugins } from "@repo/engine/registry";
+import type { RegisteredPlugin } from "@repo/engine/registry";
+import { createFileRoute, getRouteApi, useNavigate, useRouter } from "@tanstack/react-router";
+import { useEffect, useState, useTransition } from "react";
 
-import { ConfirmDialog } from '~/components/app/confirm-dialog'
-import { InstallPluginDialog } from '~/components/app/install-plugin-dialog'
-import { notifyError, notifySuccess } from '~/components/app/notify'
-import { PageBody } from '~/components/app/page'
-import { PluginLogo } from '~/components/app/plugin-logo'
-import { ReconnectPluginDialog } from '~/components/app/reconnect-plugin-dialog'
-import { RenamePluginDialog } from '~/components/app/rename-plugin-dialog'
-import { TimeAgo } from '~/components/app/time-ago'
-import { Badge } from '~/components/ui/badge'
-import { Button } from '~/components/ui/button'
-import { Card } from '~/components/ui/card'
+import { ConfirmDialog } from "~/components/app/confirm-dialog";
+import { InstallPluginDialog } from "~/components/app/install-plugin-dialog";
+import { notifyError, notifySuccess } from "~/components/app/notify";
+import { PageBody } from "~/components/app/page";
+import { PluginLogo } from "~/components/app/plugin-logo";
+import { ReconnectPluginDialog } from "~/components/app/reconnect-plugin-dialog";
+import { RenamePluginDialog } from "~/components/app/rename-plugin-dialog";
+import { TimeAgo } from "~/components/app/time-ago";
+import { Badge } from "~/components/ui/badge";
+import { Button } from "~/components/ui/button";
+import { Card } from "~/components/ui/card";
 import {
   Dialog,
   DialogClose,
@@ -32,15 +32,15 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '~/components/ui/dialog'
+} from "~/components/ui/dialog";
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from '~/components/ui/empty'
-import { InputGroup, InputGroupAddon, InputGroupInput } from '~/components/ui/input-group'
+} from "~/components/ui/empty";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import {
   Tray,
   TrayDescription,
@@ -48,61 +48,61 @@ import {
   TrayPanel,
   TrayRow,
   TrayTitle,
-} from '~/components/ui/tray'
+} from "~/components/ui/tray";
 import {
   deletePlugin,
   getPluginRedirectUri,
   listPlugins,
   testPlugin,
-} from '~/lib/plugins/functions'
-import { getProject } from '~/lib/projects/functions'
+} from "~/lib/plugins/functions";
+import { getProject } from "~/lib/projects/functions";
 
-const projectRoute = getRouteApi('/(app)/_shell/p/$projectSlug')
+const projectRoute = getRouteApi("/(app)/_shell/p/$projectSlug");
 
 const catalog = plugins.filter(
   (plugin) => !plugin.isCore && installs.some((item) => item.plugin.id === plugin.id),
-)
+);
 
-type PluginsSearch = { connected?: string; oauthError?: string }
+type PluginsSearch = { connected?: string; oauthError?: string };
 
-export const Route = createFileRoute('/(app)/_shell/p/$projectSlug/plugins')({
+export const Route = createFileRoute("/(app)/_shell/p/$projectSlug/plugins")({
   validateSearch: (search: Record<string, unknown>): PluginsSearch => ({
-    connected: typeof search.connected === 'string' ? search.connected : undefined,
-    oauthError: typeof search.oauthError === 'string' ? search.oauthError : undefined,
+    connected: typeof search.connected === "string" ? search.connected : undefined,
+    oauthError: typeof search.oauthError === "string" ? search.oauthError : undefined,
   }),
   loader: async ({ params }) => {
-    const project = await getProject({ data: { slug: params.projectSlug } })
+    const project = await getProject({ data: { slug: params.projectSlug } });
     const [installedPlugins, redirectUri] = await Promise.all([
       listPlugins({ data: { projectId: project.id } }),
       getPluginRedirectUri(),
-    ])
-    return { installedPlugins, redirectUri }
+    ]);
+    return { installedPlugins, redirectUri };
   },
   component: ProjectPlugins,
-})
+});
 
-type PluginRow = Awaited<ReturnType<typeof listPlugins>>[number]
+type PluginRow = Awaited<ReturnType<typeof listPlugins>>[number];
 
 function listOf(names: string[]) {
-  return new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format(names)
+  return new Intl.ListFormat("en", { style: "long", type: "conjunction" }).format(names);
 }
 
 function RemoveButton({ installed }: { installed: PluginRow }) {
-  const router = useRouter()
+  const router = useRouter();
   const trigger = (
     <Button variant="ghost" size="icon-sm" aria-label={`Remove ${installed.name}`}>
       <TrashIcon />
     </Button>
-  )
+  );
 
   async function remove() {
     try {
-      await deletePlugin({ data: { installedPluginId: installed.id } })
-      await router.invalidate()
-      notifySuccess(`Removed ${installed.name}`)
+      await deletePlugin({ data: { installedPluginId: installed.id } });
+      await router.invalidate();
+      notifySuccess(`Removed ${installed.name}`);
     } catch (error) {
-      await router.invalidate()
-      notifyError(`Couldn’t remove ${installed.name}`, error)
+      await router.invalidate();
+      notifyError(`Couldn’t remove ${installed.name}`, error);
     }
   }
 
@@ -114,9 +114,9 @@ function RemoveButton({ installed }: { installed: PluginRow }) {
           <DialogHeader>
             <DialogTitle>{installed.name} is still in use</DialogTitle>
             <DialogDescription>
-              {listOf(installed.usedBy)} {installed.usedBy.length === 1 ? 'uses' : 'use'} its
-              nodes. Remove those nodes, and publish again if the workflow is published, then
-              remove the plugin.
+              {listOf(installed.usedBy)} {installed.usedBy.length === 1 ? "uses" : "use"} its nodes.
+              Remove those nodes, and publish again if the workflow is published, then remove the
+              plugin.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -124,7 +124,7 @@ function RemoveButton({ installed }: { installed: PluginRow }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    )
+    );
   }
 
   return (
@@ -136,38 +136,38 @@ function RemoveButton({ installed }: { installed: PluginRow }) {
       cancelLabel="Keep plugin"
       onConfirm={remove}
     />
-  )
+  );
 }
 
 function InstalledItem({ installed }: { installed: PluginRow }) {
-  const [testing, startTest] = useTransition()
-  const definition = installOf(installed.plugin, installed.type)
+  const [testing, startTest] = useTransition();
+  const definition = installOf(installed.plugin, installed.type);
 
   function test() {
     startTest(async () => {
       try {
-        const result = await testPlugin({ data: { installedPluginId: installed.id } })
-        if (result.ok) notifySuccess(`${installed.name} works`, result.message)
-        else notifyError(`${installed.name} failed the test`, new Error(result.message))
+        const result = await testPlugin({ data: { installedPluginId: installed.id } });
+        if (result.ok) notifySuccess(`${installed.name} works`, result.message);
+        else notifyError(`${installed.name} failed the test`, new Error(result.message));
       } catch (error) {
-        notifyError('Couldn’t test the plugin', error)
+        notifyError("Couldn’t test the plugin", error);
       }
-    })
+    });
   }
 
   return (
     <TrayRow className="flex-row items-center gap-3 py-3">
       <PluginLogo plugin={definition?.plugin ?? null} />
       <div className="flex min-w-0 grow flex-col">
-        <span className="truncate text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary">
+        <span className="text-fg-primary truncate text-[13px]/5 font-medium tracking-[-0.01em]">
           {installed.name}
         </span>
-        <span className="truncate text-[12.5px]/[18px] text-fg-tertiary">
+        <span className="text-fg-tertiary truncate text-[12.5px]/[18px]">
           {definition
             ? `${definition.label} · ${definition.plugin.name}`
             : `${installed.plugin}.${installed.type} is not available`}
-          {installed.account ? ` · ${installed.account}` : ''}
-          {' · Updated '}
+          {installed.account ? ` · ${installed.account}` : ""}
+          {" · Updated "}
           <TimeAgo timestamp={installed.updatedAt} />
         </span>
       </div>
@@ -202,7 +202,7 @@ function InstalledItem({ installed }: { installed: PluginRow }) {
       />
       <RemoveButton installed={installed} />
     </TrayRow>
-  )
+  );
 }
 
 function PluginCard({
@@ -210,21 +210,21 @@ function PluginCard({
   installedCount,
   onAdd,
 }: {
-  plugin: RegisteredPlugin
-  installedCount: number
-  onAdd: () => void
+  plugin: RegisteredPlugin;
+  installedCount: number;
+  onAdd: () => void;
 }) {
   return (
     <Card size="sm" className="flex-row items-start gap-3 px-3.5">
       <PluginLogo plugin={plugin} className="size-9 rounded-[9px]" />
       <div className="flex min-w-0 grow flex-col gap-0.5">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary">
+          <span className="text-fg-primary truncate text-[13px]/5 font-medium tracking-[-0.01em]">
             {plugin.name}
           </span>
           {installedCount > 0 ? <Badge variant="success">Installed</Badge> : null}
         </div>
-        <p className="line-clamp-2 text-[12.5px]/[18px] tracking-[-0.005em] text-fg-tertiary">
+        <p className="text-fg-tertiary line-clamp-2 text-[12.5px]/[18px] tracking-[-0.005em]">
           {plugin.description}
         </p>
       </div>
@@ -232,7 +232,7 @@ function PluginCard({
         <PlusIcon />
       </Button>
     </Card>
-  )
+  );
 }
 
 function Catalog({
@@ -240,24 +240,24 @@ function Catalog({
   installedPlugins,
   redirectUri,
 }: {
-  project: { id: string }
-  installedPlugins: PluginRow[]
-  redirectUri: string
+  project: { id: string };
+  installedPlugins: PluginRow[];
+  redirectUri: string;
 }) {
-  const [search, setSearch] = useState('')
-  const [picked, setPicked] = useState<RegisteredPlugin | null>(null)
-  const [open, setOpen] = useState(false)
-  const query = search.trim().toLowerCase()
+  const [search, setSearch] = useState("");
+  const [picked, setPicked] = useState<RegisteredPlugin | null>(null);
+  const [open, setOpen] = useState(false);
+  const query = search.trim().toLowerCase();
   const matches = catalog.filter((plugin) =>
     `${plugin.name} ${plugin.description}`.toLowerCase().includes(query),
-  )
+  );
 
   return (
     <section className="flex min-w-0 flex-col gap-3">
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         <div className="flex min-w-0 grow flex-col">
-          <h2 className="text-[14px]/5 font-medium tracking-[-0.01em] text-fg-primary">Plugins</h2>
-          <p className="text-[13px]/5 tracking-[-0.005em] text-fg-tertiary">
+          <h2 className="text-fg-primary text-[14px]/5 font-medium tracking-[-0.01em]">Plugins</h2>
+          <p className="text-fg-tertiary text-[13px]/5 tracking-[-0.005em]">
             Add a plugin to use its nodes in this project’s workflows.
           </p>
         </div>
@@ -283,8 +283,8 @@ function Catalog({
               plugin={plugin}
               installedCount={installedPlugins.filter((item) => item.plugin === plugin.id).length}
               onAdd={() => {
-                setPicked(plugin)
-                setOpen(true)
+                setPicked(plugin);
+                setOpen(true);
               }}
             />
           ))}
@@ -312,21 +312,25 @@ function Catalog({
         />
       ) : null}
     </section>
-  )
+  );
 }
 
 function ProjectPlugins() {
-  const { installedPlugins, redirectUri } = Route.useLoaderData()
-  const { connected, oauthError } = Route.useSearch()
-  const project = projectRoute.useLoaderData()
-  const navigate = useNavigate()
+  const { installedPlugins, redirectUri } = Route.useLoaderData();
+  const { connected, oauthError } = Route.useSearch();
+  const project = projectRoute.useLoaderData();
+  const navigate = useNavigate();
 
   useEffect(() => {
-    if (!connected && !oauthError) return
-    if (connected) notifySuccess(`Connected ${connected}`, 'Its nodes are now available in this project’s workflows.')
-    if (oauthError) notifyError('Couldn’t connect the plugin', new Error(oauthError))
-    void navigate({ to: '.', search: {}, replace: true })
-  }, [connected, oauthError, navigate])
+    if (!connected && !oauthError) return;
+    if (connected)
+      notifySuccess(
+        `Connected ${connected}`,
+        "Its nodes are now available in this project’s workflows.",
+      );
+    if (oauthError) notifyError("Couldn’t connect the plugin", new Error(oauthError));
+    void navigate({ to: ".", search: {}, replace: true });
+  }, [connected, oauthError, navigate]);
 
   if (catalog.length === 0 && installedPlugins.length === 0) {
     return (
@@ -341,7 +345,7 @@ function ProjectPlugins() {
           </EmptyHeader>
         </Empty>
       </PageBody>
-    )
+    );
   }
 
   return (
@@ -351,7 +355,9 @@ function ProjectPlugins() {
           <TrayHeader>
             <PlugsConnectedIcon weight="fill" />
             <TrayTitle>Installed</TrayTitle>
-            <TrayDescription>Their nodes are available in this project’s workflows.</TrayDescription>
+            <TrayDescription>
+              Their nodes are available in this project’s workflows.
+            </TrayDescription>
           </TrayHeader>
           <TrayPanel>
             {installedPlugins.map((installed) => (
@@ -362,5 +368,5 @@ function ProjectPlugins() {
       ) : null}
       <Catalog project={project} installedPlugins={installedPlugins} redirectUri={redirectUri} />
     </PageBody>
-  )
+  );
 }

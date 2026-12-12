@@ -12,9 +12,9 @@ import {
   SquaresFourIcon,
   TrashIcon,
   UserIcon,
-} from "@phosphor-icons/react"
+} from "@phosphor-icons/react";
 
-import { Showcase } from "~/components/design-system/showcase"
+import { Showcase } from "~/components/design-system/showcase";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,8 +25,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "~/components/ui/alert-dialog"
-import { Button } from "~/components/ui/button"
+} from "~/components/ui/alert-dialog";
+import { Button } from "~/components/ui/button";
 import {
   Command,
   CommandEmpty,
@@ -35,7 +35,7 @@ import {
   CommandItem,
   CommandList,
   CommandShortcut,
-} from "~/components/ui/command"
+} from "~/components/ui/command";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -43,7 +43,7 @@ import {
   ContextMenuSeparator,
   ContextMenuShortcut,
   ContextMenuTrigger,
-} from "~/components/ui/context-menu"
+} from "~/components/ui/context-menu";
 import {
   Dialog,
   DialogClose,
@@ -53,7 +53,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "~/components/ui/dialog"
+} from "~/components/ui/dialog";
 import {
   Drawer,
   DrawerClose,
@@ -63,7 +63,7 @@ import {
   DrawerHeader,
   DrawerTitle,
   DrawerTrigger,
-} from "~/components/ui/drawer"
+} from "~/components/ui/drawer";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -76,9 +76,9 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from "~/components/ui/dropdown-menu"
-import { Input } from "~/components/ui/input"
-import { Label } from "~/components/ui/label"
+} from "~/components/ui/dropdown-menu";
+import { Input } from "~/components/ui/input";
+import { Label } from "~/components/ui/label";
 import {
   Popover,
   PopoverContent,
@@ -86,7 +86,7 @@ import {
   PopoverHeader,
   PopoverTitle,
   PopoverTrigger,
-} from "~/components/ui/popover"
+} from "~/components/ui/popover";
 import {
   Sheet,
   SheetClose,
@@ -96,14 +96,10 @@ import {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
-} from "~/components/ui/sheet"
-import { Switch } from "~/components/ui/switch"
-import { toast } from "~/components/ui/toast"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "~/components/ui/tooltip"
+} from "~/components/ui/sheet";
+import { Switch } from "~/components/ui/switch";
+import { toast } from "~/components/ui/toast";
+import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
 
 function OverlayShowcases() {
   return (
@@ -118,15 +114,12 @@ function OverlayShowcases() {
             <DialogHeader>
               <DialogTitle>New project</DialogTitle>
               <DialogDescription>
-                Name it after the app, like Shop or Shop staging. You add
-                what’s in it next.
+                Name it after the app, like Shop or Shop staging. You add what’s in it next.
               </DialogDescription>
             </DialogHeader>
             <Input placeholder="Shop" aria-label="Project name" />
             <DialogFooter>
-              <DialogClose render={<Button variant="secondary" />}>
-                Cancel
-              </DialogClose>
+              <DialogClose render={<Button variant="secondary" />}>Cancel</DialogClose>
               <Button>Create project</Button>
             </DialogFooter>
           </DialogContent>
@@ -143,16 +136,13 @@ function OverlayShowcases() {
             <AlertDialogHeader>
               <AlertDialogTitle>Delete Acme?</AlertDialogTitle>
               <AlertDialogDescription>
-                This removes 14 projects and disconnects 6 machines. The
-                machines keep running, but Chainos stops managing them. You
-                can’t undo this.
+                This removes 14 projects and disconnects 6 machines. The machines keep running, but
+                Chainos stops managing them. You can’t undo this.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Keep workspace</AlertDialogCancel>
-              <AlertDialogAction variant="destructive">
-                Delete workspace
-              </AlertDialogAction>
+              <AlertDialogAction variant="destructive">Delete workspace</AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
@@ -160,15 +150,11 @@ function OverlayShowcases() {
 
       <Showcase title="Sheet">
         <Sheet>
-          <SheetTrigger render={<Button variant="secondary" />}>
-            Edit machine
-          </SheetTrigger>
+          <SheetTrigger render={<Button variant="secondary" />}>Edit machine</SheetTrigger>
           <SheetContent>
             <SheetHeader>
               <SheetTitle>web-1</SheetTitle>
-              <SheetDescription>
-                Hetzner · Frankfurt · connected 12 days ago
-              </SheetDescription>
+              <SheetDescription>Hetzner · Frankfurt · connected 12 days ago</SheetDescription>
             </SheetHeader>
             <div className="flex flex-col gap-4 px-5">
               <div className="flex flex-col gap-2">
@@ -182,9 +168,7 @@ function OverlayShowcases() {
             </div>
             <SheetFooter>
               <Button>Save</Button>
-              <SheetClose render={<Button variant="secondary" />}>
-                Cancel
-              </SheetClose>
+              <SheetClose render={<Button variant="secondary" />}>Cancel</SheetClose>
             </SheetFooter>
           </SheetContent>
         </Sheet>
@@ -192,9 +176,7 @@ function OverlayShowcases() {
 
       <Showcase title="Drawer">
         <Drawer>
-          <DrawerTrigger render={<Button variant="secondary" />}>
-            Restart service
-          </DrawerTrigger>
+          <DrawerTrigger render={<Button variant="secondary" />}>Restart service</DrawerTrigger>
           <DrawerContent>
             <DrawerHeader>
               <DrawerTitle>Restart postgres?</DrawerTitle>
@@ -204,9 +186,7 @@ function OverlayShowcases() {
             </DrawerHeader>
             <DrawerFooter>
               <Button>Restart now</Button>
-              <DrawerClose render={<Button variant="secondary" />}>
-                Not now
-              </DrawerClose>
+              <DrawerClose render={<Button variant="secondary" />}>Not now</DrawerClose>
             </DrawerFooter>
           </DrawerContent>
         </Drawer>
@@ -214,9 +194,7 @@ function OverlayShowcases() {
 
       <Showcase title="Popover">
         <Popover>
-          <PopoverTrigger render={<Button variant="secondary" />}>
-            Share status page
-          </PopoverTrigger>
+          <PopoverTrigger render={<Button variant="secondary" />}>Share status page</PopoverTrigger>
           <PopoverContent className="w-72">
             <PopoverHeader>
               <PopoverTitle>Public link</PopoverTitle>
@@ -242,29 +220,19 @@ function OverlayShowcases() {
       <Showcase title="Tooltip">
         <div className="flex items-center gap-2">
           <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button variant="secondary" size="icon" aria-label="Copy" />
-              }
-            >
+            <TooltipTrigger render={<Button variant="secondary" size="icon" aria-label="Copy" />}>
               <CopyIcon />
             </TooltipTrigger>
             <TooltipContent>Copy install command</TooltipContent>
           </Tooltip>
           <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button variant="secondary" size="icon" aria-label="Open" />
-              }
-            >
+            <TooltipTrigger render={<Button variant="secondary" size="icon" aria-label="Open" />}>
               <ArrowSquareOutIcon />
             </TooltipTrigger>
             <TooltipContent side="bottom">Open in a new tab</TooltipContent>
           </Tooltip>
           <Tooltip>
-            <TooltipTrigger render={<Button variant="ghost" />}>
-              Hover me
-            </TooltipTrigger>
+            <TooltipTrigger render={<Button variant="ghost" />}>Hover me</TooltipTrigger>
             <TooltipContent side="right">Last deploy 4 min ago</TooltipContent>
           </Tooltip>
         </div>
@@ -315,7 +283,7 @@ function OverlayShowcases() {
 
       <Showcase title="Context menu" align="stretch">
         <ContextMenu>
-          <ContextMenuTrigger className="flex grow items-center justify-center rounded-[8px] border-[0.5px] border-dashed border-edge-strong text-[13px]/5 text-fg-muted">
+          <ContextMenuTrigger className="border-edge-strong text-fg-muted flex grow items-center justify-center rounded-[8px] border-[0.5px] border-dashed text-[13px]/5">
             Right-click here
           </ContextMenuTrigger>
           <ContextMenuContent className="w-52">
@@ -379,7 +347,7 @@ function OverlayShowcases() {
       </Showcase>
 
       <Showcase title="Command" span={2} align="stretch" className="p-4">
-        <Command className="rounded-[10px] border-[0.5px] border-edge-card bg-surface-card shadow-card">
+        <Command className="border-edge-card bg-surface-card shadow-card rounded-[10px] border-[0.5px]">
           <CommandInput placeholder="Search projects, machines, settings" />
           <CommandList>
             <CommandEmpty>Nothing matches that.</CommandEmpty>
@@ -410,7 +378,7 @@ function OverlayShowcases() {
         </Command>
       </Showcase>
     </>
-  )
+  );
 }
 
-export { OverlayShowcases }
+export { OverlayShowcases };

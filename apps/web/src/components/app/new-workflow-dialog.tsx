@@ -1,6 +1,6 @@
-import type { FormEvent } from 'react'
+import type { FormEvent } from "react";
 
-import { Button } from '~/components/ui/button'
+import { Button } from "~/components/ui/button";
 import {
   Dialog,
   DialogClose,
@@ -9,35 +9,32 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '~/components/ui/dialog'
-import { Field, FieldLabel } from '~/components/ui/field'
-import { Input } from '~/components/ui/input'
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from '~/components/ui/native-select'
-import { useCreateWorkflow } from '~/hooks/use-create-workflow'
+} from "~/components/ui/dialog";
+import { Field, FieldLabel } from "~/components/ui/field";
+import { Input } from "~/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select";
+import { useCreateWorkflow } from "~/hooks/use-create-workflow";
 
-export type ProjectChoice = { id: string; name: string }
+export type ProjectChoice = { id: string; name: string };
 
 export function NewWorkflowDialog({
   projects,
   open,
   onOpenChange,
 }: {
-  projects: ProjectChoice[]
-  open: boolean
-  onOpenChange: (open: boolean) => void
+  projects: ProjectChoice[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
-  const { pending, create } = useCreateWorkflow()
+  const { pending, create } = useCreateWorkflow();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const formData = new FormData(event.currentTarget)
-    const name = String(formData.get('name') ?? '').trim()
-    const projectId = String(formData.get('projectId') ?? '')
-    if (!name || !projectId) return
-    if (await create(projectId, name)) onOpenChange(false)
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    const name = String(formData.get("name") ?? "").trim();
+    const projectId = String(formData.get("projectId") ?? "");
+    if (!name || !projectId) return;
+    if (await create(projectId, name)) onOpenChange(false);
   }
 
   return (
@@ -77,9 +74,7 @@ export function NewWorkflowDialog({
             </NativeSelect>
           </Field>
           <DialogFooter>
-            <DialogClose render={<Button variant="secondary" />}>
-              Cancel
-            </DialogClose>
+            <DialogClose render={<Button variant="secondary" />}>Cancel</DialogClose>
             <Button type="submit" disabled={pending || projects.length === 0}>
               Create workflow
             </Button>
@@ -87,5 +82,5 @@ export function NewWorkflowDialog({
         </form>
       </DialogContent>
     </Dialog>
-  )
+  );
 }

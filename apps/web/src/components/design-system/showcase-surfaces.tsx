@@ -16,20 +16,20 @@ import {
   QuestionIcon,
   SquaresFourIcon,
   WarningIcon,
-} from "@phosphor-icons/react"
-import { Bar, BarChart, CartesianGrid, XAxis } from "recharts"
+} from "@phosphor-icons/react";
+import { Bar, BarChart, CartesianGrid, XAxis } from "recharts";
 
-import { Showcase } from "~/components/design-system/showcase"
+import { Showcase } from "~/components/design-system/showcase";
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from "~/components/ui/accordion"
-import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
-import { Avatar, AvatarFallback } from "~/components/ui/avatar"
-import { Badge } from "~/components/ui/badge"
-import { Button } from "~/components/ui/button"
+} from "~/components/ui/accordion";
+import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
+import { Avatar, AvatarFallback } from "~/components/ui/avatar";
+import { Badge } from "~/components/ui/badge";
+import { Button } from "~/components/ui/button";
 import {
   Card,
   CardAction,
@@ -38,13 +38,13 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from "~/components/ui/card"
+} from "~/components/ui/card";
 import {
   type ChartConfig,
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
-} from "~/components/ui/chart"
+} from "~/components/ui/chart";
 import {
   CodeBlock,
   CodeBlockActions,
@@ -53,12 +53,8 @@ import {
   CodeBlockHeader,
   CodeBlockLine,
   CodeBlockTitle,
-} from "~/components/ui/code-block"
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "~/components/ui/collapsible"
+} from "~/components/ui/code-block";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "~/components/ui/collapsible";
 import {
   Empty,
   EmptyContent,
@@ -66,8 +62,8 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "~/components/ui/empty"
-import { Input } from "~/components/ui/input"
+} from "~/components/ui/empty";
+import { Input } from "~/components/ui/input";
 import {
   Item,
   ItemActions,
@@ -76,15 +72,11 @@ import {
   ItemGroup,
   ItemMedia,
   ItemTitle,
-} from "~/components/ui/item"
-import { Label } from "~/components/ui/label"
-import {
-  ResizableHandle,
-  ResizablePanel,
-  ResizablePanelGroup,
-} from "~/components/ui/resizable"
-import { ScrollArea } from "~/components/ui/scroll-area"
-import { Separator } from "~/components/ui/separator"
+} from "~/components/ui/item";
+import { Label } from "~/components/ui/label";
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "~/components/ui/resizable";
+import { ScrollArea } from "~/components/ui/scroll-area";
+import { Separator } from "~/components/ui/separator";
 import {
   Sidebar,
   SidebarContent,
@@ -102,10 +94,10 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
   SidebarProvider,
-} from "~/components/ui/sidebar"
-import { Skeleton } from "~/components/ui/skeleton"
-import { Spinner } from "~/components/ui/spinner"
-import { Switch } from "~/components/ui/switch"
+} from "~/components/ui/sidebar";
+import { Skeleton } from "~/components/ui/skeleton";
+import { Spinner } from "~/components/ui/spinner";
+import { Switch } from "~/components/ui/switch";
 import {
   Table,
   TableBody,
@@ -113,8 +105,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "~/components/ui/table"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs"
+} from "~/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import {
   Tray,
   TrayDescription,
@@ -123,9 +115,9 @@ import {
   TrayPanel,
   TrayRow,
   TrayTitle,
-} from "~/components/ui/tray"
+} from "~/components/ui/tray";
 
-const installCommand = "curl -fsSL https://chainos.dev/install.sh | sudo bash"
+const installCommand = "curl -fsSL https://chainos.dev/install.sh | sudo bash";
 
 const deploys = [
   { day: "Mon", deploys: 12 },
@@ -135,11 +127,11 @@ const deploys = [
   { day: "Fri", deploys: 21 },
   { day: "Sat", deploys: 4 },
   { day: "Sun", deploys: 6 },
-]
+];
 
 const chartConfig = {
   deploys: { label: "Deploys", color: "var(--chart-1)" },
-} satisfies ChartConfig
+} satisfies ChartConfig;
 
 const projects = [
   {
@@ -174,7 +166,7 @@ const projects = [
     status: "Down",
     variant: "destructive",
   },
-] as const
+] as const;
 
 const activity = [
   "Maya deployed shop to web-1",
@@ -185,7 +177,7 @@ const activity = [
   "Leo restarted postgres on api-1",
   "edge-1 came back after 2 minutes",
   "Weekly backup check passed",
-]
+];
 
 function SurfaceShowcases() {
   return (
@@ -230,21 +222,16 @@ function SurfaceShowcases() {
           <AccordionItem value="move">
             <AccordionTrigger>Does anything on my server move?</AccordionTrigger>
             <AccordionContent>
-              No. The agent reads what is already running and leaves it where
-              it is.
+              No. The agent reads what is already running and leaves it where it is.
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="providers">
             <AccordionTrigger>Which providers work?</AccordionTrigger>
-            <AccordionContent>
-              Any Linux machine you can reach over SSH.
-            </AccordionContent>
+            <AccordionContent>Any Linux machine you can reach over SSH.</AccordionContent>
           </AccordionItem>
           <AccordionItem value="remove">
             <AccordionTrigger>How do I remove it?</AccordionTrigger>
-            <AccordionContent>
-              Run the uninstall command. Your apps keep running.
-            </AccordionContent>
+            <AccordionContent>Run the uninstall command. Your apps keep running.</AccordionContent>
           </AccordionItem>
         </Accordion>
       </Showcase>
@@ -253,16 +240,12 @@ function SurfaceShowcases() {
         <Alert>
           <InfoIcon weight="fill" />
           <AlertTitle>Updates are waiting on 2 machines</AlertTitle>
-          <AlertDescription>
-            They install tonight inside your update window.
-          </AlertDescription>
+          <AlertDescription>They install tonight inside your update window.</AlertDescription>
         </Alert>
         <Alert variant="destructive">
           <WarningIcon weight="fill" />
           <AlertTitle>stats-1 is almost out of disk</AlertTitle>
-          <AlertDescription>
-            4% left. Backups stop when it reaches zero.
-          </AlertDescription>
+          <AlertDescription>4% left. Backups stop when it reaches zero.</AlertDescription>
         </Alert>
       </Showcase>
 
@@ -282,8 +265,8 @@ function SurfaceShowcases() {
               ["Disk", "48%"],
             ].map(([label, value]) => (
               <div key={label} className="flex flex-col">
-                <span className="text-[12px]/4 text-fg-muted">{label}</span>
-                <span className="text-[16px]/6 font-medium tracking-[-0.015em] text-fg-primary tabular-nums">
+                <span className="text-fg-muted text-[12px]/4">{label}</span>
+                <span className="text-fg-primary text-[16px]/6 font-medium tracking-[-0.015em] tabular-nums">
                   {value}
                 </span>
               </div>
@@ -302,9 +285,7 @@ function SurfaceShowcases() {
           <TrayHeader>
             <GearIcon weight="fill" />
             <TrayTitle>Workspace</TrayTitle>
-            <TrayDescription>
-              How the workspace appears to everyone in it.
-            </TrayDescription>
+            <TrayDescription>How the workspace appears to everyone in it.</TrayDescription>
           </TrayHeader>
           <TrayPanel>
             <TrayRow>
@@ -312,16 +293,14 @@ function SurfaceShowcases() {
               <Input id="ds-tray-name" defaultValue="Acme" />
             </TrayRow>
             <TrayRow className="flex-row items-center gap-3.5">
-              <span className="flex size-[30px] shrink-0 items-center justify-center rounded-[7px] bg-surface-badge text-fg-tertiary shadow-tile">
+              <span className="bg-surface-badge text-fg-tertiary shadow-tile flex size-[30px] shrink-0 items-center justify-center rounded-[7px]">
                 <EnvelopeSimpleIcon className="size-4" />
               </span>
               <div className="flex min-w-0 grow flex-col">
-                <span className="text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary">
+                <span className="text-fg-primary text-[13px]/5 font-medium tracking-[-0.01em]">
                   Email alerts
                 </span>
-                <span className="text-[12.5px]/[18px] text-fg-tertiary">
-                  To owners and admins
-                </span>
+                <span className="text-fg-tertiary text-[12.5px]/[18px]">To owners and admins</span>
               </div>
               <Switch defaultChecked aria-label="Email alerts" />
             </TrayRow>
@@ -379,14 +358,10 @@ function SurfaceShowcases() {
           <TableBody>
             {projects.map((project) => (
               <TableRow key={project.name}>
-                <TableCell className="font-medium text-fg-primary">
-                  {project.name}
-                </TableCell>
+                <TableCell className="text-fg-primary font-medium">{project.name}</TableCell>
                 <TableCell>{project.stack}</TableCell>
                 <TableCell>{project.machine}</TableCell>
-                <TableCell className="font-mono text-[12px]/5">
-                  {project.domain}
-                </TableCell>
+                <TableCell className="font-mono text-[12px]/5">{project.domain}</TableCell>
                 <TableCell>
                   <Badge variant={project.variant}>{project.status}</Badge>
                 </TableCell>
@@ -403,9 +378,7 @@ function SurfaceShowcases() {
               <HardDrivesIcon weight="fill" />
             </EmptyMedia>
             <EmptyTitle>No machines yet</EmptyTitle>
-            <EmptyDescription>
-              Run one command on a Linux server you already have.
-            </EmptyDescription>
+            <EmptyDescription>Run one command on a Linux server you already have.</EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
             <Button variant="secondary">
@@ -441,7 +414,7 @@ function SurfaceShowcases() {
           </div>
         </div>
         <Skeleton className="h-16 w-full" />
-        <div className="flex items-center gap-2 text-[13px]/5 text-fg-tertiary">
+        <div className="text-fg-tertiary flex items-center gap-2 text-[13px]/5">
           <Spinner />
           Looking for running services
         </div>
@@ -449,10 +422,10 @@ function SurfaceShowcases() {
 
       <Showcase title="Chart" span={2} align="stretch" className="justify-center">
         <div className="flex items-baseline justify-between">
-          <span className="text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary">
+          <span className="text-fg-primary text-[13px]/5 font-medium tracking-[-0.01em]">
             Deploys this week
           </span>
-          <span className="text-[12px]/4 text-fg-muted">94 in total</span>
+          <span className="text-fg-muted text-[12px]/4">94 in total</span>
         </div>
         <ChartContainer config={chartConfig} className="h-44 w-full">
           <BarChart data={deploys} accessibilityLayer>
@@ -470,11 +443,8 @@ function SurfaceShowcases() {
             {activity.map((entry, index) => (
               <div key={entry}>
                 {index > 0 && <Separator />}
-                <div className="flex items-center gap-2.5 py-2.5 text-[13px]/5 text-fg-secondary">
-                  <ClockIcon
-                    weight="fill"
-                    className="size-4 shrink-0 text-fg-tertiary"
-                  />
+                <div className="text-fg-secondary flex items-center gap-2.5 py-2.5 text-[13px]/5">
+                  <ClockIcon weight="fill" className="text-fg-tertiary size-4 shrink-0" />
                   {entry}
                 </div>
               </div>
@@ -486,13 +456,13 @@ function SurfaceShowcases() {
       <Showcase title="Resizable" span={2} align="stretch" className="p-0">
         <ResizablePanelGroup orientation="horizontal" className="min-h-[220px]">
           <ResizablePanel defaultSize={40}>
-            <div className="flex h-full items-center justify-center text-[13px]/5 text-fg-tertiary">
+            <div className="text-fg-tertiary flex h-full items-center justify-center text-[13px]/5">
               Services
             </div>
           </ResizablePanel>
           <ResizableHandle withHandle />
           <ResizablePanel defaultSize={60}>
-            <div className="flex h-full items-center justify-center bg-surface-well text-[13px]/5 text-fg-tertiary">
+            <div className="bg-surface-well text-fg-tertiary flex h-full items-center justify-center text-[13px]/5">
               Logs
             </div>
           </ResizablePanel>
@@ -502,25 +472,23 @@ function SurfaceShowcases() {
       <Showcase title="Collapsible" align="stretch" className="justify-center">
         <Collapsible defaultOpen className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary">
+            <span className="text-fg-primary text-[13px]/5 font-medium tracking-[-0.01em]">
               3 services found on web-1
             </span>
             <CollapsibleTrigger
-              render={
-                <Button variant="ghost" size="icon-sm" aria-label="Toggle" />
-              }
+              render={<Button variant="ghost" size="icon-sm" aria-label="Toggle" />}
             >
               <CaretUpDownIcon />
             </CollapsibleTrigger>
           </div>
-          <div className="rounded-[7px] border-[0.5px] border-edge-control px-2.5 py-1.5 font-mono text-[12px]/5 text-fg-secondary">
+          <div className="border-edge-control text-fg-secondary rounded-[7px] border-[0.5px] px-2.5 py-1.5 font-mono text-[12px]/5">
             nginx
           </div>
           <CollapsibleContent className="flex flex-col gap-2">
-            <div className="rounded-[7px] border-[0.5px] border-edge-control px-2.5 py-1.5 font-mono text-[12px]/5 text-fg-secondary">
+            <div className="border-edge-control text-fg-secondary rounded-[7px] border-[0.5px] px-2.5 py-1.5 font-mono text-[12px]/5">
               postgres
             </div>
-            <div className="rounded-[7px] border-[0.5px] border-edge-control px-2.5 py-1.5 font-mono text-[12px]/5 text-fg-secondary">
+            <div className="border-edge-control text-fg-secondary rounded-[7px] border-[0.5px] px-2.5 py-1.5 font-mono text-[12px]/5">
               redis
             </div>
           </CollapsibleContent>
@@ -529,13 +497,11 @@ function SurfaceShowcases() {
 
       <Showcase title="Sidebar" span={3} align="stretch" className="p-0">
         <SidebarProvider className="h-[520px] min-h-0">
-          <Sidebar collapsible="none" className="border-r-[0.5px] border-edge">
+          <Sidebar collapsible="none" className="border-edge border-r-[0.5px]">
             <SidebarHeader>
               <div className="flex h-8 items-center gap-3 px-2.5">
                 <CubeIcon weight="fill" className="size-[18px]" />
-                <span className="text-[14px]/5 font-medium tracking-[-0.015em]">
-                  Chainos
-                </span>
+                <span className="text-[14px]/5 font-medium tracking-[-0.015em]">Chainos</span>
               </div>
             </SidebarHeader>
             <SidebarContent>
@@ -613,24 +579,20 @@ function SurfaceShowcases() {
                   <AvatarFallback>SA</AvatarFallback>
                 </Avatar>
                 <div className="flex min-w-0 grow flex-col">
-                  <span className="truncate text-[13px]/4 font-medium tracking-[-0.01em] text-fg-primary">
+                  <span className="text-fg-primary truncate text-[13px]/4 font-medium tracking-[-0.01em]">
                     sam
                   </span>
-                  <span className="truncate text-[12px]/4 text-fg-muted">
-                    sam@acme.dev
-                  </span>
+                  <span className="text-fg-muted truncate text-[12px]/4">sam@acme.dev</span>
                 </div>
-                <CaretUpDownIcon className="size-4 text-fg-muted" />
+                <CaretUpDownIcon className="text-fg-muted size-4" />
               </div>
             </SidebarFooter>
           </Sidebar>
           <SidebarInset className="min-w-0">
-            <header className="flex h-14 shrink-0 items-center gap-2.5 border-b-[0.5px] border-edge pr-4 pl-5">
-              <span className="text-[13px]/5 text-fg-tertiary">Acme</span>
+            <header className="border-edge flex h-14 shrink-0 items-center gap-2.5 border-b-[0.5px] pr-4 pl-5">
+              <span className="text-fg-tertiary text-[13px]/5">Acme</span>
               <span className="text-fg-faint">/</span>
-              <span className="grow text-[13px]/5 font-medium text-fg-primary">
-                Home
-              </span>
+              <span className="text-fg-primary grow text-[13px]/5 font-medium">Home</span>
               <Button variant="secondary" className="max-sm:hidden">
                 <MagnifyingGlassIcon data-icon="inline-start" />
                 Search
@@ -641,19 +603,19 @@ function SurfaceShowcases() {
               </Button>
             </header>
             <div className="flex grow flex-col items-center justify-center gap-1 p-6 text-center">
-              <span className="text-[16px]/6 font-medium tracking-[-0.015em] text-fg-primary">
+              <span className="text-fg-primary text-[16px]/6 font-medium tracking-[-0.015em]">
                 Welcome to Chainos
               </span>
-              <span className="max-w-[44ch] text-[13px]/5 font-medium tracking-[-0.005em] text-pretty text-fg-muted">
-                Start with a project: an app and what it uses, like its
-                database and cache. Then connect the machine it runs on.
+              <span className="text-fg-muted max-w-[44ch] text-[13px]/5 font-medium tracking-[-0.005em] text-pretty">
+                Start with a project: an app and what it uses, like its database and cache. Then
+                connect the machine it runs on.
               </span>
             </div>
           </SidebarInset>
         </SidebarProvider>
       </Showcase>
     </>
-  )
+  );
 }
 
-export { SurfaceShowcases }
+export { SurfaceShowcases };

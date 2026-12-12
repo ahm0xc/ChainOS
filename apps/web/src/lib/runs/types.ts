@@ -1,37 +1,37 @@
-import type { JsonValue } from '@repo/engine/graph'
+import type { JsonValue } from "@repo/engine/graph";
 
-import type { RunError, RunStatus, RunTrigger } from '~/lib/db/schema'
+import type { RunError, RunStatus, RunTrigger } from "~/lib/db/schema";
 
 export type RunView = {
-  id: string
-  workflowId: string
-  status: RunStatus
-  trigger: RunTrigger
-  triggerNodeId: string
-  error: RunError | null
-  createdAt: number
-  startedAt: number | null
-  finishedAt: number | null
-}
+  id: string;
+  workflowId: string;
+  status: RunStatus;
+  trigger: RunTrigger;
+  triggerNodeId: string;
+  error: RunError | null;
+  createdAt: number;
+  startedAt: number | null;
+  finishedAt: number | null;
+};
 
 export type StepView = {
-  id: string
-  nodeId: string
-  seq: number
-  status: 'success' | 'error'
-  input: JsonValue
-  output: JsonValue
-  error: string | null
-  startedAt: number
-  finishedAt: number
-}
+  id: string;
+  nodeId: string;
+  seq: number;
+  status: "success" | "error";
+  input: JsonValue;
+  output: JsonValue;
+  error: string | null;
+  startedAt: number;
+  finishedAt: number;
+};
 
 export type RunEvent =
-  | { type: 'snapshot'; run: RunView; steps: StepView[] }
-  | { type: 'node-start'; nodeId: string }
-  | { type: 'step'; step: StepView }
-  | { type: 'finished'; run: RunView }
+  | { type: "snapshot"; run: RunView; steps: StepView[] }
+  | { type: "node-start"; nodeId: string }
+  | { type: "step"; step: StepView }
+  | { type: "finished"; run: RunView };
 
 export function isFinished(status: RunStatus) {
-  return status === 'success' || status === 'error' || status === 'canceled'
+  return status === "success" || status === "error" || status === "canceled";
 }

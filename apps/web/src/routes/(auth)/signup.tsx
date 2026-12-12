@@ -1,51 +1,42 @@
-import {
-  Link,
-  createFileRoute,
-  useRouter,
-} from '@tanstack/react-router'
-import { useTransition } from 'react'
+import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
+import { useTransition } from "react";
 
-import { AuthShell } from '~/components/auth/auth-shell'
-import { Button } from '~/components/ui/button'
-import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-} from '~/components/ui/field'
-import { Input } from '~/components/ui/input'
-import { toast } from '~/components/ui/toast'
-import { authClient, followOAuthRedirect } from '~/lib/auth/client'
-import { getSocialProviders } from '~/lib/auth/functions'
+import { AuthShell } from "~/components/auth/auth-shell";
+import { Button } from "~/components/ui/button";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "~/components/ui/field";
+import { Input } from "~/components/ui/input";
+import { toast } from "~/components/ui/toast";
+import { authClient, followOAuthRedirect } from "~/lib/auth/client";
+import { getSocialProviders } from "~/lib/auth/functions";
 
-export const Route = createFileRoute('/(auth)/signup')({
+export const Route = createFileRoute("/(auth)/signup")({
   loader: () => getSocialProviders(),
   component: Signup,
-})
+});
 
 function Signup() {
-  const { github } = Route.useLoaderData()
-  const router = useRouter()
-  const [pending, startTransition] = useTransition()
+  const { github } = Route.useLoaderData();
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
 
   function signUp(formData: FormData) {
     startTransition(async () => {
       const { data, error } = await authClient.signUp.email({
-        name: String(formData.get('name')),
-        email: String(formData.get('email')),
-        password: String(formData.get('password')),
-      })
+        name: String(formData.get("name")),
+        email: String(formData.get("email")),
+        password: String(formData.get("password")),
+      });
       if (error) {
         toast.add({
-          type: 'error',
-          title: 'Couldn’t create your account',
+          type: "error",
+          title: "Couldn’t create your account",
           description: error.message,
-        })
-        return
+        });
+        return;
       }
-      if (followOAuthRedirect(data)) return
-      await router.navigate({ to: '/' })
-    })
+      if (followOAuthRedirect(data)) return;
+      await router.navigate({ to: "/" });
+    });
   }
 
   return (
@@ -55,7 +46,7 @@ function Signup() {
       description="It only takes a moment."
       footer={
         <>
-          Already have an account?{' '}
+          Already have an account?{" "}
           <Link
             to="/login"
             search={(previous) => previous}
@@ -74,13 +65,7 @@ function Signup() {
           </Field>
           <Field>
             <FieldLabel htmlFor="email">Email</FieldLabel>
-            <Input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              required
-            />
+            <Input id="email" name="email" type="email" autoComplete="email" required />
           </Field>
           <Field>
             <FieldLabel htmlFor="password">Password</FieldLabel>
@@ -100,5 +85,5 @@ function Signup() {
         </FieldGroup>
       </form>
     </AuthShell>
-  )
+  );
 }

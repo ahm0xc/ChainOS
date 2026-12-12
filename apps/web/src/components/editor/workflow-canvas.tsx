@@ -1,6 +1,5 @@
-import '@xyflow/react/dist/base.css'
-
-import { BroomIcon, CornersOutIcon, MinusIcon, PlusIcon } from '@phosphor-icons/react'
+import "@xyflow/react/dist/base.css";
+import { BroomIcon, CornersOutIcon, MinusIcon, PlusIcon } from "@phosphor-icons/react";
 import {
   Background,
   BackgroundVariant,
@@ -8,68 +7,63 @@ import {
   ReactFlow,
   useNodesInitialized,
   useReactFlow,
-} from '@xyflow/react'
-import type {
-  IsValidConnection,
-  OnConnect,
-  OnEdgesChange,
-  OnNodesChange,
-} from '@xyflow/react'
-import { useEffect, useRef } from 'react'
-import type { ReactNode, RefObject } from 'react'
+} from "@xyflow/react";
+import type { IsValidConnection, OnConnect, OnEdgesChange, OnNodesChange } from "@xyflow/react";
+import { useEffect, useRef } from "react";
+import type { ReactNode, RefObject } from "react";
 
-import { Button } from '~/components/ui/button'
-import { ButtonGroup } from '~/components/ui/button-group'
+import { Button } from "~/components/ui/button";
+import { ButtonGroup } from "~/components/ui/button-group";
 
-import { CanvasContext } from './canvas-context'
-import type { CanvasContextValue } from './canvas-context'
-import type { FlowEdge, FlowNode } from './graph-model'
-import { WorkflowNode } from './workflow-node'
+import { CanvasContext } from "./canvas-context";
+import type { CanvasContextValue } from "./canvas-context";
+import type { FlowEdge, FlowNode } from "./graph-model";
+import { WorkflowNode } from "./workflow-node";
 
-const nodeTypes = { workflow: WorkflowNode }
-const deleteKeys = ['Backspace', 'Delete']
-const fitViewOptions = { padding: '56px', maxZoom: 1 } as const
+const nodeTypes = { workflow: WorkflowNode };
+const deleteKeys = ["Backspace", "Delete"];
+const fitViewOptions = { padding: "56px", maxZoom: 1 } as const;
 
 function FitView({
   follow,
   target,
 }: {
-  follow: boolean
-  target: RefObject<HTMLDivElement | null>
+  follow: boolean;
+  target: RefObject<HTMLDivElement | null>;
 }) {
-  const flow = useReactFlow()
-  const initialized = useNodesInitialized()
-  const fitted = useRef(false)
+  const flow = useReactFlow();
+  const initialized = useNodesInitialized();
+  const fitted = useRef(false);
 
   useEffect(() => {
-    if (!initialized) return
+    if (!initialized) return;
     if (!fitted.current) {
-      fitted.current = true
-      void flow.fitView(fitViewOptions)
+      fitted.current = true;
+      void flow.fitView(fitViewOptions);
     }
-    const element = target.current
-    if (!follow || !element) return
-    let frame = 0
+    const element = target.current;
+    if (!follow || !element) return;
+    let frame = 0;
     const observer = new ResizeObserver(() => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => void flow.fitView(fitViewOptions))
-    })
-    observer.observe(element)
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => void flow.fitView(fitViewOptions));
+    });
+    observer.observe(element);
     return () => {
-      cancelAnimationFrame(frame)
-      observer.disconnect()
-    }
-  }, [flow, follow, initialized, target])
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [flow, follow, initialized, target]);
 
-  return null
+  return null;
 }
 
 function ZoomControls({ onTidy }: { onTidy?: () => void }) {
-  const flow = useReactFlow()
+  const flow = useReactFlow();
 
   function tidy() {
-    onTidy?.()
-    requestAnimationFrame(() => void flow.fitView({ ...fitViewOptions, duration: 200 }))
+    onTidy?.();
+    requestAnimationFrame(() => void flow.fitView({ ...fitViewOptions, duration: 200 }));
   }
 
   return (
@@ -106,7 +100,7 @@ function ZoomControls({ onTidy }: { onTidy?: () => void }) {
         </Button>
       ) : null}
     </Panel>
-  )
+  );
 }
 
 export function WorkflowCanvas({
@@ -120,18 +114,18 @@ export function WorkflowCanvas({
   onTidy,
   children,
 }: {
-  nodes: FlowNode[]
-  edges: FlowEdge[]
-  context: CanvasContextValue
-  onNodesChange: OnNodesChange<FlowNode>
-  onEdgesChange: OnEdgesChange<FlowEdge>
-  onConnect?: OnConnect
-  isValidConnection?: IsValidConnection<FlowEdge>
-  onTidy?: () => void
-  children?: ReactNode
+  nodes: FlowNode[];
+  edges: FlowEdge[];
+  context: CanvasContextValue;
+  onNodesChange: OnNodesChange<FlowNode>;
+  onEdgesChange: OnEdgesChange<FlowEdge>;
+  onConnect?: OnConnect;
+  isValidConnection?: IsValidConnection<FlowEdge>;
+  onTidy?: () => void;
+  children?: ReactNode;
 }) {
-  const editable = !context.readOnly
-  const wrapper = useRef<HTMLDivElement>(null)
+  const editable = !context.readOnly;
+  const wrapper = useRef<HTMLDivElement>(null);
 
   return (
     <CanvasContext value={context}>
@@ -149,7 +143,7 @@ export function WorkflowCanvas({
           edgesFocusable={editable}
           edgesReconnectable={false}
           deleteKeyCode={editable ? deleteKeys : null}
-          multiSelectionKeyCode={editable ? 'Shift' : null}
+          multiSelectionKeyCode={editable ? "Shift" : null}
           selectionKeyCode={null}
           minZoom={0.25}
           maxZoom={1.5}
@@ -164,5 +158,5 @@ export function WorkflowCanvas({
         </ReactFlow>
       </div>
     </CanvasContext>
-  )
+  );
 }

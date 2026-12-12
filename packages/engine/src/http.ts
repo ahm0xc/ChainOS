@@ -1,136 +1,138 @@
-import type { JsonValue } from './graph.ts'
-import { assertPublicUrl } from './network-guard.ts'
-import { sleep } from './sleep.ts'
+import type { JsonValue } from "./graph.ts";
+import { assertPublicUrl } from "./network-guard.ts";
+import { sleep } from "./sleep.ts";
 
 export type HttpRequestInput = {
-  method: string
-  url: string
-  headers: Record<string, string>
-  body: string | Uint8Array | null
-  responseType?: 'text' | 'bytes'
-  timeoutMs: number
-  retries: number
-  failOnErrorStatus: boolean
-  maxResponseBytes: number
-  allowPrivateNetwork: boolean
-  allowHost?: (url: URL) => void
-  signal?: AbortSignal
-}
+  method: string;
+  url: string;
+  headers: Record<string, string>;
+  body: string | Uint8Array | null;
+  responseType?: "text" | "bytes";
+  timeoutMs: number;
+  retries: number;
+  failOnErrorStatus: boolean;
+  maxResponseBytes: number;
+  allowPrivateNetwork: boolean;
+  allowHost?: (url: URL) => void;
+  signal?: AbortSignal;
+};
 
 export type HttpResponseOutput = {
-  status: number
-  headers: Record<string, string>
-  body: JsonValue
-}
+  status: number;
+  headers: Record<string, string>;
+  body: JsonValue;
+};
 
-export type HttpBytesResponse = HttpResponseOutput & { bytes: Uint8Array | null }
+export type HttpBytesResponse = HttpResponseOutput & { bytes: Uint8Array | null };
 
-const maxRedirects = 5
+const maxRedirects = 5;
 
 async function readBytes(response: Response, maxBytes: number) {
-  if (!response.body) return new Uint8Array()
-  const reader = response.body.getReader()
-  const chunks: Uint8Array[] = []
-  let total = 0
+  if (!response.body) return new Uint8Array();
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
   for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    total += value.byteLength
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
     if (total > maxBytes) {
-      await reader.cancel()
+      await reader.cancel();
       throw new Error(
         `The response is larger than ${Math.round(maxBytes / 1024 / 1024)} MB and was not read.`,
-      )
+      );
     }
-    chunks.push(value)
+    chunks.push(value);
   }
-  return new Uint8Array(Buffer.concat(chunks))
+  return new Uint8Array(Buffer.concat(chunks));
 }
 
 function parseBody(text: string, contentType: string): JsonValue {
-  if (!contentType.includes('json')) return text
+  if (!contentType.includes("json")) return text;
   try {
-    return JSON.parse(text) as JsonValue
+    return JSON.parse(text) as JsonValue;
   } catch {
-    return text
+    return text;
   }
 }
 
 function bodyOf(body: string | Uint8Array | null) {
-  if (body === null || typeof body === 'string') return body ?? undefined
-  return new Uint8Array(body)
+  if (body === null || typeof body === "string") return body ?? undefined;
+  return new Uint8Array(body);
 }
 
 async function sendOnce(input: HttpRequestInput, signal: AbortSignal): Promise<HttpBytesResponse> {
-  let url = new URL(input.url)
-  let method = input.method
-  let body = input.body
+  let url = new URL(input.url);
+  let method = input.method;
+  let body = input.body;
   for (let hop = 0; hop <= maxRedirects; hop++) {
-    input.allowHost?.(url)
-    await assertPublicUrl(url, input.allowPrivateNetwork)
+    input.allowHost?.(url);
+    await assertPublicUrl(url, input.allowPrivateNetwork);
     const response = await fetch(url, {
       method,
       headers: input.headers,
-      body: method === 'GET' ? undefined : bodyOf(body),
-      redirect: 'manual',
+      body: method === "GET" ? undefined : bodyOf(body),
+      redirect: "manual",
       signal,
-    })
-    const location = response.headers.get('location')
+    });
+    const location = response.headers.get("location");
     if (response.status >= 300 && response.status < 400 && location) {
-      await response.body?.cancel()
-      url = new URL(location, url)
-      if (response.status === 303 || ((response.status === 301 || response.status === 302) && method === 'POST')) {
-        method = 'GET'
-        body = null
+      await response.body?.cancel();
+      url = new URL(location, url);
+      if (
+        response.status === 303 ||
+        ((response.status === 301 || response.status === 302) && method === "POST")
+      ) {
+        method = "GET";
+        body = null;
       }
-      continue
+      continue;
     }
-    const bytes = await readBytes(response, input.maxResponseBytes)
-    const headers = Object.fromEntries(response.headers.entries())
-    if (input.responseType === 'bytes' && response.status < 400) {
-      return { status: response.status, headers, body: '', bytes }
+    const bytes = await readBytes(response, input.maxResponseBytes);
+    const headers = Object.fromEntries(response.headers.entries());
+    if (input.responseType === "bytes" && response.status < 400) {
+      return { status: response.status, headers, body: "", bytes };
     }
     return {
       status: response.status,
       headers,
-      body: parseBody(new TextDecoder().decode(bytes), response.headers.get('content-type') ?? ''),
+      body: parseBody(new TextDecoder().decode(bytes), response.headers.get("content-type") ?? ""),
       bytes: null,
-    }
+    };
   }
-  throw new Error(`The request was redirected more than ${maxRedirects} times.`)
+  throw new Error(`The request was redirected more than ${maxRedirects} times.`);
 }
 
 function describe(error: unknown, timeoutMs: number) {
   if (error instanceof Error) {
-    if (error.name === 'TimeoutError') {
-      return `The request took longer than ${Math.round(timeoutMs / 1000)} seconds.`
+    if (error.name === "TimeoutError") {
+      return `The request took longer than ${Math.round(timeoutMs / 1000)} seconds.`;
     }
-    const cause = error.cause instanceof Error ? `: ${error.cause.message}` : ''
-    return `${error.message}${cause}`
+    const cause = error.cause instanceof Error ? `: ${error.cause.message}` : "";
+    return `${error.message}${cause}`;
   }
-  return String(error)
+  return String(error);
 }
 
 export async function sendHttpRequest(input: HttpRequestInput): Promise<HttpBytesResponse> {
-  let attempt = 0
+  let attempt = 0;
   for (;;) {
-    const timeout = AbortSignal.timeout(input.timeoutMs)
-    const signal = input.signal ? AbortSignal.any([input.signal, timeout]) : timeout
-    let failure: string
-    let retryable = true
+    const timeout = AbortSignal.timeout(input.timeoutMs);
+    const signal = input.signal ? AbortSignal.any([input.signal, timeout]) : timeout;
+    let failure: string;
+    let retryable = true;
     try {
-      const response = await sendOnce(input, signal)
-      if (!input.failOnErrorStatus || response.status < 400) return response
-      failure = `The request failed with status ${response.status}.`
-      retryable = response.status >= 500 || response.status === 429
+      const response = await sendOnce(input, signal);
+      if (!input.failOnErrorStatus || response.status < 400) return response;
+      failure = `The request failed with status ${response.status}.`;
+      retryable = response.status >= 500 || response.status === 429;
     } catch (error) {
-      if (input.signal?.aborted) throw input.signal.reason
-      failure = describe(error, input.timeoutMs)
-      retryable = !failure.includes('blocked because') && !failure.startsWith('Only http')
+      if (input.signal?.aborted) throw input.signal.reason;
+      failure = describe(error, input.timeoutMs);
+      retryable = !failure.includes("blocked because") && !failure.startsWith("Only http");
     }
-    if (!retryable || attempt >= input.retries) throw new Error(failure)
-    await sleep(500 * 2 ** attempt, input.signal)
-    attempt++
+    if (!retryable || attempt >= input.retries) throw new Error(failure);
+    await sleep(500 * 2 ** attempt, input.signal);
+    attempt++;
   }
 }
-

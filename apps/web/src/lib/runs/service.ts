@@ -1,11 +1,11 @@
-import type { JsonValue } from '@repo/engine/graph'
-import { isTriggerType } from '@repo/engine/registry'
-import { schedulePayloadOf, scheduleOf } from '@repo/engine/schedule'
-import { notFound } from '@tanstack/react-router'
-import { and, desc, eq, isNull, lt } from 'drizzle-orm'
+import type { JsonValue } from "@repo/engine/graph";
+import { isTriggerType } from "@repo/engine/registry";
+import { schedulePayloadOf, scheduleOf } from "@repo/engine/schedule";
+import { notFound } from "@tanstack/react-router";
+import { and, desc, eq, isNull, lt } from "drizzle-orm";
 
-import { ownedProjectBySlug, ownedWorkflow } from '~/lib/access'
-import { db } from '~/lib/db'
+import { ownedProjectBySlug, ownedWorkflow } from "~/lib/access";
+import { db } from "~/lib/db";
 import {
   project,
   run,
@@ -13,22 +13,20 @@ import {
   workflow,
   workflowSnapshot,
   workflowTrigger,
-} from '~/lib/db/schema'
-import type { RunTrigger } from '~/lib/db/schema'
-import { subscribeToRun } from '~/lib/runner/events'
-import { cancelRun, enqueueRun, waitForTestWebhook } from '~/lib/runner/queue'
-import { upsertSnapshot } from '~/lib/runner/snapshots'
+} from "~/lib/db/schema";
+import type { RunTrigger } from "~/lib/db/schema";
+import { subscribeToRun } from "~/lib/runner/events";
+import { cancelRun, enqueueRun, waitForTestWebhook } from "~/lib/runner/queue";
+import { upsertSnapshot } from "~/lib/runner/snapshots";
 
-import type { ListRunsInput, StartRunInput } from './schemas'
-import { isFinished } from './types'
-import { toRunView, toStepView } from './views'
+import type { ListRunsInput, StartRunInput } from "./schemas";
+import { isFinished } from "./types";
+import { toRunView, toStepView } from "./views";
 
-const pageSize = 50
+const pageSize = 50;
 
 export async function listRuns(userId: string, input: ListRunsInput, limit = pageSize) {
-  const scope = input.projectSlug
-    ? await ownedProjectBySlug(userId, input.projectSlug)
-    : null
+  const scope = input.projectSlug ? await ownedProjectBySlug(userId, input.projectSlug) : null;
   const rows = await db
     .select({
       run,
@@ -51,8 +49,8 @@ export async function listRuns(userId: string, input: ListRunsInput, limit = pag
       ),
     )
     .orderBy(desc(run.id))
-    .limit(limit + 1)
-  const page = rows.slice(0, limit)
+    .limit(limit + 1);
+  const page = rows.slice(0, limit);
   return {
     runs: page.map((row) => ({
       ...toRunView(row.run),
@@ -61,7 +59,7 @@ export async function listRuns(userId: string, input: ListRunsInput, limit = pag
       projectName: row.projectName,
     })),
     nextCursor: rows.length > limit ? (page.at(-1)?.run.id ?? null) : null,
-  }
+  };
 }
 
 export async function getRun(userId: string, runId: string) {
@@ -78,13 +76,13 @@ export async function getRun(userId: string, runId: string) {
     .innerJoin(workflow, eq(workflow.id, run.workflowId))
     .innerJoin(project, eq(project.id, run.projectId))
     .innerJoin(workflowSnapshot, eq(workflowSnapshot.id, run.snapshotId))
-    .where(and(eq(run.id, runId), eq(project.ownerId, userId)))
-  if (!found) throw notFound()
+    .where(and(eq(run.id, runId), eq(project.ownerId, userId)));
+  if (!found) throw notFound();
   const steps = await db
     .select()
     .from(runStep)
     .where(eq(runStep.runId, found.run.id))
-    .orderBy(runStep.seq)
+    .orderBy(runStep.seq);
   return {
     run: toRunView(found.run),
     input: found.run.input ?? null,
@@ -94,55 +92,55 @@ export async function getRun(userId: string, runId: string) {
     projectSlug: found.projectSlug,
     projectName: found.projectName,
     steps: steps.map(toStepView),
-  }
+  };
 }
 
 function parseManualInput(raw: JsonValue | undefined): JsonValue {
-  if (typeof raw !== 'string') return {}
-  const text = raw.trim()
-  if (!text) return {}
+  if (typeof raw !== "string") return {};
+  const text = raw.trim();
+  if (!text) return {};
   try {
-    return JSON.parse(text) as JsonValue
+    return JSON.parse(text) as JsonValue;
   } catch {
-    throw new Error('The Manual Trigger input is not valid JSON.')
+    throw new Error("The Manual Trigger input is not valid JSON.");
   }
 }
 
 export async function startRun(
   userId: string,
   input: StartRunInput,
-  trigger: Extract<RunTrigger, 'manual' | 'mcp'> = 'manual',
+  trigger: Extract<RunTrigger, "manual" | "mcp"> = "manual",
 ) {
-  const found = await ownedWorkflow(userId, input.workflowId)
+  const found = await ownedWorkflow(userId, input.workflowId);
 
-  let snapshotId = found.workflow.publishedSnapshotId
-  let graph = found.workflow.draftGraph
-  if (input.mode === 'draft') {
-    snapshotId = (await upsertSnapshot(found.workflow.id, graph)).id
+  let snapshotId = found.workflow.publishedSnapshotId;
+  let graph = found.workflow.draftGraph;
+  if (input.mode === "draft") {
+    snapshotId = (await upsertSnapshot(found.workflow.id, graph)).id;
   } else {
-    if (!snapshotId) throw new Error('Publish the workflow before running it.')
+    if (!snapshotId) throw new Error("Publish the workflow before running it.");
     const [snapshot] = await db
       .select({ graph: workflowSnapshot.graph })
       .from(workflowSnapshot)
-      .where(eq(workflowSnapshot.id, snapshotId))
-    if (!snapshot) throw new Error('The published copy is missing. Publish again.')
-    graph = snapshot.graph
+      .where(eq(workflowSnapshot.id, snapshotId));
+    if (!snapshot) throw new Error("The published copy is missing. Publish again.");
+    graph = snapshot.graph;
   }
 
-  const node = graph.nodes.find((item) => item.id === input.triggerNodeId)
+  const node = graph.nodes.find((item) => item.id === input.triggerNodeId);
   if (!node || !isTriggerType(node.type)) {
-    throw new Error('Pick a trigger to start the run from.')
+    throw new Error("Pick a trigger to start the run from.");
   }
 
-  const now = new Date()
+  const now = new Date();
   const payload: JsonValue =
-    node.type === 'manual_trigger'
+    node.type === "manual_trigger"
       ? (input.input ?? parseManualInput(node.config.input))
-      : node.type === 'schedule_trigger'
+      : node.type === "schedule_trigger"
         ? (input.input ?? schedulePayloadOf(scheduleOf(node.config), now, now))
-        : node.type === 'webhook_trigger'
-          ? { method: 'POST', headers: {}, query: {}, body: input.input ?? {} }
-          : (input.input ?? {})
+        : node.type === "webhook_trigger"
+          ? { method: "POST", headers: {}, query: {}, body: input.input ?? {} }
+          : (input.input ?? {});
 
   const runId = await enqueueRun({
     workflowId: found.workflow.id,
@@ -151,8 +149,8 @@ export async function startRun(
     trigger,
     triggerNodeId: node.id,
     input: payload,
-  })
-  return { runId }
+  });
+  return { runId };
 }
 
 async function ownedRunId(userId: string, runId: string) {
@@ -160,50 +158,43 @@ async function ownedRunId(userId: string, runId: string) {
     .select({ id: run.id, status: run.status })
     .from(run)
     .innerJoin(project, eq(project.id, run.projectId))
-    .where(and(eq(run.id, runId), eq(project.ownerId, userId)))
-  if (!found) throw notFound()
-  return found
+    .where(and(eq(run.id, runId), eq(project.ownerId, userId)));
+  if (!found) throw notFound();
+  return found;
 }
 
 export async function stopRun(userId: string, runId: string) {
-  const found = await ownedRunId(userId, runId)
-  await cancelRun(found.id)
+  const found = await ownedRunId(userId, runId);
+  await cancelRun(found.id);
 }
 
 export async function waitForRun(userId: string, runId: string, timeoutMs: number) {
-  const found = await ownedRunId(userId, runId)
-  if (isFinished(found.status)) return true
+  const found = await ownedRunId(userId, runId);
+  if (isFinished(found.status)) return true;
   return new Promise<boolean>((resolve) => {
-    const timer = setTimeout(() => finish(false), timeoutMs)
+    const timer = setTimeout(() => finish(false), timeoutMs);
     const unsubscribe = subscribeToRun(runId, (event) => {
-      if (event.type === 'finished') finish(true)
-    })
+      if (event.type === "finished") finish(true);
+    });
     function finish(done: boolean) {
-      clearTimeout(timer)
-      unsubscribe()
-      resolve(done)
+      clearTimeout(timer);
+      unsubscribe();
+      resolve(done);
     }
     void ownedRunId(userId, runId).then((latest) => {
-      if (isFinished(latest.status)) finish(true)
-    })
-  })
+      if (isFinished(latest.status)) finish(true);
+    });
+  });
 }
 
-export async function listenForTestWebhook(
-  userId: string,
-  workflowId: string,
-  nodeId: string,
-) {
-  const found = await ownedWorkflow(userId, workflowId)
+export async function listenForTestWebhook(userId: string, workflowId: string, nodeId: string) {
+  const found = await ownedWorkflow(userId, workflowId);
   const [trigger] = await db
     .select({ token: workflowTrigger.token })
     .from(workflowTrigger)
     .where(
-      and(
-        eq(workflowTrigger.workflowId, found.workflow.id),
-        eq(workflowTrigger.nodeId, nodeId),
-      ),
-    )
-  if (!trigger) throw new Error('Save the workflow before listening for a test request.')
-  return { runId: await waitForTestWebhook(trigger.token, 120_000) }
+      and(eq(workflowTrigger.workflowId, found.workflow.id), eq(workflowTrigger.nodeId, nodeId)),
+    );
+  if (!trigger) throw new Error("Save the workflow before listening for a test request.");
+  return { runId: await waitForTestWebhook(trigger.token, 120_000) };
 }

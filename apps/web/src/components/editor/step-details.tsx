@@ -1,6 +1,6 @@
-import type { JsonValue } from '@repo/engine/graph'
+import type { JsonValue } from "@repo/engine/graph";
 
-import { Badge } from '~/components/ui/badge'
+import { Badge } from "~/components/ui/badge";
 import {
   CodeBlock,
   CodeBlockActions,
@@ -9,26 +9,26 @@ import {
   CodeBlockHeader,
   CodeBlockLine,
   CodeBlockTitle,
-} from '~/components/ui/code-block'
-import { useHighlightedCode } from '~/hooks/use-highlighted-code'
-import { formatDateTime, formatDuration } from '~/lib/format'
-import type { StepView } from '~/lib/runs/types'
+} from "~/components/ui/code-block";
+import { useHighlightedCode } from "~/hooks/use-highlighted-code";
+import { formatDateTime, formatDuration } from "~/lib/format";
+import type { StepView } from "~/lib/runs/types";
 
-const highlightLimit = 20_000
-const displayLimit = 200_000
+const highlightLimit = 20_000;
+const displayLimit = 200_000;
 
 function jsonTextOf(value: JsonValue) {
-  const text = JSON.stringify(value, null, 2) ?? 'null'
-  return text.length > displayLimit ? `${text.slice(0, displayLimit)}\n…` : text
+  const text = JSON.stringify(value, null, 2) ?? "null";
+  return text.length > displayLimit ? `${text.slice(0, displayLimit)}\n…` : text;
 }
 
 function HighlightedJson({ code }: { code: string }) {
-  const lines = useHighlightedCode(code, 'json')
-  return lines.map((line, index) => <CodeBlockLine key={index}>{line}</CodeBlockLine>)
+  const lines = useHighlightedCode(code, "json");
+  return lines.map((line, index) => <CodeBlockLine key={index}>{line}</CodeBlockLine>);
 }
 
 export function JsonBlock({ title, value }: { title: string; value: JsonValue }) {
-  const code = jsonTextOf(value)
+  const code = jsonTextOf(value);
 
   return (
     <CodeBlock size="sm">
@@ -42,7 +42,7 @@ export function JsonBlock({ title, value }: { title: string; value: JsonValue })
         {code.length <= highlightLimit ? <HighlightedJson code={code} /> : code}
       </CodeBlockContent>
     </CodeBlock>
-  )
+  );
 }
 
 export function ErrorBlock({ message }: { message: string }) {
@@ -55,24 +55,22 @@ export function ErrorBlock({ message }: { message: string }) {
         {message}
       </CodeBlockContent>
     </CodeBlock>
-  )
+  );
 }
 
 export function StepDetails({ step }: { step: StepView }) {
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px]/4 text-fg-muted">
-        <Badge variant={step.status === 'success' ? 'success' : 'destructive'}>
-          {step.status === 'success' ? 'Succeeded' : 'Failed'}
+      <div className="text-fg-muted flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px]/4">
+        <Badge variant={step.status === "success" ? "success" : "destructive"}>
+          {step.status === "success" ? "Succeeded" : "Failed"}
         </Badge>
-        <span className="tabular-nums">
-          {formatDuration(step.finishedAt - step.startedAt)}
-        </span>
+        <span className="tabular-nums">{formatDuration(step.finishedAt - step.startedAt)}</span>
         <span className="tabular-nums">{formatDateTime(step.startedAt)}</span>
       </div>
       {step.error ? <ErrorBlock message={step.error} /> : null}
       <JsonBlock title="Output" value={step.output} />
       <JsonBlock title="Input" value={step.input} />
     </div>
-  )
+  );
 }

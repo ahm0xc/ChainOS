@@ -1,7 +1,7 @@
-import { Link } from '@tanstack/react-router'
-import { MagnifyingGlassIcon } from '@phosphor-icons/react'
+import { MagnifyingGlassIcon } from "@phosphor-icons/react";
+import { Link } from "@tanstack/react-router";
 
-import { Button } from '~/components/ui/button'
+import { Button } from "~/components/ui/button";
 import {
   Empty,
   EmptyContent,
@@ -9,11 +9,11 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from '~/components/ui/empty'
+} from "~/components/ui/empty";
 
 export function NotFound() {
   return (
-    <div className="flex min-h-svh items-center justify-center bg-surface-main p-6">
+    <div className="bg-surface-main flex min-h-svh items-center justify-center p-6">
       <Empty className="max-w-md flex-none">
         <EmptyHeader>
           <EmptyMedia variant="icon">
@@ -21,8 +21,7 @@ export function NotFound() {
           </EmptyMedia>
           <EmptyTitle>This page doesn’t exist</EmptyTitle>
           <EmptyDescription>
-            The link may be old, or the project or workflow was moved to the
-            trash.
+            The link may be old, or the project or workflow was moved to the trash.
           </EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
@@ -32,5 +31,5 @@ export function NotFound() {
         </EmptyContent>
       </Empty>
     </div>
-  )
+  );
 }

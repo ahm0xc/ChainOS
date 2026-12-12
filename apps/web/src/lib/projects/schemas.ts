@@ -1,22 +1,22 @@
-import { z } from 'zod'
+import { z } from "zod";
 
-import { slugPattern } from '~/lib/slug'
+import { slugPattern } from "~/lib/slug";
 
-export const projectNameSchema = z.string().trim().min(1).max(60)
+export const projectNameSchema = z.string().trim().min(1).max(60);
 
-export const projectSlugSchema = z.string().trim().min(1).max(48).regex(slugPattern)
+export const projectSlugSchema = z.string().trim().min(1).max(48).regex(slugPattern);
 
-export const createProjectInput = z.object({ name: projectNameSchema })
+export const createProjectInput = z.object({ name: projectNameSchema });
 
 export const updateProjectInput = z.object({
   projectId: z.string(),
   name: projectNameSchema,
   slug: projectSlugSchema,
-})
+});
 
-export const projectIdInput = z.object({ projectId: z.string() })
+export const projectIdInput = z.object({ projectId: z.string() });
 
-export const projectSlugInput = z.object({ slug: z.string() })
+export const projectSlugInput = z.object({ slug: z.string() });
 
-export type CreateProjectInput = z.infer<typeof createProjectInput>
-export type UpdateProjectInput = z.infer<typeof updateProjectInput>
+export type CreateProjectInput = z.infer<typeof createProjectInput>;
+export type UpdateProjectInput = z.infer<typeof updateProjectInput>;

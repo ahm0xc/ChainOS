@@ -1,22 +1,18 @@
-import { Link, useRouter } from '@tanstack/react-router'
-import {
-  ArrowSquareOutIcon,
-  DotsThreeIcon,
-  TrashIcon,
-} from '@phosphor-icons/react'
+import { ArrowSquareOutIcon, DotsThreeIcon, TrashIcon } from "@phosphor-icons/react";
+import { Link, useRouter } from "@tanstack/react-router";
 
-import { notifyError, notifySuccess } from '~/components/app/notify'
-import { RunStatusBadge } from '~/components/app/run-status'
-import { TimeAgo } from '~/components/app/time-ago'
-import { WorkflowStateBadge } from '~/components/app/workflow-state'
-import { Button } from '~/components/ui/button'
+import { notifyError, notifySuccess } from "~/components/app/notify";
+import { RunStatusBadge } from "~/components/app/run-status";
+import { TimeAgo } from "~/components/app/time-ago";
+import { WorkflowStateBadge } from "~/components/app/workflow-state";
+import { Button } from "~/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
+} from "~/components/ui/dropdown-menu";
 import {
   Table,
   TableBody,
@@ -24,38 +20,38 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '~/components/ui/table'
-import { trashWorkflow } from '~/lib/workflows/functions'
-import type { listWorkflows } from '~/lib/workflows/functions'
+} from "~/components/ui/table";
+import { trashWorkflow } from "~/lib/workflows/functions";
+import type { listWorkflows } from "~/lib/workflows/functions";
 
-export type WorkflowRow = Awaited<ReturnType<typeof listWorkflows>>[number]
+export type WorkflowRow = Awaited<ReturnType<typeof listWorkflows>>[number];
 
 export function WorkflowsTable({
   workflows,
   showProject = false,
 }: {
-  workflows: WorkflowRow[]
-  showProject?: boolean
+  workflows: WorkflowRow[];
+  showProject?: boolean;
 }) {
-  const router = useRouter()
+  const router = useRouter();
 
   function open(workflow: WorkflowRow) {
     void router.navigate({
-      to: '/p/$projectSlug/$workflowId',
+      to: "/p/$projectSlug/$workflowId",
       params: { projectSlug: workflow.projectSlug, workflowId: workflow.id },
-    })
+    });
   }
 
   async function moveToTrash(workflow: WorkflowRow) {
     try {
-      await trashWorkflow({ data: { workflowId: workflow.id } })
-      await router.invalidate()
+      await trashWorkflow({ data: { workflowId: workflow.id } });
+      await router.invalidate();
       notifySuccess(
         `Moved ${workflow.name} to the trash`,
-        'Its webhooks are off. Restore it from the trash to use it again.',
-      )
+        "Its webhooks are off. Restore it from the trash to use it again.",
+      );
     } catch (error) {
-      notifyError('Couldn’t move the workflow to the trash', error)
+      notifyError("Couldn’t move the workflow to the trash", error);
     }
   }
 
@@ -75,19 +71,15 @@ export function WorkflowsTable({
       </TableHeader>
       <TableBody>
         {workflows.map((workflow) => (
-          <TableRow
-            key={workflow.id}
-            className="cursor-pointer"
-            onClick={() => open(workflow)}
-          >
-            <TableCell className="max-w-[320px] truncate font-medium text-fg-primary">
+          <TableRow key={workflow.id} className="cursor-pointer" onClick={() => open(workflow)}>
+            <TableCell className="text-fg-primary max-w-[320px] truncate font-medium">
               <Link
                 to="/p/$projectSlug/$workflowId"
                 params={{
                   projectSlug: workflow.projectSlug,
                   workflowId: workflow.id,
                 }}
-                className="rounded-[4px] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="focus-visible:outline-ring rounded-[4px] outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
                 onClick={(event) => event.stopPropagation()}
               >
                 {workflow.name}
@@ -95,10 +87,7 @@ export function WorkflowsTable({
             </TableCell>
             {showProject && <TableCell>{workflow.projectName}</TableCell>}
             <TableCell>
-              <WorkflowStateBadge
-                isActive={workflow.isActive}
-                isPublished={workflow.isPublished}
-              />
+              <WorkflowStateBadge isActive={workflow.isActive} isPublished={workflow.isPublished} />
             </TableCell>
             <TableCell>
               {workflow.lastRunStatus ? (
@@ -115,10 +104,7 @@ export function WorkflowsTable({
             <TableCell className="text-fg-tertiary">
               <TimeAgo timestamp={workflow.updatedAt} />
             </TableCell>
-            <TableCell
-              className="py-0 text-right"
-              onClick={(event) => event.stopPropagation()}
-            >
+            <TableCell className="py-0 text-right" onClick={(event) => event.stopPropagation()}>
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={
@@ -137,10 +123,7 @@ export function WorkflowsTable({
                     Open
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onClick={() => moveToTrash(workflow)}
-                  >
+                  <DropdownMenuItem variant="destructive" onClick={() => moveToTrash(workflow)}>
                     <TrashIcon />
                     Move to trash
                   </DropdownMenuItem>
@@ -151,5 +134,5 @@ export function WorkflowsTable({
         ))}
       </TableBody>
     </Table>
-  )
+  );
 }

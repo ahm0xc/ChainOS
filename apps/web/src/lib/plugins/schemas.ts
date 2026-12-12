@@ -1,10 +1,10 @@
-import { z } from 'zod'
+import { z } from "zod";
 
-export const pluginNameSchema = z.string().trim().min(1).max(80)
+export const pluginNameSchema = z.string().trim().min(1).max(80);
 
-const valuesSchema = z.record(z.string().max(64), z.string().max(8192))
+const valuesSchema = z.record(z.string().max(64), z.string().max(8192));
 
-export const listPluginsInput = z.object({ projectId: z.string() })
+export const listPluginsInput = z.object({ projectId: z.string() });
 
 export const createPluginInput = z.object({
   projectId: z.string(),
@@ -12,20 +12,20 @@ export const createPluginInput = z.object({
   type: z.string().min(1).max(64),
   name: pluginNameSchema,
   values: valuesSchema,
-})
+});
 
 export const renamePluginInput = z.object({
   installedPluginId: z.string(),
   name: pluginNameSchema,
-})
+});
 
 export const updatePluginInput = z.object({
   installedPluginId: z.string(),
   name: pluginNameSchema.optional(),
   values: valuesSchema.optional(),
-})
+});
 
-const customScopesSchema = z.string().max(4096).optional()
+const customScopesSchema = z.string().max(4096).optional();
 
 export const startPluginOAuthInput = z.union([
   z.object({
@@ -40,9 +40,9 @@ export const startPluginOAuthInput = z.union([
     installedPluginId: z.string(),
     customScopes: customScopesSchema,
   }),
-])
+]);
 
-export const deletePluginInput = z.object({ installedPluginId: z.string() })
+export const deletePluginInput = z.object({ installedPluginId: z.string() });
 
 export const testPluginInput = z.union([
   z.object({ installedPluginId: z.string() }),
@@ -52,10 +52,10 @@ export const testPluginInput = z.union([
     type: z.string().min(1).max(64),
     values: valuesSchema,
   }),
-])
+]);
 
-export type StartPluginOAuthInput = z.infer<typeof startPluginOAuthInput>
-export type CreatePluginInput = z.infer<typeof createPluginInput>
-export type RenamePluginInput = z.infer<typeof renamePluginInput>
-export type UpdatePluginInput = z.infer<typeof updatePluginInput>
-export type TestPluginInput = z.infer<typeof testPluginInput>
+export type StartPluginOAuthInput = z.infer<typeof startPluginOAuthInput>;
+export type CreatePluginInput = z.infer<typeof createPluginInput>;
+export type RenamePluginInput = z.infer<typeof renamePluginInput>;
+export type UpdatePluginInput = z.infer<typeof updatePluginInput>;
+export type TestPluginInput = z.infer<typeof testPluginInput>;

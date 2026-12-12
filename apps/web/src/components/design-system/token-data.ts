@@ -1,8 +1,8 @@
 export type ColorGroup = {
-  title: string
-  description: string
-  tokens: string[]
-}
+  title: string;
+  description: string;
+  tokens: string[];
+};
 
 export const colorGroups: ColorGroup[] = [
   {
@@ -48,13 +48,7 @@ export const colorGroups: ColorGroup[] = [
   {
     title: "Text",
     description: "Five steps of emphasis, from headings down to placeholders.",
-    tokens: [
-      "fg-primary",
-      "fg-secondary",
-      "fg-tertiary",
-      "fg-muted",
-      "fg-faint",
-    ],
+    tokens: ["fg-primary", "fg-secondary", "fg-tertiary", "fg-muted", "fg-faint"],
   },
   {
     title: "Edges",
@@ -92,13 +86,7 @@ export const colorGroups: ColorGroup[] = [
   {
     title: "Status",
     description: "State of a machine, deploy or check.",
-    tokens: [
-      "status-live",
-      "status-deploying",
-      "status-pending",
-      "status-down",
-      "status-stopped",
-    ],
+    tokens: ["status-live", "status-deploying", "status-pending", "status-down", "status-stopped"],
   },
   {
     title: "Tags",
@@ -121,15 +109,15 @@ export const colorGroups: ColorGroup[] = [
     description: "Series colours, in the order they are assigned.",
     tokens: ["chart-1", "chart-2", "chart-3", "chart-4", "chart-5"],
   },
-]
+];
 
 export type TypeStep = {
-  name: string
-  usage: string
-  spec: string
-  className: string
-  sample: string
-}
+  name: string;
+  usage: string;
+  spec: string;
+  className: string;
+  sample: string;
+};
 
 export const typeScale: TypeStep[] = [
   {
@@ -199,8 +187,7 @@ export const typeScale: TypeStep[] = [
     name: "Overline",
     usage: "Group labels",
     spec: "11 / 14 · 500 · 0.08em · caps",
-    className:
-      "text-[11px]/3.5 font-medium tracking-[0.08em] text-fg-muted uppercase",
+    className: "text-[11px]/3.5 font-medium tracking-[0.08em] text-fg-muted uppercase",
     sample: "Workspace",
   },
   {
@@ -210,7 +197,7 @@ export const typeScale: TypeStep[] = [
     className: "font-mono text-[12.5px]/5 text-fg-secondary",
     sample: "curl -fsSL https://chainos.dev/install.sh | sudo bash",
   },
-]
+];
 
 export const radii = [
   { px: 4, usage: "Kbd" },
@@ -222,7 +209,7 @@ export const radii = [
   { px: 12, usage: "Menu, popover" },
   { px: 14, usage: "Tray" },
   { px: 16, usage: "Dialog" },
-]
+];
 
 export const shadows = [
   { name: "shadow-button", className: "shadow-button", usage: "Raised button" },
@@ -231,4 +218,4 @@ export const shadows = [
   { name: "shadow-tile", className: "shadow-tile", usage: "Icon tile" },
   { name: "shadow-menu", className: "shadow-menu", usage: "Menu, popover" },
   { name: "shadow-modal", className: "shadow-modal", usage: "Dialog" },
-]
+];

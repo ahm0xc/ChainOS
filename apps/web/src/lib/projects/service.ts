@@ -1,17 +1,17 @@
-import { and, count, desc, eq, isNull } from 'drizzle-orm'
+import { and, count, desc, eq, isNull } from "drizzle-orm";
 
-import { ownedProject, ownedProjectBySlug } from '~/lib/access'
-import { db } from '~/lib/db'
-import { project, workflow } from '~/lib/db/schema'
-import { uuidv7 } from '~/lib/id'
-import { syncPluginWebhooksOfProject } from '~/lib/runner/plugin-webhooks'
-import { syncSchedulesOfProject } from '~/lib/runner/schedules'
+import { ownedProject, ownedProjectBySlug } from "~/lib/access";
+import { db } from "~/lib/db";
+import { project, workflow } from "~/lib/db/schema";
+import { uuidv7 } from "~/lib/id";
+import { syncPluginWebhooksOfProject } from "~/lib/runner/plugin-webhooks";
+import { syncSchedulesOfProject } from "~/lib/runner/schedules";
 
-import { availableSlug, ensureDefaultProject } from './default-project'
-import type { CreateProjectInput, UpdateProjectInput } from './schemas'
+import { availableSlug, ensureDefaultProject } from "./default-project";
+import type { CreateProjectInput, UpdateProjectInput } from "./schemas";
 
 export async function listProjects(userId: string) {
-  await ensureDefaultProject(userId)
+  await ensureDefaultProject(userId);
   return db
     .select({
       id: project.id,
@@ -21,59 +21,52 @@ export async function listProjects(userId: string) {
       workflowCount: count(workflow.id),
     })
     .from(project)
-    .leftJoin(
-      workflow,
-      and(eq(workflow.projectId, project.id), isNull(workflow.deletedAt)),
-    )
+    .leftJoin(workflow, and(eq(workflow.projectId, project.id), isNull(workflow.deletedAt)))
     .where(and(eq(project.ownerId, userId), isNull(project.deletedAt)))
     .groupBy(project.id)
-    .orderBy(desc(project.createdAt))
+    .orderBy(desc(project.createdAt));
 }
 
 export async function getProjectBySlug(userId: string, slug: string) {
-  const found = await ownedProjectBySlug(userId, slug)
-  return { id: found.id, name: found.name, slug: found.slug }
+  const found = await ownedProjectBySlug(userId, slug);
+  return { id: found.id, name: found.name, slug: found.slug };
 }
 
 export async function createProject(userId: string, input: CreateProjectInput) {
-  const slug = await availableSlug(userId, input.name)
-  const id = uuidv7()
-  await db.insert(project).values({ id, ownerId: userId, name: input.name, slug })
-  return { id, name: input.name, slug }
+  const slug = await availableSlug(userId, input.name);
+  const id = uuidv7();
+  await db.insert(project).values({ id, ownerId: userId, name: input.name, slug });
+  return { id, name: input.name, slug };
 }
 
 export async function updateProject(userId: string, input: UpdateProjectInput) {
-  const current = await ownedProject(userId, input.projectId)
+  const current = await ownedProject(userId, input.projectId);
   if (input.slug !== current.slug) {
-    const free = await availableSlug(userId, input.slug, current.id)
+    const free = await availableSlug(userId, input.slug, current.id);
     if (free !== input.slug) {
-      throw new Error(`Another project already uses the address ${input.slug}.`)
+      throw new Error(`Another project already uses the address ${input.slug}.`);
     }
   }
   await db
     .update(project)
     .set({ name: input.name, slug: input.slug })
-    .where(eq(project.id, current.id))
-  return { id: current.id, name: input.name, slug: input.slug }
+    .where(eq(project.id, current.id));
+  return { id: current.id, name: input.name, slug: input.slug };
 }
 
 export async function trashProject(userId: string, projectId: string) {
-  const current = await ownedProject(userId, projectId)
+  const current = await ownedProject(userId, projectId);
   const [remaining] = await db
     .select({ total: count() })
     .from(project)
-    .where(and(eq(project.ownerId, userId), isNull(project.deletedAt)))
+    .where(and(eq(project.ownerId, userId), isNull(project.deletedAt)));
   if ((remaining?.total ?? 0) <= 1) {
-    throw new Error('You need at least one project. Create another before moving this one to the trash.')
+    throw new Error(
+      "You need at least one project. Create another before moving this one to the trash.",
+    );
   }
-  await db
-    .update(project)
-    .set({ deletedAt: new Date() })
-    .where(eq(project.id, current.id))
-  await db
-    .update(workflow)
-    .set({ isActive: false })
-    .where(eq(workflow.projectId, current.id))
-  await syncSchedulesOfProject(current.id)
-  await syncPluginWebhooksOfProject(current.id)
+  await db.update(project).set({ deletedAt: new Date() }).where(eq(project.id, current.id));
+  await db.update(workflow).set({ isActive: false }).where(eq(workflow.projectId, current.id));
+  await syncSchedulesOfProject(current.id);
+  await syncPluginWebhooksOfProject(current.id);
 }

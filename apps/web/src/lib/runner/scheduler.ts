@@ -1,22 +1,22 @@
-import { nextRunsOf, schedulePayloadOf } from '@repo/engine/schedule'
-import type { Schedule } from '@repo/engine/schedule'
-import { and, asc, count, eq, inArray, lte, min } from 'drizzle-orm'
+import { nextRunsOf, schedulePayloadOf } from "@repo/engine/schedule";
+import type { Schedule } from "@repo/engine/schedule";
+import { and, asc, count, eq, inArray, lte, min } from "drizzle-orm";
 
-import { env } from '~/env'
-import { db } from '~/lib/db'
-import { project, run, workflow, workflowSchedule } from '~/lib/db/schema'
+import { env } from "~/env";
+import { db } from "~/lib/db";
+import { project, run, workflow, workflowSchedule } from "~/lib/db/schema";
 
-import { enqueueRun } from './queue'
-import { runnerState } from './state'
+import { enqueueRun } from "./queue";
+import { runnerState } from "./state";
 
-const longestSleepMs = 30_000
-const batchSize = 100
+const longestSleepMs = 30_000;
+const batchSize = 100;
 
 function nextRunAfter(schedule: Schedule, now: Date) {
   try {
-    return nextRunsOf(schedule, now, 1)[0] ?? null
+    return nextRunsOf(schedule, now, 1)[0] ?? null;
   } catch {
-    return null
+    return null;
   }
 }
 
@@ -27,18 +27,18 @@ async function hasRoomFor(workflowId: string, nodeId: string) {
     .where(
       and(
         eq(run.workflowId, workflowId),
-        eq(run.trigger, 'schedule'),
+        eq(run.trigger, "schedule"),
         eq(run.triggerNodeId, nodeId),
-        inArray(run.status, ['queued', 'running']),
+        inArray(run.status, ["queued", "running"]),
       ),
     )
-    .limit(1)
-  if (pending) return false
+    .limit(1);
+  if (pending) return false;
   const [queued] = await db
     .select({ total: count() })
     .from(run)
-    .where(and(eq(run.workflowId, workflowId), eq(run.status, 'queued')))
-  return (queued?.total ?? 0) < env.MAX_QUEUED_RUNS_PER_WORKFLOW
+    .where(and(eq(run.workflowId, workflowId), eq(run.status, "queued")));
+  return (queued?.total ?? 0) < env.MAX_QUEUED_RUNS_PER_WORKFLOW;
 }
 
 export async function runDueSchedules(now = new Date()) {
@@ -56,12 +56,12 @@ export async function runDueSchedules(now = new Date()) {
     .innerJoin(project, eq(project.id, workflow.projectId))
     .where(lte(workflowSchedule.nextRunAt, now))
     .orderBy(asc(workflowSchedule.nextRunAt))
-    .limit(batchSize)
+    .limit(batchSize);
 
-  let started = 0
+  let started = 0;
   for (const row of due) {
-    const { schedule } = row
-    const nextRunAt = nextRunAfter(schedule, now)
+    const { schedule } = row;
+    const nextRunAt = nextRunAfter(schedule, now);
     if (
       !row.snapshotId ||
       !row.isActive ||
@@ -69,8 +69,8 @@ export async function runDueSchedules(now = new Date()) {
       row.projectDeletedAt ||
       !nextRunAt
     ) {
-      await db.delete(workflowSchedule).where(eq(workflowSchedule.id, schedule.id))
-      continue
+      await db.delete(workflowSchedule).where(eq(workflowSchedule.id, schedule.id));
+      continue;
     }
 
     // Moving next_run_at only if it still holds the value we read lets exactly one server claim this slot.
@@ -83,61 +83,59 @@ export async function runDueSchedules(now = new Date()) {
           eq(workflowSchedule.nextRunAt, schedule.nextRunAt),
         ),
       )
-      .returning({ id: workflowSchedule.id })
-    if (claimed.length === 0) continue
-    if (!(await hasRoomFor(schedule.workflowId, schedule.nodeId))) continue
+      .returning({ id: workflowSchedule.id });
+    if (claimed.length === 0) continue;
+    if (!(await hasRoomFor(schedule.workflowId, schedule.nodeId))) continue;
 
     await enqueueRun({
       workflowId: schedule.workflowId,
       projectId: row.projectId,
       snapshotId: row.snapshotId,
-      trigger: 'schedule',
+      trigger: "schedule",
       triggerNodeId: schedule.nodeId,
       input: schedulePayloadOf(schedule, schedule.nextRunAt, now),
-    })
-    started++
+    });
+    started++;
   }
-  return { started, more: due.length === batchSize }
+  return { started, more: due.length === batchSize };
 }
 
 async function sleepUntilNextMs() {
-  const [soonest] = await db
-    .select({ at: min(workflowSchedule.nextRunAt) })
-    .from(workflowSchedule)
-  if (!soonest?.at) return longestSleepMs
-  return Math.min(Math.max(soonest.at.getTime() - Date.now(), 0), longestSleepMs)
+  const [soonest] = await db.select({ at: min(workflowSchedule.nextRunAt) }).from(workflowSchedule);
+  if (!soonest?.at) return longestSleepMs;
+  return Math.min(Math.max(soonest.at.getTime() - Date.now(), 0), longestSleepMs);
 }
 
 function arm(delayMs: number) {
-  if (runnerState.schedulerTimer) clearTimeout(runnerState.schedulerTimer)
-  runnerState.schedulerTimer = setTimeout(() => void tick(), delayMs)
-  runnerState.schedulerTimer.unref?.()
+  if (runnerState.schedulerTimer) clearTimeout(runnerState.schedulerTimer);
+  runnerState.schedulerTimer = setTimeout(() => void tick(), delayMs);
+  runnerState.schedulerTimer.unref?.();
 }
 
 async function tick() {
-  runnerState.schedulerTimer = null
+  runnerState.schedulerTimer = null;
   if (runnerState.scheduling) {
-    runnerState.scheduleAgain = true
-    return
+    runnerState.scheduleAgain = true;
+    return;
   }
-  runnerState.scheduling = true
-  let delayMs = longestSleepMs
+  runnerState.scheduling = true;
+  let delayMs = longestSleepMs;
   try {
-    let more = false
+    let more = false;
     do {
-      runnerState.scheduleAgain = false
-      more = (await runDueSchedules()).more
-    } while (more || runnerState.scheduleAgain)
-    delayMs = await sleepUntilNextMs()
+      runnerState.scheduleAgain = false;
+      more = (await runDueSchedules()).more;
+    } while (more || runnerState.scheduleAgain);
+    delayMs = await sleepUntilNextMs();
   } catch (error) {
-    console.error('The scheduler could not start due runs', error)
+    console.error("The scheduler could not start due runs", error);
   } finally {
-    runnerState.scheduling = false
+    runnerState.scheduling = false;
   }
-  if (!runnerState.schedulerTimer) arm(delayMs)
+  if (!runnerState.schedulerTimer) arm(delayMs);
 }
 
 export function kickScheduler() {
-  if (env.SCHEDULER !== 'internal') return
-  arm(0)
+  if (env.SCHEDULER !== "internal") return;
+  arm(0);
 }

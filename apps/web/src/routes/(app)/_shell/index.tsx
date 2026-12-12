@@ -1,58 +1,52 @@
-import { Link, createFileRoute, getRouteApi } from '@tanstack/react-router'
-import { GraphIcon, PlayIcon } from '@phosphor-icons/react'
+import { GraphIcon, PlayIcon } from "@phosphor-icons/react";
+import { Link, createFileRoute, getRouteApi } from "@tanstack/react-router";
 
-import { NewWorkflowButton } from '~/components/app/new-workflow-button'
-import { PageBody, PageHeader } from '~/components/app/page'
-import { RunsTable } from '~/components/app/runs-table'
-import { WorkflowsTable } from '~/components/app/workflows-table'
-import { Button } from '~/components/ui/button'
-import { Card, CardContent } from '~/components/ui/card'
+import { NewWorkflowButton } from "~/components/app/new-workflow-button";
+import { PageBody, PageHeader } from "~/components/app/page";
+import { RunsTable } from "~/components/app/runs-table";
+import { WorkflowsTable } from "~/components/app/workflows-table";
+import { Button } from "~/components/ui/button";
+import { Card, CardContent } from "~/components/ui/card";
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from '~/components/ui/empty'
-import {
-  Tray,
-  TrayDescription,
-  TrayHeader,
-  TrayPanel,
-  TrayTitle,
-} from '~/components/ui/tray'
-import { getOverview } from '~/lib/overview/functions'
-import { listRuns } from '~/lib/runs/functions'
-import { listWorkflows } from '~/lib/workflows/functions'
+} from "~/components/ui/empty";
+import { Tray, TrayDescription, TrayHeader, TrayPanel, TrayTitle } from "~/components/ui/tray";
+import { getOverview } from "~/lib/overview/functions";
+import { listRuns } from "~/lib/runs/functions";
+import { listWorkflows } from "~/lib/workflows/functions";
 
-const shellRoute = getRouteApi('/(app)/_shell')
+const shellRoute = getRouteApi("/(app)/_shell");
 
-export const Route = createFileRoute('/(app)/_shell/')({
+export const Route = createFileRoute("/(app)/_shell/")({
   loader: async () => {
     const [overview, runs, workflows] = await Promise.all([
       getOverview(),
       listRuns({ data: {} }),
       listWorkflows({ data: {} }),
-    ])
+    ]);
     return {
       overview,
       runs: runs.runs.slice(0, 8),
       workflows: workflows.slice(0, 6),
-    }
+    };
   },
   component: Overview,
-})
+});
 
 function Overview() {
-  const { overview, runs, workflows } = Route.useLoaderData()
-  const projects = shellRoute.useLoaderData()
+  const { overview, runs, workflows } = Route.useLoaderData();
+  const projects = shellRoute.useLoaderData();
 
   const stats = [
-    { label: 'Workflows', value: overview.workflows },
-    { label: 'Active', value: overview.activeWorkflows },
-    { label: 'Runs in the last 24 hours', value: overview.runsToday },
-    { label: 'Failed in the last 24 hours', value: overview.failedToday },
-  ]
+    { label: "Workflows", value: overview.workflows },
+    { label: "Active", value: overview.activeWorkflows },
+    { label: "Runs in the last 24 hours", value: overview.runsToday },
+    { label: "Failed in the last 24 hours", value: overview.failedToday },
+  ];
 
   return (
     <>
@@ -64,10 +58,8 @@ function Overview() {
           {stats.map((stat) => (
             <Card key={stat.label} size="sm">
               <CardContent className="flex flex-col gap-1">
-                <span className="text-[12px]/4 font-medium text-fg-muted">
-                  {stat.label}
-                </span>
-                <span className="text-[20px]/7 font-medium tracking-[-0.015em] text-fg-primary tabular-nums">
+                <span className="text-fg-muted text-[12px]/4 font-medium">{stat.label}</span>
+                <span className="text-fg-primary text-[20px]/7 font-medium tracking-[-0.015em] tabular-nums">
                   {stat.value}
                 </span>
               </CardContent>
@@ -80,12 +72,7 @@ function Overview() {
             <PlayIcon weight="fill" />
             <TrayTitle>Recent runs</TrayTitle>
             <TrayDescription>The latest across every project.</TrayDescription>
-            <Button
-              variant="secondary"
-              size="sm"
-              nativeButton={false}
-              render={<Link to="/runs" />}
-            >
+            <Button variant="secondary" size="sm" nativeButton={false} render={<Link to="/runs" />}>
               All runs
             </Button>
           </TrayHeader>
@@ -100,8 +87,7 @@ function Overview() {
                   </EmptyMedia>
                   <EmptyTitle>No runs yet</EmptyTitle>
                   <EmptyDescription>
-                    Runs show up here as soon as a workflow is started by hand
-                    or by a webhook.
+                    Runs show up here as soon as a workflow is started by hand or by a webhook.
                   </EmptyDescription>
                 </EmptyHeader>
               </Empty>
@@ -134,8 +120,7 @@ function Overview() {
                   </EmptyMedia>
                   <EmptyTitle>No workflows yet</EmptyTitle>
                   <EmptyDescription>
-                    Create one with New workflow, then add a trigger to start
-                    it.
+                    Create one with New workflow, then add a trigger to start it.
                   </EmptyDescription>
                 </EmptyHeader>
               </Empty>
@@ -144,5 +129,5 @@ function Overview() {
         </Tray>
       </PageBody>
     </>
-  )
+  );
 }

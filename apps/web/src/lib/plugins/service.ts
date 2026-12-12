@@ -1,56 +1,58 @@
-import { createPluginHttp } from '@repo/engine'
-import type { InstallValues, InstalledPlugin } from '@repo/engine'
-import type { WorkflowGraph } from '@repo/engine/graph'
-import { installOf, installedPluginField, nodeOf } from '@repo/engine/registry'
-import { notFound } from '@tanstack/react-router'
-import { and, eq, inArray, isNull, ne } from 'drizzle-orm'
+import { createPluginHttp } from "@repo/engine";
+import type { InstallValues, InstalledPlugin } from "@repo/engine";
+import type { WorkflowGraph } from "@repo/engine/graph";
+import { installOf, installedPluginField, nodeOf } from "@repo/engine/registry";
+import { notFound } from "@tanstack/react-router";
+import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 
-import { ownedProject } from '~/lib/access'
-import { decryptSecret, encryptSecret } from '~/lib/crypto'
-import { db } from '~/lib/db'
-import { installedPlugin, project, workflow, workflowSnapshot } from '~/lib/db/schema'
-import { uuidv7 } from '~/lib/id'
-import { engineLimits } from '~/lib/runner/limits'
+import { ownedProject } from "~/lib/access";
+import { decryptSecret, encryptSecret } from "~/lib/crypto";
+import { db } from "~/lib/db";
+import { installedPlugin, project, workflow, workflowSnapshot } from "~/lib/db/schema";
+import { uuidv7 } from "~/lib/id";
+import { engineLimits } from "~/lib/runner/limits";
 
 import type {
   CreatePluginInput,
   RenamePluginInput,
   TestPluginInput,
   UpdatePluginInput,
-} from './schemas'
+} from "./schemas";
 
-const testTimeoutMs = 20_000
+const testTimeoutMs = 20_000;
 
 function typeOrThrow(plugin: string, type: string) {
-  const found = installOf(plugin, type)
-  if (!found) throw new Error('That kind of plugin is not available in this app.')
-  return found
+  const found = installOf(plugin, type);
+  if (!found) throw new Error("That kind of plugin is not available in this app.");
+  return found;
 }
 
 function isOAuth(plugin: string, type: string) {
-  return Boolean(installOf(plugin, type)?.oauth)
+  return Boolean(installOf(plugin, type)?.oauth);
 }
 
 function connectInApp(label: string) {
-  return new Error(`${label} is connected through Google in the app. Open Plugins and use Add or Reconnect there.`)
+  return new Error(
+    `${label} is connected through Google in the app. Open Plugins and use Add or Reconnect there.`,
+  );
 }
 
 function cleanValues(plugin: string, type: string, values: Record<string, string>) {
-  const definition = typeOrThrow(plugin, type)
-  const cleaned: InstallValues = {}
+  const definition = typeOrThrow(plugin, type);
+  const cleaned: InstallValues = {};
   for (const field of definition.fields) {
-    const value = values[field.name]?.trim() ?? ''
-    if (!value && !field.optional) throw new Error(`Enter the ${field.label}.`)
-    if (value) cleaned[field.name] = value
+    const value = values[field.name]?.trim() ?? "";
+    if (!value && !field.optional) throw new Error(`Enter the ${field.label}.`);
+    if (value) cleaned[field.name] = value;
   }
-  return cleaned
+  return cleaned;
 }
 
 function decryptValues(valuesEncrypted: string, name: string): InstallValues {
   try {
-    return JSON.parse(decryptSecret(valuesEncrypted)) as InstallValues
+    return JSON.parse(decryptSecret(valuesEncrypted)) as InstallValues;
   } catch {
-    throw new Error(`The plugin ${name} could not be read. Delete it and add it again.`)
+    throw new Error(`The plugin ${name} could not be read. Delete it and add it again.`);
   }
 }
 
@@ -64,8 +66,8 @@ async function assertNameFree(projectId: string, name: string, exceptId?: string
         eq(installedPlugin.name, name),
         exceptId ? ne(installedPlugin.id, exceptId) : undefined,
       ),
-    )
-  if (taken) throw new Error(`Another plugin is already called ${name}.`)
+    );
+  if (taken) throw new Error(`Another plugin is already called ${name}.`);
 }
 
 async function ownedPlugin(userId: string, installedPluginId: string) {
@@ -73,33 +75,33 @@ async function ownedPlugin(userId: string, installedPluginId: string) {
     .select({ installedPlugin })
     .from(installedPlugin)
     .innerJoin(project, eq(project.id, installedPlugin.projectId))
-    .where(and(eq(installedPlugin.id, installedPluginId), eq(project.ownerId, userId)))
-  if (!found) throw notFound()
-  return found.installedPlugin
+    .where(and(eq(installedPlugin.id, installedPluginId), eq(project.ownerId, userId)));
+  if (!found) throw notFound();
+  return found.installedPlugin;
 }
 
-type InstalledRef = { id: string; plugin: string; type: string }
+type InstalledRef = { id: string; plugin: string; type: string };
 
 function installedIdsUsedBy(graph: WorkflowGraph, installed: InstalledRef[]) {
-  const used = new Set<string>()
+  const used = new Set<string>();
   for (const node of graph.nodes) {
-    const definition = nodeOf(node.type)
-    if (!definition?.install) continue
-    const needed = definition.install
+    const definition = nodeOf(node.type);
+    if (!definition?.install) continue;
+    const needed = definition.install;
     const ofKind = installed.filter(
       (item) => item.plugin === needed.plugin.id && item.type === needed.name,
-    )
-    const chosen = ofKind.find((item) => item.id === node.config[installedPluginField])
-    const only = ofKind.length === 1 ? ofKind[0] : undefined
-    const holder = chosen ?? only
-    if (holder) used.add(holder.id)
+    );
+    const chosen = ofKind.find((item) => item.id === node.config[installedPluginField]);
+    const only = ofKind.length === 1 ? ofKind[0] : undefined;
+    const holder = chosen ?? only;
+    if (holder) used.add(holder.id);
   }
-  return used
+  return used;
 }
 
 async function pluginUsageOf(projectId: string, installed: InstalledRef[]) {
-  const usage = new Map<string, string[]>(installed.map((item) => [item.id, []]))
-  if (installed.length === 0) return usage
+  const usage = new Map<string, string[]>(installed.map((item) => [item.id, []]));
+  if (installed.length === 0) return usage;
   const rows = await db
     .select({
       name: workflow.name,
@@ -109,22 +111,22 @@ async function pluginUsageOf(projectId: string, installed: InstalledRef[]) {
     .from(workflow)
     .leftJoin(workflowSnapshot, eq(workflowSnapshot.id, workflow.publishedSnapshotId))
     .where(and(eq(workflow.projectId, projectId), isNull(workflow.deletedAt)))
-    .orderBy(workflow.name)
+    .orderBy(workflow.name);
   for (const row of rows) {
-    const inDraft = installedIdsUsedBy(row.draftGraph, installed)
+    const inDraft = installedIdsUsedBy(row.draftGraph, installed);
     const inPublished = row.publishedGraph
       ? installedIdsUsedBy(row.publishedGraph, installed)
-      : new Set<string>()
-    for (const id of inDraft) usage.get(id)?.push(row.name)
+      : new Set<string>();
+    for (const id of inDraft) usage.get(id)?.push(row.name);
     for (const id of inPublished) {
-      if (!inDraft.has(id)) usage.get(id)?.push(`the published version of ${row.name}`)
+      if (!inDraft.has(id)) usage.get(id)?.push(`the published version of ${row.name}`);
     }
   }
-  return usage
+  return usage;
 }
 
 export async function listPlugins(userId: string, projectId: string) {
-  const owner = await ownedProject(userId, projectId)
+  const owner = await ownedProject(userId, projectId);
   const rows = await db
     .select({
       id: installedPlugin.id,
@@ -136,12 +138,12 @@ export async function listPlugins(userId: string, projectId: string) {
     })
     .from(installedPlugin)
     .where(eq(installedPlugin.projectId, owner.id))
-    .orderBy(installedPlugin.name)
-  const usage = await pluginUsageOf(owner.id, rows)
+    .orderBy(installedPlugin.name);
+  const usage = await pluginUsageOf(owner.id, rows);
   return rows.map(({ valuesEncrypted, ...row }) => {
     const connection = isOAuth(row.plugin, row.type)
       ? decryptValues(valuesEncrypted, row.name)
-      : null
+      : null;
     return {
       ...row,
       updatedAt: row.updatedAt.getTime(),
@@ -149,8 +151,8 @@ export async function listPlugins(userId: string, projectId: string) {
       isOAuth: connection !== null,
       account: connection?.account ?? null,
       scopes: connection?.scopes ?? null,
-    }
-  })
+    };
+  });
 }
 
 export async function installedPluginOptionsOf(projectId: string) {
@@ -163,15 +165,15 @@ export async function installedPluginOptionsOf(projectId: string) {
     })
     .from(installedPlugin)
     .where(eq(installedPlugin.projectId, projectId))
-    .orderBy(installedPlugin.name)
+    .orderBy(installedPlugin.name);
 }
 
 export async function createPlugin(userId: string, input: CreatePluginInput) {
-  const owner = await ownedProject(userId, input.projectId)
-  if (isOAuth(input.plugin, input.type)) throw connectInApp(input.name)
-  const values = cleanValues(input.plugin, input.type, input.values)
-  await assertNameFree(owner.id, input.name)
-  const id = uuidv7()
+  const owner = await ownedProject(userId, input.projectId);
+  if (isOAuth(input.plugin, input.type)) throw connectInApp(input.name);
+  const values = cleanValues(input.plugin, input.type, input.values);
+  await assertNameFree(owner.id, input.name);
+  const id = uuidv7();
   await db.insert(installedPlugin).values({
     id,
     projectId: owner.id,
@@ -179,107 +181,109 @@ export async function createPlugin(userId: string, input: CreatePluginInput) {
     type: input.type,
     name: input.name,
     valuesEncrypted: encryptSecret(JSON.stringify(values)),
-  })
-  return { id }
+  });
+  return { id };
 }
 
 export async function renamePlugin(userId: string, input: RenamePluginInput) {
-  const found = await ownedPlugin(userId, input.installedPluginId)
-  await assertNameFree(found.projectId, input.name, found.id)
-  await db.update(installedPlugin).set({ name: input.name }).where(eq(installedPlugin.id, found.id))
+  const found = await ownedPlugin(userId, input.installedPluginId);
+  await assertNameFree(found.projectId, input.name, found.id);
+  await db
+    .update(installedPlugin)
+    .set({ name: input.name })
+    .where(eq(installedPlugin.id, found.id));
 }
 
 export async function updatePlugin(userId: string, input: UpdatePluginInput) {
-  const found = await ownedPlugin(userId, input.installedPluginId)
-  const name = input.name ?? found.name
-  if (input.values && isOAuth(found.plugin, found.type)) throw connectInApp(found.name)
-  if (name !== found.name) await assertNameFree(found.projectId, name, found.id)
+  const found = await ownedPlugin(userId, input.installedPluginId);
+  const name = input.name ?? found.name;
+  if (input.values && isOAuth(found.plugin, found.type)) throw connectInApp(found.name);
+  if (name !== found.name) await assertNameFree(found.projectId, name, found.id);
   const valuesEncrypted = input.values
     ? encryptSecret(JSON.stringify(cleanValues(found.plugin, found.type, input.values)))
-    : found.valuesEncrypted
+    : found.valuesEncrypted;
   await db
     .update(installedPlugin)
     .set({ name, valuesEncrypted, updatedAt: new Date() })
-    .where(eq(installedPlugin.id, found.id))
-  return { id: found.id, name, plugin: found.plugin, type: found.type }
+    .where(eq(installedPlugin.id, found.id));
+  return { id: found.id, name, plugin: found.plugin, type: found.type };
 }
 
 export async function deletePlugin(userId: string, installedPluginId: string) {
-  const found = await ownedPlugin(userId, installedPluginId)
-  const installed = await installedPluginOptionsOf(found.projectId)
-  const usedBy = (await pluginUsageOf(found.projectId, installed)).get(found.id) ?? []
+  const found = await ownedPlugin(userId, installedPluginId);
+  const installed = await installedPluginOptionsOf(found.projectId);
+  const usedBy = (await pluginUsageOf(found.projectId, installed)).get(found.id) ?? [];
   if (usedBy.length > 0) {
-    const names = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format(usedBy)
+    const names = new Intl.ListFormat("en", { style: "long", type: "conjunction" }).format(usedBy);
     throw new Error(
       `${found.name} is still used by ${names}. Remove its nodes there first, and publish again if the workflow is published.`,
-    )
+    );
   }
-  await db.delete(installedPlugin).where(eq(installedPlugin.id, found.id))
+  await db.delete(installedPlugin).where(eq(installedPlugin.id, found.id));
 }
 
 export async function testPlugin(userId: string, input: TestPluginInput) {
-  let plugin: string
-  let type: string
-  let values: InstallValues
-  if ('installedPluginId' in input) {
-    const found = await ownedPlugin(userId, input.installedPluginId)
-    plugin = found.plugin
-    type = found.type
-    values = decryptValues(found.valuesEncrypted, found.name)
+  let plugin: string;
+  let type: string;
+  let values: InstallValues;
+  if ("installedPluginId" in input) {
+    const found = await ownedPlugin(userId, input.installedPluginId);
+    plugin = found.plugin;
+    type = found.type;
+    values = decryptValues(found.valuesEncrypted, found.name);
   } else {
-    await ownedProject(userId, input.projectId)
-    plugin = input.plugin
-    type = input.type
-    if (isOAuth(plugin, type)) throw new Error('Connect with Google first. The connection is checked as part of connecting.')
-    values = cleanValues(plugin, type, input.values)
+    await ownedProject(userId, input.projectId);
+    plugin = input.plugin;
+    type = input.type;
+    if (isOAuth(plugin, type))
+      throw new Error(
+        "Connect with Google first. The connection is checked as part of connecting.",
+      );
+    values = cleanValues(plugin, type, input.values);
   }
-  const definition = typeOrThrow(plugin, type)
-  if (!definition.test) return { ok: true, message: 'This kind of plugin has no test.' }
-  const signal = AbortSignal.timeout(testTimeoutMs)
+  const definition = typeOrThrow(plugin, type);
+  if (!definition.test) return { ok: true, message: "This kind of plugin has no test." };
+  const signal = AbortSignal.timeout(testTimeoutMs);
   const http = createPluginHttp({
     pluginName: definition.plugin.name,
     hosts: definition.plugin.isCore ? null : definition.plugin.hosts,
     limits: engineLimits(),
     signal,
-  })
+  });
   try {
-    const message = await definition.test({ values, http, signal })
-    return { ok: true, message: message || 'The plugin works.' }
+    const message = await definition.test({ values, http, signal });
+    return { ok: true, message: message || "The plugin works." };
   } catch (error) {
-    const raw = error instanceof Error ? error.message : String(error)
+    const raw = error instanceof Error ? error.message : String(error);
     const redacted = Object.values(values)
       .filter((value) => value.length >= 4)
-      .reduce((text, value) => text.split(value).join('[secret]'), raw)
-    return { ok: false, message: redacted }
+      .reduce((text, value) => text.split(value).join("[secret]"), raw);
+    return { ok: false, message: redacted };
   }
 }
 
-export function startValuesOf(
-  plugin: string,
-  type: string,
-  values: Record<string, string>,
-) {
-  return cleanValues(plugin, type, values)
+export function startValuesOf(plugin: string, type: string, values: Record<string, string>) {
+  return cleanValues(plugin, type, values);
 }
 
 export async function findOwnedPlugin(userId: string, installedPluginId: string) {
-  const found = await ownedPlugin(userId, installedPluginId)
-  return { ...found, values: decryptValues(found.valuesEncrypted, found.name) }
+  const found = await ownedPlugin(userId, installedPluginId);
+  return { ...found, values: decryptValues(found.valuesEncrypted, found.name) };
 }
 
 export async function assertPluginNameFree(projectId: string, name: string) {
-  await assertNameFree(projectId, name)
+  await assertNameFree(projectId, name);
 }
 
 export async function saveConnectedPlugin(input: {
-  projectId: string
-  installedPluginId: string | null
-  plugin: string
-  type: string
-  name: string
-  values: InstallValues
+  projectId: string;
+  installedPluginId: string | null;
+  plugin: string;
+  type: string;
+  name: string;
+  values: InstallValues;
 }) {
-  const valuesEncrypted = encryptSecret(JSON.stringify(input.values))
+  const valuesEncrypted = encryptSecret(JSON.stringify(input.values));
   if (input.installedPluginId) {
     await db
       .update(installedPlugin)
@@ -289,11 +293,11 @@ export async function saveConnectedPlugin(input: {
           eq(installedPlugin.id, input.installedPluginId),
           eq(installedPlugin.projectId, input.projectId),
         ),
-      )
-    return { id: input.installedPluginId }
+      );
+    return { id: input.installedPluginId };
   }
-  await assertNameFree(input.projectId, input.name)
-  const id = uuidv7()
+  await assertNameFree(input.projectId, input.name);
+  const id = uuidv7();
   await db.insert(installedPlugin).values({
     id,
     projectId: input.projectId,
@@ -301,19 +305,19 @@ export async function saveConnectedPlugin(input: {
     type: input.type,
     name: input.name,
     valuesEncrypted,
-  })
-  return { id }
+  });
+  return { id };
 }
 
 export async function resolveInstalledPlugins(
   projectId: string,
   ids: string[],
 ): Promise<Record<string, InstalledPlugin>> {
-  if (ids.length === 0) return {}
+  if (ids.length === 0) return {};
   const rows = await db
     .select()
     .from(installedPlugin)
-    .where(and(eq(installedPlugin.projectId, projectId), inArray(installedPlugin.id, ids)))
+    .where(and(eq(installedPlugin.projectId, projectId), inArray(installedPlugin.id, ids)));
   return Object.fromEntries(
     rows.map((row) => [
       row.id,
@@ -325,5 +329,5 @@ export async function resolveInstalledPlugins(
         values: decryptValues(row.valuesEncrypted, row.name),
       },
     ]),
-  )
+  );
 }

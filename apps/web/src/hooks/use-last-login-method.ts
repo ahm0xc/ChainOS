@@ -1,19 +1,19 @@
-import { useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from "react";
 
-import { authClient } from '~/lib/auth/client'
+import { authClient } from "~/lib/auth/client";
 
 function subscribe() {
-  return () => {}
+  return () => {};
 }
 
 function getSnapshot() {
-  return authClient.getLastUsedLoginMethod()
+  return authClient.getLastUsedLoginMethod();
 }
 
 function getServerSnapshot() {
-  return null
+  return null;
 }
 
 export function useLastLoginMethod() {
-  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }

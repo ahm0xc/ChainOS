@@ -1,226 +1,225 @@
-import type { z } from 'zod'
+import type { z } from "zod";
 
-import type { Evaluate } from '../expressions.ts'
-import type { GraphNode, JsonValue } from '../graph.ts'
-import type { HttpBytesResponse, HttpResponseOutput } from '../http.ts'
-import type { EngineHost, EngineLimits, WebhookResponse } from '../types.ts'
+import type { Evaluate } from "../expressions.ts";
+import type { GraphNode, JsonValue } from "../graph.ts";
+import type { HttpBytesResponse, HttpResponseOutput } from "../http.ts";
+import type { EngineHost, EngineLimits, WebhookResponse } from "../types.ts";
 
-export const corePluginId = 'core'
+export const corePluginId = "core";
 
-export type IconName = string
+export type IconName = string;
 
-export type Pair = { key: string; value: string }
+export type Pair = { key: string; value: string };
 
 type FieldBase = {
-  name: string
-  label: string
-  help?: string
-  placeholder?: string
-  showWhen?: { field: string; equals: string[] }
-}
+  name: string;
+  label: string;
+  help?: string;
+  placeholder?: string;
+  showWhen?: { field: string; equals: string[] };
+};
 
 export type FieldSpec =
-  | (FieldBase & { kind: 'text' })
-  | (FieldBase & { kind: 'textarea'; rows?: number })
-  | (FieldBase & { kind: 'code'; language: 'javascript' | 'json' })
+  | (FieldBase & { kind: "text" })
+  | (FieldBase & { kind: "textarea"; rows?: number })
+  | (FieldBase & { kind: "code"; language: "javascript" | "json" })
   | (FieldBase & {
-      kind: 'select'
-      options: { value: string; label: string }[]
+      kind: "select";
+      options: { value: string; label: string }[];
     })
-  | (FieldBase & { kind: 'pairs'; keyPlaceholder: string; valuePlaceholder: string })
-  | (FieldBase & { kind: 'cases' })
-  | (FieldBase & { kind: 'workflow' })
-  | (FieldBase & { kind: 'timezone' })
-  | (FieldBase & { kind: 'plugin'; plugin: string; install: string })
+  | (FieldBase & { kind: "pairs"; keyPlaceholder: string; valuePlaceholder: string })
+  | (FieldBase & { kind: "cases" })
+  | (FieldBase & { kind: "workflow" })
+  | (FieldBase & { kind: "timezone" })
+  | (FieldBase & { kind: "plugin"; plugin: string; install: string });
 
-export type InstallFieldSpec = FieldBase & { kind: 'text' | 'secret'; optional?: boolean }
+export type InstallFieldSpec = FieldBase & { kind: "text" | "secret"; optional?: boolean };
 
-export type NodeCategory = 'trigger' | 'action' | 'logic' | 'data'
+export type NodeCategory = "trigger" | "action" | "logic" | "data";
 
-export type OutputHandle = { id: string; label: string | null }
+export type OutputHandle = { id: string; label: string | null };
 
-export type NodeDocs = { result?: string; outputs?: string }
+export type NodeDocs = { result?: string; outputs?: string };
 
-export type NodeResult = { output: JsonValue; handles?: string[] }
+export type NodeResult = { output: JsonValue; handles?: string[] };
 
-export type InstallValues = Record<string, string>
+export type InstallValues = Record<string, string>;
 
 export type InstalledPlugin = {
-  id: string
-  plugin: string
-  type: string
-  name: string
-  values: InstallValues
-}
+  id: string;
+  plugin: string;
+  type: string;
+  name: string;
+  values: InstallValues;
+};
 
-export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 export type PluginHttpRequest = {
-  method?: HttpMethod
-  url: string
-  headers?: Record<string, string>
-  query?: Record<string, string>
-  body?: string | null
-  bodyBytes?: Uint8Array
-  json?: JsonValue
-  timeoutMs?: number
-  retries?: number
-  failOnErrorStatus?: boolean
-}
+  method?: HttpMethod;
+  url: string;
+  headers?: Record<string, string>;
+  query?: Record<string, string>;
+  body?: string | null;
+  bodyBytes?: Uint8Array;
+  json?: JsonValue;
+  timeoutMs?: number;
+  retries?: number;
+  failOnErrorStatus?: boolean;
+};
 
 export type PluginHttp = {
-  request: (input: PluginHttpRequest) => Promise<HttpResponseOutput>
-  download: (input: PluginHttpRequest) => Promise<HttpBytesResponse>
-}
+  request: (input: PluginHttpRequest) => Promise<HttpResponseOutput>;
+  download: (input: PluginHttpRequest) => Promise<HttpBytesResponse>;
+};
 
-export type PluginStorage = EngineHost['storage']
+export type PluginStorage = EngineHost["storage"];
 
 export type PluginContext = {
-  http: PluginHttp
-  storage: PluginStorage
-  limits: EngineLimits
-  signal?: AbortSignal
-}
+  http: PluginHttp;
+  storage: PluginStorage;
+  limits: EngineLimits;
+  signal?: AbortSignal;
+};
 
 export type NodeContext<TConfig> = PluginContext & {
-  node: GraphNode
-  config: TConfig
-  installed: InstallValues | null
-  triggerPayload: JsonValue
-  evaluate: Evaluate
-  runCode: (code: string) => Promise<JsonValue>
-  host: EngineHost
-  setInput: (input: JsonValue) => void
-}
+  node: GraphNode;
+  config: TConfig;
+  installed: InstallValues | null;
+  triggerPayload: JsonValue;
+  evaluate: Evaluate;
+  runCode: (code: string) => Promise<JsonValue>;
+  host: EngineHost;
+  setInput: (input: JsonValue) => void;
+};
 
-export type ConfigSchema = z.ZodObject
+export type ConfigSchema = z.ZodObject;
 
 type NodeBase<TConfig extends ConfigSchema> = {
-  label: string
-  description: string
-  category?: NodeCategory
-  keyPrefix: string
-  version?: number
-  icon?: IconName
-  config: TConfig
-  fields: FieldSpec[]
-  install?: string
-  templates?: 'resolve' | 'raw'
-  docs?: NodeDocs
-  outputs?: (config: z.output<TConfig>) => OutputHandle[]
-  validate?: (config: Record<string, JsonValue>) => string | null
-}
+  label: string;
+  description: string;
+  category?: NodeCategory;
+  keyPrefix: string;
+  version?: number;
+  icon?: IconName;
+  config: TConfig;
+  fields: FieldSpec[];
+  install?: string;
+  templates?: "resolve" | "raw";
+  docs?: NodeDocs;
+  outputs?: (config: z.output<TConfig>) => OutputHandle[];
+  validate?: (config: Record<string, JsonValue>) => string | null;
+};
 
 export type ActionDefinition<TConfig extends ConfigSchema = ConfigSchema> = NodeBase<TConfig> & {
-  run: (context: NodeContext<z.output<TConfig>>) => Promise<NodeResult>
-}
+  run: (context: NodeContext<z.output<TConfig>>) => Promise<NodeResult>;
+};
 
 export type WebhookRequest = {
-  method: string
-  headers: Record<string, string>
-  query: Record<string, string>
-  body: JsonValue
-  text: string
-}
+  method: string;
+  headers: Record<string, string>;
+  query: Record<string, string>;
+  body: JsonValue;
+  text: string;
+};
 
-export type WebhookParseResult = { payload: JsonValue } | { response: WebhookResponse }
+export type WebhookParseResult = { payload: JsonValue } | { response: WebhookResponse };
 
 export type WebhookParseContext<TConfig> = {
-  request: WebhookRequest
-  config: TConfig
-  installed: InstallValues | null
-}
+  request: WebhookRequest;
+  config: TConfig;
+  installed: InstallValues | null;
+};
 
 export type WebhookHookContext<TConfig> = PluginContext & {
-  config: TConfig
-  installed: InstallValues | null
-  webhookUrl: string
-}
+  config: TConfig;
+  installed: InstallValues | null;
+  webhookUrl: string;
+};
 
 export type WebhookTriggerSpec<TConfig> = {
-  kind: 'webhook'
-  method?: (config: TConfig) => HttpMethod | 'ANY'
-  respondsLater?: (config: TConfig) => boolean
-  parse: (context: WebhookParseContext<TConfig>) => Promise<WebhookParseResult> | WebhookParseResult
-  enable?: (context: WebhookHookContext<TConfig>) => Promise<JsonValue | void>
-  disable?: (context: WebhookHookContext<TConfig> & { state: JsonValue }) => Promise<void>
-}
+  kind: "webhook";
+  method?: (config: TConfig) => HttpMethod | "ANY";
+  respondsLater?: (config: TConfig) => boolean;
+  parse: (
+    context: WebhookParseContext<TConfig>,
+  ) => Promise<WebhookParseResult> | WebhookParseResult;
+  enable?: (context: WebhookHookContext<TConfig>) => Promise<JsonValue | void>;
+  disable?: (context: WebhookHookContext<TConfig> & { state: JsonValue }) => Promise<void>;
+};
 
 export type TriggerSpec<TConfig> =
-  | { kind: 'manual' }
-  | { kind: 'schedule' }
-  | WebhookTriggerSpec<TConfig>
+  | { kind: "manual" }
+  | { kind: "schedule" }
+  | WebhookTriggerSpec<TConfig>;
 
-export type TriggerKind = TriggerSpec<unknown>['kind']
+export type TriggerKind = TriggerSpec<unknown>["kind"];
 
 export type TriggerDefinition<TConfig extends ConfigSchema = ConfigSchema> = NodeBase<TConfig> &
-  TriggerSpec<z.output<TConfig>>
+  TriggerSpec<z.output<TConfig>>;
 
 export type InstallTestContext = {
-  values: InstallValues
-  http: PluginHttp
-  signal?: AbortSignal
-}
+  values: InstallValues;
+  http: PluginHttp;
+  signal?: AbortSignal;
+};
 
 export type OAuthDefinition = {
-  apiName: string
-  authorizeUrl: string
-  tokenUrl: string
-  defaultScopes: string[]
-  requiredScopes: string[]
-  authorizeParams?: Record<string, string>
-  account: (context: InstallTestContext) => Promise<string>
-}
+  apiName: string;
+  authorizeUrl: string;
+  tokenUrl: string;
+  defaultScopes: string[];
+  requiredScopes: string[];
+  authorizeParams?: Record<string, string>;
+  account: (context: InstallTestContext) => Promise<string>;
+};
 
 export type InstallDefinition = {
-  label: string
-  description?: string
-  fields: InstallFieldSpec[]
-  oauth?: OAuthDefinition
-  test?: (context: InstallTestContext) => Promise<string | void>
-}
+  label: string;
+  description?: string;
+  fields: InstallFieldSpec[];
+  oauth?: OAuthDefinition;
+  test?: (context: InstallTestContext) => Promise<string | void>;
+};
 
 export type PluginDefinition<
-  TInstalls extends Record<string, InstallDefinition> = Record<
-    string,
-    InstallDefinition
-  >,
+  TInstalls extends Record<string, InstallDefinition> = Record<string, InstallDefinition>,
   TActions extends Record<string, ConfigSchema> = Record<string, ConfigSchema>,
   TTriggers extends Record<string, ConfigSchema> = Record<string, ConfigSchema>,
 > = {
-  id: string
-  name: string
-  description: string
-  icon: IconName
-  hosts: string[]
-  installs?: TInstalls
+  id: string;
+  name: string;
+  description: string;
+  icon: IconName;
+  hosts: string[];
+  installs?: TInstalls;
   actions?: {
     [K in keyof TActions]: ActionDefinition<TActions[K]> & {
-      install?: keyof TInstalls & string
-    }
-  }
+      install?: keyof TInstalls & string;
+    };
+  };
   triggers?: {
     [K in keyof TTriggers]: TriggerDefinition<TTriggers[K]> & {
-      install?: keyof TInstalls & string
-    }
-  }
-}
+      install?: keyof TInstalls & string;
+    };
+  };
+};
 
 export type AnyPlugin = {
-  id: string
-  name: string
-  description: string
-  icon: IconName
-  hosts: string[]
-  installs?: Record<string, InstallDefinition>
-  actions?: Record<string, ActionDefinition>
-  triggers?: Record<string, TriggerDefinition>
-}
+  id: string;
+  name: string;
+  description: string;
+  icon: IconName;
+  hosts: string[];
+  installs?: Record<string, InstallDefinition>;
+  actions?: Record<string, ActionDefinition>;
+  triggers?: Record<string, TriggerDefinition>;
+};
 
 export function definePlugin<
   const TInstalls extends Record<string, InstallDefinition>,
   TActions extends Record<string, ConfigSchema>,
   TTriggers extends Record<string, ConfigSchema>,
 >(plugin: PluginDefinition<TInstalls, TActions, TTriggers>): AnyPlugin {
-  return plugin as AnyPlugin
+  return plugin as AnyPlugin;
 }

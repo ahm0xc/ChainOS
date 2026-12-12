@@ -1,368 +1,459 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test } from "bun:test";
 
-import type { JsonValue } from '../../graph.ts'
-import type { HttpBytesResponse, HttpResponseOutput } from '../../http.ts'
-import { defaultLimits } from '../../types.ts'
-import type { InstallValues, PluginHttpRequest } from '../contract.ts'
-import { bytesOfText, fileValueOf, isFileValue, isTextMimeType, textOfBytes } from '../files.ts'
-import { installOf, nodeOf, registry } from '../registry.ts'
+import type { JsonValue } from "../../graph.ts";
+import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
+import { defaultLimits } from "../../types.ts";
+import type { InstallValues, PluginHttpRequest } from "../contract.ts";
+import { bytesOfText, fileValueOf, isFileValue, isTextMimeType, textOfBytes } from "../files.ts";
+import { installOf, nodeOf, registry } from "../registry.ts";
 
-type Reply = Partial<HttpResponseOutput> & { bytes?: Uint8Array }
+type Reply = Partial<HttpResponseOutput> & { bytes?: Uint8Array };
 
-type Route = (request: PluginHttpRequest) => Reply | undefined
+type Route = (request: PluginHttpRequest) => Reply | undefined;
 
-let counter = 0
+let counter = 0;
 
 function installedValues(): InstallValues {
-  counter++
+  counter++;
   return {
-    clientId: 'client-id',
-    clientSecret: 'client-secret',
+    clientId: "client-id",
+    clientSecret: "client-secret",
     refreshToken: `drive-refresh-${counter}`,
-    account: 'me@example.com',
-  }
+    account: "me@example.com",
+  };
 }
 
 function fakeHttp(route: Route) {
-  const requests: PluginHttpRequest[] = []
+  const requests: PluginHttpRequest[] = [];
   function reply(input: PluginHttpRequest): Reply {
-    requests.push(input)
-    return input.url === 'https://oauth2.googleapis.com/token'
-      ? { body: { access_token: 'access-token', expires_in: 3600 } }
-      : (route(input) ?? {})
+    requests.push(input);
+    return input.url === "https://oauth2.googleapis.com/token"
+      ? { body: { access_token: "access-token", expires_in: 3600 } }
+      : (route(input) ?? {});
   }
   return {
     requests,
     http: {
       request: async (input: PluginHttpRequest): Promise<HttpResponseOutput> => {
-        const result = reply(input)
-        return { status: result.status ?? 200, headers: {}, body: result.body ?? {} }
+        const result = reply(input);
+        return { status: result.status ?? 200, headers: {}, body: result.body ?? {} };
       },
       download: async (input: PluginHttpRequest): Promise<HttpBytesResponse> => {
-        const result = reply(input)
-        const status = result.status ?? 200
+        const result = reply(input);
+        const status = result.status ?? 200;
         return {
           status,
           headers: {},
-          body: result.body ?? '',
+          body: result.body ?? "",
           bytes: status < 400 ? (result.bytes ?? new Uint8Array()) : null,
-        }
+        };
       },
     },
-  }
+  };
 }
 
 async function runAction(type: string, config: Record<string, JsonValue>, route: Route) {
-  const definition = nodeOf(type)
-  if (!definition?.run) throw new Error(`${type} is not registered.`)
-  const { http, requests } = fakeHttp(route)
+  const definition = nodeOf(type);
+  if (!definition?.run) throw new Error(`${type} is not registered.`);
+  const { http, requests } = fakeHttp(route);
   const result = await definition.run({
     config: definition.config.parse(config),
     installed: installedValues(),
     http,
     limits: defaultLimits,
-  } as never)
-  return { output: result.output, requests: requests.filter((item) => !item.url.includes('oauth2')) }
+  } as never);
+  return {
+    output: result.output,
+    requests: requests.filter((item) => !item.url.includes("oauth2")),
+  };
 }
 
 function urlOf(request: PluginHttpRequest) {
-  return new URL(request.url)
+  return new URL(request.url);
 }
 
 function isMedia(request: PluginHttpRequest) {
-  return urlOf(request).searchParams.get('alt') === 'media'
+  return urlOf(request).searchParams.get("alt") === "media";
 }
 
-const fileReply = { id: 'f1', name: 'report.csv', mimeType: 'text/csv', size: '12', owners: [{ emailAddress: 'me@example.com' }] }
+const fileReply = {
+  id: "f1",
+  name: "report.csv",
+  mimeType: "text/csv",
+  size: "12",
+  owners: [{ emailAddress: "me@example.com" }],
+};
 
-describe('files helper', () => {
-  test('round trips bytes through a file value', () => {
-    const file = fileValueOf({ name: 'a.bin', mimeType: 'application/octet-stream', bytes: new Uint8Array([0, 255, 10]) })
-    expect(isFileValue(file)).toBe(true)
-    expect(file.size).toBe(3)
-    expect(isFileValue({ name: 'a' })).toBe(false)
-    expect(isTextMimeType('text/csv; charset=utf-8')).toBe(true)
-    expect(isTextMimeType('application/pdf')).toBe(false)
-    expect(textOfBytes(bytesOfText('héllo'))).toBe('héllo')
-  })
-})
+describe("files helper", () => {
+  test("round trips bytes through a file value", () => {
+    const file = fileValueOf({
+      name: "a.bin",
+      mimeType: "application/octet-stream",
+      bytes: new Uint8Array([0, 255, 10]),
+    });
+    expect(isFileValue(file)).toBe(true);
+    expect(file.size).toBe(3);
+    expect(isFileValue({ name: "a" })).toBe(false);
+    expect(isTextMimeType("text/csv; charset=utf-8")).toBe(true);
+    expect(isTextMimeType("application/pdf")).toBe(false);
+    expect(textOfBytes(bytesOfText("héllo"))).toBe("héllo");
+  });
+});
 
-describe('drive plugin', () => {
-  test('is registered with an oauth install and all its nodes', () => {
-    expect(registry.plugins.map((plugin) => plugin.id)).toContain('drive')
-    const install = installOf('drive', 'account')
-    expect(install?.oauth?.defaultScopes).toEqual(['https://www.googleapis.com/auth/drive'])
-    expect(install?.oauth?.apiName).toBe('Google Drive API')
+describe("drive plugin", () => {
+  test("is registered with an oauth install and all its nodes", () => {
+    expect(registry.plugins.map((plugin) => plugin.id)).toContain("drive");
+    const install = installOf("drive", "account");
+    expect(install?.oauth?.defaultScopes).toEqual(["https://www.googleapis.com/auth/drive"]);
+    expect(install?.oauth?.apiName).toBe("Google Drive API");
     for (const name of [
-      'search_files',
-      'get_file',
-      'download_file',
-      'create_file',
-      'update_file_content',
-      'create_folder',
-      'copy_file',
-      'update_file',
-      'share_file',
+      "search_files",
+      "get_file",
+      "download_file",
+      "create_file",
+      "update_file_content",
+      "create_folder",
+      "copy_file",
+      "update_file",
+      "share_file",
     ]) {
-      expect(nodeOf(`drive.${name}`)?.install?.name).toBe('account')
+      expect(nodeOf(`drive.${name}`)?.install?.name).toBe("account");
     }
-  })
+  });
 
-  test('search combines the query, folder and trash filter', async () => {
+  test("search combines the query, folder and trash filter", async () => {
     const { output, requests } = await runAction(
-      'drive.search_files',
-      { query: "name contains 'invoice'", folderId: 'folder_1', maxResults: '5' },
-      () => ({ body: { files: [fileReply], nextPageToken: 'next' } }),
-    )
-    const query = urlOf(requests[0]!).searchParams
-    expect(query.get('q')).toBe("(name contains 'invoice') and 'folder_1' in parents and trashed = false")
-    expect(query.get('pageSize')).toBe('5')
-    expect(query.get('supportsAllDrives')).toBe('true')
-    expect(output).toMatchObject({ count: 1, hasMore: true })
+      "drive.search_files",
+      { query: "name contains 'invoice'", folderId: "folder_1", maxResults: "5" },
+      () => ({ body: { files: [fileReply], nextPageToken: "next" } }),
+    );
+    const query = urlOf(requests[0]!).searchParams;
+    expect(query.get("q")).toBe(
+      "(name contains 'invoice') and 'folder_1' in parents and trashed = false",
+    );
+    expect(query.get("pageSize")).toBe("5");
+    expect(query.get("supportsAllDrives")).toBe("true");
+    expect(output).toMatchObject({ count: 1, hasMore: true });
     expect((output as { files: { size: number; owners: string[] }[] }).files[0]).toMatchObject({
-      id: 'f1',
+      id: "f1",
       size: 12,
-      owners: ['me@example.com'],
-    })
-  })
+      owners: ["me@example.com"],
+    });
+  });
 
-  test('search rejects a bad result count', async () => {
-    await expect(runAction('drive.search_files', { maxResults: '500' }, () => ({}))).rejects.toThrow(
-      'whole number from 1 to 100',
-    )
-  })
+  test("search rejects a bad result count", async () => {
+    await expect(
+      runAction("drive.search_files", { maxResults: "500" }, () => ({})),
+    ).rejects.toThrow("whole number from 1 to 100");
+  });
 
-  test('get file accepts a Drive link in place of an ID', async () => {
+  test("get file accepts a Drive link in place of an ID", async () => {
     const { requests } = await runAction(
-      'drive.get_file',
-      { fileId: 'https://drive.google.com/file/d/abc_123-XY/view?usp=sharing' },
+      "drive.get_file",
+      { fileId: "https://drive.google.com/file/d/abc_123-XY/view?usp=sharing" },
       () => ({ body: fileReply }),
-    )
-    expect(urlOf(requests[0]!).pathname).toBe('/drive/v3/files/abc_123-XY')
-    await expect(runAction('drive.get_file', { fileId: 'not an id!' }, () => ({}))).rejects.toThrow(
-      'not a Google Drive ID',
-    )
-  })
+    );
+    expect(urlOf(requests[0]!).pathname).toBe("/drive/v3/files/abc_123-XY");
+    await expect(runAction("drive.get_file", { fileId: "not an id!" }, () => ({}))).rejects.toThrow(
+      "not a Google Drive ID",
+    );
+  });
 
-  test('download returns a regular file as a file value', async () => {
-    const bytes = new Uint8Array([1, 2, 3, 250])
-    const { output, requests } = await runAction('drive.download_file', { fileId: 'f1' }, (request) =>
-      isMedia(request)
-        ? { bytes }
-        : { body: { id: 'f1', name: 'photo.png', mimeType: 'image/png', size: '4' } },
-    )
-    expect(urlOf(requests[1]!).searchParams.get('alt')).toBe('media')
-    const result = output as { file: { name: string; base64: string; size: number }; size: number }
-    expect(result.file).toMatchObject({ name: 'photo.png', mimeType: 'image/png', size: 4 })
-    expect(Buffer.from(result.file.base64, 'base64')).toEqual(Buffer.from(bytes))
-  })
-
-  test('download exports a Google Doc as text by default', async () => {
+  test("download returns a regular file as a file value", async () => {
+    const bytes = new Uint8Array([1, 2, 3, 250]);
     const { output, requests } = await runAction(
-      'drive.download_file',
-      { fileId: 'doc1', returnAs: 'text' },
+      "drive.download_file",
+      { fileId: "f1" },
       (request) =>
-        urlOf(request).pathname.endsWith('/export')
-          ? { bytes: bytesOfText('Hello Drive') }
-          : { body: { id: 'doc1', name: 'Plan', mimeType: 'application/vnd.google-apps.document' } },
-    )
-    expect(urlOf(requests[1]!).searchParams.get('mimeType')).toBe('text/plain')
-    expect(output).toMatchObject({ name: 'Plan.txt', mimeType: 'text/plain', text: 'Hello Drive' })
-  })
+        isMedia(request)
+          ? { bytes }
+          : { body: { id: "f1", name: "photo.png", mimeType: "image/png", size: "4" } },
+    );
+    expect(urlOf(requests[1]!).searchParams.get("alt")).toBe("media");
+    const result = output as { file: { name: string; base64: string; size: number }; size: number };
+    expect(result.file).toMatchObject({ name: "photo.png", mimeType: "image/png", size: 4 });
+    expect(Buffer.from(result.file.base64, "base64")).toEqual(Buffer.from(bytes));
+  });
 
-  test('download explains what it cannot do', async () => {
-    const folder = () => ({ body: { id: 'x', name: 'Stuff', mimeType: 'application/vnd.google-apps.folder' } })
-    await expect(runAction('drive.download_file', { fileId: 'x' }, folder)).rejects.toThrow('is a folder')
-    const sheet = () => ({ body: { id: 'x', name: 'S', mimeType: 'application/vnd.google-apps.spreadsheet' } })
-    await expect(runAction('drive.download_file', { fileId: 'x', exportAs: 'docx' }, sheet)).rejects.toThrow(
-      'can be exported as csv, pdf, xlsx',
-    )
-    const big = () => ({ body: { id: 'x', name: 'Big', mimeType: 'video/mp4', size: String(50 * 1024 * 1024) } })
-    await expect(runAction('drive.download_file', { fileId: 'x' }, big)).rejects.toThrow('at most 5 MB')
+  test("download exports a Google Doc as text by default", async () => {
+    const { output, requests } = await runAction(
+      "drive.download_file",
+      { fileId: "doc1", returnAs: "text" },
+      (request) =>
+        urlOf(request).pathname.endsWith("/export")
+          ? { bytes: bytesOfText("Hello Drive") }
+          : {
+              body: { id: "doc1", name: "Plan", mimeType: "application/vnd.google-apps.document" },
+            },
+    );
+    expect(urlOf(requests[1]!).searchParams.get("mimeType")).toBe("text/plain");
+    expect(output).toMatchObject({ name: "Plan.txt", mimeType: "text/plain", text: "Hello Drive" });
+  });
+
+  test("download explains what it cannot do", async () => {
+    const folder = () => ({
+      body: { id: "x", name: "Stuff", mimeType: "application/vnd.google-apps.folder" },
+    });
+    await expect(runAction("drive.download_file", { fileId: "x" }, folder)).rejects.toThrow(
+      "is a folder",
+    );
+    const sheet = () => ({
+      body: { id: "x", name: "S", mimeType: "application/vnd.google-apps.spreadsheet" },
+    });
+    await expect(
+      runAction("drive.download_file", { fileId: "x", exportAs: "docx" }, sheet),
+    ).rejects.toThrow("can be exported as csv, pdf, xlsx");
+    const big = () => ({
+      body: { id: "x", name: "Big", mimeType: "video/mp4", size: String(50 * 1024 * 1024) },
+    });
+    await expect(runAction("drive.download_file", { fileId: "x" }, big)).rejects.toThrow(
+      "at most 5 MB",
+    );
     const binary = (request: PluginHttpRequest) =>
       isMedia(request)
         ? { bytes: new Uint8Array([1]) }
-        : { body: { id: 'x', name: 'a.pdf', mimeType: 'application/pdf', size: '1' } }
-    await expect(runAction('drive.download_file', { fileId: 'x', returnAs: 'text' }, binary)).rejects.toThrow(
-      'not a text file',
-    )
-  })
+        : { body: { id: "x", name: "a.pdf", mimeType: "application/pdf", size: "1" } };
+    await expect(
+      runAction("drive.download_file", { fileId: "x", returnAs: "text" }, binary),
+    ).rejects.toThrow("not a text file");
+  });
 
-  test('create file uploads multipart metadata and content', async () => {
+  test("create file uploads multipart metadata and content", async () => {
     const { output, requests } = await runAction(
-      'drive.create_file',
-      { name: 'notes.txt', content: 'héllo', folderId: 'folder_1' },
+      "drive.create_file",
+      { name: "notes.txt", content: "héllo", folderId: "folder_1" },
       () => ({ body: fileReply }),
-    )
-    const request = requests[0]!
-    expect(request.url).toStartWith('https://www.googleapis.com/upload/drive/v3/files?')
-    expect(urlOf(request).searchParams.get('uploadType')).toBe('multipart')
-    expect(request.headers?.['Content-Type']).toStartWith('multipart/related; boundary=')
-    const sent = textOfBytes(request.bodyBytes!)
-    expect(sent).toContain('"name":"notes.txt"')
-    expect(sent).toContain('"parents":["folder_1"]')
-    expect(sent).toContain('Content-Type: text/plain')
-    expect(sent).toContain('héllo')
-    expect(output).toMatchObject({ id: 'f1' })
-  })
+    );
+    const request = requests[0]!;
+    expect(request.url).toStartWith("https://www.googleapis.com/upload/drive/v3/files?");
+    expect(urlOf(request).searchParams.get("uploadType")).toBe("multipart");
+    expect(request.headers?.["Content-Type"]).toStartWith("multipart/related; boundary=");
+    const sent = textOfBytes(request.bodyBytes!);
+    expect(sent).toContain('"name":"notes.txt"');
+    expect(sent).toContain('"parents":["folder_1"]');
+    expect(sent).toContain("Content-Type: text/plain");
+    expect(sent).toContain("héllo");
+    expect(output).toMatchObject({ id: "f1" });
+  });
 
-  test('create file takes the name and type from a file value and can convert it', async () => {
-    const file = fileValueOf({ name: 'data.csv', mimeType: 'text/csv', bytes: bytesOfText('a,b\n1,2') })
+  test("create file takes the name and type from a file value and can convert it", async () => {
+    const file = fileValueOf({
+      name: "data.csv",
+      mimeType: "text/csv",
+      bytes: bytesOfText("a,b\n1,2"),
+    });
     const { requests } = await runAction(
-      'drive.create_file',
-      { content: file, convert: 'spreadsheet' },
+      "drive.create_file",
+      { content: file, convert: "spreadsheet" },
       () => ({ body: fileReply }),
-    )
-    const sent = textOfBytes(requests[0]!.bodyBytes!)
-    expect(sent).toContain('"name":"data.csv"')
-    expect(sent).toContain('"mimeType":"application/vnd.google-apps.spreadsheet"')
-    expect(sent).toContain('Content-Type: text/csv')
-    expect(sent).toContain('a,b\n1,2')
-  })
+    );
+    const sent = textOfBytes(requests[0]!.bodyBytes!);
+    expect(sent).toContain('"name":"data.csv"');
+    expect(sent).toContain('"mimeType":"application/vnd.google-apps.spreadsheet"');
+    expect(sent).toContain("Content-Type: text/csv");
+    expect(sent).toContain("a,b\n1,2");
+  });
 
-  test('create file without content makes an empty file with a plain request', async () => {
-    const { requests } = await runAction('drive.create_file', { name: 'empty.txt' }, () => ({ body: fileReply }))
-    expect(requests[0]?.json).toEqual({ name: 'empty.txt' })
-    expect(requests[0]?.bodyBytes).toBeUndefined()
-  })
-
-  test('create file refuses content over the limit', async () => {
-    const content = 'x'.repeat(defaultLimits.maxHttpRequestBytes)
-    await expect(runAction('drive.create_file', { name: 'big.txt', content }, () => ({}))).rejects.toThrow(
-      'larger than 5 MB',
-    )
-  })
-
-  test('update file content sends a media upload', async () => {
-    const { requests } = await runAction(
-      'drive.update_file_content',
-      { fileId: 'f1', content: 'new text' },
-      () => ({ body: fileReply }),
-    )
-    const request = requests[0]!
-    expect(request.method).toBe('PATCH')
-    expect(request.url).toStartWith('https://www.googleapis.com/upload/drive/v3/files/f1?')
-    expect(urlOf(request).searchParams.get('uploadType')).toBe('media')
-    expect(request.headers?.['Content-Type']).toBe('text/plain')
-    expect(textOfBytes(request.bodyBytes!)).toBe('new text')
-  })
-
-  test('create folder and copy file send the right metadata', async () => {
-    const folder = await runAction('drive.create_folder', { name: 'Invoices', folderId: 'p1' }, () => ({
+  test("create file without content makes an empty file with a plain request", async () => {
+    const { requests } = await runAction("drive.create_file", { name: "empty.txt" }, () => ({
       body: fileReply,
-    }))
+    }));
+    expect(requests[0]?.json).toEqual({ name: "empty.txt" });
+    expect(requests[0]?.bodyBytes).toBeUndefined();
+  });
+
+  test("create file refuses content over the limit", async () => {
+    const content = "x".repeat(defaultLimits.maxHttpRequestBytes);
+    await expect(
+      runAction("drive.create_file", { name: "big.txt", content }, () => ({})),
+    ).rejects.toThrow("larger than 5 MB");
+  });
+
+  test("update file content sends a media upload", async () => {
+    const { requests } = await runAction(
+      "drive.update_file_content",
+      { fileId: "f1", content: "new text" },
+      () => ({ body: fileReply }),
+    );
+    const request = requests[0]!;
+    expect(request.method).toBe("PATCH");
+    expect(request.url).toStartWith("https://www.googleapis.com/upload/drive/v3/files/f1?");
+    expect(urlOf(request).searchParams.get("uploadType")).toBe("media");
+    expect(request.headers?.["Content-Type"]).toBe("text/plain");
+    expect(textOfBytes(request.bodyBytes!)).toBe("new text");
+  });
+
+  test("create folder and copy file send the right metadata", async () => {
+    const folder = await runAction(
+      "drive.create_folder",
+      { name: "Invoices", folderId: "p1" },
+      () => ({
+        body: fileReply,
+      }),
+    );
     expect(folder.requests[0]?.json).toEqual({
-      name: 'Invoices',
-      mimeType: 'application/vnd.google-apps.folder',
-      parents: ['p1'],
-    })
-    const copy = await runAction('drive.copy_file', { fileId: 'f1', name: 'Copy', folderId: 'p2' }, () => ({
-      body: fileReply,
-    }))
-    expect(copy.requests[0]?.url).toContain('/files/f1/copy')
-    expect(copy.requests[0]?.json).toEqual({ name: 'Copy', parents: ['p2'] })
-  })
+      name: "Invoices",
+      mimeType: "application/vnd.google-apps.folder",
+      parents: ["p1"],
+    });
+    const copy = await runAction(
+      "drive.copy_file",
+      { fileId: "f1", name: "Copy", folderId: "p2" },
+      () => ({
+        body: fileReply,
+      }),
+    );
+    expect(copy.requests[0]?.url).toContain("/files/f1/copy");
+    expect(copy.requests[0]?.json).toEqual({ name: "Copy", parents: ["p2"] });
+  });
 
-  test('update file renames, stars, trashes and moves', async () => {
-    const rename = await runAction('drive.update_file', { fileId: 'f1', action: 'rename', name: 'New' }, () => ({
+  test("update file renames, stars, trashes and moves", async () => {
+    const rename = await runAction(
+      "drive.update_file",
+      { fileId: "f1", action: "rename", name: "New" },
+      () => ({
+        body: fileReply,
+      }),
+    );
+    expect(rename.requests[0]).toMatchObject({ method: "PATCH", json: { name: "New" } });
+    const trash = await runAction("drive.update_file", { fileId: "f1", action: "trash" }, () => ({
       body: fileReply,
-    }))
-    expect(rename.requests[0]).toMatchObject({ method: 'PATCH', json: { name: 'New' } })
-    const trash = await runAction('drive.update_file', { fileId: 'f1', action: 'trash' }, () => ({
+    }));
+    expect(trash.requests[0]?.json).toEqual({ trashed: true });
+    const star = await runAction("drive.update_file", { fileId: "f1", action: "unstar" }, () => ({
       body: fileReply,
-    }))
-    expect(trash.requests[0]?.json).toEqual({ trashed: true })
-    const star = await runAction('drive.update_file', { fileId: 'f1', action: 'unstar' }, () => ({
-      body: fileReply,
-    }))
-    expect(star.requests[0]?.json).toEqual({ starred: false })
+    }));
+    expect(star.requests[0]?.json).toEqual({ starred: false });
     const move = await runAction(
-      'drive.update_file',
-      { fileId: 'f1', action: 'move', folderId: 'dest' },
-      (request) => (request.method === 'GET' ? { body: { parents: ['old1', 'dest', 'old2'] } } : { body: fileReply }),
-    )
-    const patch = urlOf(move.requests[1]!).searchParams
-    expect(patch.get('addParents')).toBe('dest')
-    expect(patch.get('removeParents')).toBe('old1,old2')
-  })
+      "drive.update_file",
+      { fileId: "f1", action: "move", folderId: "dest" },
+      (request) =>
+        request.method === "GET"
+          ? { body: { parents: ["old1", "dest", "old2"] } }
+          : { body: fileReply },
+    );
+    const patch = urlOf(move.requests[1]!).searchParams;
+    expect(patch.get("addParents")).toBe("dest");
+    expect(patch.get("removeParents")).toBe("old1,old2");
+  });
 
-  test('update file validates what each action needs', () => {
-    const definition = nodeOf('drive.update_file')!
-    expect(definition.validate({ fileId: '', action: 'trash' })).toBe('Enter a file ID.')
-    expect(definition.validate({ fileId: 'f1', action: 'rename', name: '' })).toBe('Enter the new name.')
-    expect(definition.validate({ fileId: 'f1', action: 'move', folderId: '' })).toBe(
-      'Enter the destination folder ID.',
-    )
-    expect(definition.validate({ fileId: 'f1', action: 'star' })).toBeNull()
-  })
+  test("update file validates what each action needs", () => {
+    const definition = nodeOf("drive.update_file")!;
+    expect(definition.validate({ fileId: "", action: "trash" })).toBe("Enter a file ID.");
+    expect(definition.validate({ fileId: "f1", action: "rename", name: "" })).toBe(
+      "Enter the new name.",
+    );
+    expect(definition.validate({ fileId: "f1", action: "move", folderId: "" })).toBe(
+      "Enter the destination folder ID.",
+    );
+    expect(definition.validate({ fileId: "f1", action: "star" })).toBeNull();
+  });
 
-  test('share with a person sends the permission and returns the link', async () => {
+  test("share with a person sends the permission and returns the link", async () => {
     const { output, requests } = await runAction(
-      'drive.share_file',
-      { fileId: 'f1', action: 'add_user', email: 'ada@example.com', role: 'writer', notify: 'no' },
+      "drive.share_file",
+      { fileId: "f1", action: "add_user", email: "ada@example.com", role: "writer", notify: "no" },
       (request): Reply =>
-        request.method === 'POST'
-          ? { body: { id: 'p9', type: 'user', role: 'writer', emailAddress: 'ada@example.com' } }
-          : { body: { webViewLink: 'https://drive.google.com/file/d/f1/view' } },
-    )
-    expect(requests[0]?.json).toEqual({ type: 'user', role: 'writer', emailAddress: 'ada@example.com' })
-    expect(urlOf(requests[0]!).searchParams.get('sendNotificationEmail')).toBe('false')
-    expect(output).toMatchObject({ id: 'p9', role: 'writer', link: 'https://drive.google.com/file/d/f1/view' })
-  })
+        request.method === "POST"
+          ? { body: { id: "p9", type: "user", role: "writer", emailAddress: "ada@example.com" } }
+          : { body: { webViewLink: "https://drive.google.com/file/d/f1/view" } },
+    );
+    expect(requests[0]?.json).toEqual({
+      type: "user",
+      role: "writer",
+      emailAddress: "ada@example.com",
+    });
+    expect(urlOf(requests[0]!).searchParams.get("sendNotificationEmail")).toBe("false");
+    expect(output).toMatchObject({
+      id: "p9",
+      role: "writer",
+      link: "https://drive.google.com/file/d/f1/view",
+    });
+  });
 
-  test('share with anyone with the link only allows read and comment access', async () => {
+  test("share with anyone with the link only allows read and comment access", async () => {
     const { requests } = await runAction(
-      'drive.share_file',
-      { fileId: 'f1', action: 'add_link', role: 'commenter' },
-      () => ({ body: { id: 'anyoneWithLink', type: 'anyone', role: 'commenter' } }),
-    )
-    expect(requests[0]?.json).toEqual({ type: 'anyone', role: 'commenter' })
-    expect(urlOf(requests[0]!).searchParams.has('sendNotificationEmail')).toBe(false)
+      "drive.share_file",
+      { fileId: "f1", action: "add_link", role: "commenter" },
+      () => ({ body: { id: "anyoneWithLink", type: "anyone", role: "commenter" } }),
+    );
+    expect(requests[0]?.json).toEqual({ type: "anyone", role: "commenter" });
+    expect(urlOf(requests[0]!).searchParams.has("sendNotificationEmail")).toBe(false);
     await expect(
-      runAction('drive.share_file', { fileId: 'f1', action: 'add_link', role: 'writer' }, () => ({})),
-    ).rejects.toThrow('only be a viewer or a commenter')
+      runAction(
+        "drive.share_file",
+        { fileId: "f1", action: "add_link", role: "writer" },
+        () => ({}),
+      ),
+    ).rejects.toThrow("only be a viewer or a commenter");
     await expect(
-      runAction('drive.share_file', { fileId: 'f1', action: 'add_user', email: 'nope' }, () => ({})),
-    ).rejects.toThrow('not an email address')
-  })
+      runAction(
+        "drive.share_file",
+        { fileId: "f1", action: "add_user", email: "nope" },
+        () => ({}),
+      ),
+    ).rejects.toThrow("not an email address");
+  });
 
-  test('share lists and removes access', async () => {
-    const listed = await runAction('drive.share_file', { fileId: 'f1', action: 'list' }, () => ({
-      body: { permissions: [{ id: 'p1', type: 'user', role: 'owner', emailAddress: 'me@example.com' }] },
-    }))
-    expect(listed.output).toMatchObject({ count: 1 })
+  test("share lists and removes access", async () => {
+    const listed = await runAction("drive.share_file", { fileId: "f1", action: "list" }, () => ({
+      body: {
+        permissions: [{ id: "p1", type: "user", role: "owner", emailAddress: "me@example.com" }],
+      },
+    }));
+    expect(listed.output).toMatchObject({ count: 1 });
     const removed = await runAction(
-      'drive.share_file',
-      { fileId: 'f1', action: 'remove', permissionId: 'anyoneWithLink' },
-      () => ({ status: 204, body: '' }),
-    )
-    expect(removed.requests[0]).toMatchObject({ method: 'DELETE' })
-    expect(removed.requests[0]?.url).toContain('/files/f1/permissions/anyoneWithLink')
-    expect(removed.output).toEqual({ removed: true, permissionId: 'anyoneWithLink' })
-  })
+      "drive.share_file",
+      { fileId: "f1", action: "remove", permissionId: "anyoneWithLink" },
+      () => ({ status: 204, body: "" }),
+    );
+    expect(removed.requests[0]).toMatchObject({ method: "DELETE" });
+    expect(removed.requests[0]?.url).toContain("/files/f1/permissions/anyoneWithLink");
+    expect(removed.output).toEqual({ removed: true, permissionId: "anyoneWithLink" });
+  });
 
-  test('explains common Google failures', async () => {
-    const failing = (status: number, error: JsonValue) => () => ({ status, body: { error } })
+  test("explains common Google failures", async () => {
+    const failing = (status: number, error: JsonValue) => () => ({ status, body: { error } });
     await expect(
-      runAction('drive.get_file', { fileId: 'f1' }, failing(403, { message: 'x', errors: [{ reason: 'storageQuotaExceeded' }] })),
-    ).rejects.toThrow('storage is full')
+      runAction(
+        "drive.get_file",
+        { fileId: "f1" },
+        failing(403, { message: "x", errors: [{ reason: "storageQuotaExceeded" }] }),
+      ),
+    ).rejects.toThrow("storage is full");
     await expect(
-      runAction('drive.get_file', { fileId: 'f1' }, failing(403, { message: 'Insufficient Permission', status: 'PERMISSION_DENIED', details: [{ reason: 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' }] })),
-    ).rejects.toThrow('include the drive.readonly scope')
+      runAction(
+        "drive.get_file",
+        { fileId: "f1" },
+        failing(403, {
+          message: "Insufficient Permission",
+          status: "PERMISSION_DENIED",
+          details: [{ reason: "ACCESS_TOKEN_SCOPE_INSUFFICIENT" }],
+        }),
+      ),
+    ).rejects.toThrow("include the drive.readonly scope");
     await expect(
-      runAction('drive.get_file', { fileId: 'f1' }, failing(403, { message: 'API disabled', errors: [{ reason: 'accessNotConfigured' }] })),
-    ).rejects.toThrow('Google Drive API is not turned on')
-    await expect(runAction('drive.get_file', { fileId: 'f1' }, failing(404, { message: 'File not found: f1.' }))).rejects.toThrow(
-      'Google Drive could not find it',
-    )
-  })
+      runAction(
+        "drive.get_file",
+        { fileId: "f1" },
+        failing(403, { message: "API disabled", errors: [{ reason: "accessNotConfigured" }] }),
+      ),
+    ).rejects.toThrow("Google Drive API is not turned on");
+    await expect(
+      runAction(
+        "drive.get_file",
+        { fileId: "f1" },
+        failing(404, { message: "File not found: f1." }),
+      ),
+    ).rejects.toThrow("Google Drive could not find it");
+  });
 
-  test('test checks the connected account', async () => {
+  test("test checks the connected account", async () => {
     const { http } = fakeHttp((request) =>
-      request.url.includes('openidconnect') ? { body: { email: 'me@example.com' } } : {},
-    )
-    expect(await installOf('drive', 'account')?.test?.({ values: installedValues(), http })).toBe(
-      'Connected as me@example.com.',
-    )
-  })
-})
+      request.url.includes("openidconnect") ? { body: { email: "me@example.com" } } : {},
+    );
+    expect(await installOf("drive", "account")?.test?.({ values: installedValues(), http })).toBe(
+      "Connected as me@example.com.",
+    );
+  });
+});

@@ -1,20 +1,20 @@
-import { createServerFn } from '@tanstack/react-start'
+import { createServerFn } from "@tanstack/react-start";
 
-import { requireUser } from '~/lib/auth/session'
+import { requireUser } from "~/lib/auth/session";
 
-import { listStorageInput, storageKeyInput } from './schemas'
-import * as service from './service'
+import { listStorageInput, storageKeyInput } from "./schemas";
+import * as service from "./service";
 
-export const listStorageEntries = createServerFn({ method: 'GET' })
+export const listStorageEntries = createServerFn({ method: "GET" })
   .validator(listStorageInput)
   .handler(async ({ data }) => {
-    const user = await requireUser()
-    return service.listStorageEntries(user.id, data.projectId)
-  })
+    const user = await requireUser();
+    return service.listStorageEntries(user.id, data.projectId);
+  });
 
-export const deleteStorageEntry = createServerFn({ method: 'POST' })
+export const deleteStorageEntry = createServerFn({ method: "POST" })
   .validator(storageKeyInput)
   .handler(async ({ data }) => {
-    const user = await requireUser()
-    await service.deleteStorageEntry(user.id, data.projectId, data.key)
-  })
+    const user = await requireUser();
+    await service.deleteStorageEntry(user.id, data.projectId, data.key);
+  });
