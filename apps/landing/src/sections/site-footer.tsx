@@ -19,7 +19,7 @@ export function SiteFooter() {
               className="inline-flex items-center gap-2 text-[19px] font-medium tracking-[-0.02em]"
             >
               <ChainosMark />
-              Chainos
+              ChainOS
             </a>
             <p className="text-muted mt-5 max-w-[340px] text-[14px]/6 text-pretty">{footer.line}</p>
             <div className="mt-6 max-w-[440px]">
@@ -42,7 +42,7 @@ export function SiteFooter() {
           ))}
         </div>
         <div className="text-muted flex flex-wrap items-center gap-x-6 gap-y-3 py-6 text-[12px]/5 shadow-[0_-0.5px_0_var(--color-line)]">
-          <p className="text-soft">&copy; 2026 Chainos</p>
+          <p className="text-soft">&copy; 2026 ChainOS</p>
           <p className="max-sm:order-last max-sm:w-full">{footer.legal}</p>
           <div className="ml-auto flex items-center gap-5">
             <a href={links.github.href} className={`${link} inline-flex items-center gap-1.5`}>

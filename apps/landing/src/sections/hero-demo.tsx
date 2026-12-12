@@ -163,7 +163,7 @@ export function HeroDemo() {
           <span className="[&>svg]:size-4">
             <ChainosMark />
           </span>
-          Chainos
+          ChainOS
         </span>
         {demo.pages.map((page, index) => {
           const Icon = pageIcons[index];

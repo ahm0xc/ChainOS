@@ -11,7 +11,7 @@ export const navWords = [
 ];
 
 export const hero = {
-  star: { label: "Star Chainos on GitHub", href: "https://github.com/ahm0xc/ChainOS" },
+  star: { label: "Star ChainOS on GitHub", href: "https://github.com/ahm0xc/ChainOS" },
   title: "Self-hosted workflow automation",
   lead: "A lightweight n8n alternative you run on your own server. Build workflows on a canvas, or let your coding agent build them over MCP.",
   command: "git clone https://github.com/ahm0xc/ChainOS.git",
@@ -118,7 +118,7 @@ export const editor = {
 
 export const agents = {
   title: "Your coding agent builds the workflow.",
-  lead: "Chainos runs an MCP server. Claude Code, Codex, opencode, Cursor or any MCP client can build, publish and run workflows in your account.",
+  lead: "ChainOS runs an MCP server. Claude Code, Codex, opencode, Cursor or any MCP client can build, publish and run workflows in your account.",
   demo: {
     clients: [
       {
@@ -167,7 +167,7 @@ export const agents = {
   steps: [
     {
       title: "Connect an AI app",
-      body: "Run one command in your agent, then sign in to Chainos in the browser.",
+      body: "Run one command in your agent, then sign in to ChainOS in the browser.",
     },
     {
       title: "Choose what it may do",
@@ -286,7 +286,7 @@ export const runs = {
 
 export const selfHost = {
   title: "One Node process and a SQLite file.",
-  lead: "Build with Bun and start the server. Chainos keeps its data in a local SQLite file by default, or in Turso when you set a database URL.",
+  lead: "Build with Bun and start the server. ChainOS keeps its data in a local SQLite file by default, or in Turso when you set a database URL.",
   commands: [
     { step: "Install", command: "bun install" },
     { step: "Build", command: "bun run build" },
@@ -296,7 +296,7 @@ export const selfHost = {
 };
 
 export const questions = {
-  title: "Before you run Chainos.",
+  title: "Before you run ChainOS.",
   lead: "Something we haven't covered? The code is the full answer, and it is all on GitHub.",
   items: [
     {
