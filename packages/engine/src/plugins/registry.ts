@@ -10,6 +10,7 @@ import type {
   NodeCategory,
   NodeDocs,
   OutputHandle,
+  PluginHttpLimits,
   TriggerDefinition,
   TriggerKind,
   WebhookTriggerSpec,
@@ -19,6 +20,7 @@ import { corePlugin } from "./core/index.ts";
 import { discordPlugin } from "./discord/index.ts";
 import { drivePlugin } from "./drive/index.ts";
 import { gmailPlugin } from "./gmail/index.ts";
+import { openrouterPlugin } from "./openrouter/index.ts";
 
 export type RegisteredPlugin = {
   id: string;
@@ -26,6 +28,7 @@ export type RegisteredPlugin = {
   description: string;
   icon: IconName;
   hosts: string[];
+  http: PluginHttpLimits;
   isCore: boolean;
 };
 
@@ -139,6 +142,7 @@ export function createRegistry(plugins: readonly AnyPlugin[]) {
       description: plugin.description,
       icon: plugin.icon,
       hosts: plugin.hosts,
+      http: plugin.http ?? {},
       isCore: plugin.id === corePluginId,
     };
     pluginList.push(registered);
@@ -217,6 +221,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   discordPlugin,
   gmailPlugin,
   drivePlugin,
+  openrouterPlugin,
 ];
 
 export const registry = createRegistry(builtInPlugins);

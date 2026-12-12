@@ -7,6 +7,7 @@ import type { GraphEdge, GraphNode, JsonValue, WorkflowGraph } from "../graph.ts
 import { defaultLimits } from "../types.ts";
 import type { EngineHost, StepRecord } from "../types.ts";
 import { validateGraph } from "../validate.ts";
+import { createPluginHttp } from "./context.ts";
 import { definePlugin } from "./contract.ts";
 import type { InstalledPlugin } from "./contract.ts";
 import { corePlugin } from "./core/index.ts";
@@ -225,5 +226,32 @@ describe("plugins", () => {
     expect(registry.nodeOf("fixture.send")?.install?.label).toBe("Fixture account");
     expect(registry.nodeOf("http_request")?.plugin.id).toBe("core");
     expect(registry.defaultConfigOf("fixture.send")).toEqual({ plugin: "", text: "", url: "" });
+  });
+});
+
+describe("plugin http limits", () => {
+  const limits = { ...defaultLimits, allowPrivateNetwork: true };
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: () => new Response("x".repeat(6 * 1024 * 1024)),
+  });
+  const url = `http://127.0.0.1:${server.port}/`;
+
+  afterAll(() => {
+    void server.stop(true);
+  });
+
+  test("a plugin can raise the response size cap", async () => {
+    const strict = createPluginHttp({ pluginName: "Test", hosts: ["127.0.0.1"], limits });
+    await expect(strict.request({ url })).rejects.toThrow("larger than 5 MB");
+    const raised = createPluginHttp({
+      pluginName: "Test",
+      hosts: ["127.0.0.1"],
+      limits,
+      overrides: { maxResponseBytes: 10 * 1024 * 1024 },
+    });
+    const response = await raised.request({ url });
+    expect((response.body as string).length).toBe(6 * 1024 * 1024);
   });
 });

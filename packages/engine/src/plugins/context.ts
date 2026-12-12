@@ -1,7 +1,13 @@
 import { sendHttpRequest } from "../http.ts";
 import type { EngineHost, EngineLimits } from "../types.ts";
 import { corePluginId } from "./contract.ts";
-import type { PluginContext, PluginHttp, PluginHttpRequest, PluginStorage } from "./contract.ts";
+import type {
+  PluginContext,
+  PluginHttp,
+  PluginHttpLimits,
+  PluginHttpRequest,
+  PluginStorage,
+} from "./contract.ts";
 
 const defaultTimeoutMs = 30_000;
 const maxTimeoutMs = 120_000;
@@ -19,9 +25,15 @@ export function createPluginHttp(options: {
   pluginName: string;
   hosts: readonly string[] | null;
   limits: EngineLimits;
+  overrides?: PluginHttpLimits;
   signal?: AbortSignal;
 }): PluginHttp {
   const { hosts, pluginName } = options;
+  const timeoutCapMs = options.overrides?.maxTimeoutMs ?? maxTimeoutMs;
+  const responseCapBytes = Math.max(
+    options.limits.maxHttpResponseBytes,
+    options.overrides?.maxResponseBytes ?? 0,
+  );
 
   function allowHost(url: URL) {
     if (!hosts || isHostAllowed(url.hostname, hosts)) return;
@@ -65,10 +77,10 @@ export function createPluginHttp(options: {
       headers,
       body,
       responseType,
-      timeoutMs: Math.min(input.timeoutMs ?? defaultTimeoutMs, maxTimeoutMs),
+      timeoutMs: Math.min(input.timeoutMs ?? defaultTimeoutMs, timeoutCapMs),
       retries: input.retries ?? 0,
       failOnErrorStatus: input.failOnErrorStatus ?? true,
-      maxResponseBytes: options.limits.maxHttpResponseBytes,
+      maxResponseBytes: responseCapBytes,
       allowPrivateNetwork: options.limits.allowPrivateNetwork,
       allowHost,
       signal: options.signal,
@@ -96,7 +108,7 @@ export function prefixStorage(storage: PluginStorage, prefix: string | null): Pl
 }
 
 export function createPluginContext(options: {
-  plugin: { id: string; name: string; hosts: readonly string[] };
+  plugin: { id: string; name: string; hosts: readonly string[]; http?: PluginHttpLimits };
   host: Pick<EngineHost, "storage">;
   limits: EngineLimits;
   signal?: AbortSignal;
@@ -107,6 +119,7 @@ export function createPluginContext(options: {
       pluginName: options.plugin.name,
       hosts: isCore ? null : options.plugin.hosts,
       limits: options.limits,
+      overrides: options.plugin.http,
       signal: options.signal,
     }),
     storage: prefixStorage(options.host.storage, isCore ? null : options.plugin.id),

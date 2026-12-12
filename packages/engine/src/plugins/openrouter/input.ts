@@ -1,0 +1,136 @@
+import { textOf } from "../../expressions.ts";
+import type { JsonValue } from "../../graph.ts";
+import type { EngineLimits } from "../../types.ts";
+import { isFileValue } from "../files.ts";
+import type { FileValue } from "../files.ts";
+import { isRecord } from "./api.ts";
+
+type ContentPart = {
+  type: "image_url" | "file";
+  [key: string]: JsonValue;
+};
+
+type NumberRule = { label: string; min: number; max: number; integer?: boolean };
+
+const requestOverheadBytes = 64 * 1024;
+const urlPattern = /^(https?:\/\/|data:)/i;
+
+export function isBlank(value: JsonValue | undefined) {
+  return value === undefined || value === null || (typeof value === "string" && !value.trim());
+}
+
+export function modelOf(value: JsonValue | undefined, label = "model") {
+  const model = textOf(value ?? "").trim();
+  if (!model) throw new Error(`Enter a ${label}, such as openai/gpt-5.`);
+  if (!model.includes("/") || /\s/.test(model)) {
+    throw new Error(
+      `${model} is not an OpenRouter model. A model looks like openai/gpt-5, with the provider first.`,
+    );
+  }
+  return model;
+}
+
+export function modelListOf(value: JsonValue | undefined) {
+  if (isBlank(value)) return [];
+  const items = Array.isArray(value) ? value : textOf(value ?? "").split(/[\n,]/);
+  return items.map((item) => modelOf(item, "fallback model"));
+}
+
+export function numberOptionOf(value: JsonValue | undefined, rule: NumberRule) {
+  if (isBlank(value)) return null;
+  const number = typeof value === "number" ? value : Number(textOf(value ?? "").trim());
+  const valid =
+    Number.isFinite(number) &&
+    number >= rule.min &&
+    number <= rule.max &&
+    (!rule.integer || Number.isInteger(number));
+  if (!valid) {
+    const kind = rule.integer ? "a whole number" : "a number";
+    throw new Error(`${rule.label} must be ${kind} from ${rule.min} to ${rule.max}.`);
+  }
+  return number;
+}
+
+export function jsonOf(value: JsonValue | undefined, label: string): JsonValue {
+  if (typeof value !== "string") return value ?? null;
+  try {
+    return JSON.parse(value) as JsonValue;
+  } catch {
+    throw new Error(`${label} is not valid JSON. Check for a missing quote, comma or bracket.`);
+  }
+}
+
+function listOf(value: JsonValue | undefined): JsonValue[] {
+  if (isBlank(value)) return [];
+  if (Array.isArray(value)) return value;
+  if (typeof value !== "string") return [value ?? null];
+  const text = value.trim();
+  if (text.startsWith("[") || text.startsWith("{")) {
+    const parsed = jsonOf(text, "The attachments");
+    return Array.isArray(parsed) ? parsed : [parsed];
+  }
+  return text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+function dataUrlOf(file: FileValue) {
+  return `data:${file.mimeType};base64,${file.base64}`;
+}
+
+function partOfFile(file: FileValue, imagesOnly: boolean): ContentPart {
+  const type = file.mimeType.split(";")[0]?.trim().toLowerCase() ?? "";
+  if (type.startsWith("image/")) {
+    return { type: "image_url", image_url: { url: dataUrlOf({ ...file, mimeType: type }) } };
+  }
+  if (type === "application/pdf" && !imagesOnly) {
+    return {
+      type: "file",
+      file: {
+        filename: file.name || "document.pdf",
+        file_data: dataUrlOf({ ...file, mimeType: type }),
+      },
+    };
+  }
+  const allowed = imagesOnly ? "images" : "images and PDFs";
+  throw new Error(
+    `${file.name || "A file"} is ${type || "an unknown type"}. Only ${allowed} can be sent.`,
+  );
+}
+
+function partOfUrl(url: string, imagesOnly: boolean): ContentPart {
+  if (!urlPattern.test(url)) {
+    throw new Error(`${url} is not a file or a link. Links start with https://.`);
+  }
+  const isPdf = /^https?:\/\/[^?#]+\.pdf(?:[?#]|$)/i.test(url);
+  if (isPdf && !imagesOnly) {
+    return { type: "file", file: { filename: "document.pdf", file_data: url } };
+  }
+  return { type: "image_url", image_url: { url } };
+}
+
+export function attachmentsOf(
+  value: JsonValue | undefined,
+  limits: EngineLimits,
+  imagesOnly = false,
+): ContentPart[] {
+  let bytes = requestOverheadBytes;
+  const parts = listOf(value).map((item) => {
+    if (isFileValue(item)) {
+      bytes += item.base64.length;
+      return partOfFile(item, imagesOnly);
+    }
+    if (typeof item === "string") return partOfUrl(item.trim(), imagesOnly);
+    if (isRecord(item) && typeof item.url === "string")
+      return partOfUrl(item.url.trim(), imagesOnly);
+    throw new Error("An attachment must be a file from another node or a link to one.");
+  });
+  if (bytes > limits.maxHttpRequestBytes) {
+    const megabytes = Math.floor(limits.maxHttpRequestBytes / 1024 / 1024);
+    throw new Error(
+      `The attached files are larger than ${megabytes} MB once encoded, which is the most a node can send. Attach smaller files or pass links instead.`,
+    );
+  }
+  return parts;
+}

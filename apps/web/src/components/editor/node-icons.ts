@@ -15,6 +15,7 @@ import {
   PaperPlaneTiltIcon,
   PuzzlePieceIcon,
   RepeatIcon,
+  SparkleIcon,
   TreeStructureIcon,
   WarningCircleIcon,
   WebhooksLogoIcon,
@@ -39,6 +40,7 @@ const icons: Record<string, Icon> = {
   Hourglass: HourglassIcon,
   PaperPlaneTilt: PaperPlaneTiltIcon,
   Repeat: RepeatIcon,
+  Sparkle: SparkleIcon,
   TreeStructure: TreeStructureIcon,
   WebhooksLogo: WebhooksLogoIcon,
 };
