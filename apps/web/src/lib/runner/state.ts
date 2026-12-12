@@ -15,6 +15,7 @@ type RunnerState = {
   running: number;
   active: Map<string, AbortController>;
   listeners: Map<string, Set<(event: RunEvent) => void>>;
+  runningNodes: Map<string, Set<string>>;
   held: Map<string, (outcome: HeldOutcome) => void>;
   testListeners: Map<string, (runId: string) => void>;
   maintenanceTimer: ReturnType<typeof setInterval> | null;
@@ -33,6 +34,7 @@ export const runnerState: RunnerState = (holder.__chainosRunner ??= {
   running: 0,
   active: new Map(),
   listeners: new Map(),
+  runningNodes: new Map(),
   held: new Map(),
   testListeners: new Map(),
   maintenanceTimer: null,

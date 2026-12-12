@@ -15,7 +15,7 @@ import {
   workflowTrigger,
 } from "~/lib/db/schema";
 import type { RunTrigger } from "~/lib/db/schema";
-import { subscribeToRun } from "~/lib/runner/events";
+import { runningNodeIdsOf, subscribeToRun } from "~/lib/runner/events";
 import { cancelRun, enqueueRun, waitForTestWebhook } from "~/lib/runner/queue";
 import { upsertSnapshot } from "~/lib/runner/snapshots";
 
@@ -92,6 +92,7 @@ export async function getRun(userId: string, runId: string) {
     projectSlug: found.projectSlug,
     projectName: found.projectName,
     steps: steps.map(toStepView),
+    runningNodeIds: runningNodeIdsOf(found.run.id),
   };
 }
 

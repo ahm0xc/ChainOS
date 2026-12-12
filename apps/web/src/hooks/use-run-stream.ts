@@ -10,7 +10,7 @@ export type RunStream = {
   runningNodeIds: string[];
 };
 
-type InitialRun = { run: RunView; steps: StepView[] };
+type InitialRun = { run: RunView; steps: StepView[]; runningNodeIds: string[] };
 
 const maxPollFailures = 5;
 
@@ -18,7 +18,7 @@ function streamOf(initial: InitialRun | undefined): RunStream {
   return {
     run: initial?.run ?? null,
     steps: initial?.steps ?? [],
-    runningNodeIds: [],
+    runningNodeIds: initial?.runningNodeIds ?? [],
   };
 }
 
@@ -27,12 +27,11 @@ function applyEvent(stream: RunStream, event: RunEvent): RunStream {
     return {
       run: event.run,
       steps: event.steps,
-      runningNodeIds: isFinished(event.run.status) ? [] : stream.runningNodeIds,
+      runningNodeIds: isFinished(event.run.status) ? [] : event.runningNodeIds,
     };
   }
-  if (event.type === "node-start") {
-    if (stream.runningNodeIds.includes(event.nodeId)) return stream;
-    return { ...stream, runningNodeIds: [...stream.runningNodeIds, event.nodeId] };
+  if (event.type === "running") {
+    return { ...stream, runningNodeIds: event.nodeIds };
   }
   if (event.type === "step") {
     return {
@@ -40,7 +39,6 @@ function applyEvent(stream: RunStream, event: RunEvent): RunStream {
       steps: stream.steps.some((step) => step.id === event.step.id)
         ? stream.steps
         : [...stream.steps, event.step],
-      runningNodeIds: stream.runningNodeIds.filter((id) => id !== event.step.nodeId),
     };
   }
   return { ...stream, run: event.run, runningNodeIds: [] };
@@ -80,7 +78,12 @@ export function useRunStream(runId: string | null, initial?: InitialRun): RunStr
       try {
         const result = await getRun({ data: { runId: runId! } });
         if (done) return;
-        apply({ type: "snapshot", run: result.run, steps: result.steps });
+        apply({
+          type: "snapshot",
+          run: result.run,
+          steps: result.steps,
+          runningNodeIds: result.runningNodeIds,
+        });
         if (isFinished(result.run.status)) return;
         failed = 0;
       } catch {

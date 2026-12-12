@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { auth } from "~/lib/auth";
 import { db } from "~/lib/db";
 import { project, run, runStep } from "~/lib/db/schema";
-import { subscribeToRun } from "~/lib/runner/events";
+import { runningNodeIdsOf, subscribeToRun } from "~/lib/runner/events";
 import { isFinished } from "~/lib/runs/types";
 import type { RunEvent } from "~/lib/runs/types";
 import { toRunView, toStepView } from "~/lib/runs/views";
@@ -76,11 +76,17 @@ async function streamRun({ request, params }: { request: Request; params: { runI
         .where(eq(runStep.runId, current.id))
         .orderBy(runStep.seq);
       const view = toRunView(current);
-      send({ type: "snapshot", run: view, steps: steps.map(toStepView) });
+      send({
+        type: "snapshot",
+        run: view,
+        steps: steps.map(toStepView),
+        runningNodeIds: runningNodeIdsOf(current.id),
+      });
       if (isFinished(current.status)) return send({ type: "finished", run: view });
 
       const known = new Set(steps.map((step) => step.id));
       for (const event of buffered) {
+        if (event.type === "running") continue;
         if (event.type === "step" && known.has(event.step.id)) continue;
         send(event);
       }

@@ -27,8 +27,8 @@ export type StepView = {
 };
 
 export type RunEvent =
-  | { type: "snapshot"; run: RunView; steps: StepView[] }
-  | { type: "node-start"; nodeId: string }
+  | { type: "snapshot"; run: RunView; steps: StepView[]; runningNodeIds: string[] }
+  | { type: "running"; nodeIds: string[] }
   | { type: "step"; step: StepView }
   | { type: "finished"; run: RunView };
 

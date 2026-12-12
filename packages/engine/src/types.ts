@@ -65,6 +65,7 @@ export type ExecuteOptions = {
   limits: EngineLimits;
   signal?: AbortSignal;
   onNodeStart?: (nodeId: string) => void;
+  onNodeEnd?: (nodeId: string) => void;
   onStep: (step: StepRecord) => void | Promise<void>;
 };
 

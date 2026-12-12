@@ -102,7 +102,11 @@ function Replay({ data }: { data: ReplayRun }) {
   const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(toFlowNodes(data.graph));
   const [edges, , onEdgesChange] = useEdgesState<FlowEdge>(toFlowEdges(data.graph));
   const [pickedStepId, setPickedStepId] = useState<string | null>(null);
-  const stream = useRunStream(data.run.id, { run: data.run, steps: data.steps });
+  const stream = useRunStream(data.run.id, {
+    run: data.run,
+    steps: data.steps,
+    runningNodeIds: data.runningNodeIds,
+  });
   const run = stream.run ?? data.run;
   const steps = stream.steps;
   const finished = isFinished(run.status);

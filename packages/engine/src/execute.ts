@@ -330,6 +330,8 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
       if (node.onError !== "continue") throw nodeFailure(message, node.id);
       setNodeOutput(node.key, output);
       return [defaultHandle];
+    } finally {
+      options.onNodeEnd?.(node.id);
     }
   }
 

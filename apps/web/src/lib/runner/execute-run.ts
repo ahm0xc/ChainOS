@@ -13,7 +13,7 @@ import { resolveInstalledPlugins } from "~/lib/plugins/service";
 import { toRunView, toStepView } from "~/lib/runs/views";
 import { settingsOf } from "~/lib/settings/queries";
 
-import { publishRunEvent } from "./events";
+import { clearRunningNodes, publishRunEvent, setNodeRunning } from "./events";
 import { finishHeldRequest } from "./held-requests";
 import { createHost } from "./host";
 import type { RunContext } from "./host";
@@ -111,7 +111,8 @@ export async function executeRun(
       host: createHost(context, executeRun),
       limits: engineLimits(),
       signal: controller.signal,
-      onNodeStart: (nodeId) => publishRunEvent(row.id, { type: "node-start", nodeId }),
+      onNodeStart: (nodeId) => setNodeRunning(row.id, nodeId, true),
+      onNodeEnd: (nodeId) => setNodeRunning(row.id, nodeId, false),
       onStep: async (step) => {
         const [saved] = await db
           .insert(runStep)
@@ -152,5 +153,6 @@ export async function executeRun(
     clearTimeout(timer);
     parent?.signal.removeEventListener("abort", onParentAbort);
     runnerState.active.delete(row.id);
+    clearRunningNodes(row.id);
   }
 }
