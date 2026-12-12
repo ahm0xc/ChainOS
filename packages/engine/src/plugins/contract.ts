@@ -158,6 +158,8 @@ export type TriggerKind = TriggerSpec<unknown>["kind"];
 export type TriggerDefinition<TConfig extends ConfigSchema = ConfigSchema> = NodeBase<TConfig> &
   TriggerSpec<z.output<TConfig>>;
 
+export type PluginHttpLimits = { maxTimeoutMs?: number; maxResponseBytes?: number };
+
 export type InstallTestContext = {
   values: InstallValues;
   http: PluginHttp;
@@ -192,6 +194,7 @@ export type PluginDefinition<
   description: string;
   icon: IconName;
   hosts: string[];
+  http?: PluginHttpLimits;
   installs?: TInstalls;
   actions?: {
     [K in keyof TActions]: ActionDefinition<TActions[K]> & {
@@ -211,6 +214,7 @@ export type AnyPlugin = {
   description: string;
   icon: IconName;
   hosts: string[];
+  http?: PluginHttpLimits;
   installs?: Record<string, InstallDefinition>;
   actions?: Record<string, ActionDefinition>;
   triggers?: Record<string, TriggerDefinition>;

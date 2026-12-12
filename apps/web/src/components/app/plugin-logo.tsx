@@ -3,10 +3,13 @@ import { createElement } from "react";
 
 import { iconOf } from "~/components/editor/node-icons";
 
-const logos: Record<string, string> = {
-  discord: "/plugin-icons/discord.svg",
-  drive: "/plugin-icons/drive.svg",
-  gmail: "/plugin-icons/gmail.svg",
+type Logo = { src: string; tinted?: boolean };
+
+const logos: Record<string, Logo> = {
+  discord: { src: "/plugin-icons/discord.svg" },
+  drive: { src: "/plugin-icons/drive.svg" },
+  gmail: { src: "/plugin-icons/gmail.svg" },
+  openrouter: { src: "/plugin-icons/openrouter.svg", tinted: true },
 };
 
 export function PluginLogo({
@@ -24,8 +27,17 @@ export function PluginLogo({
         className,
       )}
     >
-      {logo ? (
-        <img src={logo} alt="" className="size-[55%] object-contain" />
+      {logo?.tinted ? (
+        <span
+          aria-hidden
+          className="bg-fg-primary size-[55%]"
+          style={{
+            mask: `url(${logo.src}) center / contain no-repeat`,
+            WebkitMask: `url(${logo.src}) center / contain no-repeat`,
+          }}
+        />
+      ) : logo ? (
+        <img src={logo.src} alt="" className="size-[55%] object-contain" />
       ) : (
         createElement(iconOf(plugin?.icon ?? ""), {
           weight: "fill",
