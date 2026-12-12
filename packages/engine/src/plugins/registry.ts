@@ -20,6 +20,7 @@ import { corePluginId } from "./contract.ts";
 import { corePlugin } from "./core/index.ts";
 import { discordPlugin } from "./discord/index.ts";
 import { drivePlugin } from "./drive/index.ts";
+import { githubPlugin } from "./github/index.ts";
 import { gmailPlugin } from "./gmail/index.ts";
 import { openrouterPlugin } from "./openrouter/index.ts";
 import { revenuecatPlugin } from "./revenuecat/index.ts";
@@ -226,6 +227,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   openrouterPlugin,
   revenuecatPlugin,
   clerkPlugin,
+  githubPlugin,
 ];
 
 export const registry = createRegistry(builtInPlugins);
