@@ -10,6 +10,7 @@ const logos: Record<string, Logo> = {
   drive: { src: "/plugin-icons/drive.svg" },
   gmail: { src: "/plugin-icons/gmail.svg" },
   openrouter: { src: "/plugin-icons/openrouter.svg", tinted: true },
+  revenuecat: { src: "/plugin-icons/revenuecat.svg" },
 };
 
 export function PluginLogo({

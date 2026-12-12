@@ -21,6 +21,7 @@ import { discordPlugin } from "./discord/index.ts";
 import { drivePlugin } from "./drive/index.ts";
 import { gmailPlugin } from "./gmail/index.ts";
 import { openrouterPlugin } from "./openrouter/index.ts";
+import { revenuecatPlugin } from "./revenuecat/index.ts";
 
 export type RegisteredPlugin = {
   id: string;
@@ -222,6 +223,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   gmailPlugin,
   drivePlugin,
   openrouterPlugin,
+  revenuecatPlugin,
 ];
 
 export const registry = createRegistry(builtInPlugins);
