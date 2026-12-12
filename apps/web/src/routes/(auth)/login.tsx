@@ -6,6 +6,7 @@ import { LastUsedBadge } from "~/components/auth/last-used-badge";
 import { Button } from "~/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
+import { Spinner } from "~/components/ui/spinner";
 import { toast } from "~/components/ui/toast";
 import { useLastLoginMethod } from "~/hooks/use-last-login-method";
 import { authClient, followOAuthRedirect } from "~/lib/auth/client";
@@ -79,7 +80,8 @@ function Login() {
           <div className="relative">
             {lastMethod === "email" && <LastUsedBadge />}
             <Button type="submit" className="w-full" disabled={pending}>
-              Sign in
+              {pending && <Spinner data-icon="inline-start" className="text-current" />}
+              {pending ? "Signing in" : "Sign in"}
             </Button>
           </div>
         </FieldGroup>

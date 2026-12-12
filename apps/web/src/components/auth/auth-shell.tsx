@@ -1,9 +1,11 @@
 import { GithubLogoIcon } from "@phosphor-icons/react";
+import { useState } from "react";
 
 import { LastUsedBadge } from "~/components/auth/last-used-badge";
 import { Button } from "~/components/ui/button";
 import { ChainosLogo } from "~/components/ui/chainos-logo";
 import { FieldSeparator } from "~/components/ui/field";
+import { Spinner } from "~/components/ui/spinner";
 import { authClient } from "~/lib/auth/client";
 
 function AuthShell({
@@ -21,6 +23,17 @@ function AuthShell({
   github: boolean;
   lastMethod?: string | null;
 }) {
+  const [githubPending, setGithubPending] = useState(false);
+
+  async function continueWithGithub() {
+    setGithubPending(true);
+    const { error } = await authClient.signIn.social({
+      provider: "github",
+      callbackURL: "/",
+    });
+    if (error) setGithubPending(false);
+  }
+
   return (
     <div className="bg-surface-main flex min-h-svh flex-col items-center justify-center p-8">
       <div className="flex w-full max-w-[320px] flex-col gap-5">
@@ -44,14 +57,14 @@ function AuthShell({
               <Button
                 variant="secondary"
                 className="w-full"
-                onClick={() =>
-                  authClient.signIn.social({
-                    provider: "github",
-                    callbackURL: "/",
-                  })
-                }
+                disabled={githubPending}
+                onClick={continueWithGithub}
               >
-                <GithubLogoIcon data-icon="inline-start" weight="fill" />
+                {githubPending ? (
+                  <Spinner data-icon="inline-start" className="text-current" />
+                ) : (
+                  <GithubLogoIcon data-icon="inline-start" weight="fill" />
+                )}
                 Continue with GitHub
               </Button>
             </div>

@@ -5,6 +5,7 @@ import { AuthShell } from "~/components/auth/auth-shell";
 import { Button } from "~/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
+import { Spinner } from "~/components/ui/spinner";
 import { toast } from "~/components/ui/toast";
 import { authClient, followOAuthRedirect } from "~/lib/auth/client";
 import { getSocialProviders } from "~/lib/auth/functions";
@@ -80,7 +81,8 @@ function Signup() {
             <FieldDescription>At least 8 characters.</FieldDescription>
           </Field>
           <Button type="submit" disabled={pending}>
-            Create account
+            {pending && <Spinner data-icon="inline-start" className="text-current" />}
+            {pending ? "Creating account" : "Create account"}
           </Button>
         </FieldGroup>
       </form>
