@@ -1,40 +1,26 @@
-import {
-  ArrowLeftIcon,
-  CaretRightIcon,
-  MagnifyingGlassIcon,
-  PlusIcon,
-} from "@phosphor-icons/react";
+import { PlusIcon } from "@phosphor-icons/react";
 import type { NodeType } from "@repo/engine/graph";
 import { nodeDefinitions, plugins } from "@repo/engine/registry";
 import type { RegisteredNode, RegisteredPlugin } from "@repo/engine/registry";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import type { ReactNode } from "react";
 
 import { PluginLogo } from "~/components/app/plugin-logo";
 import { Button } from "~/components/ui/button";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemMedia,
-  ItemTitle,
-} from "~/components/ui/item";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "~/components/ui/sheet";
+import { ItemGroup, ItemMedia } from "~/components/ui/item";
 import { isNodeAvailable } from "~/lib/plugins/availability";
 import type { InstalledKind } from "~/lib/plugins/availability";
 
 import { iconOf } from "./node-icons";
+import {
+  countLabel,
+  matchesQuery,
+  PickerIcon,
+  PickerNote,
+  PickerPanel,
+  PickerRow,
+  PickerSection,
+} from "./picker-panel";
 
 type AppGroup = { plugin: RegisteredPlugin; triggers: RegisteredNode[] };
 
@@ -45,95 +31,27 @@ const appPlugins = plugins.filter(
     !plugin.isCore && triggerDefinitions.some((definition) => definition.plugin.id === plugin.id),
 );
 
-function matches(query: string, ...texts: string[]) {
-  return texts.some((text) => text.toLowerCase().includes(query));
-}
-
-function countLabel(count: number) {
-  return count === 1 ? "1 trigger" : `${count} triggers`;
-}
-
-function TriggerItem({
-  definition,
-  disabled,
-  onPick,
-}: {
-  definition: RegisteredNode;
-  disabled: boolean;
-  onPick: (type: NodeType) => void;
-}) {
-  const Icon = iconOf(definition.icon);
-
+function logoOf(plugin: RegisteredPlugin) {
   return (
-    <Item
-      size="sm"
-      role="listitem"
-      render={<button type="button" disabled={disabled} onClick={() => onPick(definition.type)} />}
-    >
-      {definition.plugin.isCore ? (
-        <ItemMedia variant="icon">
-          <Icon weight="fill" />
-        </ItemMedia>
-      ) : (
-        <ItemMedia>
-          <PluginLogo plugin={definition.plugin} className="size-[30px] rounded-[7px]" />
-        </ItemMedia>
-      )}
-      <ItemContent>
-        <ItemTitle>{definition.label}</ItemTitle>
-        <ItemDescription>
-          {disabled ? "This workflow already has one." : definition.description}
-        </ItemDescription>
-      </ItemContent>
-    </Item>
+    <ItemMedia>
+      <PluginLogo plugin={plugin} className="size-[30px] rounded-[7px]" />
+    </ItemMedia>
   );
 }
 
-function AppItem({ group, onOpen }: { group: AppGroup; onOpen: (pluginId: string) => void }) {
-  return (
-    <Item
-      size="sm"
-      role="listitem"
-      render={<button type="button" onClick={() => onOpen(group.plugin.id)} />}
-    >
-      <ItemMedia>
-        <PluginLogo plugin={group.plugin} className="size-[30px] rounded-[7px]" />
-      </ItemMedia>
-      <ItemContent>
-        <ItemTitle>{group.plugin.name}</ItemTitle>
-        <ItemDescription>{countLabel(group.triggers.length)}</ItemDescription>
-      </ItemContent>
-      <ItemActions>
-        <CaretRightIcon className="text-fg-muted size-3.5" />
-      </ItemActions>
-    </Item>
-  );
-}
-
-function Section({ heading, children }: { heading: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-1.5">
-      <h3 className="text-fg-muted px-3 text-[12px]/4 font-medium">{heading}</h3>
-      {children}
-    </section>
-  );
-}
-
-function Note({ children }: { children: ReactNode }) {
-  return <p className="text-fg-tertiary px-3 py-2 text-[13px]/5">{children}</p>;
-}
-
-function TriggerSheetBody({
+export function TriggerPanel({
   projectSlug,
   installedPlugins,
   hasManualTrigger,
   onPick,
+  onBack,
   onClose,
 }: {
   projectSlug: string;
   installedPlugins: InstalledKind[];
   hasManualTrigger: boolean;
   onPick: (type: NodeType) => void;
+  onBack?: () => void;
   onClose: () => void;
 }) {
   const [search, setSearch] = useState("");
@@ -152,17 +70,12 @@ function TriggerSheetBody({
   const query = search.trim().toLowerCase();
   const openGroup = query ? undefined : groups.find((group) => group.plugin.id === pluginId);
   const matchingGroups = groups.filter((group) =>
-    matches(query, group.plugin.name, group.plugin.description),
+    matchesQuery(query, group.plugin.name, group.plugin.description),
   );
   const matchingTriggers = [...coreTriggers, ...groups.flatMap((group) => group.triggers)].filter(
     (definition) =>
-      matches(query, definition.label, definition.description, definition.plugin.name),
+      matchesQuery(query, definition.label, definition.description, definition.plugin.name),
   );
-
-  function pick(type: NodeType) {
-    onClose();
-    onPick(type);
-  }
 
   function openPlugin(id: string) {
     setSearch("");
@@ -172,14 +85,28 @@ function TriggerSheetBody({
   function triggerList(triggers: RegisteredNode[]) {
     return (
       <ItemGroup>
-        {triggers.map((definition) => (
-          <TriggerItem
-            key={definition.type}
-            definition={definition}
-            disabled={hasManualTrigger && definition.type === "manual_trigger"}
-            onPick={pick}
-          />
-        ))}
+        {triggers.map((definition) => {
+          const TriggerIcon = iconOf(definition.icon);
+          const taken = hasManualTrigger && definition.type === "manual_trigger";
+          return (
+            <PickerRow
+              key={definition.type}
+              media={
+                definition.plugin.isCore ? (
+                  <PickerIcon>
+                    <TriggerIcon weight="fill" />
+                  </PickerIcon>
+                ) : (
+                  logoOf(definition.plugin)
+                )
+              }
+              title={definition.label}
+              description={taken ? "This workflow already has one." : definition.description}
+              disabled={taken}
+              onClick={() => onPick(definition.type)}
+            />
+          );
+        })}
       </ItemGroup>
     );
   }
@@ -188,130 +115,77 @@ function TriggerSheetBody({
     return (
       <ItemGroup>
         {items.map((group) => (
-          <AppItem key={group.plugin.id} group={group} onOpen={openPlugin} />
+          <PickerRow
+            key={group.plugin.id}
+            media={logoOf(group.plugin)}
+            title={group.plugin.name}
+            description={countLabel(group.triggers.length, "trigger")}
+            opensGroup
+            onClick={() => openPlugin(group.plugin.id)}
+          />
         ))}
       </ItemGroup>
     );
   }
 
   return (
-    <>
-      <SheetHeader className="gap-3">
-        {openGroup ? (
-          <div className="flex items-center gap-2.5 pr-8">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Back to all triggers"
-              className="text-fg-tertiary -ml-1.5"
-              onClick={() => setPluginId(null)}
-            >
-              <ArrowLeftIcon />
-            </Button>
-            <PluginLogo plugin={openGroup.plugin} className="size-7 rounded-[7px]" />
-            <div className="flex min-w-0 flex-col">
-              <SheetTitle className="truncate">{openGroup.plugin.name}</SheetTitle>
-              <SheetDescription>{countLabel(openGroup.triggers.length)}</SheetDescription>
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-1">
-            <SheetTitle>Choose a trigger</SheetTitle>
-            <SheetDescription>
-              Every workflow starts with a trigger. Pick what sets this one off.
-            </SheetDescription>
-          </div>
-        )}
-        <InputGroup>
-          <InputGroupAddon>
-            <MagnifyingGlassIcon />
-          </InputGroupAddon>
-          <InputGroupInput
-            type="search"
-            aria-label="Search apps and triggers"
-            placeholder="Search apps and triggers"
-            value={search}
-            autoComplete="off"
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </InputGroup>
-      </SheetHeader>
-      <div className="flex min-h-0 grow flex-col gap-5 overflow-y-auto px-2 pb-5">
-        {query ? (
-          matchingGroups.length + matchingTriggers.length > 0 ? (
-            <>
-              {matchingGroups.length > 0 ? (
-                <Section heading="Apps">{appList(matchingGroups)}</Section>
-              ) : null}
-              {matchingTriggers.length > 0 ? (
-                <Section heading="Triggers">{triggerList(matchingTriggers)}</Section>
-              ) : null}
-            </>
-          ) : (
-            <Note>No app or trigger matches that search.</Note>
-          )
-        ) : openGroup ? (
-          triggerList(openGroup.triggers)
-        ) : (
+    <PickerPanel
+      label="Add a trigger"
+      title={openGroup ? openGroup.plugin.name : "Add a trigger"}
+      description={openGroup ? undefined : "Pick what starts this workflow."}
+      backLabel={openGroup ? "Back to all triggers" : "Back to nodes"}
+      onBack={openGroup ? () => setPluginId(null) : onBack}
+      onClose={onClose}
+      search={search}
+      searchPlaceholder="Search apps and triggers"
+      onSearchChange={setSearch}
+      footer={
+        hasMoreApps && !openGroup ? (
           <>
-            <Section heading="Core">{triggerList(coreTriggers)}</Section>
-            <Section heading="Apps">
-              {groups.length > 0 ? (
-                appList(groups)
-              ) : (
-                <Note>
-                  No app triggers yet. Apps show up here once you add a plugin that has one.
-                </Note>
-              )}
-            </Section>
+            <p className="text-fg-tertiary text-[12.5px]/[18px]">
+              Plugins bring their own triggers, such as an event from an app you use.
+            </p>
+            <Button
+              variant="secondary"
+              nativeButton={false}
+              render={<Link to="/p/$projectSlug/plugins" params={{ projectSlug }} />}
+            >
+              Browse plugins
+            </Button>
           </>
-        )}
-      </div>
-      {hasMoreApps && !openGroup ? (
-        <SheetFooter className="border-edge-row border-t-[0.5px]">
-          <p className="text-fg-tertiary text-[12.5px]/[18px]">
-            Plugins bring their own triggers, such as an event from an app you use.
-          </p>
-          <Button
-            variant="secondary"
-            nativeButton={false}
-            render={<Link to="/p/$projectSlug/plugins" params={{ projectSlug }} />}
-          >
-            Browse plugins
-          </Button>
-        </SheetFooter>
-      ) : null}
-    </>
-  );
-}
-
-export function TriggerSheet({
-  open,
-  onOpenChange,
-  projectSlug,
-  installedPlugins,
-  hasManualTrigger,
-  onPick,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  projectSlug: string;
-  installedPlugins: InstalledKind[];
-  hasManualTrigger: boolean;
-  onPick: (type: NodeType) => void;
-}) {
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent>
-        <TriggerSheetBody
-          projectSlug={projectSlug}
-          installedPlugins={installedPlugins}
-          hasManualTrigger={hasManualTrigger}
-          onPick={onPick}
-          onClose={() => onOpenChange(false)}
-        />
-      </SheetContent>
-    </Sheet>
+        ) : undefined
+      }
+    >
+      {query ? (
+        matchingGroups.length + matchingTriggers.length > 0 ? (
+          <>
+            {matchingGroups.length > 0 ? (
+              <PickerSection heading="Apps">{appList(matchingGroups)}</PickerSection>
+            ) : null}
+            {matchingTriggers.length > 0 ? (
+              <PickerSection heading="Triggers">{triggerList(matchingTriggers)}</PickerSection>
+            ) : null}
+          </>
+        ) : (
+          <PickerNote>No app or trigger matches that search.</PickerNote>
+        )
+      ) : openGroup ? (
+        triggerList(openGroup.triggers)
+      ) : (
+        <>
+          <PickerSection heading="Core">{triggerList(coreTriggers)}</PickerSection>
+          <PickerSection heading="Apps">
+            {groups.length > 0 ? (
+              appList(groups)
+            ) : (
+              <PickerNote>
+                No app triggers yet. Apps show up here once you add a plugin that has one.
+              </PickerNote>
+            )}
+          </PickerSection>
+        </>
+      )}
+    </PickerPanel>
   );
 }
 
@@ -327,7 +201,6 @@ export function TriggerPlaceholder({
       <button
         type="button"
         disabled={disabled}
-        aria-haspopup="dialog"
         onClick={onOpen}
         className="border-edge-strong bg-surface-card/60 hover:border-brand hover:bg-surface-card focus-visible:outline-ring pointer-events-auto flex w-56 cursor-pointer items-center gap-2.5 rounded-[10px] border border-dashed p-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-55"
       >

@@ -9,7 +9,6 @@ import { useEffect } from "react";
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
 
-import { AddNodeMenu } from "./add-node-menu";
 import { useCanvas } from "./canvas-context";
 import type { FlowNode } from "./graph-model";
 import { nodeViewOf } from "./node-icons";
@@ -55,24 +54,20 @@ function SourceHandle({ nodeId, handleId }: { nodeId: string; handleId: string }
       {canvas.readOnly ? null : (
         <div
           data-connected={connections.length > 0}
-          className="nodrag nopan absolute top-1/2 left-full -translate-y-1/2 pl-3 transition-opacity duration-150 group-hover/node:opacity-100 focus-within:opacity-100 has-data-popup-open:opacity-100 data-[connected=true]:opacity-0"
+          className="nodrag nopan absolute top-1/2 left-full -translate-y-1/2 pl-3 transition-opacity duration-150 group-hover/node:opacity-100 focus-within:opacity-100 data-[connected=true]:opacity-0"
         >
-          <AddNodeMenu
-            side="right"
-            align="center"
-            installedPlugins={canvas.installedPlugins}
-            onPick={(type) => canvas.onAddNode(type, { nodeId, handleId })}
-            trigger={
-              <Button
-                variant="outline"
-                size="icon-xs"
-                aria-label="Add a node after this one"
-                className="size-5 rounded-full"
-              >
-                <PlusIcon weight="bold" />
-              </Button>
-            }
-          />
+          <Button
+            variant="outline"
+            size="icon-xs"
+            aria-label="Add a node after this one"
+            className="size-5 rounded-full"
+            onClick={(event) => {
+              event.stopPropagation();
+              canvas.onPickNode({ nodeId, handleId });
+            }}
+          >
+            <PlusIcon weight="bold" />
+          </Button>
         </div>
       )}
     </>

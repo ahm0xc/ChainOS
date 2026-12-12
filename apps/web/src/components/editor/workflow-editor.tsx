@@ -22,7 +22,7 @@ import { isFinished } from "~/lib/runs/types";
 import type { getWorkflow } from "~/lib/workflows/functions";
 import { publishWorkflow, renameWorkflow, setWorkflowActive } from "~/lib/workflows/functions";
 
-import { AddNodeMenu } from "./add-node-menu";
+import { AddNodePanel } from "./add-node-panel";
 import type { AddNodeSource } from "./canvas-context";
 import { EditorTopBar } from "./editor-top-bar";
 import type { TriggerOption } from "./editor-top-bar";
@@ -41,7 +41,7 @@ import { NodePanel } from "./node-panel";
 import type { NodePanelActions } from "./node-panel";
 import { nodeStatusesOf, stepsOfNode } from "./run-state";
 import { tidyLayout } from "./tidy-layout";
-import { TriggerPlaceholder, TriggerSheet } from "./trigger-picker";
+import { TriggerPanel, TriggerPlaceholder } from "./trigger-picker";
 import { WorkflowCanvas } from "./workflow-canvas";
 
 export type EditorWorkflow = Awaited<ReturnType<typeof getWorkflow>>;
@@ -77,7 +77,10 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
   const [starting, setStarting] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [listeningNodeId, setListeningNodeId] = useState<string | null>(null);
-  const [triggerSheetOpen, setTriggerSheetOpen] = useState(false);
+  const [picker, setPicker] = useState<{
+    kind: "node" | "trigger";
+    from?: AddNodeSource;
+  } | null>(null);
   const listenAttempt = useRef(0);
   const canvasRef = useRef<HTMLDivElement>(null);
 
@@ -103,6 +106,7 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
   const runInProgress = runId !== null && (stream.run === null || !isFinished(stream.run.status));
   const selected = nodes.filter((node) => node.selected);
   const selectedNode = selected.length === 1 ? selected[0] : undefined;
+  const selectedNodeId = selectedNode?.id;
   const hasManualTrigger = nodes.some((node) => node.data.nodeType === "manual_trigger");
   const triggerOptions: TriggerOption[] = triggerNodesOf(nodes).flatMap((node) =>
     isTriggerType(node.data.nodeType)
@@ -117,6 +121,10 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
       : [],
   );
   const locked = autosave.status === "conflict";
+
+  useEffect(() => {
+    if (selectedNodeId) setPicker(null);
+  }, [selectedNodeId]);
   const hasUnpublishedChanges =
     published === null || published.hash !== savedDraftHash || autosave.status !== "saved";
 
@@ -184,6 +192,7 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
       });
       return;
     }
+    setPicker(null);
     const node = createFlowNode(type, positionFor(from), current);
     setNodes((existing) => [
       ...existing.map((item) => (item.selected ? { ...item, selected: false } : item)),
@@ -395,8 +404,7 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
                 readOnly: locked,
                 dimIdle: false,
                 statuses,
-                installedPlugins: workflow.installedPlugins,
-                onAddNode: addNode,
+                onPickNode: (from) => setPicker({ kind: "node", from }),
               }}
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
@@ -408,34 +416,49 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
             >
               {nodes.length > 0 && !locked ? (
                 <Panel position="top-left">
-                  <AddNodeMenu
-                    onAddTrigger={() => setTriggerSheetOpen(true)}
-                    installedPlugins={workflow.installedPlugins}
-                    onPick={(type) => addNode(type)}
-                    trigger={
-                      <Button variant="secondary">
-                        <PlusIcon data-icon="inline-start" />
-                        Add node
-                      </Button>
-                    }
-                  />
+                  <Button variant="secondary" onClick={() => setPicker({ kind: "node" })}>
+                    <PlusIcon data-icon="inline-start" />
+                    Add node
+                  </Button>
                 </Panel>
               ) : null}
             </WorkflowCanvas>
             {nodes.length === 0 ? (
-              <TriggerPlaceholder disabled={locked} onOpen={() => setTriggerSheetOpen(true)} />
+              <TriggerPlaceholder disabled={locked} onOpen={() => setPicker({ kind: "trigger" })} />
             ) : null}
-            <TriggerSheet
-              open={triggerSheetOpen}
-              onOpenChange={setTriggerSheetOpen}
-              projectSlug={workflow.project.slug}
-              installedPlugins={workflow.installedPlugins}
-              hasManualTrigger={hasManualTrigger}
-              onPick={(type) => addNode(type)}
-            />
           </div>
         </ResizablePanel>
-        {selectedNode ? (
+        {picker && !locked ? (
+          <>
+            <ResizableHandle />
+            <ResizablePanel
+              id="add-node-panel"
+              defaultSize={320}
+              minSize={280}
+              maxSize={480}
+              groupResizeBehavior="preserve-pixel-size"
+            >
+              {picker.kind === "trigger" ? (
+                <TriggerPanel
+                  projectSlug={workflow.project.slug}
+                  installedPlugins={workflow.installedPlugins}
+                  hasManualTrigger={hasManualTrigger}
+                  onPick={(type) => addNode(type)}
+                  onBack={nodes.length > 0 ? () => setPicker({ kind: "node" }) : undefined}
+                  onClose={() => setPicker(null)}
+                />
+              ) : (
+                <AddNodePanel
+                  key={picker.from ? `${picker.from.nodeId}:${picker.from.handleId}` : "canvas"}
+                  installedPlugins={workflow.installedPlugins}
+                  onPick={(type) => addNode(type, picker.from)}
+                  onAddTrigger={picker.from ? undefined : () => setPicker({ kind: "trigger" })}
+                  onClose={() => setPicker(null)}
+                />
+              )}
+            </ResizablePanel>
+          </>
+        ) : selectedNode ? (
           <>
             <ResizableHandle />
             <ResizablePanel

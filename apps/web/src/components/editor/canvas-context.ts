@@ -1,7 +1,4 @@
-import type { NodeType } from "@repo/engine/graph";
 import { createContext, useContext } from "react";
-
-import type { InstalledKind } from "~/lib/plugins/availability";
 
 import type { NodeRunStatus } from "./run-state";
 
@@ -11,16 +8,14 @@ export type CanvasContextValue = {
   readOnly: boolean;
   dimIdle: boolean;
   statuses: Map<string, NodeRunStatus>;
-  installedPlugins: InstalledKind[];
-  onAddNode: (type: NodeType, from?: AddNodeSource) => void;
+  onPickNode: (from: AddNodeSource) => void;
 };
 
 export const CanvasContext = createContext<CanvasContextValue>({
   readOnly: true,
   dimIdle: false,
   statuses: new Map(),
-  installedPlugins: [],
-  onAddNode: () => {},
+  onPickNode: () => {},
 });
 
 export function useCanvas() {

@@ -209,8 +209,7 @@ function Replay({ data }: { data: ReplayRun }) {
                 readOnly: true,
                 dimIdle: true,
                 statuses,
-                installedPlugins: [],
-                onAddNode: () => {},
+                onPickNode: () => {},
               }}
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
