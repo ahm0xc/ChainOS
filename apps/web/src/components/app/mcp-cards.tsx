@@ -2,6 +2,7 @@ import { ListChecksIcon, PlugsConnectedIcon, PlugsIcon } from "@phosphor-icons/r
 import { useRouter } from "@tanstack/react-router";
 import { useTransition } from "react";
 
+import { AgentLogo } from "~/components/app/agent-logo";
 import { ConfirmDialog } from "~/components/app/confirm-dialog";
 import { notifyError, notifySuccess } from "~/components/app/notify";
 import { TimeAgo } from "~/components/app/time-ago";
@@ -69,6 +70,12 @@ function clientSetups(serverUrl: string) {
       hint: "Run this, then use /mcp in Claude Code to sign in.",
     },
     {
+      id: "codex",
+      label: "Codex",
+      snippet: `codex mcp add chainos --url ${serverUrl}`,
+      hint: "Run this, then codex mcp login chainos to sign in.",
+    },
+    {
       id: "opencode",
       label: "opencode",
       snippet: JSON.stringify(
@@ -104,7 +111,7 @@ export function ConnectCard({ serverUrl }: { serverUrl: string }) {
         <PlugsIcon weight="fill" />
         <TrayTitle>Connect an AI app</TrayTitle>
         <TrayDescription>
-          Let Claude, Cursor, opencode or any MCP client build and run your workflows.
+          Let Claude Code, Codex, Cursor, opencode or any MCP client build and run your workflows.
         </TrayDescription>
       </TrayHeader>
       <TrayPanel>
@@ -113,6 +120,7 @@ export function ConnectCard({ serverUrl }: { serverUrl: string }) {
             <TabsList>
               {setups.map((setup) => (
                 <TabsTrigger key={setup.id} value={setup.id}>
+                  <AgentLogo agent={setup.id} className="size-4" />
                   {setup.label}
                 </TabsTrigger>
               ))}
