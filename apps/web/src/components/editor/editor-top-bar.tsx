@@ -150,6 +150,7 @@ export function EditorTopBar({
   starting,
   listening,
   publishing,
+  canPublish,
   onRename,
   onActiveChange,
   onRun,
@@ -171,6 +172,7 @@ export function EditorTopBar({
   starting: boolean;
   listening: boolean;
   publishing: boolean;
+  canPublish: boolean;
   onRename: (name: string) => void;
   onActiveChange: (isActive: boolean) => void;
   onRun: (nodeId: string) => void;
@@ -284,7 +286,7 @@ export function EditorTopBar({
           onRun={onRun}
           onListen={onListen}
         />
-        <Button disabled={publishing} onClick={onPublish}>
+        <Button disabled={publishing || !canPublish} onClick={onPublish}>
           {publishing ? <Spinner className="text-current" /> : null}
           Publish
         </Button>

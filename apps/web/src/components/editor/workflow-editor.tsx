@@ -113,6 +113,7 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
   const [name, setName] = useState(workflow.name);
   const [isActive, setIsActive] = useState(workflow.isActive);
   const [published, setPublished] = useState(workflow.published);
+  const [savedDraftHash, setSavedDraftHash] = useState(workflow.draftHash);
   const [triggers, setTriggers] = useState(workflow.triggers);
   const [runId, setRunId] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
@@ -128,6 +129,7 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
     revision: workflow.draftRevision,
     savedJson: initialJson,
     onSaved: (saved) => {
+      setSavedDraftHash(saved.draftHash);
       setTriggers(saved.triggers);
     },
   });
@@ -156,6 +158,8 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
       : [],
   );
   const locked = autosave.status === "conflict";
+  const hasUnpublishedChanges =
+    published === null || published.hash !== savedDraftHash || autosave.status !== "saved";
 
   function freeSpotInView(current: FlowNode[]) {
     const bounds = canvasRef.current?.getBoundingClientRect();
@@ -413,6 +417,7 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
         starting={starting}
         listening={listeningNodeId !== null}
         publishing={publishing}
+        canPublish={hasUnpublishedChanges}
         onRename={(next) => void rename(next)}
         onActiveChange={(next) => void changeActive(next)}
         onRun={(nodeId) => void run(nodeId)}
