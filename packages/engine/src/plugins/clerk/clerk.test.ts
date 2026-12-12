@@ -400,7 +400,7 @@ describe("clerk plugin", () => {
 });
 
 describe("clerk webhook", () => {
-  const webhookInstall: InstallValues = { signingSecret: "whsec_c2VjcmV0LXNpZ25pbmcta2V5" };
+  const webhookInstall: InstallValues = { signingSecret: `whsec_${btoa("secret-signing-key")}` };
 
   const event = {
     object: "event",
@@ -486,7 +486,7 @@ describe("clerk webhook", () => {
     const tampered = await signedRequest(event);
     tampered.text = tampered.text.replace("user_1", "user_2");
     const stale = await signedRequest(event, webhookInstall, 600);
-    const other = await signedRequest(event, { signingSecret: "whsec_b3RoZXIta2V5" });
+    const other = await signedRequest(event, { signingSecret: `whsec_${btoa("other-key")}` });
     for (const request of [unsigned, tampered, stale, other]) {
       expect(await parse(request)).toMatchObject({ response: { status: 401 } });
     }
