@@ -1,0 +1,10 @@
+pre-push:
+  jobs:
+    - name: Check Formatting
+      run: bun run fmt:check
+
+    - name: Check Linting
+      run: bun run lint
+
+    - name: Check Type Errors
+      run: bun run check-types
