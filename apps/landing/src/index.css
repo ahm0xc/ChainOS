@@ -1,1 +1,94 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --color-page: #121212;
+  --color-raised: #1c1c1f;
+  --color-ink: #edeef0;
+  --color-soft: #b5b8c0;
+  --color-muted: #8b8e98;
+  --color-faint: #5f626b;
+  --color-line: #2a2b30;
+  --color-accent: #3361ff;
+  --color-code: #9db0ff;
+  --color-horizon: #3652d9;
+  --color-glow: #d5dbf7;
+  --color-tint-deep: #1f2850;
+  --color-tint-pale: #c6cbe8;
+
+  --animate-rise: rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 88px;
+    background: var(--color-page);
+  }
+
+  body {
+    background: var(--color-page);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 24px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
+
+@layer components {
+  .horizon-glow,
+  .horizon-ground {
+    position: absolute;
+    left: 50%;
+    width: max(240vw, 1800px);
+    height: 2400px;
+    translate: -50% 0;
+    border-radius: 50%;
+    pointer-events: none;
+  }
+
+  .horizon-glow {
+    background: var(--color-glow);
+    filter: blur(48px);
+  }
+
+  .horizon-ground {
+    background: var(--color-page);
+    filter: blur(28px);
+  }
+}

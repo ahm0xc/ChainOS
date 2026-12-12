@@ -1,0 +1,199 @@
+export const links = {
+  mainAction: { label: "Get Started", href: "#self-host" },
+  github: { label: "See the code on GitHub", href: "https://github.com/ahm0xc/ChainOS" },
+};
+
+export const navWords = [
+  { label: "Docs", href: "#docs" },
+  { label: "Pricing", href: "#pricing" },
+  { label: "Self-host", href: "#self-host" },
+  { label: "FAQ", href: "#questions" },
+];
+
+export const hero = {
+  title: "Self-hosted workflow automation",
+  lead: "A lightweight n8n alternative with 13 built-in nodes and 8 plugins. Build on a canvas, or let your coding agent build over MCP.",
+  command: "git clone https://github.com/ahm0xc/ChainOS.git",
+  screen: "/screens/overview-window.webp",
+  alt: "The Chainos overview with workflow counts, recent runs and recently edited workflows",
+};
+
+export const editor = {
+  title: "A canvas for triggers, logic and code.",
+  lead: "Start a workflow from the Run button, a webhook or a schedule. Branch with If and Switch, repeat with Loop, pause with Wait, and call any API with HTTP Request.",
+  screen: "/screens/editor-window.webp",
+  focus: { x: 0.55, y: 0.545, zoom: 1.45 },
+  alt: "The Chainos editor with three connected nodes: Clerk Event, Code and Send Webhook Message",
+  points: [
+    {
+      title: "Three triggers",
+      body: "Manual, Webhook and Schedule. A schedule takes a plain interval or a cron expression with a time zone.",
+    },
+    {
+      title: "JavaScript in a sandbox",
+      body: "The Code node runs your JavaScript inside QuickJS, apart from the server process.",
+    },
+    {
+      title: "Workflows that call workflows",
+      body: "Run Workflow starts another workflow as a step, and Respond to Webhook sends the reply.",
+    },
+  ],
+};
+
+export const agents = {
+  title: "Your coding agent builds the workflow.",
+  lead: "Chainos runs an MCP server. Claude Code, Codex, opencode, Cursor or any MCP client can build, publish and run workflows in your account.",
+  screen: "/screens/connect-window.webp",
+  focus: { x: 0.585, y: 0.4, zoom: 1.5 },
+  alt: "The Connect page in Chainos with setup commands for Claude Code, Codex, opencode and Cursor",
+  steps: [
+    {
+      title: "Connect an AI app",
+      body: "Run one command in your agent, then sign in to Chainos in the browser.",
+    },
+    {
+      title: "Choose what it may do",
+      body: "Grant four permissions one by one: see your work, change your work, run workflows, manage secrets and plugins.",
+    },
+    {
+      title: "Let it build and run",
+      body: "The agent creates the workflow, validates it, publishes it and waits for the run. The run list names AI agent as the trigger.",
+    },
+  ],
+};
+
+export const plugins = {
+  title: "Eight plugins, one node list.",
+  lead: "Install a plugin in a project and its nodes appear beside the built-in ones. GitHub, Clerk and RevenueCat also start workflows from their webhooks.",
+  items: [
+    {
+      name: "Discord",
+      icon: "/plugin-icons/discord.svg",
+      body: "Send messages to channels and members.",
+    },
+    {
+      name: "Gmail",
+      icon: "/plugin-icons/gmail.svg",
+      body: "Send, read, search and organize email.",
+    },
+    {
+      name: "Google Drive",
+      icon: "/plugin-icons/drive.svg",
+      body: "Search, read, upload and share files.",
+    },
+    {
+      name: "OpenRouter",
+      icon: "/plugin-icons/openrouter-light.svg",
+      body: "Run language, vision and image models.",
+    },
+    {
+      name: "RevenueCat",
+      icon: "/plugin-icons/revenuecat.svg",
+      body: "Look up customers and grant access.",
+    },
+    { name: "Clerk", icon: "/plugin-icons/clerk.svg", body: "Manage users and react to sign-ups." },
+    {
+      name: "GitHub",
+      icon: "/plugin-icons/github-light.svg",
+      body: "Work with issues, pull requests and releases.",
+    },
+    {
+      name: "YouTube",
+      icon: "/plugin-icons/youtube.svg",
+      body: "Search videos and read comments.",
+    },
+  ],
+};
+
+export const runs = {
+  title: "Every run, secret and schedule on record.",
+  lead: "See what ran, what started it and how long it took, without reading server logs.",
+  screen: "/screens/secrets-window.webp",
+  focus: { x: 0.578, y: 0.4, zoom: 1.5 },
+  alt: "The Secrets tab of a Chainos project listing secret names without their values",
+  cards: [
+    {
+      title: "Lists every run",
+      body: "Status, trigger, start time and duration for each run, across all projects or inside one.",
+    },
+    {
+      title: "Encrypts every secret",
+      body: "API keys and tokens are stored with AES-256-GCM. The value is never shown again after you save it.",
+    },
+    {
+      title: "Starts each schedule once",
+      body: "A due slot is claimed in the database before it runs, so two app instances never start the same run twice.",
+    },
+    {
+      title: "Blocks private addresses",
+      body: "HTTP Request refuses private network addresses unless you set ALLOW_PRIVATE_NETWORK.",
+    },
+  ],
+};
+
+export const selfHost = {
+  title: "One Node process and a SQLite file.",
+  lead: "Build with Bun and start the server. Chainos keeps its data in a local SQLite file by default, or in Turso when you set a database URL.",
+  commands: [
+    { step: "Install", command: "bun install" },
+    { step: "Build", command: "bun run build" },
+    { step: "Start", command: "node apps/web/.output/server/index.mjs" },
+  ],
+  note: "On hosts that stop between requests, set SCHEDULER=external and call POST /api/cron/tick once a minute.",
+};
+
+export const questions = {
+  title: "Before you run Chainos.",
+  lead: "Something we haven't covered? The code is the full answer, and it is all on GitHub.",
+  items: [
+    {
+      question: "Which AI apps can connect?",
+      answer:
+        "Claude Code, Codex, opencode and Cursor have a setup command on the Connect page. Any other MCP client connects with the server URL and signs in through the browser.",
+    },
+    {
+      question: "Can an agent read my secrets?",
+      answer:
+        "No. An agent with the secrets permission can add, replace and delete secrets, but a saved value can never be read back, by an agent or by you.",
+    },
+    {
+      question: "What happens to schedules while the server is down?",
+      answer:
+        "When the server comes back, a workflow that missed its time runs once, not once for every missed slot.",
+    },
+    {
+      question: "Does it run on serverless hosts?",
+      answer:
+        "Yes. Set SCHEDULER=external and a CRON_SECRET, then call POST /api/cron/tick once a minute from any cron service.",
+    },
+    {
+      question: "How large can a file be between nodes?",
+      answer:
+        "5 MB. Files travel between nodes as base64 JSON, so video uploads are not supported yet.",
+    },
+  ],
+};
+
+export const footer = {
+  line: "Self-hosted workflow automation. A lightweight n8n alternative with an MCP server for coding agents.",
+  columns: [
+    {
+      title: "Product",
+      items: [
+        { label: "Editor", href: "#editor" },
+        { label: "Agents", href: "#agents" },
+        { label: "Plugins", href: "#plugins" },
+        { label: "Runs", href: "#runs" },
+      ],
+    },
+    {
+      title: "Run it",
+      items: [
+        { label: "Self-host", href: "#self-host" },
+        { label: "Questions", href: "#questions" },
+        { label: "GitHub", href: "https://github.com/ahm0xc/ChainOS" },
+      ],
+    },
+  ],
+  legal: "Product names and logos are trademarks of their owners.",
+};
