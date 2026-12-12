@@ -35,7 +35,7 @@ export function SiteNav() {
           className="flex items-center gap-2 text-[19px] font-medium tracking-[-0.02em]"
         >
           <ChainosMark />
-          Chainos
+          ChainOS
         </a>
         <nav aria-label="Main" className="hidden items-center gap-8 md:flex">
           {navWords.map((word) => (

@@ -28,7 +28,7 @@ export function PluginsSection() {
     <section id="plugins" aria-labelledby="plugins-title" className="pt-10 pb-16 sm:pb-24">
       <Container>
         <p className="text-muted text-center text-[12px]/4 font-medium tracking-[0.08em] uppercase">
-          Plugins that ship with Chainos
+          Plugins that ship with ChainOS
         </p>
         <div className="bg-line mt-6 grid gap-px overflow-hidden rounded-[14px] shadow-[0_0_0_0.5px_var(--color-line)] lg:grid-cols-[1fr_1.1fr_1fr]">
           <PluginCells items={leftPlugins} />
