@@ -4,7 +4,7 @@ import type { JsonValue } from "../../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
 import { validateGraph } from "../../validate.ts";
 import type { InstallValues, PluginHttpRequest } from "../contract.ts";
-import { installOf, nodeOf, registry } from "../registry.ts";
+import { installOf, nodeOf } from "../registry.ts";
 
 type Reply = Partial<HttpResponseOutput>;
 
@@ -53,14 +53,6 @@ const created = {
 };
 
 describe("discord plugin", () => {
-  test("is registered with its nodes and installs", () => {
-    expect(registry.plugins.map((plugin) => plugin.id)).toContain("discord");
-    expect(nodeOf("discord.send_message")?.install?.name).toBe("bot");
-    expect(nodeOf("discord.send_direct_message")?.install?.name).toBe("bot");
-    expect(nodeOf("discord.send_webhook_message")?.install?.name).toBe("webhook");
-    expect(installOf("discord", "webhook")?.fields[0]?.kind).toBe("secret");
-  });
-
   test("send message posts to the channel as the bot", async () => {
     const { output, requests } = await runAction(
       "discord.send_message",

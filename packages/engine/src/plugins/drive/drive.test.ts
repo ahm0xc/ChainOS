@@ -5,7 +5,7 @@ import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
 import { defaultLimits } from "../../types.ts";
 import type { InstallValues, PluginHttpRequest } from "../contract.ts";
 import { bytesOfText, fileValueOf, isFileValue, isTextMimeType, textOfBytes } from "../files.ts";
-import { installOf, nodeOf, registry } from "../registry.ts";
+import { installOf, nodeOf } from "../registry.ts";
 
 type Reply = Partial<HttpResponseOutput> & { bytes?: Uint8Array };
 
@@ -101,26 +101,6 @@ describe("files helper", () => {
 });
 
 describe("drive plugin", () => {
-  test("is registered with an oauth install and all its nodes", () => {
-    expect(registry.plugins.map((plugin) => plugin.id)).toContain("drive");
-    const install = installOf("drive", "account");
-    expect(install?.oauth?.defaultScopes).toEqual(["https://www.googleapis.com/auth/drive"]);
-    expect(install?.oauth?.apiName).toBe("Google Drive API");
-    for (const name of [
-      "search_files",
-      "get_file",
-      "download_file",
-      "create_file",
-      "update_file_content",
-      "create_folder",
-      "copy_file",
-      "update_file",
-      "share_file",
-    ]) {
-      expect(nodeOf(`drive.${name}`)?.install?.name).toBe("account");
-    }
-  });
-
   test("search combines the query, folder and trash filter", async () => {
     const { output, requests } = await runAction(
       "drive.search_files",

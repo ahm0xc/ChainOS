@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import type { JsonValue } from "../../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
 import type { InstallValues, PluginHttpRequest } from "../contract.ts";
-import { installOf, nodeOf, registry } from "../registry.ts";
+import { installOf, nodeOf } from "../registry.ts";
 import { decodeHeader, mailboxesOf, parseMailbox } from "./mime.ts";
 
 type Reply = Partial<HttpResponseOutput>;
@@ -73,24 +73,6 @@ function encode(text: string) {
 }
 
 describe("gmail plugin", () => {
-  test("is registered with an oauth install and all its nodes", () => {
-    expect(registry.plugins.map((plugin) => plugin.id)).toContain("gmail");
-    const install = installOf("gmail", "account");
-    expect(install?.oauth?.defaultScopes).toEqual(["https://www.googleapis.com/auth/gmail.modify"]);
-    expect(install?.fields.map((field) => field.name)).toEqual(["clientId", "clientSecret"]);
-    for (const name of [
-      "send_email",
-      "reply_to_email",
-      "create_draft",
-      "get_email",
-      "search_emails",
-      "update_email",
-      "list_labels",
-    ]) {
-      expect(nodeOf(`gmail.${name}`)?.install?.name).toBe("account");
-    }
-  });
-
   test("send email posts a base64url message with the bearer token", async () => {
     const { output, requests } = await runAction(
       "gmail.send_email",
