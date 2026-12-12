@@ -13,6 +13,8 @@
     "**/.tanstack/**",
     "**/*.gen.ts",
     "**/drizzle/**",
-    "**/node_modules/**"
+    "**/node_modules/**",
+    "**/public/assets/**",
+    "**/.taste-skill/**"
   ]
 }

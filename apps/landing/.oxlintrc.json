@@ -12,7 +12,8 @@
     "**/coverage/**",
     "**/node_modules/**",
     "**/.output/**",
-    "**/.turbo/**"
+    "**/.turbo/**",
+    "public/assets/**"
   ],
   "rules": {
     "react/rules-of-hooks": "error",
