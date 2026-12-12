@@ -1,26 +1,30 @@
-import { GithubLogoIcon } from "@phosphor-icons/react";
+import { ArrowUpIcon, GithubLogoIcon } from "@phosphor-icons/react";
 
+import { CommandBox } from "../components/command-box.tsx";
 import { Container } from "../components/container.tsx";
-import { footer, links } from "../content.ts";
+import { footer, hero, links } from "../content.ts";
 import { ChainosMark } from "./chainos-mark.tsx";
+
+const link = "text-muted hover:text-ink text-[13px]/5 transition-colors";
 
 export function SiteFooter() {
   return (
-    <footer className="relative overflow-hidden pt-16 sm:pt-24">
-      <div className="bg-horizon absolute inset-x-0 bottom-0 h-[420px]" />
-      <div className="horizon-glow bottom-[30px]" />
-      <div className="horizon-ground bottom-[110px]" />
-      <Container className="relative z-10">
-        <div className="grid grid-cols-2 gap-x-10 gap-y-12 md:grid-cols-[minmax(0,1fr)_180px_180px]">
+    <footer className="bg-well relative">
+      <div className="footer-horizon" />
+      <Container className="relative">
+        <div className="grid grid-cols-2 gap-x-10 gap-y-12 pt-14 pb-14 sm:pt-20 sm:pb-20 md:grid-cols-[minmax(0,1fr)_160px_160px]">
           <div className="max-md:col-span-2">
             <a
               href="#top"
-              className="flex items-center gap-2 text-[19px] font-medium tracking-[-0.02em]"
+              className="inline-flex items-center gap-2 text-[19px] font-medium tracking-[-0.02em]"
             >
               <ChainosMark />
               Chainos
             </a>
-            <p className="text-muted mt-5 max-w-[300px] text-[14px]/6">{footer.line}</p>
+            <p className="text-muted mt-5 max-w-[340px] text-[14px]/6 text-pretty">{footer.line}</p>
+            <div className="mt-6 max-w-[440px]">
+              <CommandBox command={hero.command} />
+            </div>
           </div>
           {footer.columns.map((column) => (
             <div key={column.title}>
@@ -28,10 +32,7 @@ export function SiteFooter() {
               <ul className="mt-4 flex flex-col gap-3">
                 {column.items.map((item) => (
                   <li key={item.label}>
-                    <a
-                      href={item.href}
-                      className="text-muted hover:text-ink text-[13px]/5 transition-colors"
-                    >
+                    <a href={item.href} className={link}>
                       {item.label}
                     </a>
                   </li>
@@ -40,13 +41,22 @@ export function SiteFooter() {
             </div>
           ))}
         </div>
-        <div className="mt-44 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 pb-8 text-[12px]/5 sm:mt-[260px]">
-          <p>{footer.legal}</p>
-          <div className="flex items-center gap-5">
-            <a href={links.github.href} aria-label="Chainos on GitHub">
-              <GithubLogoIcon size={18} weight="fill" />
+        <div className="text-muted flex flex-wrap items-center gap-x-6 gap-y-3 py-6 text-[12px]/5 shadow-[0_-0.5px_0_var(--color-line)]">
+          <p className="text-soft">&copy; 2026 Chainos</p>
+          <p className="max-sm:order-last max-sm:w-full">{footer.legal}</p>
+          <div className="ml-auto flex items-center gap-5">
+            <a href={links.github.href} className={`${link} inline-flex items-center gap-1.5`}>
+              <GithubLogoIcon size={15} weight="fill" />
+              GitHub
             </a>
-            <p>&copy; 2026 Chainos</p>
+            <a href="#top" className={`${link} group inline-flex items-center gap-1.5`}>
+              Back to top
+              <ArrowUpIcon
+                size={12}
+                weight="bold"
+                className="transition-transform duration-200 ease-out group-hover:-translate-y-0.5"
+              />
+            </a>
           </div>
         </div>
       </Container>

@@ -100,25 +100,35 @@
 }
 
 @layer components {
-  .horizon-glow,
-  .horizon-ground {
+  .hero-frame {
+    background:
+      radial-gradient(
+        72% 96% at 50% 0%,
+        color-mix(in oklab, var(--color-glow) 72%, transparent),
+        transparent 72%
+      ),
+      var(--color-horizon);
+    mask-image: linear-gradient(black 80%, transparent);
+  }
+
+  .footer-horizon {
     position: absolute;
-    left: 50%;
-    width: max(240vw, 1800px);
-    height: 2400px;
-    translate: -50% 0;
-    border-radius: 50%;
+    inset: 0 0 auto;
+    height: 160px;
     pointer-events: none;
-  }
-
-  .horizon-glow {
-    background: var(--color-glow);
-    filter: blur(48px);
-  }
-
-  .horizon-ground {
-    background: var(--color-page);
-    filter: blur(28px);
+    background:
+      linear-gradient(
+          90deg,
+          transparent,
+          color-mix(in oklab, var(--color-glow) 60%, var(--color-horizon)) 50%,
+          transparent
+        )
+        top / 100% 1px no-repeat,
+      radial-gradient(
+        50% 100% at 50% 0%,
+        color-mix(in oklab, var(--color-horizon) 26%, transparent),
+        transparent
+      );
   }
 
   .reveal,
