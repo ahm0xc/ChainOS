@@ -14,7 +14,7 @@ Everything ChainOS keeps is in its data folder:
 
 With `BINARY_DATA_MODE=filesystem` there is also a `files` folder. It only holds the files of runs in progress, so it does not need a backup.
 
-The data folder is the `chainos-data` volume on Docker, and `/var/lib/chainos` on the Linux install.
+The data folder is the `chainos-data` volume on Docker, and on the Linux install it is `~/.local/share/chainos` when ChainOS runs as your account, or `/var/lib/chainos` when it runs isolated. `DATA_DIR` in `/etc/chainos/chainos.env` shows which.
 
 :::danger
 Back up `secrets.env` together with the database. Secrets and plugin credentials are encrypted with the key in that file. Without it they cannot be read, and you would have to add them all again.
@@ -28,7 +28,7 @@ On Linux:
 
 ```sh
 sudo systemctl stop chainos
-sudo tar -czf chainos-backup.tar.gz -C /var/lib/chainos .
+sudo tar -czf chainos-backup.tar.gz -C "$(sudo sed -n 's/^DATA_DIR=//p' /etc/chainos/chainos.env)" .
 sudo systemctl start chainos
 ```
 

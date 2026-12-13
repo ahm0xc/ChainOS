@@ -3,7 +3,7 @@ set -eu
 
 repo=ahm0xc/ChainOS
 app_dir=/opt/chainos
-data_dir=/var/lib/chainos
+isolated_data_dir=/var/lib/chainos
 env_dir=/etc/chainos
 env_file=$env_dir/chainos.env
 unit_file=/etc/systemd/system/chainos.service
@@ -86,6 +86,65 @@ human_size() {
   awk -v bytes="$1" 'BEGIN { printf "%.1f MB", bytes / 1048576 }'
 }
 
+account_field() {
+  getent passwd "$1" | cut -d: -f"$2"
+}
+
+# nvm, fnm and volta put node on PATH from the user's shell startup files,
+# which root never reads, so ask an interactive login shell of that user.
+user_node() {
+  shell=$(account_field "$service_user" 7)
+  case "$shell" in
+    "" | */nologin | */false) shell=/bin/sh ;;
+  esac
+  command -v runuser >/dev/null 2>&1 || return 0
+  timeout 20 runuser -u "$service_user" -- env -i \
+    HOME="$user_home" USER="$service_user" LOGNAME="$service_user" SHELL="$shell" \
+    PATH=/usr/local/bin:/usr/bin:/bin TERM=dumb \
+    "$shell" -lic 'command -v node' </dev/null 2>/dev/null | grep '^/' | tail -n 1 || true
+}
+
+choose_mode() {
+  if [ -z "$invoker" ]; then
+    mode=isolated
+    note "Running as root directly, so ChainOS gets its own chainos user."
+    note "To run it as your account, start the installer with sudo from that account."
+    return
+  fi
+  if ! (exec </dev/tty) 2>/dev/null; then
+    mode=user
+    note "No terminal to ask on, so ChainOS will run as $invoker. Pass --isolated to change that."
+    return
+  fi
+  printf '\n  How should ChainOS run?\n'
+  printf '    %s1)%s As %s, using your Node.js and keeping data in your home folder %s(default)%s\n' \
+    "$bold" "$reset" "$invoker" "$dim" "$reset"
+  printf '    %s2)%s Isolated, as a separate chainos system user that cannot see your files\n' "$bold" "$reset"
+  while [ -z "$mode" ]; do
+    printf '  Choose 1 or 2 [1]: '
+    read -r answer </dev/tty || answer=
+    case "$answer" in
+      "" | 1) mode=user ;;
+      2) mode=isolated ;;
+      *) printf '  Type 1 or 2.\n' ;;
+    esac
+  done
+  printf '\n'
+}
+
+mode=${CHAINOS_MODE:-}
+for arg in "$@"; do
+  case "$arg" in
+    --user) mode=user ;;
+    --isolated) mode=isolated ;;
+    *) fail "unknown option $arg. Use --user or --isolated." ;;
+  esac
+done
+case "$mode" in
+  "" | user | isolated) ;;
+  *) fail "CHAINOS_MODE must be user or isolated." ;;
+esac
+
 printf '\n%sChainOS installer%s\n' "$bold" "$reset"
 
 step 1 "Checking your system"
@@ -108,11 +167,71 @@ command -v curl >/dev/null 2>&1 || fail "curl is required."
 command -v tar >/dev/null 2>&1 || fail "tar is required."
 ok "curl and tar found"
 
+invoker=${SUDO_USER:-}
+[ "$invoker" != root ] || invoker=
+
+installed_user=
+[ ! -f "$unit_file" ] || installed_user=$(sed -n 's/^User=//p' "$unit_file")
+if [ -n "$installed_user" ]; then
+  if [ "$installed_user" = chainos ]; then
+    installed_mode=isolated
+  else
+    installed_mode=user
+  fi
+  if [ -z "$mode" ]; then
+    mode=$installed_mode
+  elif [ "$mode" != "$installed_mode" ]; then
+    fail "ChainOS is already installed to run as $installed_user. The installer cannot switch an existing install to the other mode."
+  fi
+fi
+
+[ -n "$mode" ] || choose_mode
+
+if [ "$mode" = isolated ]; then
+  service_user=chainos
+  data_dir=$isolated_data_dir
+else
+  service_user=${installed_user:-$invoker}
+  [ -n "$service_user" ] || fail "--user runs ChainOS as the account that started sudo. Run the installer with sudo from your own account, or pass --isolated."
+  id "$service_user" >/dev/null 2>&1 || fail "the account $service_user does not exist."
+  user_home=$(account_field "$service_user" 6)
+  [ -n "$user_home" ] && [ -d "$user_home" ] || fail "$service_user has no home folder to keep ChainOS data in. Pass --isolated instead."
+  data_dir=$user_home/.local/share/chainos
+fi
+if [ -f "$env_file" ]; then
+  saved_data_dir=$(sed -n 's/^DATA_DIR=//p' "$env_file")
+  data_dir=${saved_data_dir:-$data_dir}
+fi
+if [ "$mode" = isolated ]; then
+  ok "Runs isolated as the chainos system user"
+else
+  ok "Runs as $service_user"
+fi
+
 node_bin=$(command -v node || true)
-[ -n "$node_bin" ] || fail "Node.js $min_node_major or newer is required. Install it, then run this again."
+if [ -z "$node_bin" ] && [ "$mode" = user ]; then
+  node_bin=$(user_node)
+fi
+if [ -z "$node_bin" ]; then
+  if [ "$mode" = user ]; then
+    fail "Node.js $min_node_major or newer is required, and none was found for root or $service_user. Install it, then run this again."
+  fi
+  if [ -n "$invoker" ]; then
+    fail "Node.js $min_node_major or newer is required. An isolated install needs a Node.js that every account can use, such as one in /usr/bin. To use the Node.js $invoker already has, pass --user."
+  fi
+  fail "Node.js $min_node_major or newer is required. Install it, then run this again."
+fi
+if [ "$mode" = isolated ]; then
+  case "$(readlink -f "$node_bin")" in
+    /home/* | /root/*) fail "Node.js at $node_bin is inside a home folder, which the isolated chainos user cannot reach. Install Node.js system-wide, or pass --user." ;;
+  esac
+fi
 node_major=$("$node_bin" -p "process.versions.node.split('.')[0]")
 [ "$node_major" -ge "$min_node_major" ] || fail "Node.js $min_node_major or newer is required, found $("$node_bin" -v)."
 ok "Node.js $("$node_bin" -v) at $node_bin"
+case "$node_bin" in
+  */.nvm/* | */.fnm/* | */fnm/node-versions/*) note "If you remove this Node.js version later, run this installer again so ChainOS picks up the new one." ;;
+esac
 
 if [ ! -f "$env_file" ]; then
   port=${CHAINOS_PORT:-5690}
@@ -165,15 +284,23 @@ else
   step 4 "Installing to $app_dir"
 fi
 
-if id chainos >/dev/null 2>&1; then
-  ok "System user chainos already exists"
-else
-  useradd --system --home-dir "$data_dir" --shell /usr/sbin/nologin chainos
-  ok "Created the system user chainos"
+if [ "$mode" = isolated ]; then
+  if id chainos >/dev/null 2>&1; then
+    ok "System user chainos already exists"
+  else
+    useradd --system --home-dir "$data_dir" --shell /usr/sbin/nologin chainos
+    ok "Created the system user chainos"
+  fi
 fi
+service_group=$(id -gn "$service_user")
 
-mkdir -p "$data_dir" "$env_dir"
-chown chainos:chainos "$data_dir"
+mkdir -p "$env_dir"
+if [ "$mode" = user ]; then
+  runuser -u "$service_user" -- mkdir -p "$data_dir" || fail "could not create $data_dir as $service_user."
+else
+  mkdir -p "$data_dir"
+fi
+chown "$service_user:$service_group" "$data_dir"
 chmod 750 "$data_dir"
 if [ -f "$data_dir/chainos.db" ]; then
   ok "Kept your data in $data_dir"
@@ -196,13 +323,17 @@ else
     echo "DATA_DIR=$data_dir"
   } >"$env_file"
   chmod 640 "$env_file"
-  chown root:chainos "$env_file"
+  chown "root:$service_group" "$env_file"
   ok "Wrote settings to $env_file"
 fi
 
 memory_line=
 if [ -n "${CHAINOS_MEMORY_MAX:-}" ]; then
   memory_line="MemoryMax=$CHAINOS_MEMORY_MAX"
+fi
+home_line=
+if [ "$mode" = isolated ]; then
+  home_line=ProtectHome=true
 fi
 
 cat >"$unit_file" <<EOF
@@ -212,8 +343,8 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-User=chainos
-Group=chainos
+User=$service_user
+Group=$service_group
 WorkingDirectory=$app_dir
 EnvironmentFile=$env_file
 Environment=PATH=$(dirname "$node_bin"):/usr/local/bin:/usr/bin:/bin
@@ -222,8 +353,8 @@ Restart=on-failure
 RestartSec=3
 NoNewPrivileges=true
 ProtectSystem=full
-ProtectHome=true
 PrivateTmp=true
+$home_line
 $memory_line
 
 [Install]
@@ -294,6 +425,7 @@ case "$public_url" in
   http://*) echo "To open it from another device, put it behind HTTPS and set BETTER_AUTH_URL in $env_file." ;;
 esac
 echo
+echo "  Runs as   $service_user"
 echo "  Settings  $env_file (see $app_dir/.env.example for every option)"
 echo "  Data      $data_dir"
 echo "  Logs      journalctl -u chainos -f"

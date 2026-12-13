@@ -107,7 +107,7 @@ This is the mode when you set nothing. The content of a file travels inside the 
 BINARY_DATA_MODE=filesystem
 ```
 
-Files go to a `files` folder inside the data folder: the `chainos-data` volume on Docker, and `/var/lib/chainos/files` on the Linux install. Files are written and read in small pieces, so a large file does not need much memory.
+Files go to a `files` folder inside the data folder: the `chainos-data` volume on Docker, and the folder in `DATA_DIR` on the Linux install. Files are written and read in small pieces, so a large file does not need much memory.
 
 Make sure the disk has room for the files of every run in progress. On a Raspberry Pi, an SD card is slow and wears out with heavy writing, so a USB drive is a better place. To use another folder:
 

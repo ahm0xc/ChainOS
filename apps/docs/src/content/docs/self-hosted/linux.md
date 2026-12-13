@@ -18,15 +18,33 @@ The installer sets ChainOS up as a systemd service. It suits small boards, such 
 curl -fsSL https://chainos.run/install.sh | sudo sh
 ```
 
-The installer downloads the latest release, creates a `chainos` system user, and starts a `chainos` service. It prints each step as it goes, then waits until ChainOS answers before it reports that it is running. Open `http://localhost:5690` and create your account.
+The installer downloads the latest release, asks how ChainOS should run, and starts a `chainos` service. It prints each step as it goes, then waits until ChainOS answers before it reports that it is running. Open `http://localhost:5690` and create your account.
+
+## How it runs
+
+The installer asks you to choose one of two modes:
+
+- **As your account** (the default). ChainOS runs as the account that ran `sudo` and uses the Node.js that account already has, including one from nvm, fnm or volta. Its data goes in your home folder.
+- **Isolated.** ChainOS runs as a separate `chainos` system user that cannot see your home folder. It needs a Node.js that every account can use, such as one in `/usr/bin`.
+
+Running as your account is simpler. Isolated is safer, because a problem in ChainOS or in a plugin cannot reach your files, SSH keys or `sudo`. Choose isolated for a machine that is open to the internet.
+
+To skip the question, pass the mode to the installer:
+
+```sh
+curl -fsSL https://chainos.run/install.sh | sudo sh -s -- --isolated
+```
+
+When there is no terminal to ask on, the installer picks your account. Upgrades keep the mode you chose first. To switch modes, back up your data, remove the install, and install again.
 
 ## Where things go
 
-| Path                       | What it holds                                     |
-| -------------------------- | ------------------------------------------------- |
-| `/opt/chainos`             | The app. Replaced on every install.               |
-| `/var/lib/chainos`         | The database and `secrets.env`.                   |
-| `/etc/chainos/chainos.env` | Your settings. Written on the first install only. |
+| Path                       | What it holds                                             |
+| -------------------------- | --------------------------------------------------------- |
+| `/opt/chainos`             | The app. Replaced on every install.                       |
+| `~/.local/share/chainos`   | The database and `secrets.env`, when run as your account. |
+| `/var/lib/chainos`         | The database and `secrets.env`, when run isolated.        |
+| `/etc/chainos/chainos.env` | Your settings. Written on the first install only.         |
 
 ## Installer options
 
@@ -34,6 +52,7 @@ Set these after `sudo` to change what the installer does:
 
 | Variable             | What it does                                                           |
 | -------------------- | ---------------------------------------------------------------------- |
+| `CHAINOS_MODE`       | `user` or `isolated`, the same as passing `--user` or `--isolated`.    |
 | `CHAINOS_URL`        | The public address. Written to `BETTER_AUTH_URL` on the first install. |
 | `CHAINOS_PORT`       | The port to listen on, 5690 by default.                                |
 | `CHAINOS_VERSION`    | A release tag, such as `v0.1.1`, instead of the latest release.        |

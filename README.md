@@ -25,12 +25,13 @@ For small boards such as a Raspberry Pi with 512 MB of memory. It needs Node.js 
 curl -fsSL https://chainos.run/install.sh | sudo sh
 ```
 
-The installer puts the app in `/opt/chainos`, the database in `/var/lib/chainos` and the settings in `/etc/chainos/chainos.env`, then starts a `chainos` service. Run it again to upgrade. After changing a setting, run `sudo systemctl restart chainos`. Logs are in `journalctl -u chainos -f`.
+The installer asks how ChainOS should run. By default it runs as your own account, uses the Node.js you already have, even one from nvm, and keeps the database in `~/.local/share/chainos`. The isolated option runs it as a separate `chainos` system user with the database in `/var/lib/chainos`. Pass `--user` or `--isolated` (`curl … | sudo sh -s -- --isolated`) to skip the question. Either way the app goes in `/opt/chainos`, the settings in `/etc/chainos/chainos.env`, and it runs as a `chainos` service. Run it again to upgrade. After changing a setting, run `sudo systemctl restart chainos`. Logs are in `journalctl -u chainos -f`.
 
 These variables change what the installer does, placed after `sudo`:
 
 | Variable             | Meaning                                                               |
 | -------------------- | --------------------------------------------------------------------- |
+| `CHAINOS_MODE`       | `user` or `isolated`, the same as `--user` or `--isolated`            |
 | `CHAINOS_URL`        | The public address, written to `BETTER_AUTH_URL` on the first install |
 | `CHAINOS_PORT`       | The port to listen on, 5690 by default                                |
 | `CHAINOS_VERSION`    | A release tag such as `v1.0.0` instead of the latest release          |
