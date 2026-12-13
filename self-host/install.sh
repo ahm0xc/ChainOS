@@ -10,6 +10,7 @@ unit_file=/etc/systemd/system/chainos.service
 min_node_major=22
 total_steps=5
 start_timeout=90
+node_lookup_timeout=20
 
 tmp=
 current=
@@ -98,10 +99,13 @@ user_node() {
     "" | */nologin | */false) shell=/bin/sh ;;
   esac
   command -v runuser >/dev/null 2>&1 || return 0
-  timeout 20 runuser -u "$service_user" -- env -i \
+  probe=$(mktemp)
+  timeout -k 2 "$node_lookup_timeout" runuser -u "$service_user" -- env -i \
     HOME="$user_home" USER="$service_user" LOGNAME="$service_user" SHELL="$shell" \
     PATH=/usr/local/bin:/usr/bin:/bin TERM=dumb \
-    "$shell" -lic 'command -v node' </dev/null 2>/dev/null | grep '^/' | tail -n 1 || true
+    "$shell" -lic 'command -v node' </dev/null >"$probe" 2>/dev/null || true
+  grep '^/' "$probe" | tail -n 1 || true
+  rm -f "$probe"
 }
 
 choose_mode() {
@@ -210,6 +214,7 @@ fi
 
 node_bin=$(command -v node || true)
 if [ -z "$node_bin" ] && [ "$mode" = user ]; then
+  note "Looking for Node.js in the shell setup of $service_user (waits up to ${node_lookup_timeout}s)"
   node_bin=$(user_node)
 fi
 if [ -z "$node_bin" ]; then
