@@ -36,16 +36,16 @@ When an If, Switch or Loop node fails with **Continue**, its named branches are 
 
 ## Retries
 
-ChainOS does not retry a failed run or a failed node. The one exception is the [HTTP Request](/general/nodes/http-request/) node, which has a **Retries** field for network errors, `429` responses and `5xx` responses.
+ChainOS does not retry a failed run or a failed node. The one exception is the [HTTP Request](/docs/general/nodes/http-request/) node, which has a **Retries** field for network errors, `429` responses and `5xx` responses.
 
-To retry something else, wrap it in a [Loop](/general/nodes/logic/#loop) with a [Wait](/general/nodes/logic/#wait), or let the calling service send its webhook again.
+To retry something else, wrap it in a [Loop](/docs/general/nodes/logic/#loop) with a [Wait](/docs/general/nodes/logic/#wait), or let the calling service send its webhook again.
 
 ## Failures that are not a node's fault
 
-| Message                                                             | Cause                                                                                                               |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| The run took longer than 15 minutes and was stopped.                | The run hit the run timeout.                                                                                        |
-| The server restarted while this run was in progress.                | ChainOS stopped or restarted mid-run. The run is not picked up again.                                               |
-| Requests to … are blocked because it is a private or local address. | A node called an address on your private network. See [Configuration](/self-hosted/configuration/#private-network). |
+| Message                                                             | Cause                                                                                                                    |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| The run took longer than 15 minutes and was stopped.                | The run hit the run timeout.                                                                                             |
+| The server restarted while this run was in progress.                | ChainOS stopped or restarted mid-run. The run is not picked up again.                                                    |
+| Requests to … are blocked because it is a private or local address. | A node called an address on your private network. See [Configuration](/docs/self-hosted/configuration/#private-network). |
 
-The limits behind these are listed in [Limits](/general/reference/limits/).
+The limits behind these are listed in [Limits](/docs/general/reference/limits/).

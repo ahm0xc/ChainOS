@@ -8,7 +8,7 @@ A new version applies its own database changes when it starts, so an upgrade is 
 ## Before you upgrade
 
 1. Read the [release notes](https://github.com/ahm0xc/ChainOS/releases) for the versions between yours and the new one.
-2. Make a [backup](/self-hosted/backups-and-upgrades/#make-a-backup) of the data folder, including `secrets.env`.
+2. Make a [backup](/docs/self-hosted/backups-and-upgrades/#make-a-backup) of the data folder, including `secrets.env`.
 3. Let important runs finish. Runs that are in progress when the server stops are marked Failed.
 
 :::caution
@@ -60,14 +60,14 @@ Then open ChainOS, sign in, and open a workflow you use. If your workflows are p
 
 ## Apply database changes yourself
 
-With `AUTO_MIGRATE=false`, a new version does not change the database when it starts. See [Configuration](/self-hosted/configuration/) for the setting. Leave it on unless you have a reason to review changes first.
+With `AUTO_MIGRATE=false`, a new version does not change the database when it starts. See [Configuration](/docs/self-hosted/configuration/) for the setting. Leave it on unless you have a reason to review changes first.
 
 ## Roll back
 
 A rollback restores the backup you made before the upgrade. Going back to an older version alone is not enough once the database has changed.
 
 1. Stop ChainOS.
-2. Unpack the backup into an empty data folder. See [Restore](/self-hosted/backups-and-upgrades/#restore).
+2. Unpack the backup into an empty data folder. See [Restore](/docs/self-hosted/backups-and-upgrades/#restore).
 3. Install the older version with the steps above, using its version tag.
 4. Start ChainOS.
 

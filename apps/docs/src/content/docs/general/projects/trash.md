@@ -40,4 +40,4 @@ Items are deleted for good after 30 days in the trash. Change this with **Empty 
 
 ## Coding agents
 
-An agent connected over [MCP](/general/agents/connect/) can move projects and workflows to the trash and restore them. It cannot delete anything forever.
+An agent connected over [MCP](/docs/general/agents/connect/) can move projects and workflows to the trash and restore them. It cannot delete anything forever.

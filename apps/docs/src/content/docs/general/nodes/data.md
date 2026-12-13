@@ -35,7 +35,7 @@ The node's output is the object you built.
 
 ## Storage
 
-Reads and writes the project's [storage](/general/projects/storage/), a key-value store that outlasts a run.
+Reads and writes the project's [storage](/docs/general/projects/storage/), a key-value store that outlasts a run.
 
 | Field         | Default | Notes                                          |
 | ------------- | ------- | ---------------------------------------------- |

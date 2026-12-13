@@ -45,4 +45,4 @@ Keep slow work after the Respond to Webhook node, so the caller is not kept wait
 
 ## In a workflow called by another
 
-A Respond to Webhook node in a workflow started by [Run Workflow](/general/nodes/run-workflow/) answers the request that started the first workflow. When no request is waiting, the node does nothing.
+A Respond to Webhook node in a workflow started by [Run Workflow](/docs/general/nodes/run-workflow/) answers the request that started the first workflow. When no request is waiting, the node does nothing.

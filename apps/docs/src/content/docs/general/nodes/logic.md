@@ -57,7 +57,7 @@ After the loop, the node's output is a list with the output of the last node of 
 {{ nodes.loop_1 }}
 ```
 
-Loops can be nested. A loop stops with an error after 1000 passes by default. See [Limits](/general/reference/limits/).
+Loops can be nested. A loop stops with an error after 1000 passes by default. See [Limits](/docs/general/reference/limits/).
 
 ## Wait
 

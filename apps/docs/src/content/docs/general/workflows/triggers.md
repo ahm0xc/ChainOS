@@ -7,7 +7,7 @@ A trigger is the node a run starts from. Its output is available to every later 
 
 ## Manual Trigger
 
-Starts the workflow from the **Run** button, from a [Run Workflow](/general/nodes/run-workflow/) node in another workflow, or from a coding agent.
+Starts the workflow from the **Run** button, from a [Run Workflow](/docs/general/nodes/run-workflow/) node in another workflow, or from a coding agent.
 
 | Field     | Default | Notes                                    |
 | --------- | ------- | ---------------------------------------- |
@@ -36,7 +36,7 @@ Each webhook trigger has two URLs, shown in its settings once the workflow has s
 Listening for a test request lasts two minutes.
 
 :::caution
-The token in the URL is the only thing protecting a webhook. Treat the URL like a password. To check a caller yourself, compare a header against a [secret](/general/projects/secrets/) in an If node.
+The token in the URL is the only thing protecting a webhook. Treat the URL like a password. To check a caller yourself, compare a header against a [secret](/docs/general/projects/secrets/) in an If node.
 :::
 
 ### What the workflow receives
@@ -61,7 +61,7 @@ With **Reply** set to **Immediately**, the caller gets `202` and the run id stra
 { "runId": "..." }
 ```
 
-With **Reply** set to **With a Respond to Webhook node**, ChainOS holds the request for up to 30 seconds while the workflow runs. See [Webhook replies](/general/nodes/webhook-replies/).
+With **Reply** set to **With a Respond to Webhook node**, ChainOS holds the request for up to 30 seconds while the workflow runs. See [Webhook replies](/docs/general/nodes/webhook-replies/).
 
 ### Responses to expect
 
@@ -114,8 +114,8 @@ A cron expression has five fields: minute, hour, day of month, month and day of 
 - If the server was down past a scheduled time, the workflow runs once when it comes back, not once for every missed time.
 - A schedule skips a time when its previous run is still queued or running.
 
-On a host that stops the process between requests, schedules need an outside cron service. See [Scheduling](/self-hosted/scheduling/).
+On a host that stops the process between requests, schedules need an outside cron service. See [Scheduling](/docs/self-hosted/scheduling/).
 
 ## Plugin triggers
 
-Some plugins add triggers for their own events. The [Clerk](/general/plugins/clerk/), [GitHub](/general/plugins/github/) and [RevenueCat](/general/plugins/revenuecat/) plugins each have one.
+Some plugins add triggers for their own events. The [Clerk](/docs/general/plugins/clerk/), [GitHub](/docs/general/plugins/github/) and [RevenueCat](/docs/general/plugins/revenuecat/) plugins each have one.

@@ -3,7 +3,7 @@ title: MCP tools
 description: Every tool the ChainOS MCP server offers, and the permission each one needs.
 ---
 
-This page lists the tools a connected app can call. A tool is only offered when you allowed its permission. See [Connect an agent](/general/agents/connect/#allow-access).
+This page lists the tools a connected app can call. A tool is only offered when you allowed its permission. See [Connect an agent](/docs/general/agents/connect/#allow-access).
 
 In the tables, the permissions are shortened to `read` (See your work), `write` (Change your work), `run` (Run workflows) and `secrets` (Manage secrets and plugins).
 

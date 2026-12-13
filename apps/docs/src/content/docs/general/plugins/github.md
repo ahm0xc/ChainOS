@@ -20,7 +20,7 @@ Give the token the access your nodes need:
 
 Starts a workflow when something happens in a repository.
 
-ChainOS adds the webhook to the repository when you turn the workflow on, and removes it when you turn the workflow off. GitHub must be able to reach your ChainOS [public address](/self-hosted/public-address/).
+ChainOS adds the webhook to the repository when you turn the workflow on, and removes it when you turn the workflow off. GitHub must be able to reach your ChainOS [public address](/docs/self-hosted/public-address/).
 
 | Field                  | Notes                                                                                                              |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------ |

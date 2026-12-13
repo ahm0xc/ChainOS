@@ -26,7 +26,7 @@ Select a node to open its settings panel. Every node that is not a trigger has t
 | Field        | What it does                                                                                              |
 | ------------ | --------------------------------------------------------------------------------------------------------- |
 | **Key**      | The name other nodes use to read this node's output, as in `nodes.http_1`. Letters, numbers, underscores. |
-| **On error** | **Stop the run** (the default) or **Continue**. See [Errors](/general/workflows/errors/).                 |
+| **On error** | **Stop the run** (the default) or **Continue**. See [Errors](/docs/general/workflows/errors/).            |
 
 Renaming a key rewrites the expressions in other nodes that use it.
 
@@ -55,9 +55,9 @@ If the same workflow is changed somewhere else, for example by a coding agent, t
 - Only nodes that can be reached from the trigger that started the run take part.
 - Nodes run one at a time. When two nodes are ready at once, the one further left runs first, then the one further up.
 - A node with several incoming connections runs once, as soon as any of them is followed. It does not wait for the others.
-- A workflow cannot contain a cycle. Use a [Loop](/general/nodes/logic/#loop) node to repeat steps.
+- A workflow cannot contain a cycle. Use a [Loop](/docs/general/nodes/logic/#loop) node to repeat steps.
 
 ## Next
 
-- [Triggers](/general/workflows/triggers/)
-- [Expressions](/general/workflows/expressions/)
+- [Triggers](/docs/general/workflows/triggers/)
+- [Expressions](/docs/general/workflows/expressions/)

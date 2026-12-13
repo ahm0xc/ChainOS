@@ -22,7 +22,7 @@ ChainOS adds the webhook to your RevenueCat project when you turn the workflow o
 
 - a RevenueCat Pro plan
 - the `project_configuration:integrations:read_write` permission on the key
-- a [public address](/self-hosted/public-address/) that RevenueCat can reach
+- a [public address](/docs/self-hosted/public-address/) that RevenueCat can reach
 
 | Field           | Options                                                                                                           |
 | --------------- | ----------------------------------------------------------------------------------------------------------------- |

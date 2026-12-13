@@ -11,7 +11,7 @@ The Google Drive plugin works with the files and folders of a Google account, in
 | ------------------------ | -------------------------------- |
 | **Google Drive account** | **Client ID**, **Client secret** |
 
-Drive signs in with Google, using your own OAuth client. Follow the steps in [Google plugins](/general/plugins/overview/#google-plugins) and turn on the **Google Drive API**.
+Drive signs in with Google, using your own OAuth client. Follow the steps in [Google plugins](/docs/general/plugins/overview/#google-plugins) and turn on the **Google Drive API**.
 
 The default scope is `https://www.googleapis.com/auth/drive`, which gives full access to the account's Drive.
 
@@ -77,6 +77,6 @@ People can be given **Viewer**, **Commenter** or **Editor** access. A link can o
 
 ## Good to know
 
-- Downloads and uploads are limited to 5 MB. See [Limits](/general/reference/limits/#files).
+- Downloads and uploads are limited to 5 MB. See [Limits](/docs/general/reference/limits/#files).
 - **Search Files** returns 10 results by default and 100 at most.
 - **Move to Trash** is not a permanent delete. Drive empties its trash after 30 days.

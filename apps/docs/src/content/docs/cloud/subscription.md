@@ -13,4 +13,4 @@ This page will cover:
 - Upgrading and downgrading
 - Cancelling, and what happens to your workflows afterwards
 
-Until then, you can [host ChainOS yourself](/self-hosted/overview/). Everything in the [General](/general/getting-started/introduction/) docs applies to both.
+Until then, you can [host ChainOS yourself](/docs/self-hosted/overview/). Everything in the [General](/docs/general/getting-started/introduction/) docs applies to both.

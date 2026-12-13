@@ -14,10 +14,10 @@ Every setting is optional on a Docker or Linux install.
 
 ## Address and port
 
-| Variable          | Default                 | What it does                                                                                |
-| ----------------- | ----------------------- | ------------------------------------------------------------------------------------------- |
-| `BETTER_AUTH_URL` | `http://localhost:5690` | The address people open ChainOS at. See [The public address](/self-hosted/public-address/). |
-| `PORT`            | `5690`                  | The port the server listens on.                                                             |
+| Variable          | Default                 | What it does                                                                                     |
+| ----------------- | ----------------------- | ------------------------------------------------------------------------------------------------ |
+| `BETTER_AUTH_URL` | `http://localhost:5690` | The address people open ChainOS at. See [The public address](/docs/self-hosted/public-address/). |
+| `PORT`            | `5690`                  | The port the server listens on.                                                                  |
 
 ## Secrets
 
@@ -86,4 +86,4 @@ Set it to `true` when your workflows need to call services on your own network, 
 | `SCHEDULER`   | `internal` | `internal` or `external`.                                 |
 | `CRON_SECRET` |            | The secret for the cron endpoint. At least 16 characters. |
 
-Only change these on a host that stops the process between requests. See [Scheduling](/self-hosted/scheduling/).
+Only change these on a host that stops the process between requests. See [Scheduling](/docs/self-hosted/scheduling/).

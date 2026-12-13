@@ -11,7 +11,7 @@ The Gmail plugin sends and reads email as a Gmail account.
 | ----------------- | -------------------------------- |
 | **Gmail account** | **Client ID**, **Client secret** |
 
-Gmail signs in with Google, using your own OAuth client. Follow the steps in [Google plugins](/general/plugins/overview/#google-plugins) and turn on the **Gmail API**.
+Gmail signs in with Google, using your own OAuth client. Follow the steps in [Google plugins](/docs/general/plugins/overview/#google-plugins) and turn on the **Gmail API**.
 
 The default scope is `https://www.googleapis.com/auth/gmail.modify`, which covers every node.
 
@@ -67,7 +67,7 @@ The default scope is `https://www.googleapis.com/auth/gmail.modify`, which cover
 
 ## Good to know
 
-- There is no trigger for new email yet. To act on new mail, run **Search Emails** on a [schedule](/general/workflows/triggers/#schedule-trigger) and keep track of what you have handled with [Storage](/general/nodes/data/#storage).
+- There is no trigger for new email yet. To act on new mail, run **Search Emails** on a [schedule](/docs/general/workflows/triggers/#schedule-trigger) and keep track of what you have handled with [Storage](/docs/general/nodes/data/#storage).
 - Email attachments cannot be sent. **Get Email** lists an email's attachments but does not download them.
 - Each recipient field takes up to 100 addresses.
 - **Move to Trash** is not a permanent delete. Gmail empties its trash after 30 days.

@@ -6,11 +6,12 @@ import { codeLabel } from "./src/lib/code-label.ts";
 
 export default defineConfig({
   site: "https://docs.chainos.dev",
+  base: "/docs",
   redirects: {
-    "/": "/general/getting-started/introduction/",
-    "/general": "/general/getting-started/introduction/",
-    "/cloud": "/cloud/overview/",
-    "/self-hosted": "/self-hosted/overview/",
+    "/": "/docs/general/getting-started/introduction/",
+    "/general": "/docs/general/getting-started/introduction/",
+    "/cloud": "/docs/cloud/overview/",
+    "/self-hosted": "/docs/self-hosted/overview/",
   },
   prefetch: { prefetchAll: true, defaultStrategy: "hover" },
   integrations: [
