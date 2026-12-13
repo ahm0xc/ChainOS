@@ -1,0 +1,89 @@
+---
+title: Linux
+description: Install ChainOS as a systemd service, without Docker.
+---
+
+The installer sets ChainOS up as a systemd service. It suits small boards, such as a Raspberry Pi with 512 MB of memory, where Docker is more than you want to run.
+
+## Requirements
+
+- Linux on 64-bit x86 or 64-bit ARM
+- systemd
+- Node.js 22 or newer
+- `curl` and `tar`
+
+## Install
+
+```sh
+curl -fsSL https://chainos.ahm0xc.me/install.sh | sudo sh
+```
+
+The installer downloads the latest release, creates a `chainos` system user, and starts a `chainos` service. Open `http://localhost:5690` and create your account.
+
+## Where things go
+
+| Path                       | What it holds                                     |
+| -------------------------- | ------------------------------------------------- |
+| `/opt/chainos`             | The app. Replaced on every install.               |
+| `/var/lib/chainos`         | The database and `secrets.env`.                   |
+| `/etc/chainos/chainos.env` | Your settings. Written on the first install only. |
+
+## Installer options
+
+Set these after `sudo` to change what the installer does:
+
+| Variable             | What it does                                                           |
+| -------------------- | ---------------------------------------------------------------------- |
+| `CHAINOS_URL`        | The public address. Written to `BETTER_AUTH_URL` on the first install. |
+| `CHAINOS_PORT`       | The port to listen on, 5690 by default.                                |
+| `CHAINOS_VERSION`    | A release tag, such as `v0.1.1`, instead of the latest release.        |
+| `CHAINOS_MEMORY_MAX` | A memory cap for the service, such as `300M`.                          |
+
+```sh
+curl -fsSL https://chainos.ahm0xc.me/install.sh | sudo CHAINOS_URL=https://chainos.example.com sh
+```
+
+## Change a setting
+
+Edit `/etc/chainos/chainos.env`, then restart the service:
+
+```sh
+sudo systemctl restart chainos
+```
+
+[Configuration](/self-hosted/configuration/) lists every setting.
+
+## Upgrade
+
+Run the installer again. It replaces the app and keeps your data and settings.
+
+```sh
+curl -fsSL https://chainos.ahm0xc.me/install.sh | sudo sh
+```
+
+## Logs and status
+
+```sh
+journalctl -u chainos -f
+systemctl status chainos
+```
+
+## Small boards
+
+On a board with 512 MB of memory:
+
+1. Set `MAX_CONCURRENT_RUNS=1` in `/etc/chainos/chainos.env`, so only one workflow runs at a time.
+2. Install with `CHAINOS_MEMORY_MAX=300M`, so the service cannot starve the rest of the system.
+
+## From source
+
+To run a build of your own, you need [Bun](https://bun.sh) and Node.js:
+
+```sh
+bun install
+cp .env.example apps/web/.env.local
+bun run build
+cd apps/web && node --env-file=.env.local .output/server/index.mjs
+```
+
+Fill in `BETTER_AUTH_SECRET` in `.env.local` first, with at least 32 characters. Outside Docker and the installer, nothing generates it for you.
