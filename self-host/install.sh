@@ -6,6 +6,7 @@ app_dir=/opt/chainos
 isolated_data_dir=/var/lib/chainos
 env_dir=/etc/chainos
 env_file=$env_dir/chainos.env
+version_file=$app_dir/VERSION
 unit_file=/etc/systemd/system/chainos.service
 min_node_major=22
 total_steps=5
@@ -151,6 +152,33 @@ esac
 
 printf '\n%sChainOS installer%s\n' "$bold" "$reset"
 
+version=${CHAINOS_VERSION:-latest}
+if [ "$version" = "latest" ] && command -v curl >/dev/null 2>&1; then
+  latest_url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$repo/releases/latest" 2>/dev/null || true)
+  case "$latest_url" in
+    */releases/tag/*) version=${latest_url##*/} ;;
+  esac
+fi
+
+installed_version=
+if [ -d "$app_dir" ]; then
+  installed_version=unknown
+  [ ! -f "$version_file" ] || installed_version=$(cat "$version_file")
+fi
+
+if [ "$version" = "latest" ]; then
+  target_name="the latest ChainOS"
+else
+  target_name="ChainOS $version"
+fi
+if [ -z "$installed_version" ]; then
+  printf '%sInstalling %s%s\n' "$bold" "$target_name" "$reset"
+elif [ "$installed_version" = "$version" ]; then
+  printf '%sReinstalling %s%s\n' "$bold" "$target_name" "$reset"
+else
+  printf '%sUpgrading ChainOS from %s to %s%s\n' "$bold" "$installed_version" "$version" "$reset"
+fi
+
 step 1 "Checking your system"
 
 [ "$(uname -s)" = "Linux" ] || fail "this installer supports Linux only. Use the Docker image on other systems."
@@ -248,23 +276,14 @@ if [ ! -f "$env_file" ]; then
   ok "Address $public_url is valid"
 fi
 
-version=${CHAINOS_VERSION:-latest}
 asset=chainos-linux-$arch.tar.gz
 if [ "$version" = "latest" ]; then
-  latest_url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$repo/releases/latest" 2>/dev/null || true)
-  case "$latest_url" in
-    */releases/tag/*) version=${latest_url##*/} ;;
-  esac
-fi
-if [ "$version" = "latest" ]; then
   url=https://github.com/$repo/releases/latest/download/$asset
-  label="the latest ChainOS"
 else
   url=https://github.com/$repo/releases/download/$version/$asset
-  label="ChainOS $version"
 fi
 
-step 2 "Downloading $label"
+step 2 "Downloading $target_name"
 
 tmp=$(mktemp -d)
 note "$url"
@@ -317,6 +336,7 @@ rm -rf "$app_dir"
 mv "$tmp/app" "$app_dir"
 chown -R root:root "$app_dir"
 chmod 755 "$app_dir" "$app_dir/start.sh"
+[ "$version" = "latest" ] || echo "$version" >"$version_file"
 ok "App files placed in $app_dir"
 
 if [ -f "$env_file" ]; then
