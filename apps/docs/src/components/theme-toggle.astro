@@ -1,0 +1,57 @@
+---
+import moon from "@phosphor-icons/core/assets/regular/moon.svg?raw";
+import sun from "@phosphor-icons/core/assets/regular/sun.svg?raw";
+
+import Icon from "./icon.astro";
+---
+
+<button class="theme-toggle" type="button" aria-label="Switch between light and dark theme">
+  <Icon svg={sun} class="sun" />
+  <Icon svg={moon} class="moon" />
+</button>
+
+<script>
+  const root = document.documentElement;
+
+  // Each new page arrives with the default theme, so carry the current one over before it is shown.
+  document.addEventListener("astro:before-swap", (event) => {
+    event.newDocument.documentElement.dataset.theme = root.dataset.theme;
+  });
+
+  document.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element) || !event.target.closest(".theme-toggle")) return;
+    const next = root.dataset.theme === "dark" ? "light" : "dark";
+    root.dataset.theme = next;
+    localStorage.setItem("starlight-theme", next);
+  });
+</script>
+
+<style>
+  .theme-toggle {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    margin: -0.25rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-md);
+    background-color: transparent;
+    color: var(--muted-foreground);
+    cursor: pointer;
+    transition: color 150ms ease-out;
+  }
+
+  .theme-toggle:hover {
+    color: var(--foreground);
+  }
+
+  .theme-toggle :global(.moon),
+  :global([data-theme="dark"]) .theme-toggle :global(.sun) {
+    display: none;
+  }
+
+  :global([data-theme="dark"]) .theme-toggle :global(.moon) {
+    display: inline-grid;
+  }
+</style>

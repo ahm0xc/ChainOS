@@ -195,7 +195,7 @@ export const typeScale: TypeStep[] = [
     usage: "Addresses, commands, keys",
     spec: "12.5 / 20 · Geist Mono",
     className: "font-mono text-[12.5px]/5 text-fg-secondary",
-    sample: "curl -fsSL https://chainos.dev/install.sh | sudo bash",
+    sample: "curl -fsSL https://chainos.ahm0xc.me/install.sh | sudo bash",
   },
 ];
 

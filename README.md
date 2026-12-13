@@ -22,7 +22,7 @@ To change a setting, put it in a `.env` file next to `docker-compose.yml` and ru
 For small boards such as a Raspberry Pi with 512 MB of memory. It needs Node.js 22 or newer and systemd.
 
 ```sh
-curl -fsSL https://chainos.dev/install.sh | sudo sh
+curl -fsSL https://chainos.ahm0xc.me/install.sh | sudo sh
 ```
 
 The installer puts the app in `/opt/chainos`, the database in `/var/lib/chainos` and the settings in `/etc/chainos/chainos.env`, then starts a `chainos` service. Run it again to upgrade. After changing a setting, run `sudo systemctl restart chainos`. Logs are in `journalctl -u chainos -f`.

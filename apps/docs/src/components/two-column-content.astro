@@ -1,0 +1,40 @@
+---
+const { toc } = Astro.locals.starlightRoute;
+---
+
+<div class="columns">
+  <div class="main-column"><slot /></div>
+  {
+    toc && (
+      <aside class="toc-column print:hidden">
+        <slot name="right-sidebar" />
+      </aside>
+    )
+  }
+</div>
+
+<style>
+  .columns {
+    display: flex;
+    flex: 1;
+    gap: 2.5rem;
+    min-width: 0;
+  }
+
+  .main-column {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .toc-column {
+    display: none;
+    flex-shrink: 0;
+    width: 12rem;
+  }
+
+  @media (min-width: 80rem) {
+    .toc-column {
+      display: block;
+    }
+  }
+</style>

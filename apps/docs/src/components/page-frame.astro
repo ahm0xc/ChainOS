@@ -1,0 +1,163 @@
+---
+import caretDown from "@phosphor-icons/core/assets/bold/caret-down-bold.svg?raw";
+
+import Icon from "./icon.astro";
+
+import { sectionOf } from "../lib/sections";
+
+const { hasSidebar } = Astro.locals.starlightRoute;
+const section = sectionOf(Astro.url.pathname);
+---
+
+<div class:list={["shell", { wide: hasSidebar }]}>
+  <header class="site-header" transition:persist="site-header"><slot name="header" /></header>
+  <div class="frame">
+    {
+      hasSidebar && (
+        <aside class="docs-nav print:hidden" data-docs-nav transition:persist={`docs-nav-${section.id}`}>
+          <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="docs-menu">
+            {section.label} menu
+            <Icon svg={caretDown} class="menu-caret" />
+          </button>
+          <div class="docs-menu" id="docs-menu">
+            <slot name="sidebar" />
+          </div>
+        </aside>
+      )
+    }
+    <slot />
+  </div>
+</div>
+
+<script>
+  document.addEventListener("click", (event) => {
+    const toggle = event.target instanceof Element ? event.target.closest(".menu-toggle") : null;
+    if (!toggle) return;
+    const open = toggle.closest("[data-docs-nav]")?.toggleAttribute("data-open") ?? false;
+    toggle.setAttribute("aria-expanded", String(open));
+  });
+
+  const menuScroll = { top: 0 };
+
+  document.addEventListener("astro:before-swap", () => {
+    menuScroll.top = document.querySelector(".docs-menu")?.scrollTop ?? 0;
+  });
+
+  // The sidebar is kept across page changes, so its current-page marker has to follow the address.
+  // Moving it into the new page resets its scroll, so that is put back too.
+  document.addEventListener("astro:after-swap", () => {
+    const nav = document.querySelector("[data-docs-nav]");
+    if (!nav) return;
+    const menu = nav.querySelector(".docs-menu");
+    if (menu) menu.scrollTop = menuScroll.top;
+    nav.removeAttribute("data-open");
+    nav.querySelector(".menu-toggle")?.setAttribute("aria-expanded", "false");
+    for (const link of nav.querySelectorAll<HTMLAnchorElement>(".docs-menu a")) {
+      if (link.pathname === location.pathname) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    }
+  });
+</script>
+
+<style>
+  .shell {
+    max-width: 48rem;
+    margin-inline: auto;
+    padding-inline: 1rem;
+  }
+
+  .shell.wide {
+    max-width: 72rem;
+  }
+
+  .site-header {
+    padding-block: 1.5rem;
+  }
+
+  .frame {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+    padding-top: 1rem;
+    padding-bottom: 6rem;
+  }
+
+  .docs-nav {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+  }
+
+  .menu-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 0.75rem 1rem;
+    border: 0;
+    border-radius: var(--radius-lg);
+    background-color: transparent;
+    color: var(--foreground);
+    font-family: inherit;
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+    cursor: pointer;
+  }
+
+  .menu-toggle :global(.menu-caret) {
+    width: 0.875rem;
+    height: 0.875rem;
+    color: var(--muted-foreground);
+    transition: transform 150ms ease-out;
+  }
+
+  .docs-nav[data-open] .menu-toggle :global(.menu-caret) {
+    transform: rotate(180deg);
+  }
+
+  .docs-menu {
+    display: none;
+    padding: 0.25rem 1rem 1rem;
+  }
+
+  .docs-nav[data-open] .docs-menu {
+    display: block;
+  }
+
+  @media (min-width: 48rem) {
+    .frame {
+      flex-direction: row;
+      gap: 2.5rem;
+      padding-top: 2.5rem;
+    }
+
+    .docs-nav {
+      flex-shrink: 0;
+      width: 13rem;
+      border: 0;
+      border-radius: 0;
+    }
+
+    .menu-toggle {
+      display: none;
+    }
+
+    .docs-menu {
+      position: sticky;
+      top: 2rem;
+      display: block;
+      max-height: calc(100svh - 4rem);
+      margin: -0.25rem;
+      padding: 0.25rem 0.25rem 1.75rem;
+      overflow-y: auto;
+      scrollbar-width: none;
+      mask-image: linear-gradient(
+        to bottom,
+        transparent,
+        #000 0.75rem,
+        #000 calc(100% - 1.5rem),
+        transparent
+      );
+    }
+  }
+</style>
