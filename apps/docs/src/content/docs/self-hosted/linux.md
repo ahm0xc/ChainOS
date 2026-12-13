@@ -18,7 +18,7 @@ The installer sets ChainOS up as a systemd service. It suits small boards, such 
 curl -fsSL https://chainos.run/install.sh | sudo sh
 ```
 
-The installer downloads the latest release, creates a `chainos` system user, and starts a `chainos` service. Open `http://localhost:5690` and create your account.
+The installer downloads the latest release, creates a `chainos` system user, and starts a `chainos` service. It prints each step as it goes, then waits until ChainOS answers before it reports that it is running. Open `http://localhost:5690` and create your account.
 
 ## Where things go
 
