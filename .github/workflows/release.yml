@@ -56,10 +56,14 @@ jobs:
       - name: Build and push the image
         id: image
         uses: docker/build-push-action@v6
+        env:
+          # A fixed date keeps unchanged layers byte-identical between releases,
+          # so an upgrade only downloads the layers that changed.
+          SOURCE_DATE_EPOCH: 1767225600
         with:
           context: .
           platforms: ${{ matrix.platform }}
-          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true,rewrite-timestamp=true
           cache-from: type=gha,scope=${{ matrix.arch }}
 
       - name: Record the image digest
