@@ -57,6 +57,7 @@ Set these after `sudo` to change what the installer does:
 | `CHAINOS_PORT`       | The port to listen on, 5690 by default.                                |
 | `CHAINOS_VERSION`    | A release tag, such as `v0.1.1`, instead of the latest release.        |
 | `CHAINOS_MEMORY_MAX` | A memory cap for the service, such as `300M`.                          |
+| `CHAINOS_NODE`       | The full path to Node.js, when the installer cannot find it.           |
 
 ```sh
 curl -fsSL https://chainos.run/install.sh | sudo CHAINOS_URL=https://chainos.example.com sh

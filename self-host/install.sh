@@ -12,6 +12,7 @@ min_node_major=22
 total_steps=5
 start_timeout=90
 node_lookup_timeout=20
+node_marker=chainos-node=
 
 tmp=
 current=
@@ -94,6 +95,8 @@ account_field() {
 
 # nvm, fnm and volta put node on PATH from the user's shell startup files,
 # which root never reads, so ask an interactive login shell of that user.
+# Node reports its own path because `command -v` returns nothing useful when
+# node is a lazy-loading function, and a shim or per-shell symlink otherwise.
 user_node() {
   shell=$(account_field "$service_user" 7)
   case "$shell" in
@@ -104,9 +107,38 @@ user_node() {
   timeout -k 2 "$node_lookup_timeout" runuser -u "$service_user" -- env -i \
     HOME="$user_home" USER="$service_user" LOGNAME="$service_user" SHELL="$shell" \
     PATH=/usr/local/bin:/usr/bin:/bin TERM=dumb \
-    "$shell" -lic 'command -v node' </dev/null >"$probe" 2>/dev/null || true
-  grep '^/' "$probe" | tail -n 1 || true
+    "$shell" -lic "node -p '\"$node_marker\" + process.execPath'" </dev/null >"$probe" 2>/dev/null || true
+  sed -n "s/^$node_marker//p" "$probe" | tail -n 1
   rm -f "$probe"
+}
+
+# Shell startup files can skip their setup for a session without a terminal,
+# so fall back to the folders version managers install into, newest first.
+installed_node() {
+  newest=
+  newest_rank=0
+  for candidate in \
+    "$user_home"/.nvm/versions/node/*/bin/node \
+    "$user_home"/.local/share/fnm/node-versions/*/installation/bin/node \
+    "$user_home"/.fnm/node-versions/*/installation/bin/node \
+    "$user_home"/.local/share/mise/installs/node/*/bin/node \
+    "$user_home"/.asdf/installs/nodejs/*/bin/node \
+    "$user_home"/.volta/tools/image/node/*/bin/node \
+    "$user_home"/.nodenv/versions/*/bin/node \
+    "$user_home"/n/bin/node \
+    "$user_home"/.n/bin/node \
+    "$user_home"/.local/bin/node; do
+    [ -x "$candidate" ] || continue
+    rank=$("$candidate" -p "process.versions.node.split('.').reduce((sum, part) => sum * 1000 + Number(part), 0)" 2>/dev/null || true)
+    case "$rank" in
+      "" | *[!0-9]*) continue ;;
+    esac
+    if [ "$rank" -gt "$newest_rank" ]; then
+      newest=$candidate
+      newest_rank=$rank
+    fi
+  done
+  printf '%s' "$newest"
 }
 
 choose_mode() {
@@ -240,14 +272,20 @@ else
   ok "Runs as $service_user"
 fi
 
-node_bin=$(command -v node || true)
+node_bin=${CHAINOS_NODE:-}
+if [ -n "$node_bin" ]; then
+  [ -x "$node_bin" ] || fail "CHAINOS_NODE is set to $node_bin, which is not a program that can be run."
+else
+  node_bin=$(command -v node || true)
+fi
 if [ -z "$node_bin" ] && [ "$mode" = user ]; then
   note "Looking for Node.js in the shell setup of $service_user (waits up to ${node_lookup_timeout}s)"
   node_bin=$(user_node)
+  [ -n "$node_bin" ] || node_bin=$(installed_node)
 fi
 if [ -z "$node_bin" ]; then
   if [ "$mode" = user ]; then
-    fail "Node.js $min_node_major or newer is required, and none was found for root or $service_user. Install it, then run this again."
+    fail "Node.js $min_node_major or newer is required, and none was found for root or $service_user. Install it, or if it is already installed, run this again with CHAINOS_NODE set to the path that \"command -v node\" prints."
   fi
   if [ -n "$invoker" ]; then
     fail "Node.js $min_node_major or newer is required. An isolated install needs a Node.js that every account can use, such as one in /usr/bin. To use the Node.js $invoker already has, pass --user."
@@ -263,7 +301,7 @@ node_major=$("$node_bin" -p "process.versions.node.split('.')[0]")
 [ "$node_major" -ge "$min_node_major" ] || fail "Node.js $min_node_major or newer is required, found $("$node_bin" -v)."
 ok "Node.js $("$node_bin" -v) at $node_bin"
 case "$node_bin" in
-  */.nvm/* | */.fnm/* | */fnm/node-versions/*) note "If you remove this Node.js version later, run this installer again so ChainOS picks up the new one." ;;
+  */.nvm/* | */.fnm/* | */fnm/node-versions/* | */mise/installs/* | */.asdf/installs/* | */.volta/tools/* | */.nodenv/versions/*) note "If you remove this Node.js version later, run this installer again so ChainOS picks up the new one." ;;
 esac
 
 if [ ! -f "$env_file" ]; then

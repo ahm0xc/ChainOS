@@ -36,6 +36,7 @@ These variables change what the installer does, placed after `sudo`:
 | `CHAINOS_PORT`       | The port to listen on, 5690 by default                                |
 | `CHAINOS_VERSION`    | A release tag such as `v1.0.0` instead of the latest release          |
 | `CHAINOS_MEMORY_MAX` | A memory cap for the service, such as `300M`                          |
+| `CHAINOS_NODE`       | The full path to Node.js, when the installer cannot find it           |
 
 On a 512 MB board, also set `MAX_CONCURRENT_RUNS=1` in `/etc/chainos/chainos.env`.
 
