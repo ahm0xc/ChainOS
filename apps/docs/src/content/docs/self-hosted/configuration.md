@@ -69,6 +69,83 @@ With `AUTO_MIGRATE=false`, a new version does not change the database by itself,
 
 Memory use grows with `MAX_CONCURRENT_RUNS` times `SANDBOX_MEMORY_MB`. Lower the first to 1 on a board with 512 MB of memory.
 
+## Files
+
+Some nodes hand files to each other, such as Google Drive's **Download File** and **Create File**. `BINARY_DATA_MODE` sets where a file is kept while a run uses it, and that decides how large a file can be.
+
+| Mode         | Where files are kept                  | Largest file | Suits                                                |
+| ------------ | ------------------------------------- | ------------ | ---------------------------------------------------- |
+| `default`    | In memory, inside the run             | 5 MB         | Small files. Nothing to set up.                      |
+| `filesystem` | On disk, in a folder                  | 250 MB       | One server with free disk space.                     |
+| `s3`         | In a bucket of an S3-compatible store | 500 MB       | Large files, or a server with little disk or memory. |
+
+| Variable               | Default                              | What it does                                                            |
+| ---------------------- | ------------------------------------ | ----------------------------------------------------------------------- |
+| `BINARY_DATA_MODE`     | `default`                            | `default`, `filesystem` or `s3`.                                        |
+| `BINARY_DATA_MAX_MB`   | 5, 250 or 500, depending on the mode | The largest file a node can hold, in MB. From 1 to 10240.               |
+| `BINARY_DATA_DIR`      | `files` inside the data folder       | The folder for `filesystem` mode.                                       |
+| `S3_BUCKET`            |                                      | The bucket for `s3` mode.                                               |
+| `S3_ACCESS_KEY_ID`     |                                      | The access key id.                                                      |
+| `S3_SECRET_ACCESS_KEY` |                                      | The secret access key.                                                  |
+| `S3_REGION`            | `us-east-1`                          | The region of the bucket.                                               |
+| `S3_ENDPOINT`          |                                      | The address of the store. Leave it empty for AWS S3.                    |
+| `S3_FORCE_PATH_STYLE`  | `true`                               | With an endpoint, puts the bucket in the path instead of the host name. |
+
+A file is kept only while its run is in progress. It is deleted when the run ends, so file contents never appear in run history. Files left behind by a crash or a power cut are cleared when ChainOS starts and once an hour after that.
+
+When ChainOS starts, it tries the folder or the bucket. If that fails, the log says why, and nodes that handle files fail with the same reason until it is fixed. Check the log after you change these settings.
+
+Two things stay at 5 MB in every mode: a file read as text, and the files attached to one OpenRouter request.
+
+### In memory
+
+This is the mode when you set nothing. The content of a file travels inside the run, so it also takes up room in the code sandbox. Raising `BINARY_DATA_MAX_MB` here means raising `SANDBOX_MEMORY_MB` as well. For files larger than a few MB, use one of the other two modes instead.
+
+### On disk
+
+```sh
+BINARY_DATA_MODE=filesystem
+```
+
+Files go to a `files` folder inside the data folder: the `chainos-data` volume on Docker, and `/var/lib/chainos/files` on the Linux install. Files are written and read in small pieces, so a large file does not need much memory.
+
+Make sure the disk has room for the files of every run in progress. On a Raspberry Pi, an SD card is slow and wears out with heavy writing, so a USB drive is a better place. To use another folder:
+
+- On Docker, mount it into the container and set `BINARY_DATA_DIR` to the path inside the container.
+- On Linux, set `BINARY_DATA_DIR` and give the folder to the `chainos` user with `sudo chown chainos:chainos <folder>`. The service cannot see folders under `/home`.
+
+### In an S3-compatible store
+
+This works with AWS S3, Cloudflare R2, and stores you host yourself, such as Garage or MinIO. Create a bucket and an access key that can read, write, list and delete in it. ChainOS keeps everything under `chainos/` in the bucket.
+
+For AWS S3:
+
+```sh
+BINARY_DATA_MODE=s3
+S3_REGION=eu-central-1
+S3_BUCKET=my-bucket
+S3_ACCESS_KEY_ID=...
+S3_SECRET_ACCESS_KEY=...
+```
+
+For Cloudflare R2, add the endpoint of your account:
+
+```sh
+S3_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
+S3_REGION=auto
+```
+
+For Garage on the same machine, use its S3 address and the region from its `garage.toml`:
+
+```sh
+S3_ENDPOINT=http://localhost:3900
+S3_REGION=garage
+```
+
+On Docker, `localhost` is the container itself. Use the name of the Garage service in the same Compose file, or the address of the host.
+
+Files are sent in parts of 5 MB, so a large file needs about 10 MB of memory while it is uploaded.
+
 ## Private network
 
 | Variable                | Default | What it does                                           |

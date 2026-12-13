@@ -1,9 +1,10 @@
-import { executeWorkflow, isFileValue } from "@repo/engine";
+import { executeWorkflow, isFileValue, isInlineFile } from "@repo/engine";
 import type { JsonValue } from "@repo/engine";
 import { installedPluginIdsOf } from "@repo/engine/registry";
 import { eq } from "drizzle-orm";
 
 import { env } from "~/env";
+import { deleteRunFiles } from "~/lib/binary-data/run-files";
 import { decryptSecret } from "~/lib/crypto";
 import { db } from "~/lib/db";
 import { project, run, runStep, secret, workflowSnapshot } from "~/lib/db/schema";
@@ -27,8 +28,11 @@ const timeoutReason = "timeout";
 function withoutFileData(value: JsonValue): JsonValue {
   if (Array.isArray(value)) return value.map(withoutFileData);
   if (typeof value !== "object" || value === null) return value;
-  if (isFileValue(value))
-    return { ...value, base64: `[${value.size} bytes of file data are not recorded]` };
+  if (isFileValue(value)) {
+    return isInlineFile(value)
+      ? { ...value, base64: `[${value.size} bytes of file data are not recorded]` }
+      : value;
+  }
   return Object.fromEntries(
     Object.entries(value).map(([key, inner]) => [key, withoutFileData(inner)]),
   );
@@ -154,5 +158,10 @@ export async function executeRun(
     parent?.signal.removeEventListener("abort", onParentAbort);
     runnerState.active.delete(row.id);
     clearRunningNodes(row.id);
+    if (!parent) {
+      await deleteRunFiles({ projectId: row.projectId, runId: row.id }).catch((error: unknown) => {
+        console.error(`Could not delete the files of run ${row.id}`, error);
+      });
+    }
   }
 }

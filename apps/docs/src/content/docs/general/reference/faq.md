@@ -45,7 +45,7 @@ Not by default. Set `ALLOW_PRIVATE_NETWORK=true` to allow it. See [Configuration
 
 ### How large can a file be between nodes?
 
-5 MB. Files travel between nodes inside the run, so video uploads are not supported yet. See [Limits](/docs/general/reference/limits/#files).
+5 MB by default, because files travel between nodes in memory. A server set to keep files on disk or in an S3-compatible bucket allows 250 MB or 500 MB, and you can raise that. See [Limits](/docs/general/reference/limits/#files).
 
 ## Secrets and agents
 

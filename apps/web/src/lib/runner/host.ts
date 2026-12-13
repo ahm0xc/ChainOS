@@ -1,6 +1,7 @@
 import type { EngineHost, JsonValue } from "@repo/engine";
 import { and, eq, isNull } from "drizzle-orm";
 
+import { createRunFiles } from "~/lib/binary-data/run-files";
 import { db } from "~/lib/db";
 import { run, storageEntry, workflow, workflowSnapshot } from "~/lib/db/schema";
 import { uuidv7 } from "~/lib/id";
@@ -86,6 +87,7 @@ export function createHost(context: RunContext, executeChild: ExecuteChild): Eng
 
   return {
     storage: createProjectStorage(projectId),
+    files: createRunFiles({ projectId, runId: context.rootRunId }),
     async runWorkflow(workflowId, input) {
       if (context.depth + 1 >= maxDepth) {
         throw new Error(`Workflows can call each other at most ${maxDepth} levels deep.`);

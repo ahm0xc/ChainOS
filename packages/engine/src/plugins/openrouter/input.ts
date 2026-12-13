@@ -1,6 +1,7 @@
 import { textOf } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
 import type { EngineLimits } from "../../types.ts";
+import type { PluginFiles } from "../contract.ts";
 import { isFileValue } from "../files.ts";
 import type { FileValue } from "../files.ts";
 import { isRecord } from "./api.ts";
@@ -75,23 +76,12 @@ function listOf(value: JsonValue | undefined): JsonValue[] {
     .filter(Boolean);
 }
 
-function dataUrlOf(file: FileValue) {
-  return `data:${file.mimeType};base64,${file.base64}`;
-}
-
-function partOfFile(file: FileValue, imagesOnly: boolean): ContentPart {
+function partOfFile(file: FileValue, bytes: Uint8Array, imagesOnly: boolean): ContentPart {
   const type = file.mimeType.split(";")[0]?.trim().toLowerCase() ?? "";
-  if (type.startsWith("image/")) {
-    return { type: "image_url", image_url: { url: dataUrlOf({ ...file, mimeType: type }) } };
-  }
+  const dataUrl = `data:${type};base64,${Buffer.from(bytes).toString("base64")}`;
+  if (type.startsWith("image/")) return { type: "image_url", image_url: { url: dataUrl } };
   if (type === "application/pdf" && !imagesOnly) {
-    return {
-      type: "file",
-      file: {
-        filename: file.name || "document.pdf",
-        file_data: dataUrlOf({ ...file, mimeType: type }),
-      },
-    };
+    return { type: "file", file: { filename: file.name || "document.pdf", file_data: dataUrl } };
   }
   const allowed = imagesOnly ? "images" : "images and PDFs";
   throw new Error(
@@ -110,27 +100,39 @@ function partOfUrl(url: string, imagesOnly: boolean): ContentPart {
   return { type: "image_url", image_url: { url } };
 }
 
-export function attachmentsOf(
+function encodedBytesOf(size: number) {
+  return Math.ceil(size / 3) * 4;
+}
+
+export async function attachmentsOf(
   value: JsonValue | undefined,
   limits: EngineLimits,
+  files: PluginFiles,
   imagesOnly = false,
-): ContentPart[] {
-  let bytes = requestOverheadBytes;
-  const parts = listOf(value).map((item) => {
-    if (isFileValue(item)) {
-      bytes += item.base64.length;
-      return partOfFile(item, imagesOnly);
-    }
-    if (typeof item === "string") return partOfUrl(item.trim(), imagesOnly);
-    if (isRecord(item) && typeof item.url === "string")
-      return partOfUrl(item.url.trim(), imagesOnly);
-    throw new Error("An attachment must be a file from another node or a link to one.");
-  });
+): Promise<ContentPart[]> {
+  const items = listOf(value);
+  const bytes = items.reduce<number>(
+    (total, item) => total + (isFileValue(item) ? encodedBytesOf(item.size) : 0),
+    requestOverheadBytes,
+  );
   if (bytes > limits.maxHttpRequestBytes) {
     const megabytes = Math.floor(limits.maxHttpRequestBytes / 1024 / 1024);
     throw new Error(
       `The attached files are larger than ${megabytes} MB once encoded, which is the most a node can send. Attach smaller files or pass links instead.`,
     );
+  }
+  const parts: ContentPart[] = [];
+  for (const item of items) {
+    if (isFileValue(item)) {
+      const content = await files.bytes(item, limits.maxHttpRequestBytes);
+      parts.push(partOfFile(item, content, imagesOnly));
+    } else if (typeof item === "string") {
+      parts.push(partOfUrl(item.trim(), imagesOnly));
+    } else if (isRecord(item) && typeof item.url === "string") {
+      parts.push(partOfUrl(item.url.trim(), imagesOnly));
+    } else {
+      throw new Error("An attachment must be a file from another node or a link to one.");
+    }
   }
   return parts;
 }

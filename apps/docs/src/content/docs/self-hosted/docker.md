@@ -52,12 +52,13 @@ docker compose up -d
 
 The `chainos-data` volume is mounted at `/data` in the container. It holds:
 
-| File          | What it is                                                            |
-| ------------- | --------------------------------------------------------------------- |
-| `chainos.db`  | The database, with every workflow, run, secret and setting.           |
-| `secrets.env` | A sign-in secret and an encryption key, generated on the first start. |
+| File          | What it is                                                                      |
+| ------------- | ------------------------------------------------------------------------------- |
+| `chainos.db`  | The database, with every workflow, run, secret and setting.                     |
+| `secrets.env` | A sign-in secret and an encryption key, generated on the first start.           |
+| `files`       | Files that runs in progress are using, when `BINARY_DATA_MODE` is `filesystem`. |
 
-Back up both. See [Backups and upgrades](/docs/self-hosted/backups-and-upgrades/).
+Back up the first two. See [Backups and upgrades](/docs/self-hosted/backups-and-upgrades/).
 
 ## Upgrade
 

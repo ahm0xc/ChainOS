@@ -2,6 +2,7 @@ import type { JsonValue } from "../../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
 import { sleep } from "../../sleep.ts";
 import type { HttpMethod, InstallValues, PluginHttp } from "../contract.ts";
+import type { FileValue } from "../files.ts";
 
 export type JsonRecord = { [key: string]: JsonValue };
 
@@ -26,13 +27,19 @@ export type GoogleService = {
 
 export type GoogleRequest = {
   method?: HttpMethod;
-  path: string;
+  path?: string;
   base?: string;
+  url?: string;
   query?: Record<string, string | string[]>;
   headers?: Record<string, string>;
   json?: JsonValue;
   bodyBytes?: Uint8Array;
+  timeoutMs?: number;
 };
+
+type Delivery = "json" | "bytes" | { name: string; mimeType?: string };
+
+type GoogleResponse = HttpBytesResponse & { file?: FileValue | null };
 
 export type GoogleCall = {
   service: GoogleService;
@@ -115,12 +122,13 @@ export function forgetAccessToken(installed: InstallValues | null | undefined) {
 }
 
 function urlOf(service: GoogleService, request: GoogleRequest) {
+  if (request.url) return request.url;
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(request.query ?? {})) {
     for (const item of Array.isArray(value) ? value : [value]) params.append(key, item);
   }
   const query = params.toString();
-  return `${request.base ?? service.baseUrl}${request.path}${query ? `?${query}` : ""}`;
+  return `${request.base ?? service.baseUrl}${request.path ?? ""}${query ? `?${query}` : ""}`;
 }
 
 function errorOf(response: HttpResponseOutput) {
@@ -166,8 +174,8 @@ export function failureOf(service: GoogleService, response: HttpResponseOutput, 
 
 async function send(
   { service, http, installed, scope, signal, request }: GoogleCall,
-  asBytes: boolean,
-): Promise<HttpBytesResponse> {
+  delivery: Delivery,
+): Promise<GoogleResponse> {
   let refreshed = false;
   let retried = false;
   for (;;) {
@@ -178,11 +186,15 @@ async function send(
       headers: { ...request.headers, Authorization: `Bearer ${token}` },
       ...(request.json !== undefined ? { json: request.json } : {}),
       ...(request.bodyBytes ? { bodyBytes: request.bodyBytes } : {}),
+      ...(request.timeoutMs ? { timeoutMs: request.timeoutMs } : {}),
       failOnErrorStatus: false,
     };
-    const response: HttpBytesResponse = asBytes
-      ? await http.download(input)
-      : { ...(await http.request(input)), bytes: null };
+    const response: GoogleResponse =
+      delivery === "bytes"
+        ? await http.download(input)
+        : delivery === "json"
+          ? { ...(await http.request(input)), bytes: null }
+          : { ...(await http.downloadFile(input, delivery)), bytes: null };
     if (response.status < 400) return response;
     if (response.status === 401 && !refreshed) {
       refreshed = true;
@@ -199,12 +211,26 @@ async function send(
 }
 
 export async function callGoogle(call: GoogleCall) {
-  return (await send(call, false)).body;
+  return (await send(call, "json")).body;
+}
+
+export async function requestGoogle(call: GoogleCall): Promise<HttpResponseOutput> {
+  const { status, headers, body } = await send(call, "json");
+  return { status, headers, body };
 }
 
 export async function downloadGoogle(call: GoogleCall) {
-  const response = await send(call, true);
+  const response = await send(call, "bytes");
   return { bytes: response.bytes ?? new Uint8Array(), headers: response.headers };
+}
+
+export async function downloadGoogleFile(
+  call: GoogleCall,
+  described: { name: string; mimeType?: string },
+) {
+  const { file } = await send(call, described);
+  if (!file) throw new Error(`${call.service.name} did not send the file.`);
+  return file;
 }
 
 export async function accountOf(http: PluginHttp, installed: InstallValues | null | undefined) {

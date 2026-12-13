@@ -19,6 +19,7 @@ function fakeHttp(replies: Reply[]) {
         const reply = queue.shift() ?? {};
         return { status: reply.status ?? 200, headers: {}, body: reply.body ?? {} };
       },
+      downloadFile: async () => ({ status: 200, headers: {}, body: "", file: null }),
       download: async (): Promise<HttpBytesResponse> => {
         throw new Error("Discord does not download files.");
       },

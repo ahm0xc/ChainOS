@@ -78,7 +78,7 @@ async function callWithKey({ http, installed, scope, request }: YouTubeCall) {
   const query = params.toString();
   const response = await http.request({
     method: "GET",
-    url: `${youtubeBase}${request.path}${query ? `?${query}` : ""}`,
+    url: `${youtubeBase}${request.path ?? ""}${query ? `?${query}` : ""}`,
     headers: { "X-Goog-Api-Key": keyOf(installed) },
     failOnErrorStatus: false,
   });

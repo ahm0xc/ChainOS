@@ -4,9 +4,10 @@ import { textOf } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec, NodeResult } from "../contract.ts";
-import { fileValueOf, isTextMimeType, textOfBytes } from "../files.ts";
+import { isTextMimeType, textOfBytes } from "../files.ts";
 import { accountOf, googleAuthorizeUrl, googleTokenUrl, isRecord } from "../google/api.ts";
-import { callDrive, downloadDrive, driveUploadBase } from "./api.ts";
+import { callDrive, downloadDrive, downloadDriveFile, driveUploadBase } from "./api.ts";
+import type { DriveCall } from "./api.ts";
 import {
   assertDownloadSize,
   conversions,
@@ -29,6 +30,7 @@ import {
   stringOf,
   summaryOf,
 } from "./files.ts";
+import { uploadInChunks } from "./upload.ts";
 
 const defaultScope = "https://www.googleapis.com/auth/drive";
 const maxSearchResults = 100;
@@ -223,7 +225,7 @@ export const drivePlugin = definePlugin({
       install: "account",
       docs: {
         result:
-          "{ id, name, mimeType, size, file } where file is { name, mimeType, size, base64 }. With text output, { id, name, mimeType, size, text } instead. Files up to 5 MB.",
+          "{ id, name, mimeType, size, file } where file is a file that other nodes accept. With text output, { id, name, mimeType, size, text } instead, for text up to 5 MB.",
       },
       config: z.object({
         fileId: z.json().default(""),
@@ -290,7 +292,10 @@ export const drivePlugin = definePlugin({
         }
         let resultName = name;
         let resultType = mimeType;
-        let downloaded: Uint8Array;
+        let request: DriveCall["request"] = {
+          path: `/files/${id}`,
+          query: { alt: "media", supportsAllDrives: "true" },
+        };
         if (native) {
           const key = config.exportAs === "default" ? native.fallback : config.exportAs;
           const format = exportFormats[key];
@@ -299,34 +304,25 @@ export const drivePlugin = definePlugin({
           }
           resultName = exportedNameOf(name, format);
           resultType = format.mimeType;
-          downloaded = (
-            await downloadDrive({
-              ...call,
-              request: { path: `/files/${id}/export`, query: { mimeType: format.mimeType } },
-            })
-          ).bytes;
-        } else {
-          assertDownloadSize(fileSizeOf(info), limits);
-          downloaded = (
-            await downloadDrive({
-              ...call,
-              request: { path: `/files/${id}`, query: { alt: "media", supportsAllDrives: "true" } },
-            })
-          ).bytes;
+          request = { path: `/files/${id}/export`, query: { mimeType: format.mimeType } };
         }
-        const base = { id, name: resultName, mimeType: resultType, size: downloaded.byteLength };
+        const base = { id, name: resultName, mimeType: resultType };
         if (config.returnAs === "text") {
           if (!isTextMimeType(resultType)) {
             throw new Error(`${resultName} is not a text file. Return it as a file instead.`);
           }
-          return { output: { ...base, text: textOfBytes(downloaded) } };
+          if (!native) assertDownloadSize(fileSizeOf(info), limits.maxHttpResponseBytes);
+          const downloaded = (await downloadDrive({ ...call, request })).bytes;
+          return {
+            output: { ...base, size: downloaded.byteLength, text: textOfBytes(downloaded) },
+          };
         }
-        return {
-          output: {
-            ...base,
-            file: fileValueOf({ name: resultName, mimeType: resultType, bytes: downloaded }),
-          },
-        };
+        if (!native) assertDownloadSize(fileSizeOf(info), limits.maxFileBytes);
+        const file = await downloadDriveFile(
+          { ...call, request },
+          { name: resultName, mimeType: resultType },
+        );
+        return { output: { ...base, size: file.size, file } };
       },
     },
     create_file: {
@@ -334,7 +330,7 @@ export const drivePlugin = definePlugin({
       description: "Upload a new file from text or from another node’s file.",
       keyPrefix: "drive_create",
       install: "account",
-      docs: { result: `${driveFileDocs} Content up to 5 MB.` },
+      docs: { result: `${driveFileDocs} Text content up to 5 MB, or a file from another node.` },
       config: z.object({
         name: z.json().default(""),
         content: z.json().default(""),
@@ -369,8 +365,10 @@ export const drivePlugin = definePlugin({
         isBlank(config.name) && isBlank(config.content)
           ? "Enter a file name or some content."
           : null,
-      run: async ({ config, installed, http, signal, limits }) => {
-        const content = isBlank(config.content) ? null : contentOf(config.content, limits);
+      run: async ({ config, installed, http, signal, limits, files }) => {
+        const content = isBlank(config.content)
+          ? null
+          : await contentOf(config.content, limits, files);
         const name = isBlank(config.name) ? content?.name : nameOf(config.name, "a file name");
         if (!name) throw new Error("Enter a file name.");
         const folder = optionalIdOf(config.folderId, "a folder ID");
@@ -393,11 +391,21 @@ export const drivePlugin = definePlugin({
           });
           return { output: summaryOf(created) };
         }
-        const upload = multipartOf(
-          metadata,
-          declared ?? content.mimeType ?? "text/plain",
-          content.bytes,
-        );
+        const mimeType = declared ?? content.mimeType ?? "text/plain";
+        if (content.file) {
+          const created = await uploadInChunks({
+            call,
+            files,
+            method: "POST",
+            path: "/files",
+            query: fileQuery(),
+            metadata,
+            mimeType,
+            file: content.file,
+          });
+          return { output: summaryOf(created) };
+        }
+        const upload = multipartOf(metadata, mimeType, content.bytes);
         const created = await callDrive({
           ...call,
           request: {
@@ -417,7 +425,7 @@ export const drivePlugin = definePlugin({
       description: "Replace the content of an existing file.",
       keyPrefix: "drive_overwrite",
       install: "account",
-      docs: { result: `${driveFileDocs} Content up to 5 MB.` },
+      docs: { result: `${driveFileDocs} Text content up to 5 MB, or a file from another node.` },
       config: z.object({
         fileId: z.json().default(""),
         content: z.json().default(""),
@@ -425,15 +433,26 @@ export const drivePlugin = definePlugin({
       }),
       fields: [fileIdField, contentField, contentTypeField],
       validate: (config) => (isBlank(config.fileId) ? "Enter a file ID." : null),
-      run: async ({ config, installed, http, signal, limits }) => {
+      run: async ({ config, installed, http, signal, limits, files }) => {
         const id = idOf(config.fileId, "a file ID");
-        const content = contentOf(config.content, limits);
+        const content = await contentOf(config.content, limits, files);
         const mimeType = mimeTypeOf(config.mimeType) ?? content.mimeType ?? "text/plain";
+        const call = { http, installed, signal, scope: writeScope };
+        if (content.file) {
+          const updated = await uploadInChunks({
+            call,
+            files,
+            method: "PATCH",
+            path: `/files/${id}`,
+            query: fileQuery(),
+            metadata: {},
+            mimeType,
+            file: content.file,
+          });
+          return { output: summaryOf(updated) };
+        }
         const updated = await callDrive({
-          http,
-          installed,
-          signal,
-          scope: writeScope,
+          ...call,
           request: {
             method: "PATCH",
             base: driveUploadBase,

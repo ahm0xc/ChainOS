@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 
 import { env } from "~/env";
+import { checkBinaryData } from "~/lib/binary-data/run-files";
 import { db } from "~/lib/db";
 import { applyMigrations } from "~/lib/db/migrate";
 import { run } from "~/lib/db/schema";
@@ -68,6 +69,7 @@ export function startRunner() {
       console.error("Could not recover interrupted runs", error);
     });
   void runnerState.ready.then(() => {
+    void checkBinaryData();
     startMaintenance();
     kickScheduler();
   });

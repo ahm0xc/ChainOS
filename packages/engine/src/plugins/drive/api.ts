@@ -1,4 +1,4 @@
-import { callGoogle, downloadGoogle } from "../google/api.ts";
+import { callGoogle, downloadGoogle, downloadGoogleFile, requestGoogle } from "../google/api.ts";
 import type { GoogleCall, GoogleService } from "../google/api.ts";
 
 export type DriveCall = Omit<GoogleCall, "service">;
@@ -38,4 +38,12 @@ export function callDrive(call: DriveCall) {
 
 export function downloadDrive(call: DriveCall) {
   return downloadGoogle({ ...call, service: driveService });
+}
+
+export function requestDrive(call: DriveCall) {
+  return requestGoogle({ ...call, service: driveService });
+}
+
+export function downloadDriveFile(call: DriveCall, described: { name: string; mimeType: string }) {
+  return downloadGoogleFile({ ...call, service: driveService }, described);
 }

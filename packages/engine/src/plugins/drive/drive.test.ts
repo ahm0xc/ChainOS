@@ -3,7 +3,9 @@ import { describe, expect, test } from "bun:test";
 import type { JsonValue } from "../../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
 import { defaultLimits } from "../../types.ts";
-import type { InstallValues, PluginHttpRequest } from "../contract.ts";
+import type { EngineLimits } from "../../types.ts";
+import { createPluginFiles } from "../context.ts";
+import type { HttpFileResponse, InstallValues, PluginHttpRequest } from "../contract.ts";
 import { bytesOfText, fileValueOf, isFileValue, isTextMimeType, textOfBytes } from "../files.ts";
 import { installOf, nodeOf } from "../registry.ts";
 
@@ -36,7 +38,11 @@ function fakeHttp(route: Route) {
     http: {
       request: async (input: PluginHttpRequest): Promise<HttpResponseOutput> => {
         const result = reply(input);
-        return { status: result.status ?? 200, headers: {}, body: result.body ?? {} };
+        return {
+          status: result.status ?? 200,
+          headers: result.headers ?? {},
+          body: result.body ?? {},
+        };
       },
       download: async (input: PluginHttpRequest): Promise<HttpBytesResponse> => {
         const result = reply(input);
@@ -48,11 +54,36 @@ function fakeHttp(route: Route) {
           bytes: status < 400 ? (result.bytes ?? new Uint8Array()) : null,
         };
       },
+      downloadFile: async (
+        input: PluginHttpRequest,
+        described: { name: string; mimeType?: string },
+      ): Promise<HttpFileResponse> => {
+        const result = reply(input);
+        const status = result.status ?? 200;
+        return {
+          status,
+          headers: {},
+          body: result.body ?? "",
+          file:
+            status < 400
+              ? fileValueOf({
+                  name: described.name,
+                  mimeType: described.mimeType ?? "application/octet-stream",
+                  bytes: result.bytes ?? new Uint8Array(),
+                })
+              : null,
+        };
+      },
     },
   };
 }
 
-async function runAction(type: string, config: Record<string, JsonValue>, route: Route) {
+async function runAction(
+  type: string,
+  config: Record<string, JsonValue>,
+  route: Route,
+  limits: EngineLimits = defaultLimits,
+) {
   const definition = nodeOf(type);
   if (!definition?.run) throw new Error(`${type} is not registered.`);
   const { http, requests } = fakeHttp(route);
@@ -60,7 +91,8 @@ async function runAction(type: string, config: Record<string, JsonValue>, route:
     config: definition.config.parse(config),
     installed: installedValues(),
     http,
-    limits: defaultLimits,
+    limits,
+    files: createPluginFiles({ limits }),
   } as never);
   return {
     output: result.output,
@@ -232,6 +264,74 @@ describe("drive plugin", () => {
     expect(sent).toContain('"mimeType":"application/vnd.google-apps.spreadsheet"');
     expect(sent).toContain("Content-Type: text/csv");
     expect(sent).toContain("a,b\n1,2");
+  });
+
+  test("create file uploads a large file in chunks", async () => {
+    const megabyte = 1024 * 1024;
+    const bytes = Uint8Array.from({ length: 9 * megabyte }, (_, index) => index % 251);
+    const file = fileValueOf({ name: "clip.mp4", mimeType: "video/mp4", bytes });
+    const session = "https://www.googleapis.com/upload/drive/v3/files?upload_id=abc";
+    const { requests, output } = await runAction(
+      "drive.create_file",
+      { content: file, folderId: "folder_1" },
+      (request) => {
+        if (request.method === "POST") return { headers: { location: session } };
+        return request.headers?.["Content-Range"]?.startsWith(`bytes ${8 * megabyte}-`)
+          ? { body: fileReply }
+          : { status: 308 };
+      },
+      { ...defaultLimits, maxFileBytes: 20 * megabyte },
+    );
+    const [start, ...chunks] = requests;
+    expect(urlOf(start!).searchParams.get("uploadType")).toBe("resumable");
+    expect(start!.json).toEqual({ name: "clip.mp4", parents: ["folder_1"] });
+    expect(start!.headers).toMatchObject({
+      "X-Upload-Content-Type": "video/mp4",
+      "X-Upload-Content-Length": String(9 * megabyte),
+    });
+    expect(chunks.map((chunk) => chunk.url)).toEqual([session, session, session]);
+    expect(chunks.map((chunk) => chunk.headers?.["Content-Range"])).toEqual([
+      `bytes 0-${4 * megabyte - 1}/${9 * megabyte}`,
+      `bytes ${4 * megabyte}-${8 * megabyte - 1}/${9 * megabyte}`,
+      `bytes ${8 * megabyte}-${9 * megabyte - 1}/${9 * megabyte}`,
+    ]);
+    expect(Buffer.concat(chunks.map((chunk) => chunk.bodyBytes!))).toEqual(Buffer.from(bytes));
+    expect(output).toMatchObject({ id: "f1" });
+  });
+
+  test("a chunked upload fails when Google never confirms the file", async () => {
+    const megabyte = 1024 * 1024;
+    const file = fileValueOf({
+      name: "clip.mp4",
+      mimeType: "video/mp4",
+      bytes: new Uint8Array(6 * megabyte),
+    });
+    await expect(
+      runAction(
+        "drive.update_file_content",
+        { fileId: "f1", content: { ...file, size: 7 * megabyte } },
+        (request) =>
+          request.method === "PATCH"
+            ? {
+                headers: {
+                  location: "https://www.googleapis.com/upload/drive/v3/files?upload_id=abc",
+                },
+              }
+            : { status: 308 },
+        { ...defaultLimits, maxFileBytes: 20 * megabyte },
+      ),
+    ).rejects.toThrow("was not uploaded");
+  });
+
+  test("create file refuses a file over the file limit", async () => {
+    const file = fileValueOf({
+      name: "clip.mp4",
+      mimeType: "video/mp4",
+      bytes: new Uint8Array(defaultLimits.maxFileBytes + 1),
+    });
+    await expect(runAction("drive.create_file", { content: file }, () => ({}))).rejects.toThrow(
+      "a node can upload at most 5 MB",
+    );
   });
 
   test("create file without content makes an empty file with a plain request", async () => {

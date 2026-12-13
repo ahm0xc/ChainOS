@@ -11,6 +11,8 @@ import { createPluginHttp } from "./context.ts";
 import { definePlugin } from "./contract.ts";
 import type { InstalledPlugin } from "./contract.ts";
 import { corePlugin } from "./core/index.ts";
+import { bytesOfText, isFileValue, readAll, textOfBytes } from "./files.ts";
+import type { FileStore } from "./files.ts";
 import { createRegistry } from "./registry.ts";
 
 let server: ReturnType<typeof Bun.serve>;
@@ -61,6 +63,33 @@ const fixturePlugin = definePlugin({
           json: { text: config.text, token: installed?.token ?? "" },
         });
         return { output: response.body };
+      },
+    },
+    make_file: {
+      label: "Make File",
+      description: "Turn text into a file.",
+      keyPrefix: "make_file",
+      config: z.object({ text: z.string().default("") }),
+      fields: [],
+      run: async ({ config, files }) => ({
+        output: {
+          file: await files.create({
+            name: "note.txt",
+            mimeType: "text/plain",
+            bytes: bytesOfText(config.text),
+          }),
+        },
+      }),
+    },
+    read_file: {
+      label: "Read File",
+      description: "Turn a file back into text.",
+      keyPrefix: "read_file",
+      config: z.object({ file: z.json().default(null) }),
+      fields: [],
+      run: async ({ config, files, limits }) => {
+        if (!isFileValue(config.file)) throw new Error("Pass a file.");
+        return { output: textOfBytes(await files.bytes(config.file, limits.maxFileBytes)) };
       },
     },
     remember: {
@@ -242,16 +271,63 @@ describe("plugin http limits", () => {
     void server.stop(true);
   });
 
-  test("a plugin can raise the response size cap", async () => {
-    const strict = createPluginHttp({ pluginName: "Test", hosts: ["127.0.0.1"], limits });
-    await expect(strict.request({ url })).rejects.toThrow("larger than 5 MB");
-    const raised = createPluginHttp({
+  test("a plugin cannot read a response over the size cap", async () => {
+    const http = createPluginHttp({
       pluginName: "Test",
       hosts: ["127.0.0.1"],
       limits,
-      overrides: { maxResponseBytes: 10 * 1024 * 1024 },
+      overrides: { maxTimeoutMs: 600_000 },
     });
-    const response = await raised.request({ url });
-    expect((response.body as string).length).toBe(6 * 1024 * 1024);
+    await expect(http.request({ url })).rejects.toThrow("larger than 5 MB");
+  });
+});
+
+describe("files between nodes", () => {
+  const graph: WorkflowGraph = {
+    nodes: [
+      node("start", "manual_trigger"),
+      node("make", "fixture.make_file", { text: "héllo from a file" }),
+      node("read", "fixture.read_file", { file: "{{ nodes.make.file }}" }),
+    ],
+    edges: [edge("start", "make"), edge("make", "read")],
+  };
+
+  async function runWith(files?: FileStore) {
+    const steps: StepRecord[] = [];
+    const result = await executeWorkflow({
+      graph,
+      triggerNodeId: "start",
+      triggerPayload: null,
+      secrets: {},
+      registry,
+      host: { ...createHost().host, files },
+      limits: defaultLimits,
+      onStep: (step) => {
+        steps.push(step);
+      },
+    });
+    return { result, made: steps.find((step) => step.nodeId === "make")?.output };
+  }
+
+  test("a file is carried inside the value when the host has no file store", async () => {
+    const { result, made } = await runWith();
+    expect(result).toMatchObject({ status: "success", output: "héllo from a file" });
+    expect(made).toMatchObject({ file: { name: "note.txt", base64: expect.any(String) } });
+  });
+
+  test("a file is passed by reference when the host has a file store", async () => {
+    const saved = new Map<string, Uint8Array>();
+    const { result, made } = await runWith({
+      async write({ name, mimeType, content }) {
+        const bytes = content instanceof Uint8Array ? content : await readAll(content);
+        saved.set("stored:1", bytes);
+        return { id: "stored:1", name, mimeType, size: bytes.byteLength };
+      },
+      read: async (file) => new Response(new Uint8Array(saved.get(file.id)!)).body!,
+    });
+    expect(result).toMatchObject({ status: "success", output: "héllo from a file" });
+    expect(made).toEqual({
+      file: { id: "stored:1", name: "note.txt", mimeType: "text/plain", size: 18 },
+    });
   });
 });

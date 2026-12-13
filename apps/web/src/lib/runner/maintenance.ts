@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 
+import { sweepRunFiles } from "~/lib/binary-data/run-files";
 import { db } from "~/lib/db";
 import { project, run, user, workflow, workflowSnapshot } from "~/lib/db/schema";
 import { pruneActivity } from "~/lib/mcp/activity";
@@ -12,6 +13,12 @@ const hour = 60 * 60 * 1000;
 const finished = ["success", "error", "canceled"] as const;
 
 export async function runMaintenance() {
+  await sweepRunFiles().catch((error: unknown) => {
+    console.error(
+      `Could not clear leftover files. ${error instanceof Error ? error.message : String(error)}`,
+    );
+  });
+
   const owners = await db.select({ id: user.id }).from(user);
   for (const owner of owners) {
     const settings = await settingsOf(owner.id);

@@ -25,6 +25,7 @@ function fakeHttp(replies: Reply[]) {
           body: reply.body ?? {},
         };
       },
+      downloadFile: async () => ({ status: 200, headers: {}, body: "", file: null }),
       download: async (): Promise<HttpBytesResponse> => ({
         status: 200,
         headers: {},

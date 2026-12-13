@@ -61,4 +61,4 @@ Prefer **List Channel Videos** over **Search** when you only need a channel's la
 - **Update Video** replaces a video's tags. It does not add to them.
 - **Set Thumbnail** needs a verified channel.
 - Rejecting a comment with **Moderate Comment** cannot be undone.
-- Uploading a video is not supported, because files between nodes are limited to 5 MB.
+- Uploading a video is not supported yet.

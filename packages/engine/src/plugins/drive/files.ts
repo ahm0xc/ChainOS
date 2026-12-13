@@ -1,7 +1,9 @@
 import { textOf } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
 import type { EngineLimits } from "../../types.ts";
-import { bytesOfFile, bytesOfText, isFileValue } from "../files.ts";
+import type { PluginFiles } from "../contract.ts";
+import { bytesOfText, isFileValue, megabytesOf } from "../files.ts";
+import type { FileValue } from "../files.ts";
 import { isRecord } from "../google/api.ts";
 import type { JsonRecord } from "../google/api.ts";
 
@@ -69,7 +71,10 @@ export const conversions = {
   spreadsheet: "application/vnd.google-apps.spreadsheet",
 } as const;
 
-export type Content = { bytes: Uint8Array; mimeType: string | null; name: string | null };
+export type Content = { mimeType: string | null; name: string | null } & (
+  | { bytes: Uint8Array; file: null }
+  | { bytes: null; file: FileValue }
+);
 
 export function isBlank(value: JsonValue | undefined) {
   return value === undefined || value === null || (typeof value === "string" && !value.trim());
@@ -112,36 +117,41 @@ export function uploadLimitOf(limits: EngineLimits) {
   return limits.maxHttpRequestBytes - uploadOverheadBytes;
 }
 
-function megabytes(bytes: number) {
-  return Math.round(bytes / 1024 / 1024);
-}
-
 export function assertUploadSize(bytes: Uint8Array, limits: EngineLimits) {
   if (bytes.byteLength > uploadLimitOf(limits)) {
     throw new Error(
-      `The content is larger than ${megabytes(limits.maxHttpRequestBytes)} MB, which is the most a node can upload.`,
+      `The content is larger than ${megabytesOf(limits.maxHttpRequestBytes)} MB, which is the most text a node can upload. Pass a file from another node to upload more.`,
     );
   }
 }
 
-export function assertDownloadSize(size: number | null, limits: EngineLimits) {
-  if (size !== null && size > limits.maxHttpResponseBytes) {
+export function assertDownloadSize(size: number | null, maxBytes: number) {
+  if (size !== null && size > maxBytes) {
     throw new Error(
-      `This file is ${(size / 1024 / 1024).toFixed(1)} MB, and a node can download at most ${megabytes(limits.maxHttpResponseBytes)} MB.`,
+      `This file is ${(size / 1024 / 1024).toFixed(1)} MB, and a node can download at most ${megabytesOf(maxBytes)} MB.`,
     );
   }
 }
 
-export function contentOf(value: JsonValue, limits: EngineLimits): Content {
+export async function contentOf(
+  value: JsonValue,
+  limits: EngineLimits,
+  files: PluginFiles,
+): Promise<Content> {
   if (isFileValue(value)) {
-    const bytes = bytesOfFile(value);
-    assertUploadSize(bytes, limits);
-    return { bytes, mimeType: value.mimeType || null, name: value.name || null };
+    if (value.size > limits.maxFileBytes) {
+      throw new Error(
+        `${value.name || "The file"} is ${(value.size / 1024 / 1024).toFixed(1)} MB, and a node can upload at most ${megabytesOf(limits.maxFileBytes)} MB.`,
+      );
+    }
+    const described = { mimeType: value.mimeType || null, name: value.name || null };
+    if (value.size > uploadLimitOf(limits)) return { ...described, bytes: null, file: value };
+    return { ...described, bytes: await files.bytes(value, uploadLimitOf(limits)), file: null };
   }
   const asJson = typeof value === "object" && value !== null;
   const bytes = bytesOfText(textOf(value));
   assertUploadSize(bytes, limits);
-  return { bytes, mimeType: asJson ? "application/json" : null, name: null };
+  return { bytes, file: null, mimeType: asJson ? "application/json" : null, name: null };
 }
 
 export function multipartOf(metadata: JsonRecord, mimeType: string, bytes: Uint8Array) {

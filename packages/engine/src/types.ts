@@ -1,5 +1,6 @@
 import type { JsonValue, WorkflowGraph } from "./graph.ts";
 import type { InstalledPlugin } from "./plugins/contract.ts";
+import type { FileStore } from "./plugins/files.ts";
 import type { Registry } from "./plugins/registry.ts";
 
 export type StepStatus = "success" | "error";
@@ -28,6 +29,7 @@ export type EngineHost = {
     delete: (key: string) => Promise<void>;
     increment: (key: string, by: number) => Promise<number>;
   };
+  files?: FileStore;
   runWorkflow: (workflowId: string, input: JsonValue) => Promise<JsonValue>;
   respond: (response: WebhookResponse) => void;
 };
@@ -40,6 +42,7 @@ export type EngineLimits = {
   maxRecordedSteps: number;
   maxHttpResponseBytes: number;
   maxHttpRequestBytes: number;
+  maxFileBytes: number;
   allowPrivateNetwork: boolean;
 };
 
@@ -51,6 +54,7 @@ export const defaultLimits: EngineLimits = {
   maxRecordedSteps: 500,
   maxHttpResponseBytes: 5 * 1024 * 1024,
   maxHttpRequestBytes: 5 * 1024 * 1024,
+  maxFileBytes: 5 * 1024 * 1024,
   allowPrivateNetwork: false,
 };
 

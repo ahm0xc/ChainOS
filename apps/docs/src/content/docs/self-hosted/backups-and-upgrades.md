@@ -12,6 +12,8 @@ Everything ChainOS keeps is in its data folder:
 | `chainos.db`  | The database: accounts, workflows, runs, secrets and settings.       |
 | `secrets.env` | The sign-in secret and the encryption key, generated on first start. |
 
+With `BINARY_DATA_MODE=filesystem` there is also a `files` folder. It only holds the files of runs in progress, so it does not need a backup.
+
 The data folder is the `chainos-data` volume on Docker, and `/var/lib/chainos` on the Linux install.
 
 :::danger

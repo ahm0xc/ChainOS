@@ -4,7 +4,7 @@ import { textOf } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec } from "../contract.ts";
-import { fileValueOf } from "../files.ts";
+import type { FileValue } from "../files.ts";
 import {
   apiBase,
   callOpenRouter,
@@ -94,7 +94,7 @@ export const openrouterPlugin = definePlugin({
   description: "Run language, vision, image and embedding models from many providers.",
   icon: "Sparkle",
   hosts: ["openrouter.ai"],
-  http: { maxTimeoutMs: maxTimeoutSeconds * 1000, maxResponseBytes: 10 * 1024 * 1024 },
+  http: { maxTimeoutMs: maxTimeoutSeconds * 1000 },
   installs: {
     api_key: {
       label: "OpenRouter API key",
@@ -237,14 +237,14 @@ export const openrouterPlugin = definePlugin({
         }
         return null;
       },
-      run: async ({ config, installed, http, limits }) => {
+      run: async ({ config, installed, http, limits, files }) => {
         const body = await callOpenRouter({
           http,
           values: installed,
           request: {
             method: "POST",
             url: `${apiBase}/chat/completions`,
-            json: chatBodyOf(config, limits),
+            json: await chatBodyOf(config, limits, files),
             timeoutMs: secondsOf(config.timeoutSeconds),
           },
         });
@@ -258,7 +258,7 @@ export const openrouterPlugin = definePlugin({
       install: "api_key",
       docs: {
         result:
-          "{ images, image, count, model, usage }. images is a list of files { name, mimeType, size, base64 } that other nodes such as Drive can use. image is the first one.",
+          "{ images, image, count, model, usage }. images is a list of files that other nodes such as Drive accept. image is the first one.",
       },
       config: z.object({
         model: z.json().default(""),
@@ -327,7 +327,7 @@ export const openrouterPlugin = definePlugin({
         if (isBlank(config.model)) return "Enter a model.";
         return isBlank(config.prompt) ? "Enter a prompt." : null;
       },
-      run: async ({ config, installed, http, limits }) => {
+      run: async ({ config, installed, http, limits, files }) => {
         const model = modelOf(config.model);
         const prompt = requireText(config.prompt, "Enter a prompt.");
         const count = numberOptionOf(config.count, {
@@ -336,7 +336,7 @@ export const openrouterPlugin = definePlugin({
           max: maxImages,
           integer: true,
         });
-        const references = attachmentsOf(config.references, limits, true);
+        const references = await attachmentsOf(config.references, limits, files, true);
         const body = await callOpenRouter({
           http,
           values: installed,
@@ -356,28 +356,20 @@ export const openrouterPlugin = definePlugin({
             timeoutMs: secondsOf(config.timeoutSeconds),
           },
         });
-        const images = [];
+        const images: FileValue[] = [];
         for (const item of dataOf(body)) {
           const entry = isRecord(item) ? item : {};
           const mimeType = stringOf(entry.media_type) ?? "image/png";
           const encoded = stringOf(entry.b64_json);
           const link = stringOf(entry.url);
-          let bytes: Uint8Array;
+          const name = `image-${images.length + 1}.${extensionOf(mimeType)}`;
           if (encoded) {
-            bytes = new Uint8Array(Buffer.from(encoded, "base64"));
+            const bytes = new Uint8Array(Buffer.from(encoded, "base64"));
+            images.push(await files.create({ name, mimeType, bytes }));
           } else if (link) {
-            const download = await http.download({ url: link });
-            bytes = download.bytes ?? new Uint8Array();
-          } else {
-            continue;
+            const { file } = await http.downloadFile({ url: link }, { name, mimeType });
+            if (file) images.push(file);
           }
-          images.push(
-            fileValueOf({
-              name: `image-${images.length + 1}.${extensionOf(mimeType)}`,
-              mimeType,
-              bytes,
-            }),
-          );
         }
         if (images.length === 0) throw new Error("The model did not return an image.");
         return {

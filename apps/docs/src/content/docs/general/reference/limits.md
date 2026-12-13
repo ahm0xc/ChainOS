@@ -7,15 +7,16 @@ description: Every limit in one place, and which ones you can change.
 
 These are environment variables. See [Configuration](/docs/self-hosted/configuration/#limits).
 
-| Limit                        | Default    | Variable                       |
-| ---------------------------- | ---------- | ------------------------------ |
-| Runs in progress at once     | 3          | `MAX_CONCURRENT_RUNS`          |
-| Queued runs for one workflow | 100        | `MAX_QUEUED_RUNS_PER_WORKFLOW` |
-| Length of a run              | 15 minutes | `RUN_TIMEOUT_MINUTES`          |
-| Length of a Code node        | 10 seconds | `CODE_TIMEOUT_SECONDS`         |
-| Memory for code in a run     | 32 MB      | `SANDBOX_MEMORY_MB`            |
-| Passes of a Loop             | 1000       | `MAX_LOOP_ITERATIONS`          |
-| Webhook request body         | 1024 KB    | `WEBHOOK_BODY_LIMIT_KB`        |
+| Limit                        | Default           | Variable                       |
+| ---------------------------- | ----------------- | ------------------------------ |
+| Runs in progress at once     | 3                 | `MAX_CONCURRENT_RUNS`          |
+| Queued runs for one workflow | 100               | `MAX_QUEUED_RUNS_PER_WORKFLOW` |
+| Length of a run              | 15 minutes        | `RUN_TIMEOUT_MINUTES`          |
+| Length of a Code node        | 10 seconds        | `CODE_TIMEOUT_SECONDS`         |
+| Memory for code in a run     | 32 MB             | `SANDBOX_MEMORY_MB`            |
+| Passes of a Loop             | 1000              | `MAX_LOOP_ITERATIONS`          |
+| Webhook request body         | 1024 KB           | `WEBHOOK_BODY_LIMIT_KB`        |
+| Size of a file between nodes | [By mode](#files) | `BINARY_DATA_MAX_MB`           |
 
 ## Limits you can change in Settings
 
@@ -69,10 +70,18 @@ These apply to your account. See [Runs](/docs/general/workflows/runs/#how-long-r
 
 ## Files
 
-A file travels between nodes as a value that holds its name, type, size and content. Because the content is carried inside the run, a file can be at most 5 MB.
+A file travels between nodes as a value that holds its name, type and size. How large it can be depends on where the server keeps files, which is set with `BINARY_DATA_MODE`:
+
+| Mode         | Where the content is kept  | Largest file |
+| ------------ | -------------------------- | ------------ |
+| `default`    | In memory, inside the run  | 5 MB         |
+| `filesystem` | On the server's disk       | 250 MB       |
+| `s3`         | In an S3-compatible bucket | 500 MB       |
+
+`BINARY_DATA_MAX_MB` changes the largest size. See [Configuration](/docs/self-hosted/configuration/#files).
 
 - Google Drive's **Download File** and OpenRouter's **Generate Image** produce files.
 - Google Drive's **Create File** and **Update File Content**, OpenRouter's attachments and YouTube's **Set Thumbnail** accept them.
-- File contents are not kept in run history. A step records only how large the file was.
-
-This is why uploading video is not supported yet.
+- A file can only be used during the run that made it. Its content is deleted when the run ends and is not kept in run history. A step records only the name, type and size.
+- In the `default` mode the value also holds the content, as `base64`. In the other two modes it holds an `id` instead, so an expression such as `{{ nodes.drive_download_1.file.base64 }}` is empty there.
+- A file read as text, and the files attached to one OpenRouter request, can be at most 5 MB in every mode.

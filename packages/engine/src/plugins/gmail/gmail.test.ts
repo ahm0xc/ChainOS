@@ -370,6 +370,7 @@ describe("gmail plugin", () => {
         input.url.includes("oauth2")
           ? { status: 200, headers: {}, body: { access_token: "tok", expires_in: 3600 } }
           : { status: 200, headers: {}, body: { email: "me@example.com" } },
+      downloadFile: async () => ({ status: 200, headers: {}, body: "", file: null }),
       download: async (): Promise<HttpBytesResponse> => {
         throw new Error("Gmail does not download files.");
       },

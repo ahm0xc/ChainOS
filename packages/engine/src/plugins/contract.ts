@@ -4,6 +4,7 @@ import type { Evaluate } from "../expressions.ts";
 import type { GraphNode, JsonValue } from "../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../http.ts";
 import type { EngineHost, EngineLimits, WebhookResponse } from "../types.ts";
+import type { FileValue } from "./files.ts";
 
 export const corePluginId = "core";
 
@@ -68,15 +69,28 @@ export type PluginHttpRequest = {
   failOnErrorStatus?: boolean;
 };
 
+export type HttpFileResponse = HttpResponseOutput & { file: FileValue | null };
+
 export type PluginHttp = {
   request: (input: PluginHttpRequest) => Promise<HttpResponseOutput>;
   download: (input: PluginHttpRequest) => Promise<HttpBytesResponse>;
+  downloadFile: (
+    input: PluginHttpRequest,
+    file: { name: string; mimeType?: string },
+  ) => Promise<HttpFileResponse>;
+};
+
+export type PluginFiles = {
+  create: (input: { name: string; mimeType: string; bytes: Uint8Array }) => Promise<FileValue>;
+  bytes: (file: FileValue, maxBytes: number) => Promise<Uint8Array>;
+  chunks: (file: FileValue, chunkBytes: number) => AsyncGenerator<Uint8Array>;
 };
 
 export type PluginStorage = EngineHost["storage"];
 
 export type PluginContext = {
   http: PluginHttp;
+  files: PluginFiles;
   storage: PluginStorage;
   limits: EngineLimits;
   signal?: AbortSignal;
@@ -158,7 +172,7 @@ export type TriggerKind = TriggerSpec<unknown>["kind"];
 export type TriggerDefinition<TConfig extends ConfigSchema = ConfigSchema> = NodeBase<TConfig> &
   TriggerSpec<z.output<TConfig>>;
 
-export type PluginHttpLimits = { maxTimeoutMs?: number; maxResponseBytes?: number };
+export type PluginHttpLimits = { maxTimeoutMs?: number };
 
 export type InstallTestContext = {
   values: InstallValues;

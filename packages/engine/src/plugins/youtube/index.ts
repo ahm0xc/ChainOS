@@ -4,7 +4,6 @@ import { textOf } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { ActionDefinition, ConfigSchema, FieldSpec } from "../contract.ts";
-import { bytesOfFile } from "../files.ts";
 import { accountOf, googleAuthorizeUrl, googleTokenUrl } from "../google/api.ts";
 import type { JsonRecord } from "../google/api.ts";
 import { callYouTube, youtubeUploadBase } from "./api.ts";
@@ -21,6 +20,7 @@ import {
   playlistIdOf,
   requiredTextOf,
   tagsOf,
+  maxThumbnailBytes,
   thumbnailOf,
   videoIdOf,
 } from "./input.ts";
@@ -658,7 +658,7 @@ export const youtubePlugin = definePlugin({
         if (isBlank(config.videoId)) return "Enter a video.";
         return isBlank(config.image) ? "Choose the image." : null;
       },
-      run: async ({ config, installed, http, signal }) => {
+      run: async ({ config, installed, http, signal, files }) => {
         const id = videoIdOf(config.videoId);
         const image = thumbnailOf(config.image);
         const body = await callYouTube({
@@ -673,7 +673,7 @@ export const youtubePlugin = definePlugin({
             path: "/thumbnails/set",
             query: { videoId: id, uploadType: "media" },
             headers: { "Content-Type": image.mimeType },
-            bodyBytes: bytesOfFile(image),
+            bodyBytes: await files.bytes(image, maxThumbnailBytes),
           },
         });
         const [sizes] = itemsOf(body);

@@ -1,6 +1,7 @@
 import { textOf } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
 import type { EngineLimits } from "../../types.ts";
+import type { PluginFiles } from "../contract.ts";
 import { isRecord, stringOf, usageOf } from "./api.ts";
 import type { JsonRecord } from "./api.ts";
 import { attachmentsOf, isBlank, jsonOf, modelListOf, modelOf, numberOptionOf } from "./input.ts";
@@ -30,11 +31,15 @@ function responseFormatOf(config: ChatConfig): JsonRecord | null {
   return { type: "json_schema", json_schema: { name: "answer", strict: true, schema } };
 }
 
-export function chatBodyOf(config: ChatConfig, limits: EngineLimits): JsonRecord {
+export async function chatBodyOf(
+  config: ChatConfig,
+  limits: EngineLimits,
+  files: PluginFiles,
+): Promise<JsonRecord> {
   const model = modelOf(config.model);
   const fallbacks = modelListOf(config.fallbackModels);
   const prompt = textOf(config.prompt);
-  const attachments = attachmentsOf(config.attachments, limits);
+  const attachments = await attachmentsOf(config.attachments, limits, files);
   if (!prompt.trim() && attachments.length === 0) throw new Error("Enter a prompt.");
   const system = textOf(config.systemPrompt);
   const temperature = numberOptionOf(config.temperature, {

@@ -77,6 +77,7 @@ People can be given **Viewer**, **Commenter** or **Editor** access. A link can o
 
 ## Good to know
 
-- Downloads and uploads are limited to 5 MB. See [Limits](/docs/general/reference/limits/#files).
+- A file can be up to 5 MB, or much larger when the server keeps files on disk or in a bucket. See [Limits](/docs/general/reference/limits/#files).
+- Text content, and a file downloaded as text, can be up to 5 MB.
 - **Search Files** returns 10 results by default and 100 at most.
 - **Move to Trash** is not a permanent delete. Drive empties its trash after 30 days.

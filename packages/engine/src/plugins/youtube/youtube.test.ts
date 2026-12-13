@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import type { JsonValue } from "../../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
 import { defaultLimits } from "../../types.ts";
+import { createPluginFiles } from "../context.ts";
 import type { InstallValues, PluginHttpRequest } from "../contract.ts";
 import { fileValueOf } from "../files.ts";
 import { installOf, nodeDefinitions, nodeOf } from "../registry.ts";
@@ -44,6 +45,7 @@ function fakeHttp(route: Route) {
         const result = reply(input);
         return { status: result.status ?? 200, headers: {}, body: result.body ?? {} };
       },
+      downloadFile: async () => ({ status: 200, headers: {}, body: "", file: null }),
       download: async (input: PluginHttpRequest): Promise<HttpBytesResponse> => {
         const result = reply(input);
         return { status: result.status ?? 200, headers: {}, body: result.body ?? "", bytes: null };
@@ -61,6 +63,7 @@ async function runAction(type: string, config: Record<string, JsonValue>, route:
     installed: definition.install?.name === "api_key" ? { apiKey: "AIza-key" } : accountValues(),
     http,
     limits: defaultLimits,
+    files: createPluginFiles({ limits: defaultLimits }),
   } as never);
   return { output: result.output, requests: requests.filter((item) => item.url !== tokenUrl) };
 }

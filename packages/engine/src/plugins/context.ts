@@ -3,11 +3,22 @@ import type { EngineHost, EngineLimits } from "../types.ts";
 import { corePluginId } from "./contract.ts";
 import type {
   PluginContext,
+  PluginFiles,
   PluginHttp,
   PluginHttpLimits,
   PluginHttpRequest,
   PluginStorage,
 } from "./contract.ts";
+import {
+  bytesOfFile,
+  fileValueOf,
+  isInlineFile,
+  limitStream,
+  megabytesOf,
+  readAll,
+  readChunks,
+} from "./files.ts";
+import type { FileStore, FileValue } from "./files.ts";
 
 const defaultTimeoutMs = 30_000;
 const maxTimeoutMs = 120_000;
@@ -21,19 +32,57 @@ export function isHostAllowed(hostname: string, hosts: readonly string[]) {
   });
 }
 
+function tooLarge(name: string, maxBytes: number) {
+  return `${name || "The file"} is larger than ${megabytesOf(maxBytes)} MB, which is the most a file can be here.`;
+}
+
+function singleStream(bytes: Uint8Array) {
+  return new Response(new Uint8Array(bytes)).body!;
+}
+
+export function createPluginFiles(options: {
+  store?: FileStore;
+  limits: EngineLimits;
+}): PluginFiles {
+  const { store, limits } = options;
+
+  function open(file: FileValue) {
+    if (isInlineFile(file)) return Promise.resolve(singleStream(bytesOfFile(file)));
+    if (!store) {
+      throw new Error(
+        `The content of ${file.name || "this file"} is not available, because this server keeps files in memory.`,
+      );
+    }
+    return store.read(file);
+  }
+
+  return {
+    async create(input) {
+      if (input.bytes.byteLength > limits.maxFileBytes) {
+        throw new Error(tooLarge(input.name, limits.maxFileBytes));
+      }
+      return store ? store.write({ ...input, content: input.bytes }) : fileValueOf(input);
+    },
+    async bytes(file, maxBytes) {
+      if (file.size > maxBytes) throw new Error(tooLarge(file.name, maxBytes));
+      return readAll(limitStream(await open(file), maxBytes, tooLarge(file.name, maxBytes)));
+    },
+    async *chunks(file, chunkBytes) {
+      yield* readChunks(await open(file), chunkBytes);
+    },
+  };
+}
+
 export function createPluginHttp(options: {
   pluginName: string;
   hosts: readonly string[] | null;
   limits: EngineLimits;
   overrides?: PluginHttpLimits;
   signal?: AbortSignal;
+  store?: FileStore;
 }): PluginHttp {
   const { hosts, pluginName } = options;
   const timeoutCapMs = options.overrides?.maxTimeoutMs ?? maxTimeoutMs;
-  const responseCapBytes = Math.max(
-    options.limits.maxHttpResponseBytes,
-    options.overrides?.maxResponseBytes ?? 0,
-  );
 
   function allowHost(url: URL) {
     if (!hosts || isHostAllowed(url.hostname, hosts)) return;
@@ -43,7 +92,7 @@ export function createPluginHttp(options: {
     );
   }
 
-  async function send(input: PluginHttpRequest, responseType: "text" | "bytes") {
+  async function send(input: PluginHttpRequest, responseType: "text" | "bytes" | "stream") {
     let target: URL;
     try {
       target = new URL(input.url);
@@ -80,7 +129,7 @@ export function createPluginHttp(options: {
       timeoutMs: Math.min(input.timeoutMs ?? defaultTimeoutMs, timeoutCapMs),
       retries: input.retries ?? 0,
       failOnErrorStatus: input.failOnErrorStatus ?? true,
-      maxResponseBytes: responseCapBytes,
+      maxResponseBytes: options.limits.maxHttpResponseBytes,
       allowPrivateNetwork: options.limits.allowPrivateNetwork,
       allowHost,
       signal: options.signal,
@@ -93,6 +142,26 @@ export function createPluginHttp(options: {
       return { status, headers, body };
     },
     download: (input) => send(input, "bytes"),
+    async downloadFile(input, described) {
+      const { status, headers, body, stream } = await send(input, "stream");
+      if (!stream) return { status, headers, body, file: null };
+      const maxBytes = options.limits.maxFileBytes;
+      const message = tooLarge(described.name, maxBytes);
+      if (Number(headers["content-length"] ?? 0) > maxBytes) {
+        await stream.cancel().catch(() => undefined);
+        throw new Error(message);
+      }
+      const name = described.name;
+      const mimeType =
+        described.mimeType ||
+        headers["content-type"]?.split(";")[0]?.trim() ||
+        "application/octet-stream";
+      const content = limitStream(stream, maxBytes, message);
+      const file = options.store
+        ? await options.store.write({ name, mimeType, content })
+        : fileValueOf({ name, mimeType, bytes: await readAll(content) });
+      return { status, headers, body, file };
+    },
   };
 }
 
@@ -109,7 +178,7 @@ export function prefixStorage(storage: PluginStorage, prefix: string | null): Pl
 
 export function createPluginContext(options: {
   plugin: { id: string; name: string; hosts: readonly string[]; http?: PluginHttpLimits };
-  host: Pick<EngineHost, "storage">;
+  host: Pick<EngineHost, "storage" | "files">;
   limits: EngineLimits;
   signal?: AbortSignal;
 }): PluginContext {
@@ -121,7 +190,9 @@ export function createPluginContext(options: {
       limits: options.limits,
       overrides: options.plugin.http,
       signal: options.signal,
+      store: options.host.files,
     }),
+    files: createPluginFiles({ store: options.host.files, limits: options.limits }),
     storage: prefixStorage(options.host.storage, isCore ? null : options.plugin.id),
     limits: options.limits,
     signal: options.signal,

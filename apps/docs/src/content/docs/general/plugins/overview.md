@@ -82,4 +82,4 @@ Some plugin nodes produce or accept files. Google Drive's **Download File** prod
 {{ nodes.drive_download_1.file }}
 ```
 
-A file can be up to 5 MB. See [Limits](/docs/general/reference/limits/#files).
+A file can be up to 5 MB, or much larger when the server keeps files on disk or in a bucket. See [Limits](/docs/general/reference/limits/#files).

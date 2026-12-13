@@ -54,6 +54,7 @@ if [ -z "${TURSO_DATABASE_URL:-}" ]; then
 fi
 
 export BETTER_AUTH_SECRET ENCRYPTION_KEY BETTER_AUTH_URL TURSO_DATABASE_URL
+export BINARY_DATA_DIR="${BINARY_DATA_DIR:-$data_dir/files}"
 export AUTO_MIGRATE="${AUTO_MIGRATE:-true}"
 export MIGRATIONS_DIR="$app_dir/drizzle"
 export NODE_ENV=production

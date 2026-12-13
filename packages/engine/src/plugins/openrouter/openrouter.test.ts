@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import type { JsonValue } from "../../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
 import { defaultLimits } from "../../types.ts";
+import { createPluginFiles } from "../context.ts";
 import type { InstallValues, PluginHttpRequest } from "../contract.ts";
 import { fileValueOf } from "../files.ts";
 import { installOf, nodeOf, plugins } from "../registry.ts";
@@ -20,6 +21,7 @@ function fakeHttp(replies: Reply[]) {
         const reply = queue.shift() ?? {};
         return { status: reply.status ?? 200, headers: {}, body: reply.body ?? {} };
       },
+      downloadFile: async () => ({ status: 200, headers: {}, body: "", file: null }),
       download: async (): Promise<HttpBytesResponse> => ({
         status: 200,
         headers: {},
@@ -44,6 +46,7 @@ async function runAction(
     installed,
     http,
     limits: defaultLimits,
+    files: createPluginFiles({ limits: defaultLimits }),
   } as never);
   return { output: result.output as Record<string, JsonValue>, requests };
 }

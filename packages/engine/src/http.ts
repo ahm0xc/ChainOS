@@ -7,7 +7,7 @@ export type HttpRequestInput = {
   url: string;
   headers: Record<string, string>;
   body: string | Uint8Array | null;
-  responseType?: "text" | "bytes";
+  responseType?: "text" | "bytes" | "stream";
   timeoutMs: number;
   retries: number;
   failOnErrorStatus: boolean;
@@ -23,7 +23,10 @@ export type HttpResponseOutput = {
   body: JsonValue;
 };
 
-export type HttpBytesResponse = HttpResponseOutput & { bytes: Uint8Array | null };
+export type HttpBytesResponse = HttpResponseOutput & {
+  bytes: Uint8Array | null;
+  stream?: ReadableStream<Uint8Array>;
+};
 
 const maxRedirects = 5;
 
@@ -88,8 +91,12 @@ async function sendOnce(input: HttpRequestInput, signal: AbortSignal): Promise<H
       }
       continue;
     }
-    const bytes = await readBytes(response, input.maxResponseBytes);
     const headers = Object.fromEntries(response.headers.entries());
+    if (input.responseType === "stream" && response.status < 400) {
+      const stream = response.body ?? new Response(new Uint8Array()).body!;
+      return { status: response.status, headers, body: "", bytes: null, stream };
+    }
+    const bytes = await readBytes(response, input.maxResponseBytes);
     if (input.responseType === "bytes" && response.status < 400) {
       return { status: response.status, headers, body: "", bytes };
     }
@@ -117,12 +124,17 @@ function describe(error: unknown, timeoutMs: number) {
 export async function sendHttpRequest(input: HttpRequestInput): Promise<HttpBytesResponse> {
   let attempt = 0;
   for (;;) {
-    const timeout = AbortSignal.timeout(input.timeoutMs);
-    const signal = input.signal ? AbortSignal.any([input.signal, timeout]) : timeout;
+    // A streamed response is read after this returns, so the timer only covers the wait for it to start.
+    const timeout = new AbortController();
+    const timer = setTimeout(
+      () => timeout.abort(new DOMException("The request timed out.", "TimeoutError")),
+      input.timeoutMs,
+    );
+    const signal = input.signal ? AbortSignal.any([input.signal, timeout.signal]) : timeout.signal;
     let failure: string;
     let retryable = true;
     try {
-      const response = await sendOnce(input, signal);
+      const response = await sendOnce(input, signal).finally(() => clearTimeout(timer));
       if (!input.failOnErrorStatus || response.status < 400) return response;
       failure = `The request failed with status ${response.status}.`;
       retryable = response.status >= 500 || response.status === 429;
