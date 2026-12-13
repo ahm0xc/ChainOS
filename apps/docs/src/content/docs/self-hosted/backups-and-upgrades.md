@@ -47,7 +47,7 @@ Stop ChainOS, unpack the backup into an empty data folder, and start it again. K
 
 ## Upgrade
 
-The short version is below. [Upgrading](/self-hosted/upgrading/) has the full guide, including how to pin a version and roll back.
+The short version is below. [Upgrading](/docs/self-hosted/upgrading/) has the full guide, including how to pin a version and roll back.
 
 On Docker:
 

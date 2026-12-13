@@ -11,12 +11,12 @@ Hello {{ trigger.body.name }}
 
 ## What you can read
 
-| Name                         | What it holds                                                                   |
-| ---------------------------- | ------------------------------------------------------------------------------- |
-| `trigger`                    | The output of the trigger that started the run.                                 |
-| `nodes.<key>`                | The output of an earlier node, by its key. For example `nodes.http_1`.          |
-| `secrets.NAME`               | A [secret](/general/projects/secrets/) of the project.                          |
-| `loop.item` and `loop.index` | The current item and its position, inside a [Loop](/general/nodes/logic/#loop). |
+| Name                         | What it holds                                                                        |
+| ---------------------------- | ------------------------------------------------------------------------------------ |
+| `trigger`                    | The output of the trigger that started the run.                                      |
+| `nodes.<key>`                | The output of an earlier node, by its key. For example `nodes.http_1`.               |
+| `secrets.NAME`               | A [secret](/docs/general/projects/secrets/) of the project.                          |
+| `loop.item` and `loop.index` | The current item and its position, inside a [Loop](/docs/general/nodes/logic/#loop). |
 
 A node has output only after it has run. If a node was skipped, for example on the other side of an If, its entry in `nodes` is `undefined`.
 
@@ -81,7 +81,7 @@ In a run started by a schedule, "today" is the scheduled day in the schedule's t
 
 ## What works inside the braces
 
-Expressions run in the same sandbox as the [Code node](/general/nodes/code/). The standard JavaScript built-ins work, including `JSON`, `Math`, `Date` and the string and array methods. There is no `fetch` and no way to import a package.
+Expressions run in the same sandbox as the [Code node](/docs/general/nodes/code/). The standard JavaScript built-ins work, including `JSON`, `Math`, `Date` and the string and array methods. There is no `fetch` and no way to import a package.
 
 For anything longer than a line, use a Code node and read its result with `nodes.<key>`.
 
@@ -93,4 +93,4 @@ The node fails, and the error names the expression:
 {{ trigger.body.user.email }} failed: <what went wrong>
 ```
 
-Open the step in the [run view](/general/workflows/runs/) to see the input the node had.
+Open the step in the [run view](/docs/general/workflows/runs/) to see the input the node had.

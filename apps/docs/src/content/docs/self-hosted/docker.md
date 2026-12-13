@@ -46,7 +46,7 @@ MAX_CONCURRENT_RUNS=2
 docker compose up -d
 ```
 
-[Configuration](/self-hosted/configuration/) lists every setting.
+[Configuration](/docs/self-hosted/configuration/) lists every setting.
 
 ## Where the data lives
 
@@ -57,7 +57,7 @@ The `chainos-data` volume is mounted at `/data` in the container. It holds:
 | `chainos.db`  | The database, with every workflow, run, secret and setting.           |
 | `secrets.env` | A sign-in secret and an encryption key, generated on the first start. |
 
-Back up both. See [Backups and upgrades](/self-hosted/backups-and-upgrades/).
+Back up both. See [Backups and upgrades](/docs/self-hosted/backups-and-upgrades/).
 
 ## Upgrade
 

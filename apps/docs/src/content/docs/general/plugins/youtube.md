@@ -12,7 +12,7 @@ The YouTube plugin reads public YouTube data, and manages the videos and comment
 | **YouTube account** | **Client ID**, **Client secret** | Everything, including changes to your channel. |
 | **YouTube API key** | **API key**                      | Read public data only.                         |
 
-The account install signs in with Google, using your own OAuth client. Follow the steps in [Google plugins](/general/plugins/overview/#google-plugins) and turn on the **YouTube Data API v3**. Its default scope is `https://www.googleapis.com/auth/youtube.force-ssl`.
+The account install signs in with Google, using your own OAuth client. Follow the steps in [Google plugins](/docs/general/plugins/overview/#google-plugins) and turn on the **YouTube Data API v3**. Its default scope is `https://www.googleapis.com/auth/youtube.force-ssl`.
 
 An API key comes from Credentials in Google Cloud and starts with `AIza`. It is the quicker setup when you only need to read.
 

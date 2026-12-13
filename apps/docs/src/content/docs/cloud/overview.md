@@ -15,4 +15,4 @@ This page will cover:
 - How it differs from a self-hosted install
 - How to move workflows between the two
 
-Until then, you can [host ChainOS yourself](/self-hosted/overview/). Everything in the [General](/general/getting-started/introduction/) docs applies to both.
+Until then, you can [host ChainOS yourself](/docs/self-hosted/overview/). Everything in the [General](/docs/general/getting-started/introduction/) docs applies to both.

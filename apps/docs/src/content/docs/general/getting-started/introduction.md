@@ -18,9 +18,9 @@ It is a lightweight alternative to n8n. The whole app is one process with a SQLi
 
 ## Two ways to build
 
-You can build every workflow by hand in the [editor](/general/workflows/editor/).
+You can build every workflow by hand in the [editor](/docs/general/workflows/editor/).
 
-ChainOS also runs an [MCP server](/general/agents/connect/). A coding agent such as Claude Code, Codex, opencode or Cursor can connect to your account, then build, publish and run workflows for you. Both ways edit the same workflows, so you can start with an agent and finish by hand.
+ChainOS also runs an [MCP server](/docs/general/agents/connect/). A coding agent such as Claude Code, Codex, opencode or Cursor can connect to your account, then build, publish and run workflows for you. Both ways edit the same workflows, so you can start with an agent and finish by hand.
 
 ## Principles
 
@@ -30,13 +30,13 @@ ChainOS also runs an [MCP server](/general/agents/connect/). A coding agent such
 
 ## Where to run it
 
-- **Self-hosted.** Run ChainOS on your own machine today. See the [Self-hosted](/self-hosted/overview/) docs.
-- **Cloud.** A hosted version is planned. See the [Cloud](/cloud/overview/) docs.
+- **Self-hosted.** Run ChainOS on your own machine today. See the [Self-hosted](/docs/self-hosted/overview/) docs.
+- **Cloud.** A hosted version is planned. See the [Cloud](/docs/cloud/overview/) docs.
 
 These General docs apply to both.
 
 ## Next
 
-- [Concepts](/general/getting-started/concepts/) explains the terms used across these docs.
-- [The editor](/general/workflows/editor/) shows how to build a workflow.
-- [Installation](/self-hosted/installation/) gets a self-hosted ChainOS running.
+- [Concepts](/docs/general/getting-started/concepts/) explains the terms used across these docs.
+- [The editor](/docs/general/workflows/editor/) shows how to build a workflow.
+- [Installation](/docs/self-hosted/installation/) gets a self-hosted ChainOS running.

@@ -3,7 +3,7 @@ title: Scheduling
 description: How scheduled workflows are started, and what to do on a host that sleeps.
 ---
 
-A [Schedule Trigger](/general/workflows/triggers/#schedule-trigger) runs a published, Active workflow on a timetable. The server checks for due schedules by itself, so a normal install needs nothing extra.
+A [Schedule Trigger](/docs/general/workflows/triggers/#schedule-trigger) runs a published, Active workflow on a timetable. The server checks for due schedules by itself, so a normal install needs nothing extra.
 
 ## Hosts that sleep
 

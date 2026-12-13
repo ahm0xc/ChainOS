@@ -5,7 +5,7 @@ description: Every limit in one place, and which ones you can change.
 
 ## Limits you can change on the server
 
-These are environment variables. See [Configuration](/self-hosted/configuration/#limits).
+These are environment variables. See [Configuration](/docs/self-hosted/configuration/#limits).
 
 | Limit                        | Default    | Variable                       |
 | ---------------------------- | ---------- | ------------------------------ |
@@ -19,7 +19,7 @@ These are environment variables. See [Configuration](/self-hosted/configuration/
 
 ## Limits you can change in Settings
 
-These apply to your account. See [Runs](/general/workflows/runs/#how-long-runs-are-kept) and [Trash](/general/projects/trash/#automatic-emptying).
+These apply to your account. See [Runs](/docs/general/workflows/runs/#how-long-runs-are-kept) and [Trash](/docs/general/projects/trash/#automatic-emptying).
 
 | Setting                    | Default | Range      |
 | -------------------------- | ------- | ---------- |

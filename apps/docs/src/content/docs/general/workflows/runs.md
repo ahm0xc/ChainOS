@@ -39,7 +39,7 @@ Open a run to see it on a read-only copy of the canvas. The view updates live wh
 
 ## What is recorded
 
-- Secret values and plugin credentials are replaced with `[secret]` in step input, output and error messages. See [Secrets](/general/projects/secrets/#in-run-history).
+- Secret values and plugin credentials are replaced with `[secret]` in step input, output and error messages. See [Secrets](/docs/general/projects/secrets/#in-run-history).
 - Step data larger than the **Step data size** setting is cut down to a preview.
 - File contents are not recorded, only their size.
 - A run records at most 500 successful steps. Failed steps are always recorded.
@@ -48,7 +48,7 @@ Open a run to see it on a read-only copy of the canvas. The view updates live wh
 
 ChainOS runs 3 workflows at once by default. Other runs wait as **Queued** and start in the order they arrived.
 
-Each workflow can have 100 runs queued. Past that, webhooks answer `429` and schedules skip their time. Both numbers are [settings](/self-hosted/configuration/#limits).
+Each workflow can have 100 runs queued. Past that, webhooks answer `429` and schedules skip their time. Both numbers are [settings](/docs/self-hosted/configuration/#limits).
 
 ## How long runs are kept
 

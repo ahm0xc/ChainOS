@@ -19,7 +19,7 @@ The HTTP Request node sends a request and returns the response. Use it for any s
 | **Retries**                | `0`               | 0 to 3.                                            |
 | **On a 4xx or 5xx status** | **Fail the node** | **Fail the node** or **Return the response**.      |
 
-Every field takes [expressions](/general/workflows/expressions/).
+Every field takes [expressions](/docs/general/workflows/expressions/).
 
 The `Content-Type` header is set from **Body**, unless you set one yourself. A body is never sent with a `GET` request.
 
@@ -43,7 +43,7 @@ Read it in a later node with the node's key:
 
 ## Authentication
 
-Save the key as a [secret](/general/projects/secrets/), then use it in a header:
+Save the key as a [secret](/docs/general/projects/secrets/), then use it in a header:
 
 | Name            | Value                          |
 | --------------- | ------------------------------ |
@@ -64,4 +64,4 @@ By default a `4xx` or `5xx` response fails the node. Set **On a 4xx or 5xx statu
 - A response larger than 5 MB is not read, and the node fails.
 - The response is returned as text or JSON. To download a file, use a plugin node such as Google Drive's Download File.
 - The node follows up to 5 redirects.
-- Addresses on your private network are blocked unless you [allow them](/self-hosted/configuration/#private-network).
+- Addresses on your private network are blocked unless you [allow them](/docs/self-hosted/configuration/#private-network).

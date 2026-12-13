@@ -51,7 +51,7 @@ Edit `/etc/chainos/chainos.env`, then restart the service:
 sudo systemctl restart chainos
 ```
 
-[Configuration](/self-hosted/configuration/) lists every setting.
+[Configuration](/docs/self-hosted/configuration/) lists every setting.
 
 ## Upgrade
 

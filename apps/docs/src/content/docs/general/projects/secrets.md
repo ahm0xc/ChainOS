@@ -18,13 +18,13 @@ A value is never shown again after saving. To change one, save the same name aga
 
 ## Use a secret
 
-In any field, read a secret with an [expression](/general/workflows/expressions/):
+In any field, read a secret with an [expression](/docs/general/workflows/expressions/):
 
 ```text
 Bearer {{ secrets.STRIPE_KEY }}
 ```
 
-In a [Code](/general/nodes/code/) node, read it from `secrets`:
+In a [Code](/docs/general/nodes/code/) node, read it from `secrets`:
 
 ```js
 return { hasKey: secrets.STRIPE_KEY.length > 0 };
@@ -46,8 +46,8 @@ Deleting a secret takes effect straight away. Workflows that read it fail at tha
 
 Secrets are encrypted in the database with AES-256-GCM. The key comes from `ENCRYPTION_KEY`, which a Docker or installer setup generates on first start.
 
-Back up that key together with the database. Without it, saved secrets and plugin credentials cannot be read. See [Backups and upgrades](/self-hosted/backups-and-upgrades/).
+Back up that key together with the database. Without it, saved secrets and plugin credentials cannot be read. See [Backups and upgrades](/docs/self-hosted/backups-and-upgrades/).
 
 ## Secrets and coding agents
 
-An agent connected over [MCP](/general/agents/connect/) can list the names of secrets. With the secrets permission it can also add, replace and delete them. It can never read a saved value.
+An agent connected over [MCP](/docs/general/agents/connect/) can list the names of secrets. With the secrets permission it can also add, replace and delete them. It can never read a saved value.

@@ -5,16 +5,16 @@ description: Add nodes for outside services by saving their credentials once.
 
 A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has eight:
 
-| Plugin                                         | What it does                                                        |
-| ---------------------------------------------- | ------------------------------------------------------------------- |
-| [Clerk](/general/plugins/clerk/)               | Manage users, organizations and invitations, and react to sign-ups. |
-| [Discord](/general/plugins/discord/)           | Send messages to channels and members.                              |
-| [GitHub](/general/plugins/github/)             | Work with issues, pull requests, files, releases and Actions.       |
-| [Gmail](/general/plugins/gmail/)               | Send, read, search and organize email.                              |
-| [Google Drive](/general/plugins/google-drive/) | Search, read, upload, organize and share files.                     |
-| [OpenRouter](/general/plugins/openrouter/)     | Run language, vision, image and embedding models.                   |
-| [RevenueCat](/general/plugins/revenuecat/)     | Look up customers and subscriptions, and react to purchases.        |
-| [YouTube](/general/plugins/youtube/)           | Search YouTube and manage the videos and comments of your channel.  |
+| Plugin                                              | What it does                                                        |
+| --------------------------------------------------- | ------------------------------------------------------------------- |
+| [Clerk](/docs/general/plugins/clerk/)               | Manage users, organizations and invitations, and react to sign-ups. |
+| [Discord](/docs/general/plugins/discord/)           | Send messages to channels and members.                              |
+| [GitHub](/docs/general/plugins/github/)             | Work with issues, pull requests, files, releases and Actions.       |
+| [Gmail](/docs/general/plugins/gmail/)               | Send, read, search and organize email.                              |
+| [Google Drive](/docs/general/plugins/google-drive/) | Search, read, upload, organize and share files.                     |
+| [OpenRouter](/docs/general/plugins/openrouter/)     | Run language, vision, image and embedding models.                   |
+| [RevenueCat](/docs/general/plugins/revenuecat/)     | Look up customers and subscriptions, and react to purchases.        |
+| [YouTube](/docs/general/plugins/youtube/)           | Search YouTube and manage the videos and comments of your channel.  |
 
 ## Install a plugin
 
@@ -70,7 +70,7 @@ Saved values are never shown again, and they cannot be edited. To change a token
 
 ## How credentials are stored
 
-Credentials are encrypted in the database the same way as [secrets](/general/projects/secrets/#how-secrets-are-stored), and they are hidden in run history.
+Credentials are encrypted in the database the same way as [secrets](/docs/general/projects/secrets/#how-secrets-are-stored), and they are hidden in run history.
 
 Each plugin can only call the addresses of its own service.
 
@@ -82,4 +82,4 @@ Some plugin nodes produce or accept files. Google Drive's **Download File** prod
 {{ nodes.drive_download_1.file }}
 ```
 
-A file can be up to 5 MB. See [Limits](/general/reference/limits/#files).
+A file can be up to 5 MB. See [Limits](/docs/general/reference/limits/#files).

@@ -23,27 +23,27 @@ There is no separate worker, queue or cache to set up.
 
 ## Pick an install
 
-| Install                        | Choose it when                                             |
-| ------------------------------ | ---------------------------------------------------------- |
-| [Docker](/self-hosted/docker/) | You already use Docker, or want the simplest upgrade path. |
-| [Linux](/self-hosted/linux/)   | You are on a small board, or would rather not run Docker.  |
+| Install                             | Choose it when                                             |
+| ----------------------------------- | ---------------------------------------------------------- |
+| [Docker](/docs/self-hosted/docker/) | You already use Docker, or want the simplest upgrade path. |
+| [Linux](/docs/self-hosted/linux/)   | You are on a small board, or would rather not run Docker.  |
 
-Both download a release, so nothing is compiled on your machine. The commands are on the [Installation](/self-hosted/installation/) page.
+Both download a release, so nothing is compiled on your machine. The commands are on the [Installation](/docs/self-hosted/installation/) page.
 
 ## After it is running
 
 A fresh install works at `http://localhost:5690` on the machine itself. Most setups need a few more steps:
 
-1. **Give it an HTTPS address**, so you can open it from other devices and receive webhooks. See [The public address](/self-hosted/public-address/).
-2. **Back up the data folder**, both the database and `secrets.env`. Without the key in that file, saved secrets cannot be read. See [Backups and upgrades](/self-hosted/backups-and-upgrades/).
-3. **Adjust the limits** if your machine is small or your workflows are heavy. See [Configuration](/self-hosted/configuration/).
+1. **Give it an HTTPS address**, so you can open it from other devices and receive webhooks. See [The public address](/docs/self-hosted/public-address/).
+2. **Back up the data folder**, both the database and `secrets.env`. Without the key in that file, saved secrets cannot be read. See [Backups and upgrades](/docs/self-hosted/backups-and-upgrades/).
+3. **Adjust the limits** if your machine is small or your workflows are heavy. See [Configuration](/docs/self-hosted/configuration/).
 
 ## What stays on your machine
 
 Workflows, run history, secrets and plugin credentials all live in the database file. ChainOS only talks to the outside world when a workflow calls a service, or when a service sends it a webhook.
 
-By default, workflows cannot call addresses on your private network. See [Configuration](/self-hosted/configuration/#private-network) to allow it.
+By default, workflows cannot call addresses on your private network. See [Configuration](/docs/self-hosted/configuration/#private-network) to allow it.
 
 ## Hosts that sleep
 
-On a serverless platform, or a container that scales to zero, schedules need an outside cron service to wake the app. See [Scheduling](/self-hosted/scheduling/).
+On a serverless platform, or a container that scales to zero, schedules need an outside cron service to wake the app. See [Scheduling](/docs/self-hosted/scheduling/).

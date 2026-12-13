@@ -11,14 +11,14 @@ Every account starts with a project called **Personal**.
 
 A project page has six tabs:
 
-| Tab           | What it holds                                                                 |
-| ------------- | ----------------------------------------------------------------------------- |
-| **Workflows** | The project's workflows, with their state and last run.                       |
-| **Runs**      | The run history of those workflows.                                           |
-| **Secrets**   | Encrypted values such as API keys. See [Secrets](/general/projects/secrets/). |
-| **Plugins**   | Installed plugins. See [Plugins](/general/plugins/overview/).                 |
-| **Storage**   | Values kept between runs. See [Storage](/general/projects/storage/).          |
-| **Settings**  | The project's name and address.                                               |
+| Tab           | What it holds                                                                      |
+| ------------- | ---------------------------------------------------------------------------------- |
+| **Workflows** | The project's workflows, with their state and last run.                            |
+| **Runs**      | The run history of those workflows.                                                |
+| **Secrets**   | Encrypted values such as API keys. See [Secrets](/docs/general/projects/secrets/). |
+| **Plugins**   | Installed plugins. See [Plugins](/docs/general/plugins/overview/).                 |
+| **Storage**   | Values kept between runs. See [Storage](/docs/general/projects/storage/).          |
+| **Settings**  | The project's name and address.                                                    |
 
 A workflow only sees the secrets, plugins and storage of its own project. A Run Workflow node can only call workflows in the same project.
 
@@ -36,7 +36,7 @@ An address uses lowercase letters, numbers and hyphens, up to 48 characters. Lin
 
 On the **Settings** tab, choose **Move to trash**. Every workflow in the project is turned off, and its schedules and plugin webhooks stop.
 
-The project stays in the [trash](/general/projects/trash/) until you restore it or the trash is emptied. You cannot trash your last project.
+The project stays in the [trash](/docs/general/projects/trash/) until you restore it or the trash is emptied. You cannot trash your last project.
 
 ## Accounts
 

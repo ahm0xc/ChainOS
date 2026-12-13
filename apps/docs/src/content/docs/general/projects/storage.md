@@ -7,7 +7,7 @@ Each project has a key-value store. Workflows use it to remember something from 
 
 ## Read and write values
 
-Workflows use the [Storage node](/general/nodes/data/#storage), which can get, set, delete and increment a value.
+Workflows use the [Storage node](/docs/general/nodes/data/#storage), which can get, set, delete and increment a value.
 
 - A key is text, up to 200 characters.
 - A value is any JSON, up to 256 KB.
@@ -21,6 +21,6 @@ Values are added and changed by workflows, not on this page. A new project's sto
 
 ## What storage is not
 
-Storage holds JSON values, not files. Files travel between nodes inside a run and are not kept afterwards. See [Limits](/general/reference/limits/#files).
+Storage holds JSON values, not files. Files travel between nodes inside a run and are not kept afterwards. See [Limits](/docs/general/reference/limits/#files).
 
-Storage is not encrypted. Keep credentials in [secrets](/general/projects/secrets/).
+Storage is not encrypted. Keep credentials in [secrets](/docs/general/projects/secrets/).

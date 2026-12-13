@@ -13,4 +13,4 @@ This page will cover:
 - The limits of each plan
 - What happens when you reach a limit
 
-Until then, you can [host ChainOS yourself](/self-hosted/overview/). Everything in the [General](/general/getting-started/introduction/) docs applies to both.
+Until then, you can [host ChainOS yourself](/docs/self-hosted/overview/). Everything in the [General](/docs/general/getting-started/introduction/) docs applies to both.
