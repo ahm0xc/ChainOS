@@ -1,0 +1,14 @@
+services:
+  chainos:
+    image: ghcr.io/ahm0xc/chainos:latest
+    restart: unless-stopped
+    ports:
+      - "${PORT:-5690}:${PORT:-5690}"
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - chainos-data:/data
+
+volumes:
+  chainos-data:

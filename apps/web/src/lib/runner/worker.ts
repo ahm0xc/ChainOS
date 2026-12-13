@@ -2,6 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 
 import { env } from "~/env";
 import { db } from "~/lib/db";
+import { applyMigrations } from "~/lib/db/migrate";
 import { run } from "~/lib/db/schema";
 
 import { executeRun } from "./execute-run";
@@ -61,11 +62,15 @@ async function pump() {
 
 export function startRunner() {
   if (runnerState.ready) return;
-  runnerState.ready = recover().catch((error: unknown) => {
-    console.error("Could not recover interrupted runs", error);
+  runnerState.ready = applyMigrations()
+    .then(recover)
+    .catch((error: unknown) => {
+      console.error("Could not recover interrupted runs", error);
+    });
+  void runnerState.ready.then(() => {
+    startMaintenance();
+    kickScheduler();
   });
-  startMaintenance();
-  kickScheduler();
 }
 
 export function kickWorker() {

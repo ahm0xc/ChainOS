@@ -1,0 +1,14 @@
+**/node_modules
+**/.output
+**/dist
+**/.turbo
+**/.env
+**/.env.local
+**/*.db
+**/*.db-shm
+**/*.db-wal
+.git
+.claude
+.serena
+apps/landing/*
+!apps/landing/package.json

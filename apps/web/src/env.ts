@@ -5,6 +5,8 @@ export const env = createEnv({
   server: {
     TURSO_DATABASE_URL: z.string().optional().default("file:local.db"),
     TURSO_AUTH_TOKEN: z.string().optional().default(""),
+    AUTO_MIGRATE: z.enum(["true", "false"]).default("false"),
+    MIGRATIONS_DIR: z.string().default("drizzle"),
     BETTER_AUTH_SECRET: z.string().min(32),
     BETTER_AUTH_URL: z.url(),
     GITHUB_CLIENT_ID: z.string().optional(),

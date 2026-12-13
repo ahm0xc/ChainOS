@@ -2,9 +2,66 @@
 
 ChainOS is a n8n alternative that is lightweight.
 
+## Self-hosting
+
+ChainOS runs as one process with a SQLite file, on 64-bit x86 or 64-bit ARM. Nothing is built on your machine: both install paths download a release.
+
+### Docker
+
+```sh
+curl -fsSLO https://github.com/ahm0xc/ChainOS/releases/latest/download/docker-compose.yml
+docker compose up -d
+```
+
+Open `http://localhost:5690` and create the first account. The database and the generated secrets live in the `chainos-data` volume. To upgrade, run `docker compose pull && docker compose up -d`.
+
+To change a setting, put it in a `.env` file next to `docker-compose.yml` and run `docker compose up -d` again. [`.env.example`](.env.example) lists every option.
+
+### Linux without Docker
+
+For small boards such as a Raspberry Pi with 512 MB of memory. It needs Node.js 22 or newer and systemd.
+
+```sh
+curl -fsSL https://github.com/ahm0xc/ChainOS/releases/latest/download/install.sh | sudo sh
+```
+
+The installer puts the app in `/opt/chainos`, the database in `/var/lib/chainos` and the settings in `/etc/chainos/chainos.env`, then starts a `chainos` service. Run it again to upgrade. After changing a setting, run `sudo systemctl restart chainos`. Logs are in `journalctl -u chainos -f`.
+
+These variables change what the installer does, placed after `sudo`:
+
+| Variable             | Meaning                                                               |
+| -------------------- | --------------------------------------------------------------------- |
+| `CHAINOS_URL`        | The public address, written to `BETTER_AUTH_URL` on the first install |
+| `CHAINOS_PORT`       | The port to listen on, 5690 by default                                |
+| `CHAINOS_VERSION`    | A release tag such as `v1.0.0` instead of the latest release          |
+| `CHAINOS_MEMORY_MAX` | A memory cap for the service, such as `300M`                          |
+
+On a 512 MB board, also set `MAX_CONCURRENT_RUNS=1` in `/etc/chainos/chainos.env`.
+
+### The public address
+
+`BETTER_AUTH_URL` is the address people open ChainOS at. Sign-in, OAuth callbacks and webhook URLs are built from it, and it must start with `https://` unless it is `http://localhost`. To reach ChainOS from another device, put it behind an HTTPS reverse proxy or a tunnel and set `BETTER_AUTH_URL` to that address.
+
+### Secrets and backups
+
+The first start writes `secrets.env` into the data folder with a sign-in secret and an encryption key for saved plugin credentials. Back it up together with the database: without the encryption key, saved credentials cannot be read. Values you set yourself for `BETTER_AUTH_SECRET` or `ENCRYPTION_KEY` take priority over the file.
+
+Database migrations are applied when the server starts. Set `AUTO_MIGRATE=false` to apply them yourself.
+
+### From source
+
+```sh
+bun install
+cp .env.example apps/web/.env.local
+bun run build
+cd apps/web && node --env-file=.env.local .output/server/index.mjs
+```
+
+Fill in `BETTER_AUTH_SECRET` in `.env.local` first, with at least 32 characters. Outside Docker and the installer nothing generates it for you.
+
 ## Scheduled workflows
 
-A Schedule Trigger runs a published, active workflow on a timetable. The server checks for due schedules by itself, so a normal self-hosted install (`bun run build`, then `node apps/web/.output/server/index.mjs`) needs nothing extra.
+A Schedule Trigger runs a published, active workflow on a timetable. The server checks for due schedules by itself, so a normal self-hosted install needs nothing extra.
 
 If the host stops the process between requests (serverless platforms, or containers that scale to zero), timers inside the app cannot fire. For those hosts:
 
