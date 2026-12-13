@@ -4,8 +4,8 @@ export const links = {
 };
 
 export const navWords = [
-  { label: "Docs", href: "/docs" },
-  { label: "Pricing", href: "#pricing" },
+  { label: "Docs", href: "/docs/general/getting-started/introduction/" },
+  { label: "Pricing", href: "/pricing" },
   { label: "Self-host", href: "/docs/self-hosted/overview/" },
   { label: "FAQ", href: "#questions" },
 ];
