@@ -59,7 +59,7 @@ docker compose up -d
 On Linux, run the installer again:
 
 ```sh
-curl -fsSL https://chainos.ahm0xc.me/install.sh | sudo sh
+curl -fsSL https://chainos.run/install.sh | sudo sh
 ```
 
 A new version applies its database changes when it starts. Runs that were in progress when the server stopped are marked Failed.

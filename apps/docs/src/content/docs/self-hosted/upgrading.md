@@ -33,13 +33,13 @@ image: ghcr.io/ahm0xc/chainos:v0.2.0
 Run the installer again. It replaces the program and keeps your data folder and `secrets.env`.
 
 ```sh
-curl -fsSL https://chainos.ahm0xc.me/install.sh | sudo sh
+curl -fsSL https://chainos.run/install.sh | sudo sh
 ```
 
 To install a specific version, set `CHAINOS_VERSION`:
 
 ```sh
-curl -fsSL https://chainos.ahm0xc.me/install.sh | sudo CHAINOS_VERSION=v0.2.0 sh
+curl -fsSL https://chainos.run/install.sh | sudo CHAINOS_VERSION=v0.2.0 sh
 ```
 
 ## Check that it worked

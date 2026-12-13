@@ -143,7 +143,7 @@ function ControlShowcases() {
             id="ds-address"
             readOnly
             className="text-fg-tertiary font-mono tracking-normal"
-            defaultValue="chainos.dev/acme"
+            defaultValue="chainos.run/acme"
           />
         </div>
         <Input placeholder="Disabled" disabled />

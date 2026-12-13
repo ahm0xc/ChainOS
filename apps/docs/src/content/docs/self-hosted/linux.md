@@ -15,7 +15,7 @@ The installer sets ChainOS up as a systemd service. It suits small boards, such 
 ## Install
 
 ```sh
-curl -fsSL https://chainos.ahm0xc.me/install.sh | sudo sh
+curl -fsSL https://chainos.run/install.sh | sudo sh
 ```
 
 The installer downloads the latest release, creates a `chainos` system user, and starts a `chainos` service. Open `http://localhost:5690` and create your account.
@@ -40,7 +40,7 @@ Set these after `sudo` to change what the installer does:
 | `CHAINOS_MEMORY_MAX` | A memory cap for the service, such as `300M`.                          |
 
 ```sh
-curl -fsSL https://chainos.ahm0xc.me/install.sh | sudo CHAINOS_URL=https://chainos.example.com sh
+curl -fsSL https://chainos.run/install.sh | sudo CHAINOS_URL=https://chainos.example.com sh
 ```
 
 ## Change a setting
@@ -58,7 +58,7 @@ sudo systemctl restart chainos
 Run the installer again. It replaces the app and keeps your data and settings.
 
 ```sh
-curl -fsSL https://chainos.ahm0xc.me/install.sh | sudo sh
+curl -fsSL https://chainos.run/install.sh | sudo sh
 ```
 
 ## Logs and status

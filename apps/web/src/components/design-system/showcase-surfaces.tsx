@@ -117,7 +117,7 @@ import {
   TrayTitle,
 } from "~/components/ui/tray";
 
-const installCommand = "curl -fsSL https://chainos.ahm0xc.me/install.sh | sudo bash";
+const installCommand = "curl -fsSL https://chainos.run/install.sh | sudo bash";
 
 const deploys = [
   { day: "Mon", deploys: 12 },

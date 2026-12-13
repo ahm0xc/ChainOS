@@ -5,7 +5,7 @@ import { defineConfig } from "astro/config";
 import { codeLabel } from "./src/lib/code-label.ts";
 
 export default defineConfig({
-  site: "https://docs.chainos.dev",
+  site: "https://docs.chainos.run",
   base: "/docs",
   redirects: {
     "/": "/docs/general/getting-started/introduction/",
