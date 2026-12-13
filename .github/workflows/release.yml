@@ -23,10 +23,17 @@ jobs:
     permissions:
       contents: read
       packages: write
+    env:
+      # A fixed date keeps unchanged layers byte-identical between releases,
+      # so an upgrade only downloads the layers that changed. It is set for
+      # both builds so the image build reuses the bundle build's layers.
+      SOURCE_DATE_EPOCH: 1767225600
     steps:
       - uses: actions/checkout@v4
 
       - uses: docker/setup-buildx-action@v3
+        with:
+          cleanup: false
 
       - uses: docker/login-action@v3
         with:
@@ -40,31 +47,24 @@ jobs:
           context: .
           target: bundle
           platforms: ${{ matrix.platform }}
-          outputs: type=local,dest=bundle
-          cache-from: type=gha,scope=${{ matrix.arch }}
-          cache-to: type=gha,scope=${{ matrix.arch }},mode=max
+          outputs: type=local,dest=${{ runner.temp }}/bundle
 
       - name: Pack the tarball
-        run: tar -czf chainos-linux-${{ matrix.arch }}.tar.gz -C bundle .
+        run: tar -czf "$RUNNER_TEMP/chainos-linux-${{ matrix.arch }}.tar.gz" -C "$RUNNER_TEMP/bundle" .
 
       - uses: actions/upload-artifact@v4
         with:
           name: tarball-${{ matrix.arch }}
-          path: chainos-linux-${{ matrix.arch }}.tar.gz
+          path: ${{ runner.temp }}/chainos-linux-${{ matrix.arch }}.tar.gz
           retention-days: 1
 
       - name: Build and push the image
         id: image
         uses: docker/build-push-action@v6
-        env:
-          # A fixed date keeps unchanged layers byte-identical between releases,
-          # so an upgrade only downloads the layers that changed.
-          SOURCE_DATE_EPOCH: 1767225600
         with:
           context: .
           platforms: ${{ matrix.platform }}
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true,rewrite-timestamp=true
-          cache-from: type=gha,scope=${{ matrix.arch }}
 
       - name: Record the image digest
         run: |
@@ -98,8 +98,6 @@ jobs:
           pattern: tarball-*
           path: tarballs
           merge-multiple: true
-
-      - uses: docker/setup-buildx-action@v3
 
       - uses: docker/login-action@v3
         with:
