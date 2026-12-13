@@ -4,9 +4,9 @@ export const links = {
 };
 
 export const navWords = [
-  { label: "Docs", href: "#docs" },
+  { label: "Docs", href: "/docs" },
   { label: "Pricing", href: "#pricing" },
-  { label: "Self-host", href: "#self-host" },
+  { label: "Self-host", href: "/docs/self-hosted/overview/" },
   { label: "FAQ", href: "#questions" },
 ];
 
@@ -342,7 +342,8 @@ export const footer = {
     {
       title: "Run it",
       items: [
-        { label: "Self-host", href: "#self-host" },
+        { label: "Docs", href: "/docs" },
+        { label: "Self-host", href: "/docs/self-hosted/overview/" },
         { label: "Questions", href: "#questions" },
         { label: "GitHub", href: "https://github.com/ahm0xc/ChainOS" },
       ],

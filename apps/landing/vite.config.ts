@@ -1,9 +1,18 @@
 import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 
-export default defineConfig({
-  plugins: [tailwindcss(), react(), babel({ presets: [reactCompilerPreset()] })],
-  build: { assetsDir: "build" },
+import { createLandingEnv } from "./env.ts";
+
+export default defineConfig(({ mode }) => {
+  const { DOCS_URL } = createLandingEnv(loadEnv(mode, process.cwd(), ""));
+  const proxy = { "/docs": { target: DOCS_URL, changeOrigin: true } };
+
+  return {
+    plugins: [tailwindcss(), react(), babel({ presets: [reactCompilerPreset()] })],
+    build: { assetsDir: "build" },
+    server: { proxy },
+    preview: { proxy },
+  };
 });
