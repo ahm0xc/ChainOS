@@ -4,7 +4,7 @@ import { z } from "zod";
 export function createLandingEnv(runtimeEnv: Record<string, string | undefined>) {
   return createEnv({
     server: {
-      DOCS_URL: z.url().default("https://docs-chainos.ahm0xc.me"),
+      DOCS_URL: z.url().default("https://docs.chainos.run"),
     },
     runtimeEnv,
     emptyStringAsUndefined: true,
