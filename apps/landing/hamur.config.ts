@@ -9,7 +9,7 @@ const docs = DOCS_URL.replace(/\/$/, "");
 export default defineConfig({
   framework: "react",
   modules: [tailwind],
-  experimental: { reactCompiler: true },
+  experimental: { reactCompiler: true, islands: true, islandLibraries: ["html"] },
   app: {
     head: {
       htmlAttrs: { lang: "en" },

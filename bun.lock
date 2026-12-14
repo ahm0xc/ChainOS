@@ -34,6 +34,7 @@
       "name": "landing",
       "version": "0.0.0",
       "dependencies": {
+        "@hamur/adapter-html": "^0.0.7",
         "@hamur/adapter-react": "^0.0.6",
         "@phosphor-icons/react": "^2.1.10",
         "@t3-oss/env-core": "^0.13.10",
@@ -388,6 +389,8 @@
     "@fontsource-variable/geist": ["@fontsource-variable/geist@5.3.1", "", {}, "sha512-s87HOQJ5W0CjbcUleorSPFCZHs/P8i/a3Pl/OWU6U0LAKJAY01HuwVe2JRshu0agZCQnuf8SYDZDp0RuBWN38w=="],
 
     "@fontsource-variable/geist-mono": ["@fontsource-variable/geist-mono@5.3.1", "", {}, "sha512-v56FPkAweNYp/9XlfU2pTs+8nDAKDuP8VGyXty/95BDJjEuGftAY7sWQ58C7iQF2MXM4rL2zGlpzPDIEGJWebw=="],
+
+    "@hamur/adapter-html": ["@hamur/adapter-html@0.0.7", "", { "peerDependencies": { "hamur": ">=0.0.7 <0.1.0" } }, "sha512-so/ZppGD7d4+uA+sm3wbM3EzVqJVj4YXbsGtoubsNfOG+LMRv2Uxo92byou3OJQyPWh5mYDXeWdjk//9Lo+7LA=="],
 
     "@hamur/adapter-react": ["@hamur/adapter-react@0.0.6", "", { "peerDependencies": { "hamur": ">=0.0.6 <0.1.0", "react": "^19.3.1", "react-dom": "^19.3.1" } }, "sha512-MRj8IuAXt+6R0yAjpjzq2YruY7FdiXl3gSH9wvuFxvcuHw+yPwaa1KV/0FTWTplCGsGBWNtV7JPUdxzbKgG95Q=="],
 

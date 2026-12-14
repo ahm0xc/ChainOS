@@ -1,5 +1,7 @@
+import { Island } from "@hamur/adapter-react";
 import { LockSimpleIcon } from "@phosphor-icons/react";
-import { useState } from "react";
+
+import RunsView from "#app/islands/html/runs-demo";
 
 import { DemoWindow } from "../components/demo-window.tsx";
 import { Segmented } from "../components/segmented.tsx";
@@ -25,15 +27,14 @@ const runColumns =
 const secretColumns = "grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_160px_140px]";
 
 export function RunsDemo() {
-  const [view, setView] = useState("runs");
-
   return (
     <DemoWindow>
+      <Island component={RunsView} on="idle" />
       <div className="flex h-12 items-center px-3.5 sm:px-4">
-        <Segmented label="View" items={views} value={view} onChange={setView} />
+        <Segmented label="View" items={views} value="runs" />
       </div>
       <div className="grid">
-        <div aria-hidden={view !== "runs"} className={panel}>
+        <div data-panel="runs" aria-hidden={false} className={panel}>
           <div className={`${row} ${runColumns} text-muted py-2 text-[12px]/5`}>
             <span>Status</span>
             <span>Workflow</span>
@@ -57,7 +58,7 @@ export function RunsDemo() {
             </div>
           ))}
         </div>
-        <div aria-hidden={view !== "secrets"} className={panel}>
+        <div data-panel="secrets" aria-hidden={true} className={panel}>
           <div className={`${row} ${secretColumns} text-muted py-2 text-[12px]/5`}>
             <span>Name</span>
             <span>Value</span>

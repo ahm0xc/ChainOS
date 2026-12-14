@@ -1,3 +1,4 @@
+import { Island } from "@hamur/adapter-react";
 import {
   ClockIcon,
   HouseIcon,
@@ -8,11 +9,11 @@ import {
   SquaresFourIcon,
   TreeStructureIcon,
 } from "@phosphor-icons/react";
-import { useRef } from "react";
+
+import HeroRun from "#app/islands/html/hero-demo";
 
 import { StepStatus } from "../components/step-status.tsx";
 import { hero } from "../content.ts";
-import { useInView } from "../hooks/use-in-view.ts";
 import { ChainosMark } from "./chainos-mark.tsx";
 
 const { demo } = hero;
@@ -21,11 +22,6 @@ const branches = demo.steps.slice(3);
 const straight = ["M0 58 H36"];
 const fork = ["M0 58 C18 58 18 24 36 24", "M0 58 C18 58 18 92 36 92"];
 const pageIcons = [HouseIcon, SquaresFourIcon, TreeStructureIcon, PlayIcon, KeyIcon, PlugsIcon];
-const hold = 2600;
-
-function wait(ms: number) {
-  return new Promise((resolve) => window.setTimeout(resolve, ms));
-}
 
 function Edge({ step, paths }: { step: string; paths: string[] }) {
   return (
@@ -78,83 +74,13 @@ function Node({ index }: { index: number }) {
 }
 
 export function HeroDemo() {
-  const runRef = useRef(0);
-  const rootRef = useInView<HTMLDivElement>(0.2, () => {
-    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) play();
-  });
-
-  function mark(key: string, state: string) {
-    rootRef.current
-      ?.querySelectorAll(`[data-step="${key}"]`)
-      .forEach((element) => element.setAttribute("data-state", state));
-  }
-
-  function offScreen() {
-    const box = rootRef.current?.getBoundingClientRect();
-    return document.hidden || !box || box.bottom < 0;
-  }
-
-  async function runOnce(id: number) {
-    mark("run", "running");
-    demo.steps.forEach((_, index) => mark(String(index), "pending"));
-    chain.forEach((_, index) => mark(`edge-${index}`, "pending"));
-    for (const [index, step] of chain.entries()) {
-      await wait(220);
-      if (runRef.current !== id) return;
-      mark(String(index), "running");
-      await wait(step.work);
-      if (runRef.current !== id) return;
-      mark(String(index), "done");
-      mark(`edge-${index}`, "done");
-    }
-    await wait(220);
-    if (runRef.current !== id) return;
-    await Promise.all(
-      branches.map(async (step, offset) => {
-        mark(String(chain.length + offset), "running");
-        await wait(step.work);
-        if (runRef.current === id) mark(String(chain.length + offset), "done");
-      }),
-    );
-    if (runRef.current === id) mark("run", "done");
-  }
-
-  async function play() {
-    const id = ++runRef.current;
-    mark("loop", "running");
-    while (runRef.current === id) {
-      if (offScreen()) {
-        await wait(800);
-        continue;
-      }
-      await runOnce(id);
-      await wait(hold);
-    }
-  }
-
-  function pause() {
-    runRef.current += 1;
-    mark("loop", "pending");
-    mark("run", "done");
-    demo.steps.forEach((_, index) => mark(String(index), "done"));
-    chain.forEach((_, index) => mark(`edge-${index}`, "done"));
-  }
-
-  function toggle() {
-    if (
-      rootRef.current?.querySelector('[data-step="loop"]')?.getAttribute("data-state") === "running"
-    ) {
-      pause();
-    } else {
-      play();
-    }
-  }
-
   return (
-    <div
-      ref={rootRef}
-      className="bg-canvas shadow-window flex min-h-0 flex-1 overflow-hidden rounded-t-[12px] text-left text-[13px]/5"
-    >
+    <div className="bg-canvas shadow-window flex min-h-0 flex-1 overflow-hidden rounded-t-[12px] text-left text-[13px]/5">
+      <Island
+        component={HeroRun}
+        props={{ steps: demo.steps.map(({ work }) => ({ work })), chain: chain.length }}
+        on="idle"
+      />
       <div
         aria-hidden="true"
         className="hidden w-[188px] shrink-0 flex-col gap-0.5 p-2 shadow-[0.5px_0_0_var(--color-line)] lg:flex"
@@ -203,7 +129,6 @@ export function HeroDemo() {
           </span>
           <button
             type="button"
-            onClick={toggle}
             data-step="loop"
             data-state="pending"
             aria-label="Play or pause the workflow run"

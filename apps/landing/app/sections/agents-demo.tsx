@@ -1,31 +1,47 @@
+import { Island } from "@hamur/adapter-react";
 import { CheckIcon } from "@phosphor-icons/react";
-import { useState } from "react";
+
+import AgentsClients from "#app/islands/html/agents-demo";
 
 import { CopyButton } from "../components/copy-button.tsx";
 import { DemoWindow } from "../components/demo-window.tsx";
 import { Segmented } from "../components/segmented.tsx";
 import { agents } from "../content.ts";
-import { useInView } from "../hooks/use-in-view.ts";
 
 const { demo } = agents;
 
 export function AgentsDemo() {
-  const [clientId, setClientId] = useState(demo.clients[0].id);
-  const client = demo.clients.find((item) => item.id === clientId) ?? demo.clients[0];
-  const rootRef = useInView<HTMLDivElement>(0.5);
+  const client = demo.clients[0];
 
   return (
-    <div ref={rootRef}>
+    <div>
+      <Island
+        component={AgentsClients}
+        props={{
+          clients: demo.clients.map(({ id, label, snippet, hint }) => ({
+            id,
+            label,
+            snippet,
+            hint,
+          })),
+        }}
+        on="idle"
+      />
       <DemoWindow>
         <div className="p-3.5 shadow-[0_0.5px_0_var(--color-line)] sm:p-4">
-          <Segmented label="AI app" items={demo.clients} value={clientId} onChange={setClientId} />
+          <Segmented label="AI app" items={demo.clients} value={client.id} />
           <div className="bg-well shadow-control mt-3 flex min-h-9 items-center gap-2 rounded-md py-1 pr-1 pl-3">
-            <code className="text-ink min-w-0 flex-1 font-mono text-[12px]/5 break-words">
+            <code
+              data-snippet
+              className="text-ink min-w-0 flex-1 font-mono text-[12px]/5 break-words"
+            >
               {client.snippet}
             </code>
             <CopyButton text={client.snippet} label={`Copy ${client.label} setup`} />
           </div>
-          <p className="text-muted mt-2.5 text-[12.5px]/[18px]">{client.hint}</p>
+          <p data-hint className="text-muted mt-2.5 text-[12.5px]/[18px]">
+            {client.hint}
+          </p>
         </div>
         <div className="p-3.5 font-mono text-[12px]/5 sm:p-4">
           <p className="reveal-child flex gap-2.5">

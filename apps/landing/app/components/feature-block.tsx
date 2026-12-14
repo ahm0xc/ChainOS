@@ -1,6 +1,8 @@
+import { Island } from "@hamur/adapter-react";
 import type { ReactNode } from "react";
 
-import { useInView } from "../hooks/use-in-view.ts";
+import Reveal from "#app/islands/html/reveal";
+
 import { Container } from "./container.tsx";
 
 const tints = {
@@ -34,8 +36,6 @@ export function FeatureBlock({
   points: { title: string; body: string }[];
   children: ReactNode;
 }) {
-  const frameRef = useInView<HTMLDivElement>(0.15);
-
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="py-16 sm:py-24">
       <Container>
@@ -49,10 +49,8 @@ export function FeatureBlock({
           {lead}
         </p>
         <div className={`mt-10 grid gap-x-9 gap-y-8 ${layouts[layout].grid}`}>
-          <div
-            ref={frameRef}
-            className={`reveal min-w-0 rounded-[10px] p-3 sm:p-8 lg:p-10 ${tints[tint]}`}
-          >
+          <div className={`reveal min-w-0 rounded-[10px] p-3 sm:p-8 lg:p-10 ${tints[tint]}`}>
+            <Island component={Reveal} props={{ threshold: 0.15 }} on="idle" />
             {children}
           </div>
           <div className={`flex flex-col gap-7 sm:grid ${layouts[layout].points}`}>

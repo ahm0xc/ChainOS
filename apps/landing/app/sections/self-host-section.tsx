@@ -1,4 +1,7 @@
+import { Island } from "@hamur/adapter-react";
 import { ArrowRightIcon } from "@phosphor-icons/react";
+
+import Copy from "#app/islands/html/copy";
 
 import { Container } from "../components/container.tsx";
 import { CopyButton } from "../components/copy-button.tsx";
@@ -37,6 +40,7 @@ export function SelfHostSection() {
         </div>
         <div>
           <div className="bg-canvas shadow-window overflow-hidden rounded-[10px]">
+            <Island component={Copy} on="idle" />
             <p className="px-4 py-3 font-mono text-[12px]/5 shadow-[0_0.5px_0_var(--color-line)]">
               <span className="text-code">you@server</span>
               <span className="text-muted">:~/chainos</span>

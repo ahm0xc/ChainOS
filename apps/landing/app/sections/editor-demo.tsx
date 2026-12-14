@@ -1,17 +1,14 @@
+import { Island } from "@hamur/adapter-react";
 import { CodeIcon, PlayIcon } from "@phosphor-icons/react";
-import { useRef } from "react";
+
+import EditorRun from "#app/islands/html/editor-demo";
 
 import { DemoWindow } from "../components/demo-window.tsx";
 import { StepStatus } from "../components/step-status.tsx";
 import { editor } from "../content.ts";
-import { useInView } from "../hooks/use-in-view.ts";
 
 const { demo } = editor;
 const edges = ["M0 24 C20 24 20 40 40 40", "M0 40 C20 40 20 24 40 24"];
-
-function wait(ms: number) {
-  return new Promise((resolve) => window.setTimeout(resolve, ms));
-}
 
 function Edge({ index }: { index: number }) {
   return (
@@ -40,34 +37,13 @@ function Edge({ index }: { index: number }) {
 }
 
 export function EditorDemo() {
-  const runRef = useRef(0);
-  const rootRef = useInView<HTMLDivElement>(0.6, () => {
-    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) run();
-  });
-
-  function mark(key: string, state: string) {
-    rootRef.current
-      ?.querySelectorAll(`[data-step="${key}"]`)
-      .forEach((element) => element.setAttribute("data-state", state));
-  }
-
-  async function run() {
-    const id = ++runRef.current;
-    mark("run", "running");
-    demo.steps.forEach((_, index) => mark(String(index), "pending"));
-    for (const [index, step] of demo.steps.entries()) {
-      await wait(index === 0 ? 200 : 240);
-      if (runRef.current !== id) return;
-      mark(String(index), "running");
-      await wait(step.work);
-      if (runRef.current !== id) return;
-      mark(String(index), "done");
-    }
-    mark("run", "done");
-  }
-
   return (
-    <div ref={rootRef}>
+    <div>
+      <Island
+        component={EditorRun}
+        props={{ steps: demo.steps.map(({ work }) => ({ work })) }}
+        on="idle"
+      />
       <DemoWindow>
         <div
           data-step="run"
@@ -93,7 +69,7 @@ export function EditorDemo() {
           </span>
           <button
             type="button"
-            onClick={run}
+            data-run
             className="bg-raised shadow-control hover:bg-line flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-[12px]/5 font-medium transition-[background-color,transform] duration-150 ease-out active:scale-[0.97]"
           >
             <PlayIcon size={11} weight="fill" />

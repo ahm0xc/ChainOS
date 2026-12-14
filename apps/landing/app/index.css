@@ -43,6 +43,10 @@
 }
 
 @layer base {
+  hamur-island {
+    display: contents;
+  }
+
   html {
     interpolate-size: allow-keywords;
     scroll-behavior: smooth;

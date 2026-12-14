@@ -1,5 +1,7 @@
+import { Island } from "@hamur/adapter-react";
 import { GithubLogoIcon } from "@phosphor-icons/react";
-import { useEffect, useRef } from "react";
+
+import Scrolled from "#app/islands/html/scrolled";
 
 import { Container } from "../components/container.tsx";
 import { LinkButton } from "../components/link-button.tsx";
@@ -7,22 +9,9 @@ import { links, navWords } from "../content.ts";
 import { ChainosMark } from "./chainos-mark.tsx";
 
 export function SiteNav() {
-  const headerRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    function onScroll() {
-      headerRef.current?.toggleAttribute("data-scrolled", window.scrollY > 24);
-    }
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
   return (
-    <header
-      ref={headerRef}
-      className="data-scrolled:bg-page/80 fixed inset-x-0 top-0 z-50 transition-colors duration-300 data-scrolled:shadow-[0_0.5px_0_var(--color-line)] data-scrolled:backdrop-blur-md"
-    >
+    <header className="data-scrolled:bg-page/80 fixed inset-x-0 top-0 z-50 transition-colors duration-300 data-scrolled:shadow-[0_0.5px_0_var(--color-line)] data-scrolled:backdrop-blur-md">
+      <Island component={Scrolled} on="idle" />
       <a
         href="#top"
         className="bg-ink text-page sr-only rounded-md px-3 py-2 text-[13px] focus:not-sr-only focus:absolute focus:top-3 focus:left-3"
