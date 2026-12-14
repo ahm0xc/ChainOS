@@ -8,4 +8,4 @@ bun run dev      # the site is under /docs/
 bun run build    # .output/public, or .vercel/output when VERCEL is set
 ```
 
-On Vercel the build writes the Build Output API directly, with the `/docs` redirects in `.vercel/output/config.json`. See [AGENTS.md](AGENTS.md) for where things are.
+On Vercel the build writes the Build Output API directly. As before, every page also answers without the `/docs` prefix: `lib/vercel-root.ts` adds that rewrite to `.vercel/output/config.json`. The section redirects are the meta-refresh pages in `public/`. See [AGENTS.md](AGENTS.md) for where things are.

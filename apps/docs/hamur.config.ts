@@ -2,9 +2,9 @@ import content from "@hamur/content";
 import { defineConfig } from "hamur";
 
 import { resolveSidebar } from "./lib/sidebar.ts";
+import { serveAtRoot } from "./lib/vercel-root.ts";
 
 const base = "/docs/";
-const intro = `${base}general/getting-started/introduction/`;
 
 const themeScript = `(() => {
   const storedTheme = typeof localStorage !== "undefined" && localStorage.getItem("starlight-theme");
@@ -35,13 +35,10 @@ export default defineConfig({
       script: [{ innerHTML: themeScript, key: "theme" }],
     },
   },
-  routeRules: {
-    "/": { redirect: intro },
-    "/general": { redirect: intro },
-    "/cloud": { redirect: `${base}cloud/overview/` },
-    "/self-hosted": { redirect: `${base}self-hosted/overview/` },
-  },
   runtimeConfig: { public: { sidebar: await resolveSidebar(`${import.meta.dir}/content`) } },
   markdown: { highlight: false },
+  content: { prerender: true },
+  routeRules: { "/": { prerender: false } },
+  hooks: { "build:done": () => serveAtRoot(base) },
   prerender: { routes: ["/sitemap-index.xml", "/sitemap-0.xml"] },
 });
