@@ -141,7 +141,8 @@ async function titleOf(contentDir: string, slug: string) {
 
 async function linkOf(contentDir: string, item: Item): Promise<SidebarLink> {
   const slug = typeof item === "string" ? item : item.slug;
-  const label = typeof item === "string" ? await titleOf(contentDir, slug) : item.label;
+  const title = await titleOf(contentDir, slug);
+  const label = typeof item === "string" ? title : item.label;
   return { label, path: `/${slug}/` };
 }
 
