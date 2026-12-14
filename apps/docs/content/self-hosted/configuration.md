@@ -43,6 +43,22 @@ With both set, the sign-in page shows **Continue with GitHub**. In the GitHub OA
 
 Email and password sign-in always works.
 
+## Several accounts in one browser
+
+| Variable                     | Default | What it does                                                 |
+| ---------------------------- | ------- | ------------------------------------------------------------ |
+| `MULTI_SESSION`              | `false` | Lets one browser stay signed in to several accounts at once. |
+| `MULTI_SESSION_MAX_ACCOUNTS` | `5`     | How many accounts one browser can hold. From 2 to 20.        |
+
+This is off unless you turn it on. With `MULTI_SESSION=true`, the account menu at the bottom of the sidebar changes in two ways:
+
+- **Switch account** lists the accounts signed in on this browser, with a check next to the one you have open. **Add account** at the end of the list opens the sign-in page while the current account stays signed in.
+- **Sign out** signs out the account you have open and moves you to the next one. Signing out of the last account takes you to the sign-in page.
+
+An account that was already signed in when you turned this on joins the list the next time it signs in. Until then, adding a second account replaces it in that browser.
+
+The second setting has no effect while `MULTI_SESSION` is `false`. Turning the feature off again keeps everyone signed in to the account they have open. The other accounts in a browser can no longer be reached from the menu, and their sessions end when they expire.
+
 ## Database
 
 | Variable             | Default                          | What it does                                             |

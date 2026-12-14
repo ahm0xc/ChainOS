@@ -23,11 +23,11 @@ export const Route = createFileRoute("/(app)/p/$projectSlug/$workflowId/")({
 
 function WorkflowEditorRoute() {
   const { workflow, projects } = Route.useLoaderData();
-  const { user } = Route.useRouteContext();
+  const { user, accounts } = Route.useRouteContext();
 
   return (
     <SidebarProvider defaultOpen={false} className="h-svh min-h-0 overflow-hidden">
-      <AppSidebar user={user} projects={projects} collapsible="icon" />
+      <AppSidebar user={user} accounts={accounts} projects={projects} collapsible="icon" />
       <SidebarInset className="h-svh min-h-0 min-w-0 overflow-hidden">
         <WorkflowEditor key={`${workflow.id}:${workflow.draftRevision}`} workflow={workflow} />
       </SidebarInset>

@@ -10,12 +10,12 @@ export const Route = createFileRoute("/(app)/_shell")({
 });
 
 function RouteComponent() {
-  const { user } = Route.useRouteContext();
+  const { user, accounts } = Route.useRouteContext();
   const projects = Route.useLoaderData();
 
   return (
     <SidebarProvider>
-      <AppSidebar user={user} projects={projects} />
+      <AppSidebar user={user} accounts={accounts} projects={projects} />
       <SidebarInset className="min-w-0">
         <Outlet />
       </SidebarInset>

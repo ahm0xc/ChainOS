@@ -76,18 +76,21 @@ function DropdownMenuItem({
   className,
   inset,
   variant = "default",
+  size = "default",
   ...props
 }: MenuPrimitive.Item.Props & {
   inset?: boolean;
   variant?: "default" | "destructive";
+  size?: "default" | "lg";
 }) {
   return (
     <MenuPrimitive.Item
       data-slot="dropdown-menu-item"
       data-inset={inset}
       data-variant={variant}
+      data-size={size}
       className={cn(
-        "group/dropdown-menu-item relative flex h-[34px] w-full cursor-pointer items-center gap-3 rounded-[7px] pr-2 pl-2.5 text-[13px]/5 tracking-[-0.005em] text-fg-secondary outline-none select-none focus:bg-surface-raised focus:text-fg-primary data-inset:pl-9 data-[variant=destructive]:text-status-down data-[variant=destructive]:focus:bg-status-down/10 data-[variant=destructive]:focus:text-status-down data-[variant=destructive]:*:[svg]:text-status-down data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 not-data-[variant=destructive]:[&_svg:not([class*='text-'])]:text-fg-tertiary",
+        "group/dropdown-menu-item relative flex h-[34px] w-full data-[size=lg]:h-11 cursor-pointer items-center gap-3 rounded-[7px] pr-2 pl-2.5 text-[13px]/5 tracking-[-0.005em] text-fg-secondary outline-none select-none focus:bg-surface-raised focus:text-fg-primary data-inset:pl-9 data-[variant=destructive]:text-status-down data-[variant=destructive]:focus:bg-status-down/10 data-[variant=destructive]:focus:text-status-down data-[variant=destructive]:*:[svg]:text-status-down data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 not-data-[variant=destructive]:[&_svg:not([class*='text-'])]:text-fg-tertiary",
         className,
       )}
       {...props}
@@ -185,16 +188,19 @@ function DropdownMenuRadioItem({
   className,
   children,
   inset,
+  size = "default",
   ...props
 }: MenuPrimitive.RadioItem.Props & {
   inset?: boolean;
+  size?: "default" | "lg";
 }) {
   return (
     <MenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
       data-inset={inset}
+      data-size={size}
       className={cn(
-        "relative flex h-[34px] w-full cursor-pointer items-center gap-3 rounded-[7px] pr-8 pl-2.5 text-[13px]/5 tracking-[-0.005em] text-fg-secondary outline-none select-none focus:bg-surface-raised focus:text-fg-primary data-inset:pl-9 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-fg-tertiary",
+        "relative flex h-[34px] w-full data-[size=lg]:h-11 cursor-pointer items-center gap-3 rounded-[7px] pr-8 pl-2.5 text-[13px]/5 tracking-[-0.005em] text-fg-secondary outline-none select-none focus:bg-surface-raised focus:text-fg-primary data-inset:pl-9 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-fg-tertiary",
         className,
       )}
       {...props}

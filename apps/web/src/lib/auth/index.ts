@@ -3,7 +3,7 @@ import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { mcp } from "@better-auth/mcp";
 import { betterAuth } from "better-auth/minimal";
-import { jwt, lastLoginMethod } from "better-auth/plugins";
+import { jwt, lastLoginMethod, multiSession } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 
 import { env } from "~/env";
@@ -21,6 +21,9 @@ const github =
     : undefined;
 
 export const socialProviders = { github: Boolean(github) };
+
+export const multiSessionLimit =
+  env.MULTI_SESSION === "true" ? env.MULTI_SESSION_MAX_ACCOUNTS : undefined;
 
 export const mcpResource = new URL("/mcp", env.BETTER_AUTH_URL).toString();
 
@@ -54,6 +57,7 @@ export const auth = betterAuth({
       clientRegistrationDefaultScopes: ["offline_access", ...mcpScopes],
     }),
     cimd({ fetchClientMetadataResource, metadataProfile: "mcp-2026-07-28" }),
+    ...(multiSessionLimit ? [multiSession({ maximumSessions: multiSessionLimit })] : []),
     tanstackStartCookies(),
   ],
 });
