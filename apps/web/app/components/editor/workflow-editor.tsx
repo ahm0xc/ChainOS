@@ -1,0 +1,503 @@
+import { PlusIcon } from "@phosphor-icons/react";
+import { defaultHandle } from "@repo/engine/graph";
+import type { JsonValue, NodeType } from "@repo/engine/graph";
+import { isTriggerType, nodeOf } from "@repo/engine/registry";
+import {
+  Panel,
+  ReactFlowProvider,
+  useEdgesState,
+  useNodesState,
+  useReactFlow,
+} from "@xyflow/react";
+import type { Connection } from "@xyflow/react";
+import { useEffect, useRef, useState } from "react";
+
+import { Button } from "#app/components/ui/button";
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "#app/components/ui/resizable";
+import { toast } from "#app/components/ui/toast";
+import { useAutosave } from "#app/hooks/use-autosave";
+import { useRunStream } from "#app/hooks/use-run-stream";
+import {
+  listenForTestWebhook,
+  publishWorkflow,
+  renameWorkflow,
+  setWorkflowActive,
+  startRun,
+  stopRun,
+} from "#server";
+import type { getWorkflow } from "#server";
+import { isFinished } from "#shared/runs/types.ts";
+
+import { AddNodePanel } from "./add-node-panel";
+import type { AddNodeSource } from "./canvas-context";
+import { EditorTopBar } from "./editor-top-bar";
+import type { TriggerOption } from "./editor-top-bar";
+import {
+  createFlowNode,
+  edgeIdOf,
+  isConnectionAllowed,
+  renameNodeKey,
+  toFlowEdges,
+  toFlowNodes,
+  toGraph,
+  triggerNodesOf,
+} from "./graph-model";
+import type { FlowEdge, FlowNode } from "./graph-model";
+import { NodePanel } from "./node-panel";
+import type { NodePanelActions } from "./node-panel";
+import { nodeStatusesOf, stepsOfNode } from "./run-state";
+import { tidyLayout } from "./tidy-layout";
+import { TriggerPanel, TriggerPlaceholder } from "./trigger-picker";
+import { WorkflowCanvas } from "./workflow-canvas";
+
+export type EditorWorkflow = Awaited<ReturnType<typeof getWorkflow>>;
+
+const columnGap = 300;
+const rowGap = 120;
+const newNodeWidth = 224;
+const newNodeHeight = 56;
+const nodePadding = 24;
+
+function messageOf(error: unknown) {
+  return error instanceof Error ? error.message : "Something went wrong.";
+}
+
+function report(title: string, error: unknown) {
+  toast.add({ type: "error", title, description: messageOf(error) });
+}
+
+function Editor({ workflow }: { workflow: EditorWorkflow }) {
+  const flow = useReactFlow<FlowNode, FlowEdge>();
+  const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(
+    toFlowNodes(workflow.draftGraph),
+  );
+  const [edges, setEdges, onEdgesChange] = useEdgesState<FlowEdge>(
+    toFlowEdges(workflow.draftGraph),
+  );
+  const [name, setName] = useState(workflow.name);
+  const [isActive, setIsActive] = useState(workflow.isActive);
+  const [published, setPublished] = useState(workflow.published);
+  const [savedDraftHash, setSavedDraftHash] = useState(workflow.draftHash);
+  const [triggers, setTriggers] = useState(workflow.triggers);
+  const [runId, setRunId] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [listeningNodeId, setListeningNodeId] = useState<string | null>(null);
+  const [picker, setPicker] = useState<{
+    kind: "node" | "trigger";
+    from?: AddNodeSource;
+  } | null>(null);
+  const listenAttempt = useRef(0);
+  const canvasRef = useRef<HTMLDivElement>(null);
+
+  const graphJson = JSON.stringify(toGraph(nodes, edges));
+  const [initialJson] = useState(graphJson);
+  const autosave = useAutosave({
+    workflowId: workflow.id,
+    revision: workflow.draftRevision,
+    savedJson: initialJson,
+    onSaved: (saved) => {
+      setSavedDraftHash(saved.draftHash);
+      setTriggers(saved.triggers);
+    },
+  });
+  const notify = autosave.notify;
+
+  useEffect(() => {
+    notify(graphJson);
+  }, [graphJson, notify]);
+
+  const stream = useRunStream(runId);
+  const statuses = nodeStatusesOf(stream.steps, stream.runningNodeIds);
+  const runInProgress = runId !== null && (stream.run === null || !isFinished(stream.run.status));
+  const selected = nodes.filter((node) => node.selected);
+  const selectedNode = selected.length === 1 ? selected[0] : undefined;
+  const selectedNodeId = selectedNode?.id;
+  const hasManualTrigger = nodes.some((node) => node.data.nodeType === "manual_trigger");
+  const triggerOptions: TriggerOption[] = triggerNodesOf(nodes).flatMap((node) =>
+    isTriggerType(node.data.nodeType)
+      ? [
+          {
+            nodeId: node.id,
+            key: node.data.key,
+            type: node.data.nodeType,
+            isWebhook: nodeOf(node.data.nodeType)?.trigger?.kind === "webhook",
+          },
+        ]
+      : [],
+  );
+  const locked = autosave.status === "conflict";
+
+  useEffect(() => {
+    if (selectedNodeId) setPicker(null);
+  }, [selectedNodeId]);
+  const hasUnpublishedChanges =
+    published === null || published.hash !== savedDraftHash || autosave.status !== "saved";
+
+  function freeSpotInView(current: FlowNode[]) {
+    const bounds = canvasRef.current?.getBoundingClientRect();
+    if (!bounds) return { x: 0, y: 0 };
+    const center = flow.screenToFlowPosition({
+      x: bounds.left + bounds.width / 2,
+      y: bounds.top + bounds.height / 2,
+    });
+    const origin = { x: center.x - newNodeWidth / 2, y: center.y - newNodeHeight / 2 };
+    const isFree = (x: number, y: number) =>
+      current.every((node) => {
+        const width = node.measured?.width ?? newNodeWidth;
+        const height = node.measured?.height ?? newNodeHeight;
+        return (
+          x + newNodeWidth + nodePadding <= node.position.x ||
+          node.position.x + width + nodePadding <= x ||
+          y + newNodeHeight + nodePadding <= node.position.y ||
+          node.position.y + height + nodePadding <= y
+        );
+      });
+    const stepX = newNodeWidth + nodePadding;
+    const stepY = newNodeHeight + nodePadding;
+    for (let ring = 0; ring < 40; ring++) {
+      let best: { x: number; y: number } | undefined;
+      let bestDistance = Infinity;
+      for (let column = -ring; column <= ring; column++) {
+        for (let row = -ring; row <= ring; row++) {
+          if (Math.max(Math.abs(column), Math.abs(row)) !== ring) continue;
+          const x = origin.x + column * stepX;
+          const y = origin.y + row * stepY;
+          const distance = Math.hypot(column * stepX, row * stepY);
+          if (distance < bestDistance && isFree(x, y)) {
+            best = { x, y };
+            bestDistance = distance;
+          }
+        }
+      }
+      if (best) return { x: Math.round(best.x), y: Math.round(best.y) };
+    }
+    return { x: Math.round(origin.x), y: Math.round(origin.y) };
+  }
+
+  function positionFor(from: AddNodeSource | undefined) {
+    const current = flow.getNodes();
+    const source = from ? current.find((node) => node.id === from.nodeId) : undefined;
+    if (source) {
+      const siblings = flow.getEdges().filter((edge) => edge.source === source.id).length;
+      return {
+        x: source.position.x + columnGap,
+        y: source.position.y + siblings * rowGap,
+      };
+    }
+    return freeSpotInView(current);
+  }
+
+  function addNode(type: NodeType, from?: AddNodeSource) {
+    if (locked) return;
+    const current = flow.getNodes();
+    if (type === "manual_trigger" && current.some((node) => node.data.nodeType === type)) {
+      toast.add({
+        title: "One Manual Trigger is enough",
+        description: "A workflow can have only one Manual Trigger.",
+      });
+      return;
+    }
+    setPicker(null);
+    const node = createFlowNode(type, positionFor(from), current);
+    setNodes((existing) => [
+      ...existing.map((item) => (item.selected ? { ...item, selected: false } : item)),
+      node,
+    ]);
+    if (from) {
+      setEdges((existing) => [
+        ...existing,
+        {
+          id: edgeIdOf(from.nodeId, from.handleId, node.id),
+          source: from.nodeId,
+          sourceHandle: from.handleId,
+          target: node.id,
+        },
+      ]);
+    }
+  }
+
+  function tidy() {
+    if (locked) return;
+    const layout = tidyLayout(flow.getNodes(), flow.getEdges());
+    setNodes((existing) =>
+      existing.map((node) => {
+        const position = layout.get(node.id);
+        return position ? { ...node, position } : node;
+      }),
+    );
+  }
+
+  function connect(connection: Connection) {
+    if (!isConnectionAllowed(connection, flow.getNodes(), flow.getEdges())) return;
+    const sourceHandle = connection.sourceHandle ?? defaultHandle;
+    setEdges((existing) => [
+      ...existing,
+      {
+        id: edgeIdOf(connection.source, sourceHandle, connection.target),
+        source: connection.source,
+        sourceHandle,
+        target: connection.target,
+      },
+    ]);
+  }
+
+  function patchNode(nodeId: string, patch: Partial<FlowNode["data"]>) {
+    setNodes((existing) =>
+      existing.map((node) =>
+        node.id === nodeId ? { ...node, data: { ...node.data, ...patch } } : node,
+      ),
+    );
+  }
+
+  function changeConfig(nodeId: string, field: string, value: JsonValue) {
+    setNodes((existing) =>
+      existing.map((node) =>
+        node.id === nodeId
+          ? {
+              ...node,
+              data: { ...node.data, config: { ...node.data.config, [field]: value } },
+            }
+          : node,
+      ),
+    );
+  }
+
+  async function run(triggerNodeId: string) {
+    setStarting(true);
+    try {
+      if (!(await autosave.flush())) return;
+      const started = await startRun({ workflowId: workflow.id, triggerNodeId, mode: "draft" });
+      setRunId(started.runId);
+    } catch (error) {
+      report("Couldn’t start the run", error);
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  async function listen(nodeId: string) {
+    const attempt = ++listenAttempt.current;
+    setListeningNodeId(nodeId);
+    try {
+      if (!(await autosave.flush())) return;
+      const result = await listenForTestWebhook({ workflowId: workflow.id, nodeId });
+      if (attempt !== listenAttempt.current) return;
+      if (result.runId) {
+        setRunId(result.runId);
+      } else {
+        toast.add({
+          title: "No request arrived",
+          description: "Listening stopped after two minutes. Start it again when you are ready.",
+        });
+      }
+    } catch (error) {
+      if (attempt === listenAttempt.current) report("Couldn’t listen for a request", error);
+    } finally {
+      if (attempt === listenAttempt.current) setListeningNodeId(null);
+    }
+  }
+
+  function cancelListen() {
+    listenAttempt.current++;
+    setListeningNodeId(null);
+  }
+
+  async function stop() {
+    if (!runId) return;
+    try {
+      await stopRun({ runId });
+    } catch (error) {
+      report("Couldn’t stop the run", error);
+    }
+  }
+
+  async function publish() {
+    setPublishing(true);
+    try {
+      if (!(await autosave.flush())) return;
+      const result = await publishWorkflow({ workflowId: workflow.id });
+      setPublished({
+        snapshotId: result.snapshotId,
+        version: result.version,
+        hash: result.hash,
+      });
+      setTriggers(result.triggers);
+      toast.add({
+        type: "success",
+        title: `Published version ${result.version}`,
+        description: isActive
+          ? "Webhooks now run this version."
+          : "Turn the workflow on to accept webhook requests.",
+      });
+    } catch (error) {
+      report("Couldn’t publish", error);
+    } finally {
+      setPublishing(false);
+    }
+  }
+
+  async function rename(next: string) {
+    const previous = name;
+    setName(next);
+    try {
+      await renameWorkflow({ workflowId: workflow.id, name: next });
+    } catch (error) {
+      setName(previous);
+      report("Couldn’t rename the workflow", error);
+    }
+  }
+
+  async function changeActive(next: boolean) {
+    setIsActive(next);
+    try {
+      await setWorkflowActive({ workflowId: workflow.id, isActive: next });
+    } catch (error) {
+      setIsActive(!next);
+      report(next ? "Couldn’t turn the workflow on" : "Couldn’t turn the workflow off", error);
+    }
+  }
+
+  const panelActions: NodePanelActions = {
+    onConfigChange: changeConfig,
+    onKeyChange: (nodeId, key) => setNodes((existing) => renameNodeKey(existing, nodeId, key)),
+    onErrorModeChange: (nodeId, onError) => patchNode(nodeId, { onError }),
+    onDelete: (nodeId) => void flow.deleteElements({ nodes: [{ id: nodeId }] }),
+    onClose: () =>
+      setNodes((existing) =>
+        existing.map((node) => (node.selected ? { ...node, selected: false } : node)),
+      ),
+    onListen: (nodeId) => void listen(nodeId),
+    onCancelListen: cancelListen,
+  };
+
+  return (
+    <div className="bg-surface-main text-fg-secondary flex h-svh flex-col">
+      <EditorTopBar
+        workflowId={workflow.id}
+        projectSlug={workflow.project.slug}
+        projectName={workflow.project.name}
+        name={name}
+        saveStatus={autosave.status}
+        published={published}
+        isActive={isActive}
+        triggers={triggerOptions}
+        run={stream.run}
+        runId={runId}
+        starting={starting}
+        listening={listeningNodeId !== null}
+        publishing={publishing}
+        canPublish={hasUnpublishedChanges}
+        onRename={(next) => void rename(next)}
+        onActiveChange={(next) => void changeActive(next)}
+        onRun={(nodeId) => void run(nodeId)}
+        onListen={(nodeId) => void listen(nodeId)}
+        onCancelListen={cancelListen}
+        onStop={() => void stop()}
+        onPublish={() => void publish()}
+      />
+      <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
+        <ResizablePanel id="canvas" minSize={320}>
+          <div ref={canvasRef} className="relative size-full">
+            <WorkflowCanvas
+              nodes={nodes}
+              edges={edges}
+              context={{
+                readOnly: locked,
+                dimIdle: false,
+                statuses,
+                onPickNode: (from) => setPicker({ kind: "node", from }),
+              }}
+              onNodesChange={onNodesChange}
+              onEdgesChange={onEdgesChange}
+              onConnect={connect}
+              onTidy={tidy}
+              isValidConnection={(connection) =>
+                isConnectionAllowed(connection, flow.getNodes(), flow.getEdges())
+              }
+            >
+              {nodes.length > 0 && !locked ? (
+                <Panel position="top-left">
+                  <Button variant="secondary" onClick={() => setPicker({ kind: "node" })}>
+                    <PlusIcon data-icon="inline-start" />
+                    Add node
+                  </Button>
+                </Panel>
+              ) : null}
+            </WorkflowCanvas>
+            {nodes.length === 0 ? (
+              <TriggerPlaceholder disabled={locked} onOpen={() => setPicker({ kind: "trigger" })} />
+            ) : null}
+          </div>
+        </ResizablePanel>
+        {picker && !locked ? (
+          <>
+            <ResizableHandle />
+            <ResizablePanel
+              id="add-node-panel"
+              defaultSize={320}
+              minSize={280}
+              maxSize={480}
+              groupResizeBehavior="preserve-pixel-size"
+            >
+              {picker.kind === "trigger" ? (
+                <TriggerPanel
+                  projectSlug={workflow.project.slug}
+                  installedPlugins={workflow.installedPlugins}
+                  hasManualTrigger={hasManualTrigger}
+                  onPick={(type) => addNode(type)}
+                  onBack={nodes.length > 0 ? () => setPicker({ kind: "node" }) : undefined}
+                  onClose={() => setPicker(null)}
+                />
+              ) : (
+                <AddNodePanel
+                  key={picker.from ? `${picker.from.nodeId}:${picker.from.handleId}` : "canvas"}
+                  installedPlugins={workflow.installedPlugins}
+                  onPick={(type) => addNode(type, picker.from)}
+                  onAddTrigger={picker.from ? undefined : () => setPicker({ kind: "trigger" })}
+                  onClose={() => setPicker(null)}
+                />
+              )}
+            </ResizablePanel>
+          </>
+        ) : selectedNode ? (
+          <>
+            <ResizableHandle />
+            <ResizablePanel
+              id="node-panel"
+              defaultSize={400}
+              minSize={340}
+              maxSize={720}
+              groupResizeBehavior="preserve-pixel-size"
+            >
+              <NodePanel
+                key={selectedNode.id}
+                node={selectedNode}
+                nodes={nodes}
+                edges={edges}
+                readOnly={locked}
+                token={triggers.find((trigger) => trigger.nodeId === selectedNode.id)?.token}
+                secretNames={workflow.secretNames}
+                workflows={workflow.workflows}
+                installedPlugins={workflow.installedPlugins}
+                steps={stepsOfNode(stream.steps, selectedNode.id)}
+                running={runInProgress}
+                listening={listeningNodeId === selectedNode.id}
+                canListen={listeningNodeId === null && !runInProgress && !starting}
+                actions={panelActions}
+              />
+            </ResizablePanel>
+          </>
+        ) : null}
+      </ResizablePanelGroup>
+    </div>
+  );
+}
+
+export function WorkflowEditor({ workflow }: { workflow: EditorWorkflow }) {
+  return (
+    <ReactFlowProvider>
+      <Editor workflow={workflow} />
+    </ReactFlowProvider>
+  );
+}
