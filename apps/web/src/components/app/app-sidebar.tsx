@@ -1,4 +1,5 @@
 import {
+  BookOpenIcon,
   CaretUpDownIcon,
   FolderSimpleIcon,
   GearSixIcon,
@@ -288,11 +289,29 @@ function UserNav({ user, accounts }: { user: AppSidebarUser; accounts: DeviceAcc
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="start" className="min-w-56">
             <DropdownMenuGroup>
-              <DropdownMenuItem>
+              <DropdownMenuItem
+                render={
+                  <a href="https://www.chainos.run/changelog" target="_blank" rel="noreferrer" />
+                }
+              >
                 <SparkleIcon weight="fill" />
                 What&apos;s new
               </DropdownMenuItem>
-              <DropdownMenuItem>
+              <DropdownMenuItem
+                render={<a href="https://www.chainos.run/docs" target="_blank" rel="noreferrer" />}
+              >
+                <BookOpenIcon weight="fill" />
+                Docs
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                render={
+                  <a
+                    href="https://github.com/ahm0xc/ChainOS/issues/new/choose"
+                    target="_blank"
+                    rel="noreferrer"
+                  />
+                }
+              >
                 <LifebuoyIcon weight="fill" />
                 Support
               </DropdownMenuItem>
