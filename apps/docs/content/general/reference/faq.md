@@ -15,7 +15,7 @@ Yes. Set `SCHEDULER=external` and a `CRON_SECRET`, then call `POST /api/cron/tic
 
 ### Can I use a hosted database?
 
-Yes. Set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` to use a hosted Turso database instead of a local file. See [Configuration](/self-hosted/configuration/#database).
+Yes. Set `DATABASE_URL` and `DATABASE_AUTH_TOKEN` to point at any libSQL database server instead of a local file. See [Configuration](/self-hosted/configuration/#database).
 
 ### Can several people use one install?
 

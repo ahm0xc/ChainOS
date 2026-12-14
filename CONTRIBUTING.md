@@ -17,7 +17,7 @@ ChainOS is a Bun monorepo run with Turborepo.
 
 | Path              | What it is                                                                 |
 | ----------------- | -------------------------------------------------------------------------- |
-| `apps/web`        | The app: TanStack Start, React, Drizzle ORM on SQLite or Turso             |
+| `apps/web`        | The app: TanStack Start, React, Drizzle ORM on SQLite or a libSQL server   |
 | `apps/docs`       | The documentation site, built with Astro Starlight                         |
 | `apps/landing`    | The marketing site, built with Vite and React                              |
 | `packages/engine` | The workflow engine: graph execution, expressions, the HTTP layer, plugins |
@@ -36,7 +36,7 @@ bun install
 cp .env.example apps/web/.env.local
 ```
 
-Open `apps/web/.env.local` and set `BETTER_AUTH_SECRET` to a random string of at least 32 characters, for example the output of `openssl rand -base64 32`. Leave `TURSO_DATABASE_URL` empty to use a local SQLite file at `apps/web/local.db`.
+Open `apps/web/.env.local` and set `BETTER_AUTH_SECRET` to a random string of at least 32 characters, for example the output of `openssl rand -base64 32`. Leave `DATABASE_URL` empty to use a local SQLite file at `apps/web/local.db`.
 
 Create the local database, then start the app:
 

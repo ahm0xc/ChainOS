@@ -61,13 +61,15 @@ The second setting has no effect while `MULTI_SESSION` is `false`. Turning the f
 
 ## Database
 
-| Variable             | Default                          | What it does                                             |
-| -------------------- | -------------------------------- | -------------------------------------------------------- |
-| `TURSO_DATABASE_URL` | A SQLite file in the data folder | The database to use.                                     |
-| `TURSO_AUTH_TOKEN`   |                                  | The token for a hosted Turso database.                   |
-| `AUTO_MIGRATE`       | `true`                           | Applies pending database changes when the server starts. |
+| Variable              | Default                          | What it does                                             |
+| --------------------- | -------------------------------- | -------------------------------------------------------- |
+| `DATABASE_URL`        | A SQLite file in the data folder | A `file:` path or a database server URL.                 |
+| `DATABASE_AUTH_TOKEN` |                                  | The token for a database server that asks for one.       |
+| `AUTO_MIGRATE`        | `true`                           | Applies pending database changes when the server starts. |
 
-Leave the first two empty to use a SQLite file. Set both to use a hosted [Turso](https://turso.tech) database instead.
+Leave both empty to use a SQLite file in the data folder. To keep the file somewhere else, set `DATABASE_URL` to a path such as `file:/var/lib/chainos/chainos.db`.
+
+To use a database server instead, set `DATABASE_URL` to its URL and `DATABASE_AUTH_TOKEN` to its token. The server must speak the [libSQL](https://github.com/tursodatabase/libsql) protocol. A hosted database from a provider such as [Turso](https://turso.tech) works, and so does a server you run yourself. Plain SQLite has no network protocol, so a standard SQLite file cannot be reached over a URL.
 
 With `AUTO_MIGRATE=false`, a new version does not change the database by itself, and you apply the changes yourself before starting it.
 

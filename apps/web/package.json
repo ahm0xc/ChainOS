@@ -34,7 +34,6 @@
     "@tanstack/react-router": "1.171.0",
     "@tanstack/react-router-devtools": "1.167.5",
     "@tanstack/react-start": "1.170.1",
-    "@tursodatabase/database": "^0.8.4",
     "@xyflow/react": "^13.1.0",
     "aws4fetch": "^1.0.20",
     "better-auth": "^1.7.30",

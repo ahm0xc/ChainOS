@@ -3,8 +3,8 @@ import { z } from "zod";
 
 export const env = createEnv({
   server: {
-    TURSO_DATABASE_URL: z.string().optional().default("file:local.db"),
-    TURSO_AUTH_TOKEN: z.string().optional().default(""),
+    DATABASE_URL: z.string().optional().default("file:local.db"),
+    DATABASE_AUTH_TOKEN: z.string().optional().default(""),
     AUTO_MIGRATE: z.enum(["true", "false"]).default("false"),
     MIGRATIONS_DIR: z.string().default("drizzle"),
     BETTER_AUTH_SECRET: z.string().min(32),

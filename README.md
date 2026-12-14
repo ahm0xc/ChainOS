@@ -15,7 +15,7 @@ It runs as one process with a SQLite file, so it fits on a small VPS or a Raspbe
 - **Run history.** Every run records what each step received and returned, so you can see where it failed and why.
 - **Files between nodes.** Pass files in memory, on disk, or through an S3-compatible bucket.
 - **MCP server.** AI agents such as Claude Code and Codex can build, edit and run workflows for you.
-- **Small footprint.** One process and one SQLite file, or a hosted Turso database. Ships as a Docker image and a Linux installer for x86 and ARM.
+- **Small footprint.** One process and one SQLite file, or a libSQL database server. Ships as a Docker image and a Linux installer for x86 and ARM.
 
 ## Get started
 

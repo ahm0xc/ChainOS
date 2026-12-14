@@ -6,11 +6,11 @@ import { env } from "~/env";
 import { authRelations } from "./auth-schema";
 import { relations } from "./relations";
 
-const isLocalFile = env.TURSO_DATABASE_URL.startsWith("file:");
+const isLocalFile = env.DATABASE_URL.startsWith("file:");
 
 const client = createClient({
-  url: env.TURSO_DATABASE_URL,
-  authToken: env.TURSO_AUTH_TOKEN,
+  url: env.DATABASE_URL,
+  authToken: env.DATABASE_AUTH_TOKEN,
   timeout: 5000,
 });
 
