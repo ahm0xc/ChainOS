@@ -5,6 +5,7 @@ import { sectionOf, withSlash } from "../../lib/sections.ts";
 import type { SidebarSection } from "../../lib/sidebar.ts";
 import { caution, danger, note } from "../components/markdown/aside.ts";
 import { codeBlock } from "../components/markdown/code-block.ts";
+import { heading } from "../components/markdown/heading.ts";
 import { tab, tabs } from "../components/markdown/tabs.ts";
 import { pageTitle } from "../components/page-title.ts";
 import { pager } from "../components/pager.ts";
@@ -14,7 +15,19 @@ import { usePageMeta } from "../utils/seo.ts";
 
 export const meta = { rules: { prerender: true } };
 
-const components = { "code-block": codeBlock, note, caution, danger, tabs, tab };
+const components = {
+  "code-block": codeBlock,
+  note,
+  caution,
+  danger,
+  tabs,
+  tab,
+  ProseH2: heading("h2"),
+  ProseH3: heading("h3"),
+  ProseH4: heading("h4"),
+  ProseH5: heading("h5"),
+  ProseH6: heading("h6"),
+};
 
 export default function DocPage(): string {
   const page = useDocPage();
