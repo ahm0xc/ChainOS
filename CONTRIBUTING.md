@@ -23,7 +23,7 @@ ChainOS is a Bun monorepo run with Turborepo.
 | `packages/engine` | The workflow engine: graph execution, expressions, the HTTP layer, plugins |
 | `packages/math`   | Shared math helpers                                                        |
 | `self-host`       | The Linux installer and self-hosting files                                 |
-| `.github`         | The release workflow                                                       |
+| `.github`         | The CI, release and CLA workflows                                          |
 
 ## Setting up
 
@@ -135,6 +135,20 @@ Common types are `feat`, `fix`, `docs`, `build`, `refactor`, `test` and `chore`.
 4. Open a pull request against `main`. Describe what changed and why, link the issue it closes, and add screenshots in both themes for UI changes.
 
 Keep pull requests small enough to review in one sitting. A maintainer will review it, and may ask for changes before merging.
+
+## License and the CLA
+
+ChainOS is licensed under the [GNU Affero General Public License v3.0](LICENSE), and your contributions are released under it too.
+
+Before your first pull request can be merged, you need to sign the [Contributor License Agreement](CLA.md). You keep the copyright to your work; the agreement gives the maintainer the right to license it as part of ChainOS. A bot comments on the pull request with the link, and you sign by replying with:
+
+```
+I have read the CLA Document and I hereby sign the CLA
+```
+
+You only sign once. The signature covers your earlier and later contributions.
+
+The ChainOS name and logo are covered by the [trademark policy](TRADEMARKS.md), not by the license.
 
 ## Releases
 

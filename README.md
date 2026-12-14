@@ -45,3 +45,9 @@ The full documentation lives at [docs.chainos.run](https://docs.chainos.run). It
 ## Contributing
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) to set up the repo and send a pull request.
+
+## License
+
+ChainOS is open source under the [GNU Affero General Public License v3.0](LICENSE). You can use, self-host, modify and redistribute it for free. If you distribute a modified version, or let other people use one over a network, you have to publish its source code under the same license.
+
+The ChainOS name and logo are not covered by that license. A fork that is offered as a product or a service needs its own name; see the [trademark policy](TRADEMARKS.md).

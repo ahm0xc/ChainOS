@@ -21,6 +21,7 @@ COPY --from=build /repo/apps/web/.output/public /public
 COPY --from=build /repo/apps/web/drizzle /drizzle
 COPY --chmod=755 self-host/start.sh /start.sh
 COPY .env.example /.env.example
+COPY LICENSE /LICENSE
 
 FROM node:24-alpine AS node
 
@@ -40,6 +41,7 @@ COPY --from=build /repo/apps/web/.output/public /app/public
 COPY --from=build /repo/apps/web/.output/server /app/server
 COPY --from=build /repo/apps/web/drizzle /app/drizzle
 COPY --chmod=755 self-host/start.sh /app/start.sh
+COPY LICENSE /app/LICENSE
 USER node
 VOLUME /data
 EXPOSE 5690
