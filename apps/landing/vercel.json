@@ -5,5 +5,6 @@
       "destination": "https://github.com/ahm0xc/ChainOS/releases/latest/download/install.sh",
       "permanent": false
     }
-  ]
+  ],
+  "rewrites": [{ "source": "/((?!docs(?:/|$)).*)", "destination": "/index.html" }]
 }

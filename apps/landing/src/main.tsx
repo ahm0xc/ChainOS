@@ -1,10 +1,11 @@
+import { RouterProvider } from "@tanstack/react-router";
 import { createRoot } from "react-dom/client";
 
 import "./index.css";
-import App from "./app.tsx";
+import { router } from "./router.tsx";
 
 const root = document.getElementById("root");
 
 if (root) {
-  createRoot(root).render(<App />);
+  createRoot(root).render(<RouterProvider router={router} />);
 }

@@ -326,6 +326,13 @@ export const questions = {
   ],
 };
 
+export const notFound = {
+  code: "404",
+  title: "Page not found",
+  lead: "The page you are looking for does not exist or has moved.",
+  action: "Back to home",
+};
+
 export const footer = {
   line: "Self-hosted workflow automation. A lightweight n8n alternative with an MCP server for coding agents.",
   command: "git clone https://github.com/ahm0xc/ChainOS.git",
