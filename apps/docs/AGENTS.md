@@ -8,7 +8,7 @@ The docs are a [Hamur](https://hamur.dev) app on the html adapter, served under 
 - The sidebar is `lib/sidebar.ts`. A new page needs its slug there; the build fails when a slug has no file or no title.
 - Code blocks are rendered at build time by expressive-code (`lib/code-blocks.ts`); straight quotes become curly ones (`lib/smart-quotes.ts`).
 - Look: `app/styles/base.css` (base rules, layered), `app/styles/theme.css` (tokens and content), `app/styles/layout.css` (shell, header, sidebar, table of contents). Every token has a light and a dark value.
-- Every page also answers without `/docs` on Vercel: the `build:done` hook in `hamur.config.ts` adds a rewrite to `.vercel/output/config.json` (`lib/vercel-root.ts`). `/`, `/general/`, `/cloud/` and `/self-hosted/` are meta-refresh pages in `public/`.
+- Every page also answers without `/docs` on Vercel: the `build:done` hook in `hamur.config.ts` adds a rewrite to `.vercel/output/config.json` (`lib/vercel-root.ts`). `/`, `/general/`, `/cloud/` and `/self-hosted/` are meta-refresh pages in `public/`. The dev server has no such rewrite, so `server/root-redirect.ts` redirects paths outside `/docs` there; static builds drop it.
 - Browser code (theme toggle, menu, tabs, copy button) is `app/plugins/docs.client.ts`.
 
 ## Documentation
