@@ -66,7 +66,16 @@ cleanup() {
     rm -rf "$WORK"
   fi
 }
-trap cleanup EXIT INT TERM
+BENCH_PID=""
+
+interrupted() {
+  [ -z "$BENCH_PID" ] || kill "$BENCH_PID" 2>/dev/null || true
+  [ -z "$BENCH_PID" ] || wait "$BENCH_PID" 2>/dev/null || true
+  exit 130
+}
+
+trap cleanup EXIT
+trap interrupted INT TERM HUP
 
 find_chrome() {
   if [ -n "${CHROME:-}" ]; then
@@ -136,4 +145,6 @@ case "$JSON_OUT" in
 esac
 
 BENCH_TARGETS="$TARGETS" BENCH_RUNS="$RUNS" BENCH_PAGE_RUNS="$PAGE_RUNS" BENCH_CHROME="$CHROME_BIN" BENCH_JSON="$JSON_OUT" \
-  bun "$(dirname "$0")/docs.ts"
+  bun "$(dirname "$0")/docs.ts" &
+BENCH_PID=$!
+wait "$BENCH_PID"

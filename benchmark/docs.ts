@@ -48,6 +48,58 @@ const outDirs = [".output/public", "dist"];
 const log = (text: string) => process.stderr.write(`${text}\n`);
 const print = (text: string) => process.stdout.write(`${text}\n`);
 
+const children = new Set<{ pid: number }>();
+const tempDirs = new Set<string>();
+const devPorts = new Set<number>();
+
+const listeners = (port: number) =>
+  Bun.spawnSync(["lsof", "-ti", `tcp:${port}`, "-sTCP:LISTEN"])
+    .stdout.toString()
+    .split("\n")
+    .filter(Boolean)
+    .map(Number)
+    .filter((pid) => pid !== process.pid);
+
+const freePort = (port: number) => {
+  for (const pid of listeners(port)) {
+    try {
+      process.kill(pid, "SIGKILL");
+    } catch {}
+  }
+};
+
+const killTree = (pid: number) => {
+  const descendants = Bun.spawnSync(["pgrep", "-P", String(pid)])
+    .stdout.toString()
+    .split("\n")
+    .filter(Boolean)
+    .map(Number);
+  for (const child of descendants) killTree(child);
+  try {
+    process.kill(pid, "SIGKILL");
+  } catch {}
+};
+
+const removeDir = (dir: string) => {
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  } catch {}
+};
+
+const shutdown = () => {
+  for (const child of children) killTree(child.pid);
+  for (const port of devPorts) freePort(port);
+  for (const dir of tempDirs) removeDir(dir);
+};
+
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
+  process.on(signal, () => {
+    shutdown();
+    process.exit(130);
+  });
+}
+process.on("exit", shutdown);
+
 const median = (values: number[]) => {
   const sorted = values.filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
   if (!sorted.length) return Number.NaN;
@@ -60,7 +112,9 @@ const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.le
 const run = async (cmd: string[], cwd: string) => {
   const start = performance.now();
   const proc = Bun.spawn(cmd, { cwd, stdout: "ignore", stderr: "pipe" });
+  children.add(proc);
   const [code, stderr] = await Promise.all([proc.exited, new Response(proc.stderr).text()]);
+  children.delete(proc);
   if (code !== 0) throw new Error(`${cmd.join(" ")} failed in ${cwd}\n${stderr.slice(-2000)}`);
   return {
     ms: performance.now() - start,
@@ -106,22 +160,10 @@ const measureOutput = (target: Target) => {
   return { files, gzipKb: gzip / 1024, jsGzipKb: jsGzip / 1024 };
 };
 
-const freePort = (port: number) => {
-  const pids = Bun.spawnSync(["lsof", "-ti", `tcp:${port}`, "-sTCP:LISTEN"])
-    .stdout.toString()
-    .split("\n")
-    .filter(Boolean);
-  for (const pid of pids) {
-    if (Number(pid) === process.pid) continue;
-    try {
-      process.kill(Number(pid), "SIGKILL");
-    } catch {}
-  }
-};
-
 const measureDev = async (target: Target, firstPage: string) => {
   const url = `http://localhost:${target.devPort}${base}/${firstPage}`;
   const times = [];
+  devPorts.add(target.devPort);
   for (let i = 0; i < 4; i++) {
     freePort(target.devPort);
     await Bun.sleep(400);
@@ -132,6 +174,7 @@ const measureDev = async (target: Target, firstPage: string) => {
       stderr: "ignore",
       env: { PATH: process.env.PATH, HOME: process.env.HOME },
     });
+    children.add(proc);
     let ok = false;
     while (performance.now() - start < 60000) {
       try {
@@ -144,8 +187,9 @@ const measureDev = async (target: Target, firstPage: string) => {
       await Bun.sleep(10);
     }
     const ms = performance.now() - start;
-    proc.kill("SIGKILL");
+    killTree(proc.pid);
     await proc.exited;
+    children.delete(proc);
     freePort(target.devPort);
     if (!ok) return Number.NaN;
     if (i > 0) times.push(ms);
@@ -227,6 +271,7 @@ let debugPort = 9500;
 const launch = async () => {
   const port = debugPort++;
   const profile = mkdtempSync(join(tmpdir(), "bench-chrome-"));
+  tempDirs.add(profile);
   const proc = Bun.spawn(
     [
       chrome,
@@ -240,6 +285,7 @@ const launch = async () => {
     ],
     { stdout: "ignore", stderr: "ignore" },
   );
+  children.add(proc);
   let page;
   for (let i = 0; i < 400 && !page; i++) {
     try {
@@ -271,9 +317,11 @@ const launch = async () => {
       ?.value as T;
   const close = async () => {
     ws.close();
-    proc.kill("SIGKILL");
+    killTree(proc.pid);
     await proc.exited;
-    rmSync(profile, { recursive: true, force: true });
+    children.delete(proc);
+    removeDir(profile);
+    tempDirs.delete(profile);
   };
   return { send, evaluate, listeners, close };
 };
