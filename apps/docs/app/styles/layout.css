@@ -16,12 +16,8 @@
   padding-inline: 1rem;
 }
 
-.shell.wide:not(:has(.hero)) {
+.shell.wide {
   max-width: 72rem;
-}
-
-.page-frame:has(.hero) > .docs-nav {
-  display: none;
 }
 
 .site-header {

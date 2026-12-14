@@ -19,10 +19,10 @@
       "dependencies": {
         "@fontsource-variable/geist": "^5.3.1",
         "@fontsource-variable/geist-mono": "^5.3.1",
-        "@hamur/adapter-html": "^0.0.7",
-        "@hamur/content": "^0.0.7",
+        "@hamur/adapter-html": "^0.0.8",
+        "@hamur/content": "^0.0.8",
         "@phosphor-icons/core": "^2.1.1",
-        "hamur": "^0.0.7",
+        "hamur": "^0.0.8",
       },
       "devDependencies": {
         "@types/bun": "^1.4.4",
@@ -302,9 +302,9 @@
 
     "@fontsource-variable/geist-mono": ["@fontsource-variable/geist-mono@5.3.1", "", {}, "sha512-v56FPkAweNYp/9XlfU2pTs+8nDAKDuP8VGyXty/95BDJjEuGftAY7sWQ58C7iQF2MXM4rL2zGlpzPDIEGJWebw=="],
 
-    "@hamur/adapter-html": ["@hamur/adapter-html@0.0.7", "", { "peerDependencies": { "hamur": ">=0.0.7 <0.1.0" } }, "sha512-so/ZppGD7d4+uA+sm3wbM3EzVqJVj4YXbsGtoubsNfOG+LMRv2Uxo92byou3OJQyPWh5mYDXeWdjk//9Lo+7LA=="],
+    "@hamur/adapter-html": ["@hamur/adapter-html@0.0.8", "", { "peerDependencies": { "hamur": ">=0.0.8 <0.1.0" } }, "sha512-+RyFomytmW6SdfEBhmUHO0l6d7yN11a0QwkLcv/3T7J3E9/RS3eUsw+hkoHYxHgw1BFfIZnKttMCJrdr7Qr2yw=="],
 
-    "@hamur/content": ["@hamur/content@0.0.7", "", { "peerDependencies": { "@hamur/adapter-html": ">=0.0.7 <0.1.0", "@hamur/adapter-preact": ">=0.0.6 <0.1.0", "@hamur/adapter-qwik": ">=0.0.6 <0.1.0", "@hamur/adapter-react": ">=0.0.6 <0.1.0", "@hamur/adapter-solid": ">=0.0.7 <0.1.0", "@hamur/adapter-svelte": ">=0.0.7 <0.1.0", "@hamur/adapter-vue": ">=0.0.7 <0.1.0", "@qwik.dev/core": "2.0.0-rc.6", "@solidjs/web": "^2.0.4", "hamur": "0.0.7", "preact": "^11.0.2", "react": "^19.3.1", "solid-js": "^2.0.4", "svelte": "^5.57.2", "vue": "^3.5.44" }, "optionalPeers": ["@hamur/adapter-html", "@hamur/adapter-preact", "@hamur/adapter-qwik", "@hamur/adapter-react", "@hamur/adapter-solid", "@hamur/adapter-svelte", "@hamur/adapter-vue", "@qwik.dev/core", "@solidjs/web", "preact", "react", "solid-js", "svelte", "vue"] }, "sha512-ADyzMKBoMk+XEa/a3QLtwAPCc+YoEnY8rUf+kR8JhQOhf/djAOiknnIL+36zP17+MP5lWXnn1cDWQ+cSjs6nHw=="],
+    "@hamur/content": ["@hamur/content@0.0.8", "", { "peerDependencies": { "@hamur/adapter-html": ">=0.0.8 <0.1.0", "@hamur/adapter-preact": ">=0.0.7 <0.1.0", "@hamur/adapter-qwik": ">=0.0.7 <0.1.0", "@hamur/adapter-react": ">=0.0.7 <0.1.0", "@hamur/adapter-solid": ">=0.0.8 <0.1.0", "@hamur/adapter-svelte": ">=0.0.8 <0.1.0", "@hamur/adapter-vue": ">=0.0.8 <0.1.0", "@qwik.dev/core": "2.0.0-rc.6", "@solidjs/web": "^2.0.4", "hamur": "0.0.8", "preact": "^11.0.2", "react": "^19.3.1", "solid-js": "^2.0.4", "svelte": "^5.57.2", "vue": "^3.5.44" }, "optionalPeers": ["@hamur/adapter-html", "@hamur/adapter-preact", "@hamur/adapter-qwik", "@hamur/adapter-react", "@hamur/adapter-solid", "@hamur/adapter-svelte", "@hamur/adapter-vue", "@qwik.dev/core", "@solidjs/web", "preact", "react", "solid-js", "svelte", "vue"] }, "sha512-Jagme1+UmjUJkH3S5WUy3R1iE4ZeaygKTfnCKjuabFwRDI8meB79M/acvbDxjUvwBlJPPcEaCI8OwjOrFxwVfA=="],
 
     "@isaacs/nonrecursive-glob-match": ["@isaacs/nonrecursive-glob-match@1.1.0", "", {}, "sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw=="],
 
@@ -1064,7 +1064,7 @@
 
     "h3": ["h3@2.0.1-rc.22", "", { "dependencies": { "rou3": "^0.8.1", "srvx": "^0.11.15" }, "peerDependencies": { "crossws": "^0.4.1" }, "optionalPeers": ["crossws"], "bin": { "h3": "bin/h3.mjs" } }, "sha512-Esv0DMIuPkCTSWCA0vO73vcTqwzH1wjSrAO1TXNu/K3up1sZHa9EKMapbmxCDYBeymC3fVTk4qxp7ogQWQ+KgA=="],
 
-    "hamur": ["hamur@0.0.7", "", { "peerDependencies": { "@mdx-js/mdx": "^3.1.1" }, "optionalPeers": ["@mdx-js/mdx"], "bin": { "hamur": "bin/hamur.ts" } }, "sha512-VNoJR3XDjXBJlZ5dl35W1UyveSH2WQoB9n4zu5eBoqef0V0jT/5cHQ+pUGkpxyXg6d5ECHN43U7+FW+hxq4GgQ=="],
+    "hamur": ["hamur@0.0.8", "", { "peerDependencies": { "@mdx-js/mdx": "^3.1.1" }, "optionalPeers": ["@mdx-js/mdx"], "bin": { "hamur": "bin/hamur.ts" } }, "sha512-MiY/8igbwYHRIVrjnNBc2+WYCrR9mDg6VOk9o89IRdJyodAW6egJO1z+PcMge/iZQ2s5GBoU/ZTiN1vFKQAJWw=="],
 
     "hast-util-has-property": ["hast-util-has-property@3.0.0", "", { "dependencies": { "@types/hast": "^3.0.0" } }, "sha512-MNilsvEKLFpV604hwfhVStK0usFY/QmM5zX16bo7EjnAEGofr5YyI37kzopBlZJkHD4t887i+q/C8/tr5Q94cA=="],
 

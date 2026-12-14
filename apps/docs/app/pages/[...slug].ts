@@ -1,5 +1,5 @@
 import { useRuntimeConfig } from "@hamur/adapter-html";
-import { ContentRenderer } from "@hamur/content/html";
+import { ContentRenderer, useContentPage } from "@hamur/content/html";
 
 import { sectionOf, withSlash } from "../../lib/sections.ts";
 import type { SidebarSection } from "../../lib/sidebar.ts";
@@ -10,7 +10,6 @@ import { tab, tabs } from "../components/markdown/tabs.ts";
 import { pageTitle } from "../components/page-title.ts";
 import { pager } from "../components/pager.ts";
 import { toc } from "../components/toc.ts";
-import { useDocPage } from "../utils/doc-page.ts";
 import { usePageMeta } from "../utils/seo.ts";
 
 export const meta = { rules: { prerender: true } };
@@ -30,7 +29,7 @@ const components = {
 };
 
 export default function DocPage(): string {
-  const page = useDocPage();
+  const page = useContentPage("docs");
   if (!page) return "";
   const title = page.title ?? "";
   usePageMeta(title, page.description);
