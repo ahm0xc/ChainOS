@@ -3,12 +3,13 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useTransition } from "react";
 import type { FormEvent } from "react";
 
-import { ActivityCard } from "~/components/app/mcp-cards";
+import { ActivityCard, ActivityCardSkeleton } from "~/components/app/mcp-cards";
 import { notifyError, notifySuccess } from "~/components/app/notify";
 import { PageBody } from "~/components/app/page";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
+import { Skeleton } from "~/components/ui/skeleton";
 import {
   Tray,
   TrayDescription,
@@ -29,6 +30,7 @@ export const Route = createFileRoute("/(app)/_shell/settings/")({
     return { settings, activity };
   },
   component: Settings,
+  pendingComponent: SettingsPending,
 });
 
 const fields: { name: SettingName; label: string; help: string; unit: string }[] = [
@@ -58,13 +60,21 @@ const fields: { name: SettingName; label: string; help: string; unit: string }[]
   },
 ];
 
-function Settings() {
-  const { settings, activity } = Route.useLoaderData();
+function SettingsPage({
+  data,
+}: {
+  data?: {
+    settings: Awaited<ReturnType<typeof getSettings>>;
+    activity: Awaited<ReturnType<typeof getMcpActivity>>;
+  };
+}) {
+  const settings = data?.settings;
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!settings) return;
     const formData = new FormData(event.currentTarget);
     const next = { ...settings };
     for (const field of fields) {
@@ -114,32 +124,46 @@ function Settings() {
                     </span>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
-                    <Input
-                      id={`setting-${field.name}`}
-                      name={field.name}
-                      type="number"
-                      inputMode="numeric"
-                      min={min}
-                      max={max}
-                      step={1}
-                      defaultValue={settings[field.name]}
-                      aria-describedby={`setting-${field.name}-help`}
-                      className="w-24 text-right tabular-nums"
-                    />
+                    {settings ? (
+                      <Input
+                        id={`setting-${field.name}`}
+                        name={field.name}
+                        type="number"
+                        inputMode="numeric"
+                        min={min}
+                        max={max}
+                        step={1}
+                        defaultValue={settings[field.name]}
+                        aria-describedby={`setting-${field.name}-help`}
+                        className="w-24 text-right tabular-nums"
+                      />
+                    ) : (
+                      <Skeleton className="h-8 w-24" />
+                    )}
                     <span className="text-fg-tertiary w-8 text-[13px]/5">{field.unit}</span>
                   </div>
                 </TrayRow>
               );
             })}
             <TrayFooter>
-              <Button type="submit" disabled={pending}>
+              <Button type="submit" disabled={pending || !settings}>
                 Save
               </Button>
             </TrayFooter>
           </form>
         </TrayPanel>
       </Tray>
-      <ActivityCard {...activity} />
+      {data ? <ActivityCard {...data.activity} /> : <ActivityCardSkeleton />}
     </PageBody>
   );
+}
+
+function Settings() {
+  const data = Route.useLoaderData();
+
+  return <SettingsPage data={data} />;
+}
+
+function SettingsPending() {
+  return <SettingsPage />;
 }

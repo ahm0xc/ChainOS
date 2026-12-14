@@ -16,6 +16,7 @@ import {
   CodeBlockLine,
 } from "~/components/ui/code-block";
 import { Label } from "~/components/ui/label";
+import { Skeleton } from "~/components/ui/skeleton";
 import { Switch } from "~/components/ui/switch";
 import {
   Table,
@@ -103,8 +104,8 @@ function clientSetups(serverUrl: string) {
   ];
 }
 
-export function ConnectCard({ serverUrl }: { serverUrl: string }) {
-  const setups = clientSetups(serverUrl);
+export function ConnectCard({ serverUrl }: { serverUrl?: string }) {
+  const setups = clientSetups(serverUrl ?? "");
   return (
     <Tray>
       <TrayHeader>
@@ -127,7 +128,11 @@ export function ConnectCard({ serverUrl }: { serverUrl: string }) {
             </TabsList>
             {setups.map((setup) => (
               <TabsContent key={setup.id} value={setup.id} className="flex flex-col gap-1.5">
-                <Snippet label={`${setup.label} setup`} value={setup.snippet} />
+                {serverUrl ? (
+                  <Snippet label={`${setup.label} setup`} value={setup.snippet} />
+                ) : (
+                  <Skeleton className="h-10 rounded-[10px]" />
+                )}
                 <Hint>{setup.hint}</Hint>
               </TabsContent>
             ))}
@@ -138,7 +143,7 @@ export function ConnectCard({ serverUrl }: { serverUrl: string }) {
   );
 }
 
-export function ConnectionsCard({ connections }: { connections: McpConnections }) {
+export function ConnectionsCard({ connections }: { connections?: McpConnections }) {
   const router = useRouter();
 
   async function revoke(clientId: string, name: string) {
@@ -162,12 +167,26 @@ export function ConnectionsCard({ connections }: { connections: McpConnections }
         <TrayDescription>Apps you allowed to use your account.</TrayDescription>
       </TrayHeader>
       <TrayPanel>
-        {connections.length === 0 && (
+        {!connections &&
+          [0, 1].map((row) => (
+            <TrayRow key={row} className="flex-row items-center gap-4">
+              <div className="flex min-w-0 grow flex-col gap-1.5">
+                <Skeleton className="my-1 h-3 w-28" />
+                <div className="flex gap-1">
+                  <Skeleton className="h-[22px] w-24 rounded-[6px]" />
+                  <Skeleton className="h-[22px] w-20 rounded-[6px]" />
+                </div>
+                <Skeleton className="my-[3px] h-3 w-56 max-w-full" />
+              </div>
+              <Skeleton className="h-8 w-[94px] rounded-[8px]" />
+            </TrayRow>
+          ))}
+        {connections?.length === 0 && (
           <TrayRow>
             <Hint>No apps are connected yet.</Hint>
           </TrayRow>
         )}
-        {connections.map((connection) => {
+        {connections?.map((connection) => {
           const name = connection.name || "Unnamed app";
           return (
             <TrayRow key={connection.clientId} className="flex-row items-center gap-4">
@@ -196,6 +215,67 @@ export function ConnectionsCard({ connections }: { connections: McpConnections }
             </TrayRow>
           );
         })}
+      </TrayPanel>
+    </Tray>
+  );
+}
+
+const activityHead = (
+  <TableHeader>
+    <TableRow>
+      <TableHead>Action</TableHead>
+      <TableHead>App</TableHead>
+      <TableHead>Project</TableHead>
+      <TableHead>When</TableHead>
+      <TableHead className="text-right">Took</TableHead>
+    </TableRow>
+  </TableHeader>
+);
+
+const skeletonActionWidths = ["w-32", "w-24", "w-36", "w-28", "w-40"];
+
+export function ActivityCardSkeleton() {
+  return (
+    <Tray>
+      <TrayHeader>
+        <ListChecksIcon weight="fill" />
+        <TrayTitle>App activity</TrayTitle>
+        <TrayDescription>What connected apps did in your account.</TrayDescription>
+      </TrayHeader>
+      <TrayPanel>
+        <TrayRow className="flex-row items-center gap-4">
+          <div className="flex min-w-0 grow flex-col gap-0.5">
+            <Label>Keep an activity log</Label>
+            <Hint>
+              Records each action an app takes, without secret values. Kept as long as runs.
+            </Hint>
+          </div>
+          <Skeleton className="h-[18px] w-8 rounded-full" />
+        </TrayRow>
+        <Table>
+          {activityHead}
+          <TableBody>
+            {skeletonActionWidths.map((width) => (
+              <TableRow key={width} className="hover:bg-transparent">
+                <TableCell>
+                  <Skeleton className={`my-1 h-3 ${width}`} />
+                </TableCell>
+                <TableCell>
+                  <Skeleton className="h-3 w-20" />
+                </TableCell>
+                <TableCell>
+                  <Skeleton className="h-3 w-24" />
+                </TableCell>
+                <TableCell>
+                  <Skeleton className="h-3 w-16" />
+                </TableCell>
+                <TableCell>
+                  <Skeleton className="ml-auto h-3 w-10" />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       </TrayPanel>
     </Tray>
   );
@@ -244,15 +324,7 @@ export function ActivityCard({ activity, logActivity }: McpActivity) {
           </TrayRow>
         ) : (
           <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Action</TableHead>
-                <TableHead>App</TableHead>
-                <TableHead>Project</TableHead>
-                <TableHead>When</TableHead>
-                <TableHead className="text-right">Took</TableHead>
-              </TableRow>
-            </TableHeader>
+            {activityHead}
             <TableBody>
               {activity.map((entry) => (
                 <TableRow key={entry.id} title={entry.error ?? undefined}>

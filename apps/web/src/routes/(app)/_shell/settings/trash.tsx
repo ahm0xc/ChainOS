@@ -14,6 +14,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "~/components/ui/empty";
+import { Skeleton } from "~/components/ui/skeleton";
 import {
   Tray,
   TrayDescription,
@@ -37,6 +38,7 @@ export const Route = createFileRoute("/(app)/_shell/settings/trash")({
     return { trash, trashRetentionDays: settings.trashRetentionDays };
   },
   component: Trash,
+  pendingComponent: TrashPending,
 });
 
 function TrashedRow({
@@ -202,6 +204,33 @@ function Trash() {
           </TrayPanel>
         </Tray>
       )}
+    </PageBody>
+  );
+}
+
+function TrashPending() {
+  return (
+    <PageBody className="max-w-[720px]">
+      <Skeleton className="my-1 h-3 w-full max-w-[520px]" />
+      <Tray>
+        <TrayHeader>
+          <Skeleton className="size-[15px] rounded-[4px]" />
+          <Skeleton className="h-3 w-20" />
+          <Skeleton className="h-3 w-64 max-w-full" />
+        </TrayHeader>
+        <TrayPanel>
+          {["w-40", "w-28", "w-36"].map((width) => (
+            <TrayRow key={width} className="flex-row items-center gap-3 py-3">
+              <div className="flex min-w-0 grow flex-col">
+                <Skeleton className={`my-1 h-3 ${width}`} />
+                <Skeleton className="my-[3px] h-3 w-48 max-w-full" />
+              </div>
+              <Skeleton className="h-7 w-[66px]" />
+              <Skeleton className="h-7 w-[104px]" />
+            </TrayRow>
+          ))}
+        </TrayPanel>
+      </Tray>
     </PageBody>
   );
 }

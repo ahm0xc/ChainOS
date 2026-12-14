@@ -15,6 +15,7 @@ import {
   InputGroupText,
 } from "~/components/ui/input-group";
 import { Label } from "~/components/ui/label";
+import { Skeleton } from "~/components/ui/skeleton";
 import {
   Tray,
   TrayDescription,
@@ -31,6 +32,7 @@ const projectRoute = getRouteApi("/(app)/_shell/p/$projectSlug");
 
 export const Route = createFileRoute("/(app)/_shell/p/$projectSlug/settings")({
   component: ProjectSettings,
+  pendingComponent: ProjectSettingsPending,
 });
 
 type Project = { id: string; name: string; slug: string };
@@ -41,12 +43,13 @@ function RowHelp({ children }: { children: string }) {
   );
 }
 
-function GeneralSettings({ project }: { project: Project }) {
+function GeneralSettings({ project }: { project?: Project }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!project) return;
     const formData = new FormData(event.currentTarget);
     const name = String(formData.get("name") ?? "").trim();
     const slug = String(formData.get("slug") ?? "").trim();
@@ -92,37 +95,45 @@ function GeneralSettings({ project }: { project: Project }) {
         <form onSubmit={save} className="flex flex-col" noValidate>
           <TrayRow>
             <Label htmlFor="project-name">Name</Label>
-            <Input
-              id="project-name"
-              name="name"
-              defaultValue={project.name}
-              maxLength={60}
-              autoComplete="off"
-            />
+            {project ? (
+              <Input
+                id="project-name"
+                name="name"
+                defaultValue={project.name}
+                maxLength={60}
+                autoComplete="off"
+              />
+            ) : (
+              <Skeleton className="h-8" />
+            )}
           </TrayRow>
           <TrayRow>
             <Label htmlFor="project-slug">Address</Label>
-            <InputGroup>
-              <InputGroupAddon>
-                <InputGroupText className="font-mono">/p/</InputGroupText>
-              </InputGroupAddon>
-              <InputGroupInput
-                id="project-slug"
-                name="slug"
-                className="font-mono"
-                defaultValue={project.slug}
-                maxLength={48}
-                autoComplete="off"
-                spellCheck={false}
-              />
-            </InputGroup>
+            {project ? (
+              <InputGroup>
+                <InputGroupAddon>
+                  <InputGroupText className="font-mono">/p/</InputGroupText>
+                </InputGroupAddon>
+                <InputGroupInput
+                  id="project-slug"
+                  name="slug"
+                  className="font-mono"
+                  defaultValue={project.slug}
+                  maxLength={48}
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+              </InputGroup>
+            ) : (
+              <Skeleton className="h-8" />
+            )}
             <RowHelp>
               Lowercase letters, numbers and hyphens. Links to the old address stop working when you
               change it.
             </RowHelp>
           </TrayRow>
           <TrayFooter>
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" disabled={pending || !project}>
               Save
             </Button>
           </TrayFooter>
@@ -132,10 +143,11 @@ function GeneralSettings({ project }: { project: Project }) {
   );
 }
 
-function DangerSettings({ project }: { project: Project }) {
+function DangerSettings({ project }: { project?: Project }) {
   const router = useRouter();
 
   async function moveToTrash() {
+    if (!project) return;
     try {
       await trashProject({ data: { projectId: project.id } });
       await router.navigate({ to: "/" });
@@ -158,17 +170,25 @@ function DangerSettings({ project }: { project: Project }) {
       <TrayPanel>
         <TrayRow className="flex-row items-center gap-4">
           <div className="flex min-w-0 grow flex-col gap-0.5">
-            <span className="text-fg-primary text-[13px]/5 font-medium tracking-[-0.01em]">
-              Move {project.name} to the trash
-            </span>
+            {project ? (
+              <span className="text-fg-primary text-[13px]/5 font-medium tracking-[-0.01em]">
+                Move {project.name} to the trash
+              </span>
+            ) : (
+              <Skeleton className="my-1 h-3 w-48" />
+            )}
             <RowHelp>
               Every workflow in it is switched off and its webhooks stop answering. You can restore
               the project from the trash until it is emptied.
             </RowHelp>
           </div>
           <ConfirmDialog
-            trigger={<Button variant="destructive">Move to trash</Button>}
-            title={`Move ${project.name} to the trash?`}
+            trigger={
+              <Button variant="destructive" disabled={!project}>
+                Move to trash
+              </Button>
+            }
+            title={`Move ${project?.name ?? "this project"} to the trash?`}
             description="Its workflows are switched off straight away and their webhooks stop answering. You can restore the project from the trash."
             confirmLabel="Move to trash"
             cancelLabel="Keep project"
@@ -187,6 +207,15 @@ function ProjectSettings() {
     <PageBody className="max-w-[720px]">
       <GeneralSettings key={project.id} project={project} />
       <DangerSettings project={project} />
+    </PageBody>
+  );
+}
+
+function ProjectSettingsPending() {
+  return (
+    <PageBody className="max-w-[720px]">
+      <GeneralSettings />
+      <DangerSettings />
     </PageBody>
   );
 }

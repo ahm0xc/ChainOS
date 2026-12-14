@@ -41,6 +41,7 @@ import {
   EmptyTitle,
 } from "~/components/ui/empty";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
+import { Skeleton } from "~/components/ui/skeleton";
 import {
   Tray,
   TrayDescription,
@@ -70,8 +71,10 @@ export const Route = createFileRoute("/(app)/_shell/p/$projectSlug/plugins")({
     connected: typeof search.connected === "string" ? search.connected : undefined,
     oauthError: typeof search.oauthError === "string" ? search.oauthError : undefined,
   }),
-  loader: async ({ params }) => {
-    const project = await getProject({ data: { slug: params.projectSlug } });
+  loader: async ({ params, parentMatchPromise }) => {
+    const project =
+      (await parentMatchPromise).loaderData ??
+      (await getProject({ data: { slug: params.projectSlug } }));
     const [installedPlugins, redirectUri] = await Promise.all([
       listPlugins({ data: { projectId: project.id } }),
       getPluginRedirectUri(),
@@ -79,6 +82,7 @@ export const Route = createFileRoute("/(app)/_shell/p/$projectSlug/plugins")({
     return { installedPlugins, redirectUri };
   },
   component: ProjectPlugins,
+  pendingComponent: ProjectPluginsPending,
 });
 
 type PluginRow = Awaited<ReturnType<typeof listPlugins>>[number];
@@ -208,10 +212,12 @@ function InstalledItem({ installed }: { installed: PluginRow }) {
 function PluginCard({
   plugin,
   installedCount,
+  disabled,
   onAdd,
 }: {
   plugin: RegisteredPlugin;
   installedCount: number;
+  disabled: boolean;
   onAdd: () => void;
 }) {
   return (
@@ -228,7 +234,13 @@ function PluginCard({
           {plugin.description}
         </p>
       </div>
-      <Button variant="secondary" size="icon-sm" aria-label={`Add ${plugin.name}`} onClick={onAdd}>
+      <Button
+        variant="secondary"
+        size="icon-sm"
+        aria-label={`Add ${plugin.name}`}
+        disabled={disabled}
+        onClick={onAdd}
+      >
         <PlusIcon />
       </Button>
     </Card>
@@ -237,12 +249,12 @@ function PluginCard({
 
 function Catalog({
   project,
-  installedPlugins,
+  installedPlugins = [],
   redirectUri,
 }: {
-  project: { id: string };
-  installedPlugins: PluginRow[];
-  redirectUri: string;
+  project?: { id: string };
+  installedPlugins?: PluginRow[];
+  redirectUri?: string;
 }) {
   const [search, setSearch] = useState("");
   const [picked, setPicked] = useState<RegisteredPlugin | null>(null);
@@ -282,6 +294,7 @@ function Catalog({
               key={plugin.id}
               plugin={plugin}
               installedCount={installedPlugins.filter((item) => item.plugin === plugin.id).length}
+              disabled={!project || redirectUri === undefined}
               onAdd={() => {
                 setPicked(plugin);
                 setOpen(true);
@@ -300,7 +313,7 @@ function Catalog({
           </EmptyHeader>
         </Empty>
       )}
-      {picked ? (
+      {picked && project && redirectUri !== undefined ? (
         <InstallPluginDialog
           key={picked.id}
           projectId={project.id}
@@ -367,6 +380,35 @@ function ProjectPlugins() {
         </Tray>
       ) : null}
       <Catalog project={project} installedPlugins={installedPlugins} redirectUri={redirectUri} />
+    </PageBody>
+  );
+}
+
+function ProjectPluginsPending() {
+  return (
+    <PageBody>
+      <Tray>
+        <TrayHeader>
+          <PlugsConnectedIcon weight="fill" />
+          <TrayTitle>Installed</TrayTitle>
+          <TrayDescription>Their nodes are available in this project’s workflows.</TrayDescription>
+        </TrayHeader>
+        <TrayPanel>
+          {["w-28", "w-36"].map((width) => (
+            <TrayRow key={width} className="flex-row items-center gap-3 py-3">
+              <Skeleton className="size-8 shrink-0 rounded-[8px]" />
+              <div className="flex min-w-0 grow flex-col">
+                <Skeleton className={`my-1 h-3 ${width}`} />
+                <Skeleton className="my-[3px] h-3 w-56 max-w-full" />
+              </div>
+              <Skeleton className="size-7" />
+              <Skeleton className="size-7" />
+              <Skeleton className="size-7" />
+            </TrayRow>
+          ))}
+        </TrayPanel>
+      </Tray>
+      <Catalog />
     </PageBody>
   );
 }
