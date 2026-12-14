@@ -35,7 +35,7 @@ To skip the question, pass the mode to the installer:
 curl -fsSL https://chainos.run/install.sh | sudo sh -s -- --isolated
 ```
 
-When there is no terminal to ask on, the installer picks your account. Upgrades keep the mode you chose first. To switch modes, back up your data, remove the install, and install again.
+When there is no terminal to ask on, the installer picks your account. Upgrades keep the mode you chose first. To switch modes, back up your data, [remove the install](#remove), and install again.
 
 ## Where things go
 
@@ -79,6 +79,32 @@ Run the installer again. It replaces the app and keeps your data and settings.
 
 ```sh
 curl -fsSL https://chainos.run/install.sh | sudo sh
+```
+
+## Remove
+
+Stop the service and delete the app and its settings:
+
+```sh
+sudo systemctl disable --now chainos
+sudo rm /etc/systemd/system/chainos.service
+sudo rm -rf /opt/chainos /etc/chainos
+sudo systemctl daemon-reload
+```
+
+This leaves your data in place, so installing again picks up where you left off. To keep it, copy the data folder somewhere safe first. Include `secrets.env`, because without its key your saved secrets and plugin credentials cannot be read.
+
+To delete the data as well, remove the folder for your mode:
+
+```sh
+rm -rf ~/.local/share/chainos
+```
+
+Run that as your own account, without `sudo`, if ChainOS ran as your account. For an isolated install, also remove the `chainos` user:
+
+```sh
+sudo rm -rf /var/lib/chainos
+sudo userdel chainos
 ```
 
 ## Logs and status
