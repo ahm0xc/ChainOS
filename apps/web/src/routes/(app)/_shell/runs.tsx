@@ -4,7 +4,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { PageBody, PageHeader } from "~/components/app/page";
 import { RunStatusFilter } from "~/components/app/run-filters";
 import { parseRunStatus } from "~/components/app/run-status";
-import { PagedRunsTable } from "~/components/app/runs-table";
+import { PagedRunsTable, RunsTableSkeleton } from "~/components/app/runs-table";
 import {
   Empty,
   EmptyDescription,
@@ -23,10 +23,10 @@ export const Route = createFileRoute("/(app)/_shell/runs")({
   loaderDeps: ({ search }) => ({ status: search.status }),
   loader: ({ deps }) => listRuns({ data: { status: deps.status } }),
   component: Runs,
+  pendingComponent: RunsPending,
 });
 
-function Runs() {
-  const firstPage = Route.useLoaderData();
+function RunsPage({ firstPage }: { firstPage?: Awaited<ReturnType<typeof listRuns>> }) {
   const { status } = Route.useSearch();
   const navigate = Route.useNavigate();
 
@@ -45,9 +45,11 @@ function Runs() {
             />
           </TrayHeader>
           <TrayPanel>
-            {firstPage.runs.length > 0 ? (
+            {!firstPage && <RunsTableSkeleton showProject />}
+            {firstPage && firstPage.runs.length > 0 && (
               <PagedRunsTable firstPage={firstPage} filters={{ status }} showProject />
-            ) : (
+            )}
+            {firstPage?.runs.length === 0 && (
               <Empty>
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
@@ -67,4 +69,14 @@ function Runs() {
       </PageBody>
     </>
   );
+}
+
+function Runs() {
+  const firstPage = Route.useLoaderData();
+
+  return <RunsPage firstPage={firstPage} />;
+}
+
+function RunsPending() {
+  return <RunsPage />;
 }

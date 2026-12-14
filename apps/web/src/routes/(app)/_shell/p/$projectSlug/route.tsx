@@ -1,7 +1,9 @@
 import { FolderSimpleIcon } from "@phosphor-icons/react";
 import { Link, Outlet, createFileRoute, useRouterState } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 
 import { PageHeader } from "~/components/app/page";
+import { PendingOutlet } from "~/components/app/pending-outlet";
 import { Button } from "~/components/ui/button";
 import {
   Empty,
@@ -17,6 +19,7 @@ import { getProject } from "~/lib/projects/functions";
 export const Route = createFileRoute("/(app)/_shell/p/$projectSlug")({
   loader: ({ params }) => getProject({ data: { slug: params.projectSlug } }),
   component: ProjectLayout,
+  pendingComponent: ProjectPending,
   notFoundComponent: ProjectNotFound,
 });
 
@@ -29,8 +32,8 @@ const tabs = [
   { value: "settings", label: "Settings", to: "/p/$projectSlug/settings" },
 ] as const;
 
-function ProjectLayout() {
-  const project = Route.useLoaderData();
+function ProjectFrame({ name, children }: { name: string | undefined; children: ReactNode }) {
+  const { projectSlug } = Route.useParams();
   const navigate = Route.useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const section = pathname.replace(/\/$/, "").split("/")[3];
@@ -38,13 +41,13 @@ function ProjectLayout() {
 
   return (
     <>
-      <PageHeader title={project.name} parent={<Link to="/projects">Projects</Link>} />
+      <PageHeader title={name} parent={<Link to="/projects">Projects</Link>} />
       <Tabs
         value={active.value}
         onValueChange={(value) => {
           const next = tabs.find((tab) => tab.value === value);
           if (next) {
-            void navigate({ to: next.to, params: { projectSlug: project.slug } });
+            void navigate({ to: next.to, params: { projectSlug } });
           }
         }}
         className="mx-auto w-full max-w-[1120px] px-5 pt-1"
@@ -57,8 +60,26 @@ function ProjectLayout() {
           ))}
         </TabsList>
       </Tabs>
-      <Outlet />
+      {children}
     </>
+  );
+}
+
+function ProjectLayout() {
+  const project = Route.useLoaderData();
+
+  return (
+    <ProjectFrame name={project.name}>
+      <Outlet />
+    </ProjectFrame>
+  );
+}
+
+function ProjectPending() {
+  return (
+    <ProjectFrame name={undefined}>
+      <PendingOutlet from={Route.id} />
+    </ProjectFrame>
   );
 }
 

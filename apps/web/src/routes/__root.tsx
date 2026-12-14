@@ -1,12 +1,13 @@
-import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router";
+import { HeadContent, Scripts, createRootRouteWithContext } from "@tanstack/react-router";
 
 import { Toaster } from "~/components/ui/toast";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { themeInitScript } from "~/hooks/use-theme";
+import type { AppSessionCache } from "~/lib/auth/app-session";
 
 import globalsCss from "../globals.css?url";
 
-export const Route = createRootRoute({
+export const Route = createRootRouteWithContext<{ appSession: AppSessionCache }>()({
   head: () => ({
     meta: [
       {

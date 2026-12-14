@@ -7,17 +7,27 @@ import { getMcpConnections } from "~/lib/mcp/functions";
 export const Route = createFileRoute("/(app)/_shell/connect")({
   loader: () => getMcpConnections(),
   component: Connect,
+  pendingComponent: ConnectPending,
 });
 
-function Connect() {
-  const { serverUrl, connections } = Route.useLoaderData();
+function ConnectPage({ data }: { data?: Awaited<ReturnType<typeof getMcpConnections>> }) {
   return (
     <>
       <PageHeader title="Connect" className="max-w-[720px]" />
       <PageBody className="max-w-[720px]">
-        <ConnectCard serverUrl={serverUrl} />
-        <ConnectionsCard connections={connections} />
+        <ConnectCard serverUrl={data?.serverUrl} />
+        <ConnectionsCard connections={data?.connections} />
       </PageBody>
     </>
   );
+}
+
+function Connect() {
+  const data = Route.useLoaderData();
+
+  return <ConnectPage data={data} />;
+}
+
+function ConnectPending() {
+  return <ConnectPage />;
 }

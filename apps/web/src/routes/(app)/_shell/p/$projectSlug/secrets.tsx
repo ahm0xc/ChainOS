@@ -10,6 +10,7 @@ import { TimeAgo } from "~/components/app/time-ago";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
+import { Skeleton } from "~/components/ui/skeleton";
 import {
   Tray,
   TrayDescription,
@@ -24,12 +25,15 @@ import { deleteSecret, listSecrets, secretNamePattern, setSecret } from "~/lib/s
 const projectRoute = getRouteApi("/(app)/_shell/p/$projectSlug");
 
 export const Route = createFileRoute("/(app)/_shell/p/$projectSlug/secrets")({
-  loader: async ({ params }) => {
-    const project = await getProject({ data: { slug: params.projectSlug } });
+  loader: async ({ params, parentMatchPromise }) => {
+    const project =
+      (await parentMatchPromise).loaderData ??
+      (await getProject({ data: { slug: params.projectSlug } }));
     const secrets = await listSecrets({ data: { projectId: project.id } });
     return { secrets };
   },
   component: ProjectSecrets,
+  pendingComponent: ProjectSecretsPending,
 });
 
 type Project = { id: string; name: string; slug: string };
@@ -38,14 +42,15 @@ function Secrets({
   project,
   secrets,
 }: {
-  project: Project;
-  secrets: Awaited<ReturnType<typeof listSecrets>>;
+  project?: Project;
+  secrets?: Awaited<ReturnType<typeof listSecrets>>;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!project || !secrets) return;
     const form = event.currentTarget;
     const formData = new FormData(form);
     const name = String(formData.get("name") ?? "").trim();
@@ -99,7 +104,17 @@ function Secrets({
         </TrayDescription>
       </TrayHeader>
       <TrayPanel>
-        {secrets.map((secret) => (
+        {!secrets &&
+          ["w-28", "w-36", "w-24"].map((width) => (
+            <TrayRow key={width} className="flex-row items-center gap-3 py-3">
+              <div className="flex min-w-0 grow flex-col">
+                <Skeleton className={`my-1 h-3 ${width}`} />
+                <Skeleton className="my-[3px] h-3 w-32" />
+              </div>
+              <Skeleton className="size-7" />
+            </TrayRow>
+          ))}
+        {secrets?.map((secret) => (
           <TrayRow key={secret.id} className="flex-row items-center gap-3 py-3">
             <div className="flex min-w-0 grow flex-col">
               <span className="text-fg-primary truncate font-mono text-[12.5px]/5">
@@ -148,7 +163,7 @@ function Secrets({
                 maxLength={8192}
               />
             </div>
-            <Button type="submit" variant="secondary" disabled={pending}>
+            <Button type="submit" variant="secondary" disabled={pending || !project}>
               Save secret
             </Button>
           </form>
@@ -169,6 +184,14 @@ function ProjectSecrets() {
   return (
     <PageBody>
       <Secrets project={project} secrets={secrets} />
+    </PageBody>
+  );
+}
+
+function ProjectSecretsPending() {
+  return (
+    <PageBody>
+      <Secrets />
     </PageBody>
   );
 }
