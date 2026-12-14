@@ -1,4 +1,4 @@
-import type { HtmlIsland } from "@hamur/adapter-html";
+import { defineIsland } from "@hamur/adapter-html";
 
 import { bindCopy } from "../../lib/copy.ts";
 import { inView } from "../../lib/in-view.ts";
@@ -6,7 +6,7 @@ import { bindSegmented } from "../../lib/segmented.ts";
 
 type Client = { id: string; label: string; snippet: string; hint: string };
 
-export default {
+export default defineIsland<{ clients: Client[] }>({
   render: () => "",
   hydrate(el, { clients }) {
     const root = el.parentElement;
@@ -31,4 +31,4 @@ export default {
       stopInView();
     };
   },
-} satisfies HtmlIsland<{ clients: Client[] }>;
+});

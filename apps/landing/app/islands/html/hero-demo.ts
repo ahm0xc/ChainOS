@@ -1,4 +1,4 @@
-import type { HtmlIsland } from "@hamur/adapter-html";
+import { defineIsland } from "@hamur/adapter-html";
 
 import { inView, prefersReducedMotion } from "../../lib/in-view.ts";
 import { marker, wait } from "../../lib/steps.ts";
@@ -7,7 +7,7 @@ type Step = { work: number };
 
 const hold = 2600;
 
-export default {
+export default defineIsland<{ steps: Step[]; chain: number }>({
   render: () => "",
   hydrate(el, { steps, chain }) {
     const root = el.parentElement;
@@ -85,4 +85,4 @@ export default {
       button?.removeEventListener("click", toggle);
     };
   },
-} satisfies HtmlIsland<{ steps: Step[]; chain: number }>;
+});

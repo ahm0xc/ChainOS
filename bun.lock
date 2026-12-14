@@ -34,14 +34,12 @@
       "name": "landing",
       "version": "0.0.0",
       "dependencies": {
-        "@hamur/adapter-html": "^0.0.7",
-        "@hamur/adapter-react": "^0.0.6",
+        "@hamur/adapter-html": "^0.0.8",
+        "@hamur/adapter-react": "^0.0.7",
         "@phosphor-icons/react": "^2.1.10",
-        "@t3-oss/env-core": "^0.13.10",
-        "hamur": "^0.0.7",
+        "hamur": "^0.0.8",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
-        "zod": "^4.3.6",
       },
       "devDependencies": {
         "@hamur/tailwind": "^0.0.6",
@@ -390,9 +388,9 @@
 
     "@fontsource-variable/geist-mono": ["@fontsource-variable/geist-mono@5.3.1", "", {}, "sha512-v56FPkAweNYp/9XlfU2pTs+8nDAKDuP8VGyXty/95BDJjEuGftAY7sWQ58C7iQF2MXM4rL2zGlpzPDIEGJWebw=="],
 
-    "@hamur/adapter-html": ["@hamur/adapter-html@0.0.7", "", { "peerDependencies": { "hamur": ">=0.0.7 <0.1.0" } }, "sha512-so/ZppGD7d4+uA+sm3wbM3EzVqJVj4YXbsGtoubsNfOG+LMRv2Uxo92byou3OJQyPWh5mYDXeWdjk//9Lo+7LA=="],
+    "@hamur/adapter-html": ["@hamur/adapter-html@0.0.8", "", { "peerDependencies": { "hamur": ">=0.0.8 <0.1.0" } }, "sha512-+RyFomytmW6SdfEBhmUHO0l6d7yN11a0QwkLcv/3T7J3E9/RS3eUsw+hkoHYxHgw1BFfIZnKttMCJrdr7Qr2yw=="],
 
-    "@hamur/adapter-react": ["@hamur/adapter-react@0.0.6", "", { "peerDependencies": { "hamur": ">=0.0.6 <0.1.0", "react": "^19.3.1", "react-dom": "^19.3.1" } }, "sha512-MRj8IuAXt+6R0yAjpjzq2YruY7FdiXl3gSH9wvuFxvcuHw+yPwaa1KV/0FTWTplCGsGBWNtV7JPUdxzbKgG95Q=="],
+    "@hamur/adapter-react": ["@hamur/adapter-react@0.0.7", "", { "peerDependencies": { "hamur": ">=0.0.8 <0.1.0", "react": "^19.3.1", "react-dom": "^19.3.1" } }, "sha512-02hCmWsoOHBCfgXyoKIWRZAljcYR1oImNnazdqkmgtswaTQLGplWKg8R9C5l7kTnwNutPTqPkMPWYg32eNZANQ=="],
 
     "@hamur/tailwind": ["@hamur/tailwind@0.0.6", "", { "peerDependencies": { "@tailwindcss/node": "^4.3.5", "@tailwindcss/oxide": "^4.3.5", "hamur": ">=0.0.7 <0.1.0", "tailwindcss": "^4.3.5" } }, "sha512-Yf46OaGQeHgCoOMvTTWn2qqNn3sNQedOSCoBRxPpTREEEhszco6aInIPcH7wl9OSnvoLqrDaeuvS0LKJ8Dp/8g=="],
 
@@ -1324,7 +1322,7 @@
 
     "h3": ["h3@2.0.1-rc.22", "", { "dependencies": { "rou3": "^0.8.1", "srvx": "^0.11.15" }, "peerDependencies": { "crossws": "^0.4.1" }, "optionalPeers": ["crossws"], "bin": { "h3": "bin/h3.mjs" } }, "sha512-Esv0DMIuPkCTSWCA0vO73vcTqwzH1wjSrAO1TXNu/K3up1sZHa9EKMapbmxCDYBeymC3fVTk4qxp7ogQWQ+KgA=="],
 
-    "hamur": ["hamur@0.0.7", "", { "peerDependencies": { "@mdx-js/mdx": "^3.1.1" }, "optionalPeers": ["@mdx-js/mdx"], "bin": { "hamur": "bin/hamur.ts" } }, "sha512-VNoJR3XDjXBJlZ5dl35W1UyveSH2WQoB9n4zu5eBoqef0V0jT/5cHQ+pUGkpxyXg6d5ECHN43U7+FW+hxq4GgQ=="],
+    "hamur": ["hamur@0.0.8", "", { "peerDependencies": { "@mdx-js/mdx": "^3.1.1" }, "optionalPeers": ["@mdx-js/mdx"], "bin": { "hamur": "bin/hamur.ts" } }, "sha512-MiY/8igbwYHRIVrjnNBc2+WYCrR9mDg6VOk9o89IRdJyodAW6egJO1z+PcMge/iZQ2s5GBoU/ZTiN1vFKQAJWw=="],
 
     "hast-util-embedded": ["hast-util-embedded@3.0.0", "", { "dependencies": { "@types/hast": "^3.0.0", "hast-util-is-element": "^3.0.0" } }, "sha512-naH8sld4Pe2ep03qqULEtvYr7EjrLK2QHY8KJR6RJkTUjPGObe1vnx585uzem2hGra+s1q08DZZpfgDVYRbaXA=="],
 

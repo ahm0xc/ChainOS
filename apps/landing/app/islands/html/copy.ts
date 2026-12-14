@@ -1,8 +1,8 @@
-import type { HtmlIsland } from "@hamur/adapter-html";
+import { defineIsland } from "@hamur/adapter-html";
 
 import { bindCopy } from "../../lib/copy.ts";
 
-export default {
+export default defineIsland<Record<string, never>>({
   render: () => "",
   hydrate(el) {
     const removers = [
@@ -10,4 +10,4 @@ export default {
     ].map(bindCopy);
     return () => removers.forEach((remove) => remove());
   },
-} satisfies HtmlIsland<Record<string, never>>;
+});

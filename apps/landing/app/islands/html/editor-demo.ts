@@ -1,11 +1,11 @@
-import type { HtmlIsland } from "@hamur/adapter-html";
+import { defineIsland } from "@hamur/adapter-html";
 
 import { inView, prefersReducedMotion } from "../../lib/in-view.ts";
 import { marker, wait } from "../../lib/steps.ts";
 
 type Step = { work: number };
 
-export default {
+export default defineIsland<{ steps: Step[] }>({
   render: () => "",
   hydrate(el, { steps }) {
     const root = el.parentElement;
@@ -39,4 +39,4 @@ export default {
       button?.removeEventListener("click", run);
     };
   },
-} satisfies HtmlIsland<{ steps: Step[] }>;
+});

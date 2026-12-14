@@ -1,8 +1,8 @@
-import type { HtmlIsland } from "@hamur/adapter-html";
+import { defineIsland } from "@hamur/adapter-html";
 
 import { bindSegmented } from "../../lib/segmented.ts";
 
-export default {
+export default defineIsland<Record<string, never>>({
   render: () => "",
   hydrate(el) {
     const root = el.parentElement;
@@ -14,4 +14,4 @@ export default {
       });
     });
   },
-} satisfies HtmlIsland<Record<string, never>>;
+});

@@ -1,6 +1,6 @@
-import type { HtmlIsland } from "@hamur/adapter-html";
+import { defineIsland } from "@hamur/adapter-html";
 
-export default {
+export default defineIsland<Record<string, never>>({
   render: () => "",
   hydrate(el) {
     const header = el.closest("header");
@@ -13,4 +13,4 @@ export default {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   },
-} satisfies HtmlIsland<Record<string, never>>;
+});

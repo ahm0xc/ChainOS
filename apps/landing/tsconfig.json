@@ -6,5 +6,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["app", ".hamur/types", "hamur.config.ts", "env.ts"]
+  "include": ["app", ".hamur/types", "hamur.config.ts"]
 }

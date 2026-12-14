@@ -1,15 +1,11 @@
 import tailwind from "@hamur/tailwind";
-import { defineConfig } from "hamur";
-
-import { createLandingEnv } from "./env.ts";
-
-const { DOCS_URL } = createLandingEnv(process.env);
-const docs = DOCS_URL.replace(/\/$/, "");
+import { defineConfig, env } from "hamur";
 
 export default defineConfig({
   framework: "react",
   modules: [tailwind],
-  experimental: { reactCompiler: true, islands: true, islandLibraries: ["html"] },
+  islands: true,
+  experimental: { reactCompiler: true, islandLibraries: ["html"] },
   app: {
     head: {
       htmlAttrs: { lang: "en" },
@@ -57,7 +53,7 @@ export default defineConfig({
         status: 302,
       },
     },
-    "/docs": { proxy: `${docs}/docs` },
-    "/docs/**": { proxy: `${docs}/docs/**` },
+    "/docs": { proxy: `${env("DOCS_URL")}/docs` },
+    "/docs/**": { proxy: `${env("DOCS_URL")}/docs/**` },
   },
 });
