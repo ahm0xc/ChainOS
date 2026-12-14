@@ -4,9 +4,7 @@ ChainOS is a lightweight, self-hosted workflow automation platform, an alternati
 
 It runs as one process with a SQLite file, so it fits on a small VPS or a Raspberry Pi with 512 MB of memory.
 
-![The ChainOS overview, showing workflow and run counts, recent runs and recently edited workflows](.github/assets/dashboard.png)
-
-![The workflow editor, with a webhook trigger branching to Discord and Gmail nodes and the settings panel of the If node open](.github/assets/workflow-editor.png)
+![Editing an AI support ticket triage workflow in ChainOS: writing the prompt for the model, adding a Discord message to the billing branch, tidying the canvas and publishing](.github/assets/demo.gif)
 
 ## Features
 
