@@ -2,7 +2,7 @@ import { ArrowUpIcon, GithubLogoIcon } from "@phosphor-icons/react";
 
 import { CommandBox } from "../components/command-box.tsx";
 import { Container } from "../components/container.tsx";
-import { footer, hero, links } from "../content.ts";
+import { footer, links } from "../content.ts";
 import { ChainosMark } from "./chainos-mark.tsx";
 
 const link = "text-muted hover:text-ink text-[13px]/5 transition-colors";
@@ -23,7 +23,7 @@ export function SiteFooter() {
             </a>
             <p className="text-muted mt-5 max-w-[340px] text-[14px]/6 text-pretty">{footer.line}</p>
             <div className="mt-6 max-w-[440px]">
-              <CommandBox command={hero.command} />
+              <CommandBox command={footer.command} />
             </div>
           </div>
           {footer.columns.map((column) => (

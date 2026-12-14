@@ -3,6 +3,7 @@
 @theme {
   --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --font-hand: "Caveat", "Bradley Hand", "Segoe Print", cursive;
 
   --color-page: #121212;
   --color-raised: #1c1c1f;

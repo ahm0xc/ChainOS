@@ -1,11 +1,11 @@
 export const links = {
-  mainAction: { label: "Get Started", href: "#self-host" },
+  mainAction: { label: "Self-host", href: "/docs/self-hosted/overview/" },
+  demo: { label: "Try the demo", note: "coming soon" },
   github: { label: "See the code on GitHub", href: "https://github.com/ahm0xc/ChainOS" },
 };
 
 export const navWords = [
   { label: "Docs", href: "/docs/general/getting-started/introduction/" },
-  { label: "Pricing", href: "/pricing" },
   { label: "Self-host", href: "/docs/self-hosted/overview/" },
   { label: "FAQ", href: "#questions" },
 ];
@@ -14,7 +14,6 @@ export const hero = {
   star: { label: "Star ChainOS on GitHub", href: "https://github.com/ahm0xc/ChainOS" },
   title: "Self-hosted workflow automation",
   lead: "A lightweight n8n alternative you run on your own server. Build workflows on a canvas, or let your coding agent build them over MCP.",
-  command: "git clone https://github.com/ahm0xc/ChainOS.git",
   demo: {
     project: "Personal",
     workflow: "Weekly revenue digest",
@@ -329,6 +328,7 @@ export const questions = {
 
 export const footer = {
   line: "Self-hosted workflow automation. A lightweight n8n alternative with an MCP server for coding agents.",
+  command: "git clone https://github.com/ahm0xc/ChainOS.git",
   columns: [
     {
       title: "Product",
