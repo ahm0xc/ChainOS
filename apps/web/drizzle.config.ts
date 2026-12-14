@@ -7,7 +7,7 @@ const url = process.env.TURSO_DATABASE_URL || "file:local.db";
 
 export default defineConfig({
   out: "./drizzle",
-  schema: "./src/lib/db/schema.ts",
+  schema: "./server/db/schema.ts",
   dialect: "turso",
   dbCredentials: {
     url,

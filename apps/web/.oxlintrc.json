@@ -14,7 +14,14 @@
     "**/.output/**",
     "**/.turbo/**",
     "**/*.gen.ts",
-    "**/drizzle/**"
+    "**/drizzle/**",
+    "old/**"
+  ],
+  "overrides": [
+    {
+      "files": ["server/**"],
+      "rules": { "react/rules-of-hooks": "off" }
+    }
   ],
   "rules": {
     "react/rules-of-hooks": "error",

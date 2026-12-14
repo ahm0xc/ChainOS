@@ -1,0 +1,67 @@
+import { defaultConfigOf, nodeDefinitions, outputHandlesOf } from "@repo/engine/registry";
+import { z } from "zod";
+
+import { isNodeAvailable } from "#shared/plugins/availability.ts";
+
+export const expressionGuide = [
+  "Text fields accept templates: {{ expression }}. The expression is JavaScript.",
+  "In an expression you can read:",
+  "- trigger: what started the run (see the trigger node result).",
+  "- nodes.<key>: the result of an earlier node, for example nodes.http_1.body.items.",
+  "- secrets.<NAME>: a project secret, for example Bearer {{ secrets.API_KEY }}.",
+  "Nodes from a plugin other than core have a type of <plugin>.<node>. A node can be used only when the plugin setup it needs is installed in the project. A node with a plugin field needs the id of an installed plugin of the type named in requiresPlugin; list_node_types and list_plugins give the ids, and install_plugin adds one.",
+  "- loop.item and loop.index: the current item inside a Loop each branch.",
+  "- today(), daysAgo(n), monthStart(monthsAgo) and monthEnd(monthsAgo): a date as YYYY-MM-DD, relative to the day the run started. daysAgo(1) is yesterday, monthStart(1) and monthEnd(1) span last month. On a Schedule Trigger the day is the scheduled day in the schedule's time zone; on other triggers it is the current UTC day.",
+  "A field holding only one expression keeps the value type (object, number, list); mixed text becomes a string.",
+  "The Code node body is plain JavaScript with the same names available; return the value the node outputs.",
+  "Every workflow needs one trigger. Nodes run in connection order; an If, Switch or Loop picks which outputs continue.",
+  'onError "continue" lets the run go on when a node fails; its result is then { error }.',
+].join("\n");
+
+export type InstalledPluginRef = { id: string; name: string; plugin: string; type: string };
+
+export function nodeTypeGuide(installedPlugins: InstalledPluginRef[]) {
+  const available = nodeDefinitions.filter((definition) =>
+    isNodeAvailable(definition.type, installedPlugins),
+  );
+  return available.map((definition) => ({
+    type: definition.type,
+    plugin: definition.plugin.id,
+    version: definition.version,
+    label: definition.label,
+    description: definition.description,
+    category: definition.category,
+    isTrigger: definition.isTrigger,
+    keyPrefix: definition.keyPrefix,
+    outputs:
+      definition.docs.outputs ??
+      outputHandlesOf(definition.type, defaultConfigOf(definition.type))
+        .map((handle) => handle.id)
+        .join(", "),
+    result: definition.docs.result ?? "",
+    requiresPlugin: definition.install
+      ? {
+          plugin: definition.install.plugin.id,
+          type: definition.install.name,
+          label: definition.install.label,
+          installed: installedPlugins
+            .filter(
+              (item) =>
+                item.plugin === definition.install?.plugin.id &&
+                item.type === definition.install?.name,
+            )
+            .map((item) => ({ id: item.id, name: item.name })),
+        }
+      : undefined,
+    fields: definition.fields.map((field) => ({
+      name: field.name,
+      label: field.label,
+      kind: field.kind,
+      help: field.help,
+      example: field.placeholder,
+      onlyWhen: field.showWhen,
+      options: field.kind === "select" ? field.options.map((option) => option.value) : undefined,
+    })),
+    configSchema: z.toJSONSchema(definition.config, { io: "input" }),
+  }));
+}

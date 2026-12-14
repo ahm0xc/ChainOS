@@ -1,0 +1,45 @@
+import type { WebhookResponse } from "@repo/engine";
+
+import type { RunEvent } from "#shared/runs/types.ts";
+
+import type { RunStatus } from "../db/schema";
+
+export type HeldOutcome =
+  | { kind: "response"; response: WebhookResponse }
+  | { kind: "finished"; status: RunStatus }
+  | { kind: "timeout" };
+
+type RunnerState = {
+  ready: Promise<void> | null;
+  pumping: boolean;
+  pumpAgain: boolean;
+  running: number;
+  active: Map<string, AbortController>;
+  listeners: Map<string, Set<(event: RunEvent) => void>>;
+  runningNodes: Map<string, Set<string>>;
+  held: Map<string, (outcome: HeldOutcome) => void>;
+  testListeners: Map<string, (runId: string) => void>;
+  maintenanceTimer: ReturnType<typeof setInterval> | null;
+  schedulerTimer: ReturnType<typeof setTimeout> | null;
+  scheduling: boolean;
+  scheduleAgain: boolean;
+};
+
+const holder = globalThis as typeof globalThis & { __chainosRunner?: RunnerState };
+
+// Kept on globalThis so a dev-server module reload reuses the one worker instead of starting a second.
+export const runnerState: RunnerState = (holder.__chainosRunner ??= {
+  ready: null,
+  pumping: false,
+  pumpAgain: false,
+  running: 0,
+  active: new Map(),
+  listeners: new Map(),
+  runningNodes: new Map(),
+  held: new Map(),
+  testListeners: new Map(),
+  maintenanceTimer: null,
+  schedulerTimer: null,
+  scheduling: false,
+  scheduleAgain: false,
+});
