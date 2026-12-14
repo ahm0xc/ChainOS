@@ -9,7 +9,7 @@ The installer sets ChainOS up as a systemd service. It suits small boards, such 
 
 - Linux on 64-bit x86 or 64-bit ARM
 - systemd
-- Node.js 22 or newer
+- Node.js 24 or newer
 - `curl` and `tar`
 
 ## Install

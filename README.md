@@ -19,7 +19,7 @@ To change a setting, put it in a `.env` file next to `docker-compose.yml` and ru
 
 ### Linux without Docker
 
-For small boards such as a Raspberry Pi with 512 MB of memory. It needs Node.js 22 or newer and systemd.
+For small boards such as a Raspberry Pi with 512 MB of memory. It needs Node.js 24 or newer and systemd.
 
 ```sh
 curl -fsSL https://chainos.run/install.sh | sudo sh
@@ -60,6 +60,30 @@ cd apps/web && node --env-file=.env.local .output/server/index.mjs
 ```
 
 Fill in `BETTER_AUTH_SECRET` in `.env.local` first, with at least 32 characters. Outside Docker and the installer nothing generates it for you.
+
+## Development
+
+The web app in `apps/web` is a [Hamur](https://www.npmjs.com/package/hamur) app on React. Bun 1.4.5 or newer runs the tools; the built server runs on Node.js 24 or newer.
+
+```sh
+bun install
+cp .env.example apps/web/.env.local
+cd apps/web
+bun run dev
+```
+
+The app opens at http://localhost:5690. The folders follow Hamur's layout:
+
+- `app/pages/` holds the pages. A folder in parentheses, such as `(app)`, groups pages without adding to the address, and its `.load.ts` file sends people who are signed out to `/login`.
+- `app/components/`, `app/hooks/` and `app/lib/` hold the UI, imported as `#app/...`.
+- `server/` holds everything that runs on the server. The functions the pages call are exported from `server/index.ts` and imported in the UI from `#server`. Auth, MCP, webhooks, the cron tick and the run event stream are plain HTTP routes in `server/routes/`. The background runner starts from a server plugin in `server/runner-plugin.ts`.
+- `shared/` holds code both sides use, imported as `#shared/...`.
+
+Other commands, run in `apps/web`:
+
+- `bun run build` writes the server to `.output/server/index.mjs` and the files it serves to `.output/public`.
+- `bun run preview` starts that build.
+- `bun run check-types` checks the types of the pages, the server and `shared/`.
 
 ## Scheduled workflows
 
