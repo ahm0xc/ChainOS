@@ -30,6 +30,30 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.11",
+    date: "2026-12-15",
+    title: "A storage browser, and a new icon set",
+    summary:
+      "The storage page now lets you search your keys and read any value in place. Every icon in the app and on the website was redrawn in one new set.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "The storage page has a searchable list of keys on the left and the selected value on the right.",
+          "A value opens in a code block with its type and a button that copies it.",
+          "The selected key is kept in the address, so you can link straight to a value.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "The app, the website and the docs use Solar icons instead of Phosphor icons.",
+          "Links to the ChainOS website and the docs show a preview image when you share them.",
+        ],
+      },
+    ],
+  },
+  {
     version: "0.1.10",
     date: "2026-12-14",
     title: "Faster page changes",
