@@ -1,16 +1,27 @@
 import { createRouter as createTanStackRouter } from "@tanstack/react-router";
 
 import { NotFound } from "./components/app/not-found";
+import { createAppSessionCache } from "./lib/auth/app-session";
 import { routeTree } from "./routeTree.gen";
 
 export function getRouter() {
+  const appSession = createAppSessionCache();
+
   const router = createTanStackRouter({
     routeTree,
+    context: { appSession },
     scrollRestoration: true,
     defaultPreload: "intent",
     defaultPreloadStaleTime: 0,
+    defaultPendingMs: 0,
+    defaultPendingMinMs: 0,
+    defaultGcTime: 30 * 60_000,
     defaultNotFoundComponent: NotFound,
+    dehydrate: () => ({ appSession: appSession.dehydrate() }),
+    hydrate: (dehydrated) => appSession.hydrate(dehydrated.appSession),
   });
+
+  appSession.onAccountChange(() => void router.invalidate());
 
   return router;
 }

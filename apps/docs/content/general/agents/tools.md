@@ -1,0 +1,91 @@
+---
+title: MCP tools
+description: Every tool the ChainOS MCP server offers, and the permission each one needs.
+---
+
+This page lists the tools a connected app can call. A tool is only offered when you allowed its permission. See [Connect an agent](/general/agents/connect/#allow-access).
+
+In the tables, the permissions are shortened to `read` (See your work), `write` (Change your work), `run` (Run workflows) and `secrets` (Manage secrets and plugins).
+
+Where a tool takes a `project`, it accepts the project's id or its slug.
+
+## Projects
+
+| Tool             | Permission | What it does                                         |
+| ---------------- | ---------- | ---------------------------------------------------- |
+| `list_projects`  | `read`     | Lists projects with their slug and workflow count.   |
+| `get_project`    | `read`     | Reads a project with its workflows and secret names. |
+| `create_project` | `write`    | Creates a project.                                   |
+| `update_project` | `write`    | Renames a project or changes its slug.               |
+| `trash_project`  | `write`    | Moves a project to the trash.                        |
+
+## Workflows
+
+| Tool                     | Permission | What it does                                                                      |
+| ------------------------ | ---------- | --------------------------------------------------------------------------------- |
+| `list_node_types`        | `read`     | Lists the nodes usable in a project, with a guide to expressions.                 |
+| `list_workflows`         | `read`     | Lists workflows, most recently changed first.                                     |
+| `get_workflow`           | `read`     | Reads the draft, the published version, any problems, webhook URLs and schedules. |
+| `create_workflow`        | `write`    | Creates a draft that is not published and not on.                                 |
+| `edit_workflow`          | `write`    | Applies 1 to 100 changes to the draft. Either all apply or none do.               |
+| `replace_workflow_graph` | `write`    | Replaces the whole draft.                                                         |
+| `validate_workflow`      | `read`     | Lists the problems that would block publishing.                                   |
+| `rename_workflow`        | `write`    | Changes a workflow's name.                                                        |
+| `publish_workflow`       | `run`      | Publishes the draft as a new version.                                             |
+| `set_workflow_active`    | `run`      | Turns a published workflow on or off.                                             |
+| `trash_workflow`         | `write`    | Turns a workflow off and moves it to the trash.                                   |
+
+`edit_workflow` takes a list of operations: `add_node`, `update_node`, `remove_node`, `connect` and `disconnect`.
+
+## Runs
+
+| Tool           | Permission | What it does                                                          |
+| -------------- | ---------- | --------------------------------------------------------------------- |
+| `run_workflow` | `run`      | Starts a run of the draft or the published version, and waits for it. |
+| `list_runs`    | `read`     | Lists runs, newest first, by project, workflow or status.             |
+| `get_run`      | `read`     | Reads a run with every step.                                          |
+| `wait_for_run` | `read`     | Waits for a run to finish, for up to 120 seconds.                     |
+| `cancel_run`   | `run`      | Stops a queued or running run.                                        |
+
+`run_workflow` runs the draft unless told otherwise, and waits 30 seconds by default. A run started this way is shown as started by **AI agent**.
+
+## Secrets and storage
+
+| Tool                 | Permission | What it does                          |
+| -------------------- | ---------- | ------------------------------------- |
+| `list_secrets`       | `read`     | Lists secret names. Never the values. |
+| `set_secret`         | `secrets`  | Adds or replaces a secret.            |
+| `delete_secret`      | `secrets`  | Deletes a secret.                     |
+| `list_storage`       | `read`     | Lists stored keys with previews.      |
+| `get_storage_value`  | `read`     | Reads the full value under a key.     |
+| `set_storage_value`  | `write`    | Stores a JSON value of up to 256 KB.  |
+| `delete_storage_key` | `write`    | Deletes a key.                        |
+
+## Plugins
+
+| Tool             | Permission | What it does                                                                   |
+| ---------------- | ---------- | ------------------------------------------------------------------------------ |
+| `list_plugins`   | `read`     | Lists the plugins that can be installed, their fields, and the installed ones. |
+| `install_plugin` | `secrets`  | Installs a plugin, testing its credentials first by default.                   |
+| `update_plugin`  | `secrets`  | Renames an install or replaces its values.                                     |
+| `test_plugin`    | `read`     | Checks saved credentials against the service.                                  |
+| `remove_plugin`  | `secrets`  | Removes an install. Refused while a workflow uses its nodes.                   |
+
+## Account
+
+| Tool               | Permission | What it does                                                          |
+| ------------------ | ---------- | --------------------------------------------------------------------- |
+| `get_overview`     | `read`     | Counts workflows, how many are on, and runs and failures in 24 hours. |
+| `get_settings`     | `read`     | Reads the run history and trash settings.                             |
+| `update_settings`  | `write`    | Changes those settings.                                               |
+| `list_trash`       | `read`     | Lists trashed projects and workflows.                                 |
+| `restore_project`  | `write`    | Restores a project from the trash.                                    |
+| `restore_workflow` | `write`    | Restores a workflow, which stays off.                                 |
+
+## For people building MCP clients
+
+- The endpoint is `POST /mcp`, using streamable HTTP without sessions.
+- Sign-in is OAuth. Dynamic client registration and client ID metadata documents are both supported.
+- The server's metadata is at `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource`.
+- The scopes are `chainos:read`, `chainos:write`, `chainos:run` and `chainos:secrets`.
+- The resource `chainos://node-types` describes every node type.

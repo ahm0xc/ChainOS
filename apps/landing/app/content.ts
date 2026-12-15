@@ -285,7 +285,7 @@ export const runs = {
 
 export const selfHost = {
   title: "One Node process and a SQLite file.",
-  lead: "Build with Bun and start the server. ChainOS keeps its data in a local SQLite file by default, or in Turso when you set a database URL.",
+  lead: "Build with Bun and start the server. ChainOS keeps its data in a local SQLite file by default, or in a libSQL database server when you set a database URL.",
   commands: [
     { step: "Install", command: "bun install" },
     { step: "Build", command: "bun run build" },

@@ -3,7 +3,8 @@ import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 
 import { NewWorkflowButton } from "~/components/app/new-workflow-button";
 import { PageBody, PageHeader } from "~/components/app/page";
-import { WorkflowsTable } from "~/components/app/workflows-table";
+import { WorkflowsTable, WorkflowsTableSkeleton } from "~/components/app/workflows-table";
+import type { WorkflowRow } from "~/components/app/workflows-table";
 import {
   Empty,
   EmptyDescription,
@@ -11,7 +12,9 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "~/components/ui/empty";
+import { Skeleton } from "~/components/ui/skeleton";
 import { Tray, TrayDescription, TrayHeader, TrayPanel, TrayTitle } from "~/components/ui/tray";
+import type { listProjects } from "~/lib/projects/functions";
 import { listWorkflows } from "~/lib/workflows/functions";
 
 const shellRoute = getRouteApi("/(app)/_shell");
@@ -19,12 +22,16 @@ const shellRoute = getRouteApi("/(app)/_shell");
 export const Route = createFileRoute("/(app)/_shell/workflows")({
   loader: () => listWorkflows({ data: {} }),
   component: Workflows,
+  pendingComponent: WorkflowsPending,
 });
 
-function Workflows() {
-  const workflows = Route.useLoaderData();
-  const projects = shellRoute.useLoaderData();
-
+function WorkflowsPage({
+  workflows,
+  projects = [],
+}: {
+  workflows?: WorkflowRow[];
+  projects?: Awaited<ReturnType<typeof listProjects>>;
+}) {
   return (
     <>
       <PageHeader title="Workflows">
@@ -35,15 +42,21 @@ function Workflows() {
           <TrayHeader>
             <GraphIcon weight="fill" />
             <TrayTitle>All workflows</TrayTitle>
-            <TrayDescription>
-              {workflows.length} across {projects.length}{" "}
-              {projects.length === 1 ? "project" : "projects"}
-            </TrayDescription>
+            {workflows ? (
+              <TrayDescription>
+                {workflows.length} across {projects.length}{" "}
+                {projects.length === 1 ? "project" : "projects"}
+              </TrayDescription>
+            ) : (
+              <Skeleton className="h-3 w-32" />
+            )}
           </TrayHeader>
           <TrayPanel>
-            {workflows.length > 0 ? (
+            {!workflows && <WorkflowsTableSkeleton showProject />}
+            {workflows && workflows.length > 0 && (
               <WorkflowsTable workflows={workflows} showProject />
-            ) : (
+            )}
+            {workflows?.length === 0 && (
               <Empty>
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
@@ -61,4 +74,15 @@ function Workflows() {
       </PageBody>
     </>
   );
+}
+
+function Workflows() {
+  const workflows = Route.useLoaderData();
+  const projects = shellRoute.useLoaderData();
+
+  return <WorkflowsPage workflows={workflows} projects={projects} />;
+}
+
+function WorkflowsPending() {
+  return <WorkflowsPage />;
 }

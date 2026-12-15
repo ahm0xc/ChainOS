@@ -4,7 +4,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { PageBody } from "~/components/app/page";
 import { RunStatusFilter, RunWorkflowFilter } from "~/components/app/run-filters";
 import { parseRunStatus } from "~/components/app/run-status";
-import { PagedRunsTable } from "~/components/app/runs-table";
+import { PagedRunsTable, RunsTableSkeleton } from "~/components/app/runs-table";
+import type { RunsPage } from "~/components/app/runs-table";
 import {
   Empty,
   EmptyDescription,
@@ -12,6 +13,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "~/components/ui/empty";
+import { Skeleton } from "~/components/ui/skeleton";
 import { Tray, TrayDescription, TrayHeader, TrayPanel, TrayTitle } from "~/components/ui/tray";
 import type { RunStatus } from "~/lib/db/schema";
 import { listRuns } from "~/lib/runs/functions";
@@ -48,10 +50,14 @@ export const Route = createFileRoute("/(app)/_shell/p/$projectSlug/runs")({
     };
   },
   component: ProjectRuns,
+  pendingComponent: ProjectRunsPending,
 });
 
-function ProjectRuns() {
-  const { firstPage, workflows } = Route.useLoaderData();
+function ProjectRunsPage({
+  data,
+}: {
+  data?: { firstPage: RunsPage; workflows: { id: string; name: string }[] };
+}) {
   const { projectSlug } = Route.useParams();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -64,27 +70,33 @@ function ProjectRuns() {
           <PlayIcon weight="fill" />
           <TrayTitle>Runs</TrayTitle>
           <TrayDescription>Newest first.</TrayDescription>
-          <RunWorkflowFilter
-            workflows={workflows}
-            value={search.workflow}
-            onChange={(workflow) => navigate({ search: { status: search.status, workflow } })}
-          />
+          {data ? (
+            <RunWorkflowFilter
+              workflows={data.workflows}
+              value={search.workflow}
+              onChange={(workflow) => navigate({ search: { status: search.status, workflow } })}
+            />
+          ) : (
+            <Skeleton className="h-7 w-[132px] shrink-0" />
+          )}
           <RunStatusFilter
             value={search.status}
             onChange={(status) => navigate({ search: { status, workflow: search.workflow } })}
           />
         </TrayHeader>
         <TrayPanel>
-          {firstPage.runs.length > 0 ? (
+          {!data && <RunsTableSkeleton />}
+          {data && data.firstPage.runs.length > 0 && (
             <PagedRunsTable
-              firstPage={firstPage}
+              firstPage={data.firstPage}
               filters={{
                 projectSlug,
                 workflowId: search.workflow,
                 status: search.status,
               }}
             />
-          ) : (
+          )}
+          {data?.firstPage.runs.length === 0 && (
             <Empty>
               <EmptyHeader>
                 <EmptyMedia variant="icon">
@@ -103,4 +115,14 @@ function ProjectRuns() {
       </Tray>
     </PageBody>
   );
+}
+
+function ProjectRuns() {
+  const data = Route.useLoaderData();
+
+  return <ProjectRunsPage data={data} />;
+}
+
+function ProjectRunsPending() {
+  return <ProjectRunsPage />;
 }

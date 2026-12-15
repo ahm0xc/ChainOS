@@ -1,4 +1,5 @@
 import {
+  BookOpenIcon,
   CaretUpDownIcon,
   FolderSimpleIcon,
   GearSixIcon,
@@ -15,6 +16,7 @@ import {
   SparkleIcon,
   SquaresFourIcon,
   SunIcon,
+  UserSwitchIcon,
 } from "@phosphor-icons/react";
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
@@ -49,10 +51,13 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "~/components/ui/sidebar";
+import { toast } from "~/components/ui/toast";
 import { useCreateWorkflow } from "~/hooks/use-create-workflow";
 import { setTheme, useTheme } from "~/hooks/use-theme";
 import type { Theme } from "~/hooks/use-theme";
+import type { DeviceAccount, DeviceAccounts } from "~/lib/auth/accounts";
 import { authClient } from "~/lib/auth/client";
+import { signOutAccount, switchToAccount } from "~/lib/auth/functions";
 
 type NavItem = {
   title: string;
@@ -181,8 +186,89 @@ function ThemeSwitcher() {
   );
 }
 
-function UserNav({ user }: { user: AppSidebarUser }) {
+function AccountSwitcher({ user, accounts }: { user: AppSidebarUser; accounts: DeviceAccounts }) {
+  async function switchTo(account: DeviceAccount) {
+    try {
+      await switchToAccount({ data: { userId: account.id } });
+      window.location.assign("/");
+    } catch (error) {
+      toast.add({
+        type: "error",
+        title: `Couldn’t switch to ${account.name}`,
+        description: error instanceof Error ? error.message : undefined,
+      });
+    }
+  }
+
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>
+        <UserSwitchIcon weight="fill" />
+        Switch account
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent className="w-64">
+        <DropdownMenuRadioGroup
+          value={user.id}
+          onValueChange={(id) => {
+            const account = accounts.others.find((other) => other.id === id);
+            if (account) void switchTo(account);
+          }}
+        >
+          {[user, ...accounts.others].map((account) => (
+            <DropdownMenuRadioItem key={account.id} value={account.id} size="lg">
+              <Avatar>
+                <AvatarImage src={avatarUrlOf(account.id)} alt="" />
+                <AvatarFallback>{initialsOf(account.name)}</AvatarFallback>
+              </Avatar>
+              <div className="flex min-w-0 flex-col">
+                <span className="truncate text-[13px]/4">{account.name}</span>
+                <span className="text-fg-muted truncate text-[11px]/3.5">{account.email}</span>
+              </div>
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+        {accounts.canAdd && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              size="lg"
+              render={<Link to="/login" search={{ addAccount: true }} reloadDocument />}
+            >
+              <Avatar>
+                <AvatarFallback>
+                  <PlusIcon className="size-3.5" />
+                </AvatarFallback>
+              </Avatar>
+              Add account
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
+  );
+}
+
+function UserNav({ user, accounts }: { user: AppSidebarUser; accounts: DeviceAccounts | null }) {
   const router = useRouter();
+  const others = accounts?.others ?? [];
+
+  async function signOutLastAccount() {
+    await authClient.signOut();
+    await router.navigate({ to: "/login" });
+  }
+
+  async function signOutThisAccount() {
+    try {
+      await signOutAccount();
+      window.location.assign("/");
+    } catch (error) {
+      toast.add({
+        type: "error",
+        title: "Couldn’t sign you out",
+        description: error instanceof Error ? error.message : undefined,
+      });
+    }
+  }
 
   return (
     <SidebarMenu>
@@ -203,24 +289,40 @@ function UserNav({ user }: { user: AppSidebarUser }) {
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="start" className="min-w-56">
             <DropdownMenuGroup>
-              <DropdownMenuItem>
+              <DropdownMenuItem
+                render={
+                  <a href="https://www.chainos.run/changelog" target="_blank" rel="noreferrer" />
+                }
+              >
                 <SparkleIcon weight="fill" />
                 What&apos;s new
               </DropdownMenuItem>
-              <DropdownMenuItem>
+              <DropdownMenuItem
+                render={<a href="https://www.chainos.run/docs" target="_blank" rel="noreferrer" />}
+              >
+                <BookOpenIcon weight="fill" />
+                Docs
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                render={
+                  <a
+                    href="https://github.com/ahm0xc/ChainOS/issues/new/choose"
+                    target="_blank"
+                    rel="noreferrer"
+                  />
+                }
+              >
                 <LifebuoyIcon weight="fill" />
                 Support
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <ThemeSwitcher />
+            {accounts && <AccountSwitcher user={user} accounts={accounts} />}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               variant="destructive"
-              onClick={async () => {
-                await authClient.signOut();
-                await router.navigate({ to: "/login" });
-              }}
+              onClick={() => void (others.length > 0 ? signOutThisAccount() : signOutLastAccount())}
             >
               <SignOutIcon weight="fill" />
               Sign out
@@ -234,10 +336,12 @@ function UserNav({ user }: { user: AppSidebarUser }) {
 
 export function AppSidebar({
   user,
+  accounts,
   projects,
   collapsible,
 }: {
   user: AppSidebarUser;
+  accounts: DeviceAccounts | null;
   projects: AppSidebarProject[];
   collapsible?: "offcanvas" | "icon" | "none";
 }) {
@@ -300,7 +404,7 @@ export function AppSidebar({
           <FooterNav />
         </SidebarContent>
         <SidebarFooter>
-          <UserNav user={user} />
+          <UserNav user={user} accounts={accounts} />
         </SidebarFooter>
       </Sidebar>
       <NewWorkflowDialog projects={projects} open={workflowOpen} onOpenChange={setWorkflowOpen} />

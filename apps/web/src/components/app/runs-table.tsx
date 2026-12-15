@@ -5,6 +5,7 @@ import { notifyError } from "~/components/app/notify";
 import { RunStatusBadge, runTriggerLabel } from "~/components/app/run-status";
 import { TimeAgo } from "~/components/app/time-ago";
 import { Button } from "~/components/ui/button";
+import { Skeleton } from "~/components/ui/skeleton";
 import { Spinner } from "~/components/ui/spinner";
 import {
   Table,
@@ -27,6 +28,65 @@ export type RunFilters = {
   status?: RunStatus;
 };
 
+const skeletonNameWidths = ["w-40", "w-28", "w-36", "w-32", "w-44", "w-24"];
+
+function RunsTableHead({ showProject }: { showProject: boolean }) {
+  return (
+    <TableHeader>
+      <TableRow>
+        <TableHead>Status</TableHead>
+        <TableHead>Workflow</TableHead>
+        {showProject && <TableHead>Project</TableHead>}
+        <TableHead>Trigger</TableHead>
+        <TableHead>Started</TableHead>
+        <TableHead className="text-right">Duration</TableHead>
+      </TableRow>
+    </TableHeader>
+  );
+}
+
+export function RunsTableSkeleton({
+  rows = 8,
+  showProject = false,
+}: {
+  rows?: number;
+  showProject?: boolean;
+}) {
+  return (
+    <Table>
+      <RunsTableHead showProject={showProject} />
+      <TableBody>
+        {Array.from({ length: rows }, (_, index) => (
+          <TableRow key={index} className="hover:bg-transparent">
+            <TableCell>
+              <Skeleton className="h-[22px] w-[76px] rounded-[6px]" />
+            </TableCell>
+            <TableCell>
+              <Skeleton
+                className={`h-3 ${skeletonNameWidths[index % skeletonNameWidths.length]}`}
+              />
+            </TableCell>
+            {showProject && (
+              <TableCell>
+                <Skeleton className="h-3 w-24" />
+              </TableCell>
+            )}
+            <TableCell>
+              <Skeleton className="h-3 w-16" />
+            </TableCell>
+            <TableCell>
+              <Skeleton className="h-3 w-20" />
+            </TableCell>
+            <TableCell>
+              <Skeleton className="ml-auto h-3 w-10" />
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
 export function RunsTable({
   runs,
   showProject = false,
@@ -38,16 +98,7 @@ export function RunsTable({
 
   return (
     <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Status</TableHead>
-          <TableHead>Workflow</TableHead>
-          {showProject && <TableHead>Project</TableHead>}
-          <TableHead>Trigger</TableHead>
-          <TableHead>Started</TableHead>
-          <TableHead className="text-right">Duration</TableHead>
-        </TableRow>
-      </TableHeader>
+      <RunsTableHead showProject={showProject} />
       <TableBody>
         {runs.map((run) => {
           const params = {

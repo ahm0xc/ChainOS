@@ -12,6 +12,7 @@ import {
   SquaresFourIcon,
   TrashIcon,
   UserIcon,
+  UserSwitchIcon,
 } from "@phosphor-icons/react";
 
 import { Showcase } from "~/components/design-system/showcase";
@@ -26,6 +27,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "~/components/ui/alert-dialog";
+import { Avatar, AvatarFallback } from "~/components/ui/avatar";
 import { Button } from "~/components/ui/button";
 import {
   Command,
@@ -70,6 +72,8 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuSub,
@@ -261,6 +265,47 @@ function OverlayShowcases() {
                   <DropdownMenuItem>System</DropdownMenuItem>
                   <DropdownMenuItem>Light</DropdownMenuItem>
                   <DropdownMenuItem>Dark</DropdownMenuItem>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <UserSwitchIcon weight="fill" />
+                  Switch account
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className="w-64">
+                  <DropdownMenuRadioGroup defaultValue="sam">
+                    <DropdownMenuRadioItem value="sam" size="lg">
+                      <Avatar>
+                        <AvatarFallback>SC</AvatarFallback>
+                      </Avatar>
+                      <div className="flex min-w-0 flex-col">
+                        <span className="truncate text-[13px]/4">Sam Chen</span>
+                        <span className="text-fg-muted truncate text-[11px]/3.5">
+                          sam@example.com
+                        </span>
+                      </div>
+                    </DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem value="maya" size="lg">
+                      <Avatar>
+                        <AvatarFallback>MP</AvatarFallback>
+                      </Avatar>
+                      <div className="flex min-w-0 flex-col">
+                        <span className="truncate text-[13px]/4">Maya Patel</span>
+                        <span className="text-fg-muted truncate text-[11px]/3.5">
+                          maya@example.com
+                        </span>
+                      </div>
+                    </DropdownMenuRadioItem>
+                  </DropdownMenuRadioGroup>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem size="lg">
+                    <Avatar>
+                      <AvatarFallback>
+                        <PlusIcon className="size-3.5" />
+                      </AvatarFallback>
+                    </Avatar>
+                    Add account
+                  </DropdownMenuItem>
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
               <DropdownMenuItem>

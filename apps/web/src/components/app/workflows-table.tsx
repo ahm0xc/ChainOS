@@ -13,6 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
+import { Skeleton } from "~/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -25,6 +26,70 @@ import { trashWorkflow } from "~/lib/workflows/functions";
 import type { listWorkflows } from "~/lib/workflows/functions";
 
 export type WorkflowRow = Awaited<ReturnType<typeof listWorkflows>>[number];
+
+const skeletonNameWidths = ["w-44", "w-32", "w-40", "w-28", "w-36", "w-48"];
+
+function WorkflowsTableHead({ showProject }: { showProject: boolean }) {
+  return (
+    <TableHeader>
+      <TableRow>
+        <TableHead>Name</TableHead>
+        {showProject && <TableHead>Project</TableHead>}
+        <TableHead>State</TableHead>
+        <TableHead>Last run</TableHead>
+        <TableHead>Updated</TableHead>
+        <TableHead className="w-0">
+          <span className="sr-only">Actions</span>
+        </TableHead>
+      </TableRow>
+    </TableHeader>
+  );
+}
+
+export function WorkflowsTableSkeleton({
+  rows = 8,
+  showProject = false,
+}: {
+  rows?: number;
+  showProject?: boolean;
+}) {
+  return (
+    <Table>
+      <WorkflowsTableHead showProject={showProject} />
+      <TableBody>
+        {Array.from({ length: rows }, (_, index) => (
+          <TableRow key={index} className="hover:bg-transparent">
+            <TableCell>
+              <Skeleton
+                className={`h-3 ${skeletonNameWidths[index % skeletonNameWidths.length]}`}
+              />
+            </TableCell>
+            {showProject && (
+              <TableCell>
+                <Skeleton className="h-3 w-24" />
+              </TableCell>
+            )}
+            <TableCell>
+              <Skeleton className="h-[22px] w-[68px] rounded-[6px]" />
+            </TableCell>
+            <TableCell>
+              <span className="flex items-center gap-2">
+                <Skeleton className="h-[22px] w-[76px] rounded-[6px]" />
+                <Skeleton className="h-3 w-16" />
+              </span>
+            </TableCell>
+            <TableCell>
+              <Skeleton className="h-3 w-20" />
+            </TableCell>
+            <TableCell className="py-0">
+              <Skeleton className="ml-auto size-7" />
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
 
 export function WorkflowsTable({
   workflows,
@@ -57,18 +122,7 @@ export function WorkflowsTable({
 
   return (
     <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Name</TableHead>
-          {showProject && <TableHead>Project</TableHead>}
-          <TableHead>State</TableHead>
-          <TableHead>Last run</TableHead>
-          <TableHead>Updated</TableHead>
-          <TableHead className="w-0">
-            <span className="sr-only">Actions</span>
-          </TableHead>
-        </TableRow>
-      </TableHeader>
+      <WorkflowsTableHead showProject={showProject} />
       <TableBody>
         {workflows.map((workflow) => (
           <TableRow key={workflow.id} className="cursor-pointer" onClick={() => open(workflow)}>

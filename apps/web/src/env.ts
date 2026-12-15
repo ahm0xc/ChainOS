@@ -3,14 +3,16 @@ import { z } from "zod";
 
 export const env = createEnv({
   server: {
-    TURSO_DATABASE_URL: z.string().optional().default("file:local.db"),
-    TURSO_AUTH_TOKEN: z.string().optional().default(""),
+    DATABASE_URL: z.string().optional().default("file:local.db"),
+    DATABASE_AUTH_TOKEN: z.string().optional().default(""),
     AUTO_MIGRATE: z.enum(["true", "false"]).default("false"),
     MIGRATIONS_DIR: z.string().default("drizzle"),
     BETTER_AUTH_SECRET: z.string().min(32),
     BETTER_AUTH_URL: z.url(),
     GITHUB_CLIENT_ID: z.string().optional(),
     GITHUB_CLIENT_SECRET: z.string().optional(),
+    MULTI_SESSION: z.enum(["true", "false"]).default("false"),
+    MULTI_SESSION_MAX_ACCOUNTS: z.coerce.number().int().min(2).max(20).default(5),
     ENCRYPTION_KEY: z.string().min(32).optional(),
     MAX_CONCURRENT_RUNS: z.coerce.number().int().min(1).max(32).default(3),
     SANDBOX_MEMORY_MB: z.coerce.number().int().min(16).max(512).default(32),

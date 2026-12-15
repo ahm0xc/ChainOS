@@ -1,10 +1,13 @@
 import { Outlet, createFileRoute, useRouterState } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 
 import { PageHeader } from "~/components/app/page";
+import { PendingOutlet } from "~/components/app/pending-outlet";
 import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
 
 export const Route = createFileRoute("/(app)/_shell/settings")({
   component: SettingsLayout,
+  pendingComponent: SettingsPending,
 });
 
 const tabs = [
@@ -12,7 +15,7 @@ const tabs = [
   { value: "trash", label: "Trash", to: "/settings/trash" },
 ] as const;
 
-function SettingsLayout() {
+function SettingsFrame({ children }: { children: ReactNode }) {
   const navigate = Route.useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const section = pathname.replace(/\/$/, "").split("/")[2];
@@ -39,7 +42,23 @@ function SettingsLayout() {
           ))}
         </TabsList>
       </Tabs>
-      <Outlet />
+      {children}
     </>
+  );
+}
+
+function SettingsLayout() {
+  return (
+    <SettingsFrame>
+      <Outlet />
+    </SettingsFrame>
+  );
+}
+
+function SettingsPending() {
+  return (
+    <SettingsFrame>
+      <PendingOutlet from={Route.id} />
+    </SettingsFrame>
   );
 }
