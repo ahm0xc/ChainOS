@@ -155,6 +155,7 @@ export type WebhookTriggerSpec<TConfig> = {
   kind: "webhook";
   method?: (config: TConfig) => HttpMethod | "ANY";
   respondsLater?: (config: TConfig) => boolean;
+  continues?: (payload: JsonValue) => boolean;
   parse: (
     context: WebhookParseContext<TConfig>,
   ) => Promise<WebhookParseResult> | WebhookParseResult;

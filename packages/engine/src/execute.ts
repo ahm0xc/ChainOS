@@ -232,7 +232,8 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
   ): Promise<NodeResult> {
     if (definition.isTrigger) {
       setInput(null);
-      return { output: options.triggerPayload };
+      const continues = definition.trigger?.webhook?.continues?.(options.triggerPayload) ?? true;
+      return { output: options.triggerPayload, ...(continues ? {} : { handles: [] }) };
     }
     if (!definition.run) throw new Error(`${definition.label} cannot run on its own.`);
     const installed = installedOf(node, definition);
