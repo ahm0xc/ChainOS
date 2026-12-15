@@ -13,6 +13,7 @@ const logos: Record<string, Logo> = {
   drive: { src: "/plugin-icons/drive.svg" },
   github: { src: "/plugin-icons/github.svg", tinted: true },
   gmail: { src: "/plugin-icons/gmail.svg" },
+  notion: { src: "/plugin-icons/notion.svg" },
   openrouter: { src: "/plugin-icons/openrouter.svg", tinted: true },
   revenuecat: { src: "/plugin-icons/revenuecat.svg" },
   sheets: { src: "/plugin-icons/sheets.svg" },

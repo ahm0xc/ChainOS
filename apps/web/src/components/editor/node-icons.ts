@@ -26,6 +26,7 @@ import {
   GithubIcon,
   GoogleDriveIcon,
   GoogleSheetsIcon,
+  NotionIcon,
   YoutubeIcon,
 } from "~/components/ui/brand-icons";
 
@@ -48,6 +49,7 @@ const icons: Record<string, NodeIcon> = {
   GoogleDriveLogo: GoogleDriveIcon,
   GoogleSheetsLogo: GoogleSheetsIcon,
   Hourglass: HourglassBoldIcon,
+  NotionLogo: NotionIcon,
   PaperPlaneTilt: SendSquareBoldIcon,
   Repeat: RepeatBoldIcon,
   Sparkle: StarsBoldIcon,

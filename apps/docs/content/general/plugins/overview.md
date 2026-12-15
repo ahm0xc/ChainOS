@@ -3,7 +3,7 @@ title: Plugins
 description: Add nodes for outside services by saving their credentials once.
 ---
 
-A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has nine:
+A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has ten:
 
 | Plugin                                           | What it does                                                        |
 | ------------------------------------------------ | ------------------------------------------------------------------- |
@@ -13,6 +13,7 @@ A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS ha
 | [Gmail](/general/plugins/gmail/)                 | Send, read, search and organize email.                              |
 | [Google Drive](/general/plugins/google-drive/)   | Search, read, upload, organize and share files.                     |
 | [Google Sheets](/general/plugins/google-sheets/) | Read, add, update and clear rows in spreadsheets.                   |
+| [Notion](/general/plugins/notion/)               | Update pages and databases, add blocks, and react to changes.       |
 | [OpenRouter](/general/plugins/openrouter/)       | Run language, vision, image and embedding models.                   |
 | [RevenueCat](/general/plugins/revenuecat/)       | Look up customers and subscriptions, and react to purchases.        |
 | [YouTube](/general/plugins/youtube/)             | Search YouTube and manage the videos and comments of your channel.  |
