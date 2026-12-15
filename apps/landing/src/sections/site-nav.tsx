@@ -31,7 +31,7 @@ export function SiteNav() {
       </a>
       <Container className="flex h-[72px] items-center gap-10">
         <a
-          href="#top"
+          href="/#top"
           className="flex items-center gap-2 text-[19px] font-medium tracking-[-0.02em]"
         >
           <ChainosMark />

@@ -15,7 +15,7 @@ export function SiteFooter() {
         <div className="grid grid-cols-2 gap-x-10 gap-y-12 pt-14 pb-14 sm:pt-20 sm:pb-20 md:grid-cols-[minmax(0,1fr)_160px_160px]">
           <div className="max-md:col-span-2">
             <a
-              href="#top"
+              href="/#top"
               className="inline-flex items-center gap-2 text-[19px] font-medium tracking-[-0.02em]"
             >
               <ChainosMark />

@@ -7,7 +7,8 @@ export const links = {
 export const navWords = [
   { label: "Docs", href: "/docs/general/getting-started/introduction/" },
   { label: "Self-host", href: "/docs/self-hosted/overview/" },
-  { label: "FAQ", href: "#questions" },
+  { label: "Changelog", href: "/changelog" },
+  { label: "FAQ", href: "/#questions" },
 ];
 
 export const hero = {
@@ -340,10 +341,10 @@ export const footer = {
     {
       title: "Product",
       items: [
-        { label: "Editor", href: "#editor" },
-        { label: "Agents", href: "#agents" },
-        { label: "Plugins", href: "#plugins" },
-        { label: "Runs", href: "#runs" },
+        { label: "Editor", href: "/#editor" },
+        { label: "Agents", href: "/#agents" },
+        { label: "Plugins", href: "/#plugins" },
+        { label: "Runs", href: "/#runs" },
       ],
     },
     {
@@ -351,7 +352,8 @@ export const footer = {
       items: [
         { label: "Docs", href: "/docs" },
         { label: "Self-host", href: "/docs/self-hosted/overview/" },
-        { label: "Questions", href: "#questions" },
+        { label: "Changelog", href: "/changelog" },
+        { label: "Questions", href: "/#questions" },
         { label: "GitHub", href: "https://github.com/ahm0xc/ChainOS" },
       ],
     },
