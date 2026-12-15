@@ -33,7 +33,7 @@ export function Segmented<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className="bg-well shadow-control relative inline-flex max-w-full rounded-lg p-0.5"
+      className="group/segmented bg-well shadow-control relative inline-flex max-w-full rounded-lg p-0.5"
     >
       {items.map((item) => (
         <button
@@ -41,7 +41,7 @@ export function Segmented<T extends string>({
           type="button"
           data-id={item.id}
           aria-pressed={item.id === value}
-          className={`${segment} text-muted hover:text-soft transition-colors duration-150`}
+          className={`${segment} text-muted hover:text-soft aria-pressed:bg-line aria-pressed:text-ink group-data-ready/segmented:aria-pressed:bg-transparent group-data-ready/segmented:aria-pressed:text-muted transition-colors duration-150`}
         >
           <SegmentLabel item={item} />
         </button>
@@ -49,7 +49,7 @@ export function Segmented<T extends string>({
       <div
         data-active
         aria-hidden="true"
-        className="bg-line text-ink pointer-events-none absolute inset-0 flex rounded-lg p-0.5 transition-[clip-path] duration-250 ease-out"
+        className="bg-line text-ink pointer-events-none absolute inset-0 flex rounded-lg p-0.5 opacity-0 transition-[clip-path] duration-250 ease-out group-data-ready/segmented:opacity-100"
       >
         {items.map((item) => (
           <span key={item.id} className={segment}>

@@ -24,7 +24,13 @@ export function bindSegmented(root: HTMLElement, onChange: (id: string) => void)
     return () => button.removeEventListener("click", listener);
   });
 
-  clip();
+  if (active) {
+    active.style.transition = "none";
+    clip();
+    void active.offsetWidth;
+    active.style.transition = "";
+  }
+  root.dataset.ready = "";
   const observer = new ResizeObserver(clip);
   observer.observe(root);
   return () => {
