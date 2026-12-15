@@ -37,22 +37,6 @@ function selectTab(next: HTMLElement) {
   next.focus();
 }
 
-function moveTab(event: KeyboardEvent, current: HTMLElement) {
-  const tabs = [
-    ...(current.closest("[role=tablist]")?.querySelectorAll<HTMLElement>("[role=tab]") ?? []),
-  ];
-  const at = tabs.indexOf(current);
-  const target = {
-    ArrowLeft: tabs[at - 1] ?? tabs.at(-1),
-    ArrowRight: tabs[at + 1] ?? tabs[0],
-    Home: tabs[0],
-    End: tabs.at(-1),
-  }[event.key];
-  if (!target) return;
-  event.preventDefault();
-  selectTab(target);
-}
-
 async function copyCode(button: HTMLButtonElement) {
   const code = (button.dataset.code ?? "").replace(/\u007f/g, "\n");
   try {
@@ -126,8 +110,3 @@ document.addEventListener(
   },
   { capture: true },
 );
-
-document.addEventListener("keydown", (event) => {
-  if (event.target instanceof HTMLElement && event.target.matches(".tabs [role=tab]"))
-    moveTab(event, event.target);
-});
