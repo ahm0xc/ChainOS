@@ -11,6 +11,7 @@ import caretDown from "../icons/caret-down.svg?raw";
 import "../styles/base.css";
 import "../styles/theme.css";
 import "../styles/layout.css";
+import "../styles/search.css";
 
 export default function DefaultLayout({ route, children }: HtmlProps): string {
   const section = sectionOf(route.path);

@@ -16,3 +16,7 @@ npm-debug.log*
 
 # macOS-specific files
 .DS_Store
+
+public/search.js
+public/hotkeys.js
+public/search-index.json
