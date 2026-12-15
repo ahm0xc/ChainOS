@@ -19,7 +19,7 @@ function CommandLine({ command }: { command: string }) {
 export function SelfHostSection() {
   return (
     <section id="self-host" aria-labelledby="self-host-title" className="py-16 sm:py-24">
-      <Container className="grid items-start gap-x-16 gap-y-10 lg:grid-cols-[400px_minmax(0,1fr)]">
+      <Container className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-16 gap-y-10 lg:grid-cols-[400px_minmax(0,1fr)]">
         <div>
           <h2
             id="self-host-title"
