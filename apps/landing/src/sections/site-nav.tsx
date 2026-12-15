@@ -6,6 +6,7 @@ import { GithubIcon } from "../components/brand-icons.tsx";
 import { Container } from "../components/container.tsx";
 import { LinkButton } from "../components/link-button.tsx";
 import { links, navWords } from "../content.ts";
+import { newTabProps } from "../lib/utils.ts";
 import { ChainosMark } from "./chainos-mark.tsx";
 
 export function SiteNav() {
@@ -58,6 +59,7 @@ export function SiteNav() {
             <a
               key={word.label}
               href={word.href}
+              {...newTabProps(word.href)}
               className="text-ink/80 hover:text-ink text-[13px]/5 transition-colors"
             >
               {word.label}
@@ -99,6 +101,7 @@ export function SiteNav() {
             <a
               key={word.label}
               href={word.href}
+              {...newTabProps(word.href)}
               onClick={() => setMenuOpen(false)}
               className="text-ink/80 hover:text-ink flex h-11 items-center text-[15px] transition-colors"
             >

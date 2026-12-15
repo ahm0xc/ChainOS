@@ -1,6 +1,6 @@
 # ChainOS docs
 
-The documentation at `chainos.run/docs`, built with [Hamur](https://hamur.dev) and `@hamur/content`. Every page is prerendered under `/docs/`.
+The documentation at `docs.chainos.run`, built with [Hamur](https://hamur.dev) and `@hamur/content`. Every page is prerendered under `/docs/`.
 
 ```sh
 bun install

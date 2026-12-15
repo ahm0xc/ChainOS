@@ -6,5 +6,5 @@
       "permanent": false
     }
   ],
-  "rewrites": [{ "source": "/((?!docs(?:/|$)).*)", "destination": "/index.html" }]
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
 }

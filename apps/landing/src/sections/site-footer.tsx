@@ -4,6 +4,7 @@ import { GithubIcon } from "../components/brand-icons.tsx";
 import { CommandBox } from "../components/command-box.tsx";
 import { Container } from "../components/container.tsx";
 import { footer, links } from "../content.ts";
+import { newTabProps } from "../lib/utils.ts";
 import { ChainosMark } from "./chainos-mark.tsx";
 
 const link = "text-muted hover:text-ink text-[13px]/5 transition-colors";
@@ -33,7 +34,7 @@ export function SiteFooter() {
               <ul className="mt-4 flex flex-col gap-3">
                 {column.items.map((item) => (
                   <li key={item.label}>
-                    <a href={item.href} className={link}>
+                    <a href={item.href} {...newTabProps(item.href)} className={link}>
                       {item.label}
                     </a>
                   </li>

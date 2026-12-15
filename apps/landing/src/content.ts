@@ -1,12 +1,14 @@
+import { docsHref } from "./lib/utils.ts";
+
 export const links = {
-  mainAction: { label: "Self-host", href: "/docs/self-hosted/overview/" },
+  mainAction: { label: "Self-host", href: docsHref("/self-hosted/overview/") },
   demo: { label: "Try the demo", note: "coming soon" },
   github: { label: "See the code on GitHub", href: "https://github.com/ahm0xc/ChainOS" },
 };
 
 export const navWords = [
-  { label: "Docs", href: "/docs/general/getting-started/introduction/" },
-  { label: "Self-host", href: "/docs/self-hosted/overview/" },
+  { label: "Docs", href: docsHref("/general/getting-started/introduction/") },
+  { label: "Self-host", href: docsHref("/self-hosted/overview/") },
   { label: "Changelog", href: "/changelog" },
   { label: "FAQ", href: "/#questions" },
 ];
@@ -350,8 +352,8 @@ export const footer = {
     {
       title: "Run it",
       items: [
-        { label: "Docs", href: "/docs" },
-        { label: "Self-host", href: "/docs/self-hosted/overview/" },
+        { label: "Docs", href: docsHref("/general/getting-started/introduction/") },
+        { label: "Self-host", href: docsHref("/self-hosted/overview/") },
         { label: "Changelog", href: "/changelog" },
         { label: "Questions", href: "/#questions" },
         { label: "GitHub", href: "https://github.com/ahm0xc/ChainOS" },
