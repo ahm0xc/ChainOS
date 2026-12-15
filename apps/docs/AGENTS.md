@@ -9,7 +9,8 @@ The docs are a [Hamur](https://hamur.dev) app on the html adapter, served under 
 - Code blocks are rendered at build time by expressive-code (`lib/code-blocks.ts`); straight quotes become curly ones (`lib/smart-quotes.ts`).
 - Look: `app/styles/base.css` (base rules, layered), `app/styles/theme.css` (tokens and content), `app/styles/layout.css` (shell, header, sidebar, table of contents). Every token has a light and a dark value.
 - Every page also answers without `/docs` on Vercel: the `build:done` hook in `hamur.config.ts` adds a rewrite to `.vercel/output/config.json` (`lib/vercel-root.ts`). `/`, `/general/`, `/cloud/` and `/self-hosted/` are meta-refresh pages in `public/`. The dev server has no such rewrite, so `server/root-redirect.ts` redirects paths outside `/docs` there; static builds drop it.
-- Browser code (theme toggle, menu, tabs, copy button) is `app/plugins/docs.client.ts`.
+- Pages ship no client build (`app.scripts: false`): no hydration, and a link is a document load. `app.speculationRules` prefetches the next page on hover, and `@view-transition` in `app/styles/base.css` crossfades between pages. `hamur dev` keeps the client (`$development` in `hamur.config.ts`), because its dev server links CSS only through the client entry; check script-free behaviour with `bun run build && bun run preview`.
+- Browser code (theme, menu, tabs, copy button) is `lib/browser/docs.ts`, a plain script with no Hamur imports. `lib/browser-script.ts` bundles it when the config loads and it is inlined in every page's head, so it runs before paint and must wait for `DOMContentLoaded` to touch the body. Do not add `app/plugins` or islands: they need the client build.
 
 ## Documentation
 

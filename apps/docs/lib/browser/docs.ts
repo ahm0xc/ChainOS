@@ -1,8 +1,14 @@
-import { definePlugin } from "hamur/app";
-
 const themeKey = "starlight-theme";
+const menuScrollKey = "docs-menu-scroll";
 const feedbackFor = 1500;
 const feedbackGone = 2500;
+
+function applyStoredTheme() {
+  const stored = localStorage.getItem(themeKey);
+  const theme =
+    stored || (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+  document.documentElement.dataset.theme = theme === "light" ? "light" : "dark";
+}
 
 function toggleTheme() {
   const root = document.documentElement;
@@ -77,46 +83,51 @@ function markScrollableCode() {
   }
 }
 
-export default definePlugin((app) => {
-  let menuScroll = 0;
+function saveMenuScroll() {
+  const menu = document.querySelector(".docs-menu");
+  if (menu) sessionStorage.setItem(menuScrollKey, String(menu.scrollTop));
+}
 
-  app.hooks.hook("app:mounted", markScrollableCode);
-  app.hooks.hook("page:start", () => {
-    menuScroll = document.querySelector(".docs-menu")?.scrollTop ?? 0;
-  });
-  app.hooks.hook("page:rendered", () => {
-    const menu = document.querySelector(".docs-menu");
-    if (menu) menu.scrollTop = menuScroll;
-    markScrollableCode();
-  });
-  window.addEventListener("resize", markScrollableCode, { passive: true });
+function restoreMenuScroll() {
+  const menu = document.querySelector(".docs-menu");
+  const saved = Number(sessionStorage.getItem(menuScrollKey));
+  if (menu && saved) menu.scrollTop = saved;
+}
 
-  document.addEventListener("click", (event) => {
-    if (!(event.target instanceof Element)) return;
-    const target = event.target;
-    if (target.closest(".theme-toggle")) return toggleTheme();
-    const toggle = target.closest(".menu-toggle");
-    if (toggle) return toggleMenu(toggle);
-    const copy = target.closest<HTMLButtonElement>(".expressive-code .copy button");
-    if (copy) void copyCode(copy);
-  });
+applyStoredTheme();
 
-  document.addEventListener(
-    "click",
-    (event) => {
-      const tab =
-        event.target instanceof Element
-          ? event.target.closest<HTMLElement>(".tabs [role=tab]")
-          : null;
-      if (!tab) return;
-      event.preventDefault();
-      selectTab(tab);
-    },
-    { capture: true },
-  );
+document.addEventListener("DOMContentLoaded", () => {
+  restoreMenuScroll();
+  markScrollableCode();
+});
+window.addEventListener("pagehide", saveMenuScroll);
+window.addEventListener("resize", markScrollableCode, { passive: true });
 
-  document.addEventListener("keydown", (event) => {
-    if (event.target instanceof HTMLElement && event.target.matches(".tabs [role=tab]"))
-      moveTab(event, event.target);
-  });
+document.addEventListener("click", (event) => {
+  if (!(event.target instanceof Element)) return;
+  const target = event.target;
+  if (target.closest(".theme-toggle")) return toggleTheme();
+  const toggle = target.closest(".menu-toggle");
+  if (toggle) return toggleMenu(toggle);
+  const copy = target.closest<HTMLButtonElement>(".expressive-code .copy button");
+  if (copy) void copyCode(copy);
+});
+
+document.addEventListener(
+  "click",
+  (event) => {
+    const tab =
+      event.target instanceof Element
+        ? event.target.closest<HTMLElement>(".tabs [role=tab]")
+        : null;
+    if (!tab) return;
+    event.preventDefault();
+    selectTab(tab);
+  },
+  { capture: true },
+);
+
+document.addEventListener("keydown", (event) => {
+  if (event.target instanceof HTMLElement && event.target.matches(".tabs [role=tab]"))
+    moveTab(event, event.target);
 });
