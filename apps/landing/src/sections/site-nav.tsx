@@ -2,11 +2,11 @@ import { CloseIcon } from "@solar-icons/react/outline/close";
 import { HamburgerMenuIcon } from "@solar-icons/react/outline/hamburger-menu";
 import { useEffect, useRef } from "react";
 
+import { AppLink } from "../components/app-link.tsx";
 import { GithubIcon } from "../components/brand-icons.tsx";
 import { Container } from "../components/container.tsx";
 import { LinkButton } from "../components/link-button.tsx";
 import { links, navWords } from "../content.ts";
-import { newTabProps } from "../lib/utils.ts";
 import { ChainosMark } from "./chainos-mark.tsx";
 
 export function SiteNav() {
@@ -47,23 +47,22 @@ export function SiteNav() {
         Skip to content
       </a>
       <Container className="flex h-[72px] items-center gap-10">
-        <a
+        <AppLink
           href="/#top"
           className="flex items-center gap-2 text-[19px] font-medium tracking-[-0.02em]"
         >
           <ChainosMark />
           ChainOS
-        </a>
+        </AppLink>
         <nav aria-label="Main" className="hidden items-center gap-8 md:flex">
           {navWords.map((word) => (
-            <a
+            <AppLink
               key={word.label}
               href={word.href}
-              {...newTabProps(word.href)}
               className="text-ink/80 hover:text-ink text-[13px]/5 transition-colors"
             >
               {word.label}
-            </a>
+            </AppLink>
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-4">
@@ -98,15 +97,14 @@ export function SiteNav() {
       >
         <Container className="flex flex-col py-3">
           {navWords.map((word) => (
-            <a
+            <AppLink
               key={word.label}
               href={word.href}
-              {...newTabProps(word.href)}
               onClick={() => setMenuOpen(false)}
               className="text-ink/80 hover:text-ink flex h-11 items-center text-[15px] transition-colors"
             >
               {word.label}
-            </a>
+            </AppLink>
           ))}
           <a
             href={links.github.href}

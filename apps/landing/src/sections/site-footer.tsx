@@ -1,10 +1,10 @@
 import { ArrowUpIcon } from "@solar-icons/react/outline/arrow-up";
 
+import { AppLink } from "../components/app-link.tsx";
 import { GithubIcon } from "../components/brand-icons.tsx";
 import { CommandBox } from "../components/command-box.tsx";
 import { Container } from "../components/container.tsx";
 import { footer, links } from "../content.ts";
-import { newTabProps } from "../lib/utils.ts";
 import { ChainosMark } from "./chainos-mark.tsx";
 
 const link = "text-muted hover:text-ink text-[13px]/5 transition-colors";
@@ -16,13 +16,13 @@ export function SiteFooter() {
       <Container className="relative">
         <div className="grid grid-cols-2 gap-x-10 gap-y-12 pt-14 pb-14 sm:pt-20 sm:pb-20 md:grid-cols-[minmax(0,1fr)_160px_160px]">
           <div className="max-md:col-span-2">
-            <a
+            <AppLink
               href="/#top"
               className="inline-flex items-center gap-2 text-[19px] font-medium tracking-[-0.02em]"
             >
               <ChainosMark />
               ChainOS
-            </a>
+            </AppLink>
             <p className="text-muted mt-5 max-w-[340px] text-[14px]/6 text-pretty">{footer.line}</p>
             <div className="mt-6 max-w-[440px]">
               <CommandBox command={footer.command} />
@@ -34,9 +34,9 @@ export function SiteFooter() {
               <ul className="mt-4 flex flex-col gap-3">
                 {column.items.map((item) => (
                   <li key={item.label}>
-                    <a href={item.href} {...newTabProps(item.href)} className={link}>
+                    <AppLink href={item.href} className={link}>
                       {item.label}
-                    </a>
+                    </AppLink>
                   </li>
                 ))}
               </ul>
