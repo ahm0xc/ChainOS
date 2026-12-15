@@ -1,13 +1,17 @@
-import {
-  ClockIcon,
-  HouseIcon,
-  KeyIcon,
-  PauseIcon,
-  PlayIcon,
-  PlugsIcon,
-  SquaresFourIcon,
-  TreeStructureIcon,
-} from "@phosphor-icons/react";
+import { HomeIcon as HomeBoldIcon } from "@solar-icons/react/bold/home";
+import { KeyIcon as KeyBoldIcon } from "@solar-icons/react/bold/key";
+import { PauseIcon as PauseBoldIcon } from "@solar-icons/react/bold/pause";
+import { PlayIcon as PlayBoldIcon } from "@solar-icons/react/bold/play";
+import { PlugIcon as PlugBoldIcon } from "@solar-icons/react/bold/plug";
+import { StructureIcon as StructureBoldIcon } from "@solar-icons/react/bold/structure";
+import { WidgetIcon as WidgetBoldIcon } from "@solar-icons/react/bold/widget";
+import { ClockCircleIcon } from "@solar-icons/react/outline/clock-circle";
+import { HomeIcon } from "@solar-icons/react/outline/home";
+import { KeyIcon } from "@solar-icons/react/outline/key";
+import { PlayIcon } from "@solar-icons/react/outline/play";
+import { PlugIcon } from "@solar-icons/react/outline/plug";
+import { StructureIcon } from "@solar-icons/react/outline/structure";
+import { WidgetIcon } from "@solar-icons/react/outline/widget";
 import { useRef } from "react";
 
 import { StepStatus } from "../components/step-status.tsx";
@@ -20,7 +24,14 @@ const chain = demo.steps.slice(0, 3);
 const branches = demo.steps.slice(3);
 const straight = ["M0 58 H36"];
 const fork = ["M0 58 C18 58 18 24 36 24", "M0 58 C18 58 18 92 36 92"];
-const pageIcons = [HouseIcon, SquaresFourIcon, TreeStructureIcon, PlayIcon, KeyIcon, PlugsIcon];
+const pageIcons = [
+  { outline: HomeIcon, bold: HomeBoldIcon },
+  { outline: WidgetIcon, bold: WidgetBoldIcon },
+  { outline: StructureIcon, bold: StructureBoldIcon },
+  { outline: PlayIcon, bold: PlayBoldIcon },
+  { outline: KeyIcon, bold: KeyBoldIcon },
+  { outline: PlugIcon, bold: PlugBoldIcon },
+];
 const hold = 2600;
 
 function wait(ms: number) {
@@ -65,7 +76,7 @@ function Node({ index }: { index: number }) {
         {step.icon ? (
           <img src={step.icon} width={16} height={16} alt="" className="size-4" />
         ) : (
-          <ClockIcon size={15} weight="bold" />
+          <ClockCircleIcon size={15} />
         )}
       </span>
       <span className="min-w-0 flex-1">
@@ -166,13 +177,14 @@ export function HeroDemo() {
           ChainOS
         </span>
         {demo.pages.map((page, index) => {
-          const Icon = pageIcons[index];
+          const { outline, bold } = pageIcons[index];
+          const Icon = page === demo.currentPage ? bold : outline;
           return (
             <span
               key={page}
               className={`flex h-8 items-center gap-2.5 rounded-[7px] px-2 ${page === demo.currentPage ? "bg-raised text-ink" : "text-muted"}`}
             >
-              <Icon size={15} weight={page === demo.currentPage ? "fill" : "regular"} />
+              <Icon size={15} />
               {page}
             </span>
           );
@@ -210,8 +222,8 @@ export function HeroDemo() {
             className="bg-raised shadow-control hover:bg-line grid size-7 shrink-0 place-items-center rounded-md transition-[background-color,transform] duration-150 ease-out active:scale-[0.94]"
           >
             <span className="swap">
-              <PlayIcon data-when="pending" size={11} weight="fill" />
-              <PauseIcon data-when="running" size={11} weight="fill" />
+              <PlayBoldIcon data-when="pending" size={11} />
+              <PauseBoldIcon data-when="running" size={11} />
             </span>
           </button>
         </div>

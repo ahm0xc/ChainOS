@@ -1,4 +1,5 @@
-import { CheckIcon, CopyIcon } from "@phosphor-icons/react";
+import { CheckIcon } from "@solar-icons/react/outline/check";
+import { CopyIcon } from "@solar-icons/react/outline/copy";
 import { useRef } from "react";
 
 export function CopyButton({ text, label }: { text: string; label: string }) {
@@ -26,7 +27,7 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
     >
       <span className="swap">
         <CopyIcon size={14} data-when="pending" />
-        <CheckIcon size={14} weight="bold" data-when="done" className="text-ok" />
+        <CheckIcon size={14} data-when="done" className="text-ok" />
       </span>
     </button>
   );

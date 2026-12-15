@@ -1,22 +1,20 @@
-import {
-  CaretUpDownIcon,
-  ChartLineIcon,
-  ClockIcon,
-  CubeIcon,
-  DatabaseIcon,
-  EnvelopeSimpleIcon,
-  GearIcon,
-  GitBranchIcon,
-  HardDrivesIcon,
-  HouseIcon,
-  InfoIcon,
-  MagnifyingGlassIcon,
-  PlugIcon,
-  PlusIcon,
-  QuestionIcon,
-  SquaresFourIcon,
-  WarningIcon,
-} from "@phosphor-icons/react";
+import { BoxIcon as BoxBoldIcon } from "@solar-icons/react/bold/box";
+import { ClockCircleIcon as ClockCircleBoldIcon } from "@solar-icons/react/bold/clock-circle";
+import { DangerTriangleIcon as DangerTriangleBoldIcon } from "@solar-icons/react/bold/danger-triangle";
+import { GraphUpIcon as GraphUpBoldIcon } from "@solar-icons/react/bold/graph-up";
+import { HomeIcon as HomeBoldIcon } from "@solar-icons/react/bold/home";
+import { InfoCircleIcon as InfoCircleBoldIcon } from "@solar-icons/react/bold/info-circle";
+import { QuestionCircleIcon as QuestionCircleBoldIcon } from "@solar-icons/react/bold/question-circle";
+import { ServerIcon as ServerBoldIcon } from "@solar-icons/react/bold/server";
+import { SettingsIcon as SettingsBoldIcon } from "@solar-icons/react/bold/settings";
+import { WidgetIcon as WidgetBoldIcon } from "@solar-icons/react/bold/widget";
+import { AddIcon } from "@solar-icons/react/outline/add";
+import { ChevronsUpDownIcon } from "@solar-icons/react/outline/chevrons-up-down";
+import { DatabaseIcon } from "@solar-icons/react/outline/database";
+import { GitBranchIcon } from "@solar-icons/react/outline/git-branch";
+import { LetterIcon } from "@solar-icons/react/outline/letter";
+import { MagnifierIcon } from "@solar-icons/react/outline/magnifier";
+import { PlugIcon } from "@solar-icons/react/outline/plug";
 import { Bar, BarChart, CartesianGrid, XAxis } from "recharts";
 
 import { Showcase } from "~/components/design-system/showcase";
@@ -202,7 +200,7 @@ function SurfaceShowcases() {
         <Tabs defaultValue="all">
           <TabsList variant="line">
             <TabsTrigger value="all">
-              <SquaresFourIcon weight="fill" />
+              <WidgetBoldIcon />
               All projects
             </TabsTrigger>
             <TabsTrigger value="production">
@@ -238,12 +236,12 @@ function SurfaceShowcases() {
 
       <Showcase title="Alert" align="stretch" className="justify-center">
         <Alert>
-          <InfoIcon weight="fill" />
+          <InfoCircleBoldIcon />
           <AlertTitle>Updates are waiting on 2 machines</AlertTitle>
           <AlertDescription>They install tonight inside your update window.</AlertDescription>
         </Alert>
         <Alert variant="destructive">
-          <WarningIcon weight="fill" />
+          <DangerTriangleBoldIcon />
           <AlertTitle>stats-1 is almost out of disk</AlertTitle>
           <AlertDescription>4% left. Backups stop when it reaches zero.</AlertDescription>
         </Alert>
@@ -283,7 +281,7 @@ function SurfaceShowcases() {
       <Showcase title="Tray" span={2} align="stretch" className="p-4">
         <Tray>
           <TrayHeader>
-            <GearIcon weight="fill" />
+            <SettingsBoldIcon />
             <TrayTitle>Workspace</TrayTitle>
             <TrayDescription>How the workspace appears to everyone in it.</TrayDescription>
           </TrayHeader>
@@ -294,7 +292,7 @@ function SurfaceShowcases() {
             </TrayRow>
             <TrayRow className="flex-row items-center gap-3.5">
               <span className="bg-surface-badge text-fg-tertiary shadow-tile flex size-[30px] shrink-0 items-center justify-center rounded-[7px]">
-                <EnvelopeSimpleIcon className="size-4" />
+                <LetterIcon className="size-4" />
               </span>
               <div className="flex min-w-0 grow flex-col">
                 <span className="text-fg-primary text-[13px]/5 font-medium tracking-[-0.01em]">
@@ -375,7 +373,7 @@ function SurfaceShowcases() {
         <Empty className="p-6">
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <HardDrivesIcon weight="fill" />
+              <ServerBoldIcon />
             </EmptyMedia>
             <EmptyTitle>No machines yet</EmptyTitle>
             <EmptyDescription>Run one command on a Linux server you already have.</EmptyDescription>
@@ -444,7 +442,7 @@ function SurfaceShowcases() {
               <div key={entry}>
                 {index > 0 && <Separator />}
                 <div className="text-fg-secondary flex items-center gap-2.5 py-2.5 text-[13px]/5">
-                  <ClockIcon weight="fill" className="text-fg-tertiary size-4 shrink-0" />
+                  <ClockCircleBoldIcon className="text-fg-tertiary size-4 shrink-0" />
                   {entry}
                 </div>
               </div>
@@ -478,7 +476,7 @@ function SurfaceShowcases() {
             <CollapsibleTrigger
               render={<Button variant="ghost" size="icon-sm" aria-label="Toggle" />}
             >
-              <CaretUpDownIcon />
+              <ChevronsUpDownIcon />
             </CollapsibleTrigger>
           </div>
           <div className="border-edge-control text-fg-secondary rounded-[7px] border-[0.5px] px-2.5 py-1.5 font-mono text-[12px]/5">
@@ -500,7 +498,7 @@ function SurfaceShowcases() {
           <Sidebar collapsible="none" className="border-edge border-r-[0.5px]">
             <SidebarHeader>
               <div className="flex h-8 items-center gap-3 px-2.5">
-                <CubeIcon weight="fill" className="size-[18px]" />
+                <BoxBoldIcon className="size-[18px]" />
                 <span className="text-[14px]/5 font-medium tracking-[-0.015em]">Chainos</span>
               </div>
             </SidebarHeader>
@@ -510,19 +508,19 @@ function SurfaceShowcases() {
                   <SidebarMenu>
                     <SidebarMenuItem>
                       <SidebarMenuButton isActive>
-                        <HouseIcon weight="fill" />
+                        <HomeBoldIcon />
                         <span>Home</span>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                     <SidebarMenuItem>
                       <SidebarMenuButton>
-                        <SquaresFourIcon weight="fill" />
+                        <WidgetBoldIcon />
                         <span>Projects</span>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                     <SidebarMenuItem>
                       <SidebarMenuButton>
-                        <HardDrivesIcon weight="fill" />
+                        <ServerBoldIcon />
                         <span>Machines</span>
                       </SidebarMenuButton>
                       <SidebarMenuSub>
@@ -539,13 +537,13 @@ function SurfaceShowcases() {
                     </SidebarMenuItem>
                     <SidebarMenuItem>
                       <SidebarMenuButton>
-                        <ChartLineIcon weight="fill" />
+                        <GraphUpBoldIcon />
                         <span>Monitors</span>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                     <SidebarMenuItem>
                       <SidebarMenuButton>
-                        <ClockIcon weight="fill" />
+                        <ClockCircleBoldIcon />
                         <span>Activity</span>
                       </SidebarMenuButton>
                       <SidebarMenuBadge>7</SidebarMenuBadge>
@@ -559,13 +557,13 @@ function SurfaceShowcases() {
                   <SidebarMenu>
                     <SidebarMenuItem>
                       <SidebarMenuButton>
-                        <QuestionIcon weight="fill" />
+                        <QuestionCircleBoldIcon />
                         <span>Help</span>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                     <SidebarMenuItem>
                       <SidebarMenuButton>
-                        <GearIcon weight="fill" />
+                        <SettingsBoldIcon />
                         <span>Settings</span>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
@@ -584,7 +582,7 @@ function SurfaceShowcases() {
                   </span>
                   <span className="text-fg-muted truncate text-[12px]/4">sam@acme.dev</span>
                 </div>
-                <CaretUpDownIcon className="text-fg-muted size-4" />
+                <ChevronsUpDownIcon className="text-fg-muted size-4" />
               </div>
             </SidebarFooter>
           </Sidebar>
@@ -594,11 +592,11 @@ function SurfaceShowcases() {
               <span className="text-fg-faint">/</span>
               <span className="text-fg-primary grow text-[13px]/5 font-medium">Home</span>
               <Button variant="secondary" className="max-sm:hidden">
-                <MagnifyingGlassIcon data-icon="inline-start" />
+                <MagnifierIcon data-icon="inline-start" />
                 Search
               </Button>
               <Button>
-                <PlusIcon data-icon="inline-start" />
+                <AddIcon data-icon="inline-start" />
                 New project
               </Button>
             </header>

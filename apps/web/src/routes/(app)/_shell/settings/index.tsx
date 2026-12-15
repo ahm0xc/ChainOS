@@ -1,4 +1,4 @@
-import { GearSixIcon } from "@phosphor-icons/react";
+import { SettingsIcon as SettingsBoldIcon } from "@solar-icons/react/bold/settings";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useTransition } from "react";
 import type { FormEvent } from "react";
@@ -104,7 +104,7 @@ function SettingsPage({
     <PageBody className="max-w-[720px]">
       <Tray>
         <TrayHeader>
-          <GearSixIcon weight="fill" />
+          <SettingsBoldIcon />
           <TrayTitle>Run history</TrayTitle>
           <TrayDescription>These apply to all your workflows, in every project.</TrayDescription>
         </TrayHeader>

@@ -1,6 +1,6 @@
-import { GithubLogoIcon } from "@phosphor-icons/react";
 import { useEffect, useRef } from "react";
 
+import { GithubIcon } from "../components/brand-icons.tsx";
 import { Container } from "../components/container.tsx";
 import { LinkButton } from "../components/link-button.tsx";
 import { links, navWords } from "../content.ts";
@@ -53,7 +53,7 @@ export function SiteNav() {
             href={links.github.href}
             className="text-ink/80 hover:text-ink hidden items-center gap-1.5 text-[13px]/5 transition-colors sm:flex"
           >
-            <GithubLogoIcon size={16} weight="fill" />
+            <GithubIcon size={16} />
             GitHub
           </a>
           <LinkButton href={links.mainAction.href}>{links.mainAction.label}</LinkButton>

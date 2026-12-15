@@ -1,4 +1,4 @@
-import { ArrowUpRightIcon } from "@phosphor-icons/react";
+import { ArrowRightUpIcon } from "@solar-icons/react/outline/arrow-right-up";
 
 import { changelog } from "../changelog.ts";
 import type { ChangelogRelease } from "../changelog.ts";
@@ -42,7 +42,7 @@ export function ChangelogEntry({
         </time>
         <a href={`${changelog.releaseUrl}${tag}`} className={`${metaLink} lg:mt-2.5`}>
           {changelog.releaseLinkLabel}
-          <ArrowUpRightIcon size={12} weight="bold" />
+          <ArrowRightUpIcon size={12} />
         </a>
       </div>
 

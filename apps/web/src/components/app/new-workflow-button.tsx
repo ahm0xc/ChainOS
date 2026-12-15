@@ -1,4 +1,4 @@
-import { PlusIcon } from "@phosphor-icons/react";
+import { AddIcon } from "@solar-icons/react/outline/add";
 import { useState } from "react";
 import type { ComponentProps } from "react";
 
@@ -35,7 +35,7 @@ export function NewWorkflowButton({
           setOpen(true);
         }}
       >
-        <PlusIcon data-icon="inline-start" />
+        <AddIcon data-icon="inline-start" />
         New workflow
       </Button>
       {!project && <NewWorkflowDialog projects={projects} open={open} onOpenChange={setOpen} />}

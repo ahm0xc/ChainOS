@@ -1,5 +1,6 @@
-import { ArrowUpIcon, GithubLogoIcon } from "@phosphor-icons/react";
+import { ArrowUpIcon } from "@solar-icons/react/outline/arrow-up";
 
+import { GithubIcon } from "../components/brand-icons.tsx";
 import { CommandBox } from "../components/command-box.tsx";
 import { Container } from "../components/container.tsx";
 import { footer, links } from "../content.ts";
@@ -46,14 +47,14 @@ export function SiteFooter() {
           <p className="max-sm:order-last max-sm:w-full">{footer.legal}</p>
           <div className="ml-auto flex items-center gap-5">
             <a href={links.github.href} className={`${link} inline-flex items-center gap-1.5`}>
-              <GithubLogoIcon size={15} weight="fill" />
+              <GithubIcon size={15} />
               GitHub
             </a>
             <a href="#top" className={`${link} group inline-flex items-center gap-1.5`}>
               Back to top
               <ArrowUpIcon
                 size={12}
-                weight="bold"
+
                 className="transition-transform duration-200 ease-out group-hover:-translate-y-0.5"
               />
             </a>

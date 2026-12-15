@@ -1,59 +1,57 @@
-import {
-  ArrowsSplitIcon,
-  BracketsCurlyIcon,
-  ClockIcon,
-  CodeIcon,
-  CubeIcon,
-  CurrencyCircleDollarIcon,
-  CursorClickIcon,
-  DatabaseIcon,
-  DiscordLogoIcon,
-  EnvelopeSimpleIcon,
-  GitBranchIcon,
-  GithubLogoIcon,
-  GlobeIcon,
-  GoogleDriveLogoIcon,
-  HourglassIcon,
-  PaperPlaneTiltIcon,
-  PuzzlePieceIcon,
-  RepeatIcon,
-  SparkleIcon,
-  TreeStructureIcon,
-  UserCircleIcon,
-  WebhooksLogoIcon,
-  YoutubeLogoIcon,
-} from "@phosphor-icons/react";
-import type { Icon } from "@phosphor-icons/react";
 import { nodeOf } from "@repo/engine/registry";
 import type { RegisteredNode } from "@repo/engine/registry";
+import { BoxIcon as BoxBoldIcon } from "@solar-icons/react/bold/box";
+import { BracesIcon as BracesBoldIcon } from "@solar-icons/react/bold/braces";
+import { BranchingPathsDownIcon as BranchingPathsDownBoldIcon } from "@solar-icons/react/bold/branching-paths-down";
+import { ClockCircleIcon as ClockCircleBoldIcon } from "@solar-icons/react/bold/clock-circle";
+import { CodeIcon as CodeBoldIcon } from "@solar-icons/react/bold/code";
+import { CursorClickIcon as CursorClickBoldIcon } from "@solar-icons/react/bold/cursor-click";
+import { DatabaseIcon as DatabaseBoldIcon } from "@solar-icons/react/bold/database";
+import { DollarIcon as DollarBoldIcon } from "@solar-icons/react/bold/dollar";
+import { GitBranchIcon as GitBranchBoldIcon } from "@solar-icons/react/bold/git-branch";
+import { GlobeIcon as GlobeBoldIcon } from "@solar-icons/react/bold/globe";
+import { HourglassIcon as HourglassBoldIcon } from "@solar-icons/react/bold/hourglass";
+import { LetterIcon as LetterBoldIcon } from "@solar-icons/react/bold/letter";
+import { LinkRoundIcon as LinkRoundBoldIcon } from "@solar-icons/react/bold/link-round";
+import { PuzzleIcon as PuzzleBoldIcon } from "@solar-icons/react/bold/puzzle";
+import { RepeatIcon as RepeatBoldIcon } from "@solar-icons/react/bold/repeat";
+import { SendSquareIcon as SendSquareBoldIcon } from "@solar-icons/react/bold/send-square";
+import { StarsIcon as StarsBoldIcon } from "@solar-icons/react/bold/stars";
+import { StructureIcon as StructureBoldIcon } from "@solar-icons/react/bold/structure";
+import { UserCircleIcon as UserCircleBoldIcon } from "@solar-icons/react/bold/user-circle";
+import type { ComponentType } from "react";
 
-const icons: Record<string, Icon> = {
-  ArrowsSplit: ArrowsSplitIcon,
-  BracketsCurly: BracketsCurlyIcon,
-  Clock: ClockIcon,
-  Code: CodeIcon,
-  Cube: CubeIcon,
-  CurrencyCircleDollar: CurrencyCircleDollarIcon,
-  CursorClick: CursorClickIcon,
-  Database: DatabaseIcon,
-  DiscordLogo: DiscordLogoIcon,
-  EnvelopeSimple: EnvelopeSimpleIcon,
-  GitBranch: GitBranchIcon,
-  GithubLogo: GithubLogoIcon,
-  Globe: GlobeIcon,
-  GoogleDriveLogo: GoogleDriveLogoIcon,
-  Hourglass: HourglassIcon,
-  PaperPlaneTilt: PaperPlaneTiltIcon,
-  Repeat: RepeatIcon,
-  Sparkle: SparkleIcon,
-  TreeStructure: TreeStructureIcon,
-  UserCircle: UserCircleIcon,
-  WebhooksLogo: WebhooksLogoIcon,
-  YoutubeLogo: YoutubeLogoIcon,
+import { DiscordIcon, GithubIcon, GoogleDriveIcon, YoutubeIcon } from "~/components/ui/brand-icons";
+
+type NodeIcon = ComponentType<{ className?: string }>;
+
+const icons: Record<string, NodeIcon> = {
+  ArrowsSplit: BranchingPathsDownBoldIcon,
+  BracketsCurly: BracesBoldIcon,
+  Clock: ClockCircleBoldIcon,
+  Code: CodeBoldIcon,
+  Cube: BoxBoldIcon,
+  CurrencyCircleDollar: DollarBoldIcon,
+  CursorClick: CursorClickBoldIcon,
+  Database: DatabaseBoldIcon,
+  DiscordLogo: DiscordIcon,
+  EnvelopeSimple: LetterBoldIcon,
+  GitBranch: GitBranchBoldIcon,
+  GithubLogo: GithubIcon,
+  Globe: GlobeBoldIcon,
+  GoogleDriveLogo: GoogleDriveIcon,
+  Hourglass: HourglassBoldIcon,
+  PaperPlaneTilt: SendSquareBoldIcon,
+  Repeat: RepeatBoldIcon,
+  Sparkle: StarsBoldIcon,
+  TreeStructure: StructureBoldIcon,
+  UserCircle: UserCircleBoldIcon,
+  WebhooksLogo: LinkRoundBoldIcon,
+  YoutubeLogo: YoutubeIcon,
 };
 
-export function iconOf(name: string): Icon {
-  return icons[name] ?? PuzzlePieceIcon;
+export function iconOf(name: string): NodeIcon {
+  return icons[name] ?? PuzzleBoldIcon;
 }
 
 export type NodeView = {

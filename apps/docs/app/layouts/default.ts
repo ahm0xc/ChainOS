@@ -1,12 +1,12 @@
 import { useRuntimeConfig } from "@hamur/adapter-html";
 import type { HtmlProps } from "@hamur/adapter-html";
-import caretDown from "@phosphor-icons/core/assets/bold/caret-down-bold.svg?raw";
 
 import { sectionOf, withSlash } from "../../lib/sections.ts";
 import type { SidebarSection } from "../../lib/sidebar.ts";
 import { icon } from "../components/icon.ts";
 import { shell } from "../components/shell.ts";
 import { sidebar } from "../components/sidebar.ts";
+import caretDown from "../icons/caret-down.svg?raw";
 
 import "../styles/base.css";
 import "../styles/theme.css";

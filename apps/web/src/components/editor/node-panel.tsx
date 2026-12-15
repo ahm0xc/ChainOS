@@ -1,7 +1,9 @@
-import { TrashIcon, WarningCircleIcon, XIcon } from "@phosphor-icons/react";
 import { nodeKeyPattern } from "@repo/engine/graph";
 import type { JsonValue } from "@repo/engine/graph";
 import { isTriggerType } from "@repo/engine/registry";
+import { CloseIcon } from "@solar-icons/react/outline/close";
+import { DangerCircleIcon } from "@solar-icons/react/outline/danger-circle";
+import { TrashBinTrashIcon } from "@solar-icons/react/outline/trash-bin-trash";
 import { useState } from "react";
 
 import { NodeGlyph } from "~/components/app/plugin-logo";
@@ -213,7 +215,7 @@ export function NodePanel({
           aria-label="Close the panel"
           onClick={actions.onClose}
         >
-          <XIcon />
+          <CloseIcon />
         </Button>
       </header>
       <Tabs defaultValue="config" className="min-h-0 grow gap-0">
@@ -235,7 +237,7 @@ export function NodePanel({
             />
             {definition ? null : (
               <Alert variant="destructive">
-                <WarningCircleIcon />
+                <DangerCircleIcon />
                 <AlertTitle>This node can’t run</AlertTitle>
                 <AlertDescription>
                   {node.data.nodeType} is not available in this app. Delete the node, or the run
@@ -296,7 +298,7 @@ export function NodePanel({
                 className="self-start"
                 onClick={() => actions.onDelete(node.id)}
               >
-                <TrashIcon data-icon="inline-start" />
+                <TrashBinTrashIcon data-icon="inline-start" />
                 Delete node
               </Button>
             )}

@@ -1,4 +1,7 @@
-import { ArrowLeftIcon, CaretRightIcon, MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
+import { AltArrowRightIcon } from "@solar-icons/react/outline/alt-arrow-right";
+import { ArrowLeftIcon } from "@solar-icons/react/outline/arrow-left";
+import { CloseIcon } from "@solar-icons/react/outline/close";
+import { MagnifierIcon } from "@solar-icons/react/outline/magnifier";
 import type { ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -48,7 +51,7 @@ export function PickerRow({
       </ItemContent>
       {opensGroup ? (
         <ItemActions>
-          <CaretRightIcon className="text-fg-muted size-3.5" />
+          <AltArrowRightIcon className="text-fg-muted size-3.5" />
         </ItemActions>
       ) : null}
     </Item>
@@ -125,7 +128,7 @@ export function PickerPanel({
             className="-mr-1.5"
             onClick={onClose}
           >
-            <XIcon />
+            <CloseIcon />
           </Button>
         </div>
         {description ? (
@@ -137,7 +140,7 @@ export function PickerPanel({
       <div className="shrink-0 px-4 pb-3">
         <InputGroup>
           <InputGroupAddon>
-            <MagnifyingGlassIcon />
+            <MagnifierIcon />
           </InputGroupAddon>
           <InputGroupInput
             autoFocus

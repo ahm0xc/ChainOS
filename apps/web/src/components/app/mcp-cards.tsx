@@ -1,4 +1,6 @@
-import { ListChecksIcon, PlugsConnectedIcon, PlugsIcon } from "@phosphor-icons/react";
+import { ChecklistIcon as ChecklistBoldIcon } from "@solar-icons/react/bold/checklist";
+import { PlugIcon as PlugBoldIcon } from "@solar-icons/react/bold/plug";
+import { PlugCircleIcon as PlugCircleBoldIcon } from "@solar-icons/react/bold/plug-circle";
 import { useRouter } from "@tanstack/react-router";
 import { useTransition } from "react";
 
@@ -109,7 +111,7 @@ export function ConnectCard({ serverUrl }: { serverUrl?: string }) {
   return (
     <Tray>
       <TrayHeader>
-        <PlugsIcon weight="fill" />
+        <PlugBoldIcon />
         <TrayTitle>Connect an AI app</TrayTitle>
         <TrayDescription>
           Let Claude Code, Codex, Cursor, opencode or any MCP client build and run your workflows.
@@ -162,7 +164,7 @@ export function ConnectionsCard({ connections }: { connections?: McpConnections 
   return (
     <Tray>
       <TrayHeader>
-        <PlugsConnectedIcon weight="fill" />
+        <PlugCircleBoldIcon />
         <TrayTitle>Connected apps</TrayTitle>
         <TrayDescription>Apps you allowed to use your account.</TrayDescription>
       </TrayHeader>
@@ -238,7 +240,7 @@ export function ActivityCardSkeleton() {
   return (
     <Tray>
       <TrayHeader>
-        <ListChecksIcon weight="fill" />
+        <ChecklistBoldIcon />
         <TrayTitle>App activity</TrayTitle>
         <TrayDescription>What connected apps did in your account.</TrayDescription>
       </TrayHeader>
@@ -299,7 +301,7 @@ export function ActivityCard({ activity, logActivity }: McpActivity) {
   return (
     <Tray>
       <TrayHeader>
-        <ListChecksIcon weight="fill" />
+        <ChecklistBoldIcon />
         <TrayTitle>App activity</TrayTitle>
         <TrayDescription>What connected apps did in your account.</TrayDescription>
       </TrayHeader>

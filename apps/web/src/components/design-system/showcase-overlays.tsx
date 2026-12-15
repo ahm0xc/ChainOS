@@ -1,19 +1,17 @@
-import {
-  ArrowSquareOutIcon,
-  CopyIcon,
-  GearIcon,
-  GlobeIcon,
-  HardDrivesIcon,
-  MoonIcon,
-  PencilSimpleIcon,
-  PlusIcon,
-  QuestionIcon,
-  SignOutIcon,
-  SquaresFourIcon,
-  TrashIcon,
-  UserIcon,
-  UserSwitchIcon,
-} from "@phosphor-icons/react";
+import { GlobeIcon as GlobeBoldIcon } from "@solar-icons/react/bold/globe";
+import { Logout2Icon as Logout2BoldIcon } from "@solar-icons/react/bold/logout-2";
+import { MoonIcon as MoonBoldIcon } from "@solar-icons/react/bold/moon";
+import { QuestionCircleIcon as QuestionCircleBoldIcon } from "@solar-icons/react/bold/question-circle";
+import { ServerIcon as ServerBoldIcon } from "@solar-icons/react/bold/server";
+import { SettingsIcon as SettingsBoldIcon } from "@solar-icons/react/bold/settings";
+import { UserIcon as UserBoldIcon } from "@solar-icons/react/bold/user";
+import { UsersGroupRoundedIcon as UsersGroupRoundedBoldIcon } from "@solar-icons/react/bold/users-group-rounded";
+import { WidgetIcon as WidgetBoldIcon } from "@solar-icons/react/bold/widget";
+import { AddIcon } from "@solar-icons/react/outline/add";
+import { CopyIcon } from "@solar-icons/react/outline/copy";
+import { PenIcon } from "@solar-icons/react/outline/pen";
+import { SquareArrowRightUpIcon } from "@solar-icons/react/outline/square-arrow-right-up";
+import { TrashBinTrashIcon } from "@solar-icons/react/outline/trash-bin-trash";
 
 import { Showcase } from "~/components/design-system/showcase";
 import {
@@ -111,7 +109,7 @@ function OverlayShowcases() {
       <Showcase title="Dialog">
         <Dialog>
           <DialogTrigger render={<Button />}>
-            <PlusIcon data-icon="inline-start" />
+            <AddIcon data-icon="inline-start" />
             New project
           </DialogTrigger>
           <DialogContent>
@@ -133,7 +131,7 @@ function OverlayShowcases() {
       <Showcase title="Alert dialog">
         <AlertDialog>
           <AlertDialogTrigger render={<Button variant="destructive" />}>
-            <TrashIcon data-icon="inline-start" />
+            <TrashBinTrashIcon data-icon="inline-start" />
             Delete workspace
           </AlertDialogTrigger>
           <AlertDialogContent>
@@ -231,7 +229,7 @@ function OverlayShowcases() {
           </Tooltip>
           <Tooltip>
             <TooltipTrigger render={<Button variant="secondary" size="icon" aria-label="Open" />}>
-              <ArrowSquareOutIcon />
+              <SquareArrowRightUpIcon />
             </TooltipTrigger>
             <TooltipContent side="bottom">Open in a new tab</TooltipContent>
           </Tooltip>
@@ -245,20 +243,20 @@ function OverlayShowcases() {
       <Showcase title="Dropdown menu">
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="secondary" />}>
-            <UserIcon data-icon="inline-start" weight="fill" />
+            <UserBoldIcon data-icon="inline-start" />
             Account
           </DropdownMenuTrigger>
           <DropdownMenuContent className="w-60">
             <DropdownMenuGroup>
               <DropdownMenuLabel>Signed in as sam</DropdownMenuLabel>
               <DropdownMenuItem>
-                <UserIcon weight="fill" />
+                <UserBoldIcon />
                 Account settings
                 <DropdownMenuShortcut>⌘,</DropdownMenuShortcut>
               </DropdownMenuItem>
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>
-                  <MoonIcon weight="fill" />
+                  <MoonBoldIcon />
                   Theme
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent>
@@ -269,7 +267,7 @@ function OverlayShowcases() {
               </DropdownMenuSub>
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>
-                  <UserSwitchIcon weight="fill" />
+                  <UsersGroupRoundedBoldIcon />
                   Switch account
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent className="w-64">
@@ -301,7 +299,7 @@ function OverlayShowcases() {
                   <DropdownMenuItem size="lg">
                     <Avatar>
                       <AvatarFallback>
-                        <PlusIcon className="size-3.5" />
+                        <AddIcon className="size-3.5" />
                       </AvatarFallback>
                     </Avatar>
                     Add account
@@ -309,17 +307,17 @@ function OverlayShowcases() {
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
               <DropdownMenuItem>
-                <GlobeIcon weight="fill" />
+                <GlobeBoldIcon />
                 Language
               </DropdownMenuItem>
               <DropdownMenuItem>
-                <QuestionIcon weight="fill" />
+                <QuestionCircleBoldIcon />
                 Help
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive">
-              <SignOutIcon weight="fill" />
+              <Logout2BoldIcon />
               Log out
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -333,7 +331,7 @@ function OverlayShowcases() {
           </ContextMenuTrigger>
           <ContextMenuContent className="w-52">
             <ContextMenuItem>
-              <PencilSimpleIcon />
+              <PenIcon />
               Rename
               <ContextMenuShortcut>F2</ContextMenuShortcut>
             </ContextMenuItem>
@@ -344,7 +342,7 @@ function OverlayShowcases() {
             </ContextMenuItem>
             <ContextMenuSeparator />
             <ContextMenuItem variant="destructive">
-              <TrashIcon />
+              <TrashBinTrashIcon />
               Delete
             </ContextMenuItem>
           </ContextMenuContent>
@@ -398,24 +396,24 @@ function OverlayShowcases() {
             <CommandEmpty>Nothing matches that.</CommandEmpty>
             <CommandGroup heading="Go to">
               <CommandItem>
-                <SquaresFourIcon weight="fill" />
+                <WidgetBoldIcon />
                 Projects
                 <CommandShortcut>G P</CommandShortcut>
               </CommandItem>
               <CommandItem>
-                <HardDrivesIcon weight="fill" />
+                <ServerBoldIcon />
                 Machines
                 <CommandShortcut>G M</CommandShortcut>
               </CommandItem>
               <CommandItem>
-                <GearIcon weight="fill" />
+                <SettingsBoldIcon />
                 Settings
                 <CommandShortcut>G S</CommandShortcut>
               </CommandItem>
             </CommandGroup>
             <CommandGroup heading="Actions">
               <CommandItem>
-                <PlusIcon />
+                <AddIcon />
                 New project
               </CommandItem>
             </CommandGroup>

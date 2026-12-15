@@ -1,9 +1,12 @@
-import { CubeIcon, DatabaseIcon, GitBranchIcon, LightningIcon } from "@phosphor-icons/react";
-import type { Icon } from "@phosphor-icons/react";
 import type { NodeType } from "@repo/engine/graph";
 import type { NodeCategory } from "@repo/engine/plugins";
 import { nodeDefinitions, plugins } from "@repo/engine/registry";
 import type { RegisteredNode } from "@repo/engine/registry";
+import { BoltIcon as BoltBoldIcon } from "@solar-icons/react/bold/bolt";
+import { BoxIcon as BoxBoldIcon } from "@solar-icons/react/bold/box";
+import { DatabaseIcon as DatabaseBoldIcon } from "@solar-icons/react/bold/database";
+import { GitBranchIcon as GitBranchBoldIcon } from "@solar-icons/react/bold/git-branch";
+import type { Icon } from "@solar-icons/react/lib/types";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
@@ -26,9 +29,9 @@ import {
 type NodeGroup = { id: string; name: string; media: ReactNode; nodes: RegisteredNode[] };
 
 const categories: { id: NodeCategory; name: string; Icon: Icon }[] = [
-  { id: "action", name: "Actions", Icon: CubeIcon },
-  { id: "logic", name: "Logic", Icon: GitBranchIcon },
-  { id: "data", name: "Data", Icon: DatabaseIcon },
+  { id: "action", name: "Actions", Icon: BoxBoldIcon },
+  { id: "logic", name: "Logic", Icon: GitBranchBoldIcon },
+  { id: "data", name: "Data", Icon: DatabaseBoldIcon },
 ];
 
 function groupsOf(installedPlugins: InstalledKind[]): NodeGroup[] {
@@ -40,7 +43,7 @@ function groupsOf(installedPlugins: InstalledKind[]): NodeGroup[] {
     name,
     media: (
       <PickerIcon>
-        <Icon weight="fill" />
+        <Icon />
       </PickerIcon>
     ),
     nodes: available.filter((definition) => definition.plugin.isCore && definition.category === id),
@@ -150,7 +153,7 @@ export function AddNodePanel({
       footer={
         onAddTrigger ? (
           <Button variant="secondary" onClick={onAddTrigger}>
-            <LightningIcon weight="fill" data-icon="inline-start" />
+            <BoltBoldIcon data-icon="inline-start" />
             Add another trigger
           </Button>
         ) : undefined

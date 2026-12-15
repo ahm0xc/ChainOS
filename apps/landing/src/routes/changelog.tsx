@@ -1,4 +1,4 @@
-import { ArrowRightIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon } from "@solar-icons/react/outline/arrow-right";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect } from "react";
 
@@ -34,7 +34,7 @@ function ChangelogPage() {
             className="mt-5 inline-flex items-center gap-1.5 text-[13px]/5 font-medium hover:underline"
           >
             {changelog.releasesLink.label}
-            <ArrowRightIcon size={13} weight="bold" />
+            <ArrowRightIcon size={13} />
           </a>
         </header>
         <ol>

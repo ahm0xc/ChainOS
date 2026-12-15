@@ -1,5 +1,8 @@
 import "@xyflow/react/dist/base.css";
-import { BroomIcon, CornersOutIcon, MinusIcon, PlusIcon } from "@phosphor-icons/react";
+import { AddIcon } from "@solar-icons/react/outline/add";
+import { BroomIcon } from "@solar-icons/react/outline/broom";
+import { FullScreenIcon } from "@solar-icons/react/outline/full-screen";
+import { MinusIcon } from "@solar-icons/react/outline/minus";
 import {
   Background,
   BackgroundVariant,
@@ -83,7 +86,7 @@ function ZoomControls({ onTidy }: { onTidy?: () => void }) {
           aria-label="Zoom in"
           onClick={() => void flow.zoomIn({ duration: 150 })}
         >
-          <PlusIcon />
+          <AddIcon />
         </Button>
         <Button
           variant="outline"
@@ -91,7 +94,7 @@ function ZoomControls({ onTidy }: { onTidy?: () => void }) {
           aria-label="Fit the workflow in view"
           onClick={() => void flow.fitView({ ...fitViewOptions, duration: 200 })}
         >
-          <CornersOutIcon />
+          <FullScreenIcon />
         </Button>
       </ButtonGroup>
       {onTidy ? (

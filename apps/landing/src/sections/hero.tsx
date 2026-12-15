@@ -1,4 +1,5 @@
-import { ArrowRightIcon, StarIcon } from "@phosphor-icons/react";
+import { StarIcon as StarBoldIcon } from "@solar-icons/react/bold/star";
+import { ArrowRightIcon } from "@solar-icons/react/outline/arrow-right";
 
 import { Container } from "../components/container.tsx";
 import { LinkButton } from "../components/link-button.tsx";
@@ -43,15 +44,15 @@ export function Hero() {
           href={hero.star.href}
           className="group bg-raised shadow-control text-soft hover:text-ink inline-flex h-7 max-w-full items-center gap-2 rounded-full pr-2.5 pl-3 text-[12.5px]/5 transition-colors"
         >
-          <StarIcon
+          <StarBoldIcon
             size={12}
-            weight="fill"
+
             className="text-code shrink-0 transition-transform duration-200 ease-out group-hover:scale-110"
           />
           <span className="truncate">{hero.star.label}</span>
           <ArrowRightIcon
             size={12}
-            weight="bold"
+
             className="shrink-0 transition-transform duration-200 ease-out group-hover:translate-x-0.5"
           />
         </a>

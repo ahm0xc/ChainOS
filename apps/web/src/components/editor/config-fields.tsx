@@ -1,6 +1,7 @@
-import { PlusIcon, XIcon } from "@phosphor-icons/react";
 import type { JsonValue } from "@repo/engine/graph";
 import type { FieldSpec, Pair } from "@repo/engine/plugins";
+import { AddIcon } from "@solar-icons/react/outline/add";
+import { CloseIcon } from "@solar-icons/react/outline/close";
 import type { KeyboardEvent } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -159,7 +160,7 @@ function PairsField({
             disabled={disabled}
             onClick={() => onChange(pairs.filter((_, at) => at !== index))}
           >
-            <XIcon />
+            <CloseIcon />
           </Button>
         </div>
       ))}
@@ -170,7 +171,7 @@ function PairsField({
         disabled={disabled}
         onClick={() => onChange([...pairs, { key: "", value: "" }])}
       >
-        <PlusIcon data-icon="inline-start" />
+        <AddIcon data-icon="inline-start" />
         Add
       </Button>
     </div>
@@ -212,7 +213,7 @@ function CasesField({
             disabled={disabled}
             onClick={() => onChange(cases.filter((current) => current.id !== item.id))}
           >
-            <XIcon />
+            <CloseIcon />
           </Button>
         </div>
       ))}
@@ -223,7 +224,7 @@ function CasesField({
         disabled={disabled || cases.length >= 20}
         onClick={() => onChange([...cases, { id: shortId(6), value: "" }])}
       >
-        <PlusIcon data-icon="inline-start" />
+        <AddIcon data-icon="inline-start" />
         Add case
       </Button>
     </div>

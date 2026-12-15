@@ -1,12 +1,10 @@
 import { Toast as ToastPrimitive } from "@base-ui/react/toast";
-import {
-  XIcon,
-  CheckCircleIcon,
-  InfoIcon,
-  WarningIcon,
-  XCircleIcon,
-  SpinnerIcon,
-} from "@phosphor-icons/react";
+import { CheckCircleIcon as CheckCircleBoldIcon } from "@solar-icons/react/bold/check-circle";
+import { CloseCircleIcon as CloseCircleBoldIcon } from "@solar-icons/react/bold/close-circle";
+import { DangerTriangleIcon as DangerTriangleBoldIcon } from "@solar-icons/react/bold/danger-triangle";
+import { InfoCircleIcon as InfoCircleBoldIcon } from "@solar-icons/react/bold/info-circle";
+import { CloseIcon } from "@solar-icons/react/outline/close";
+import { LoaderIcon } from "@solar-icons/react/outline/loader";
 import { cn } from "cn";
 import * as React from "react";
 
@@ -127,7 +125,7 @@ function ToastClose({
       )}
       {...props}
     >
-      {children ?? <XIcon aria-hidden="true" />}
+      {children ?? <CloseIcon aria-hidden="true" />}
     </ToastPrimitive.Close>
   );
 }
@@ -136,23 +134,23 @@ function ToastIcon({ type }: { type: string | undefined }) {
   let icon: React.ReactNode = null;
 
   if (type === "success") {
-    icon = <CheckCircleIcon weight="fill" className="text-status-live" aria-hidden="true" />;
+    icon = <CheckCircleBoldIcon className="text-status-live" aria-hidden="true" />;
   }
 
   if (type === "info") {
-    icon = <InfoIcon weight="fill" className="text-status-deploying" aria-hidden="true" />;
+    icon = <InfoCircleBoldIcon className="text-status-deploying" aria-hidden="true" />;
   }
 
   if (type === "warning") {
-    icon = <WarningIcon weight="fill" className="text-status-pending" aria-hidden="true" />;
+    icon = <DangerTriangleBoldIcon className="text-status-pending" aria-hidden="true" />;
   }
 
   if (type === "error") {
-    icon = <XCircleIcon weight="fill" className="text-status-down" aria-hidden="true" />;
+    icon = <CloseCircleBoldIcon className="text-status-down" aria-hidden="true" />;
   }
 
   if (type === "loading") {
-    icon = <SpinnerIcon className="text-fg-tertiary animate-spin" aria-hidden="true" />;
+    icon = <LoaderIcon className="text-fg-tertiary animate-spin" aria-hidden="true" />;
   }
 
   if (!icon) {

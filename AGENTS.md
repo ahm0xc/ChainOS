@@ -29,7 +29,7 @@ The app has one design system. Follow it; do not invent a new look for a screen 
 - Match the existing sizes: 13px body text on a 20px line, 32px controls, 0.5px borders, and the radius scale shown on the design system page (7px fields, 8px buttons, 10px cards, 12px menus, 14px trays, 16px dialogs and sheets)
 - The default `Button` is the one primary action on a screen. Use `variant="secondary"` for the rest
 - Every screen must work in both the dark and the light theme
-- Icons come from `@phosphor-icons/react`. Do not add another icon set
+- Icons come from `@solar-icons/react`. Import each icon from its own path, `@solar-icons/react/outline/<name>` for outline and `@solar-icons/react/bold/<name>` for filled. Do not add another icon set. Brand logos are the only exception and live in `apps/web/src/components/ui/brand-icons.tsx`
 
 ## Database
 

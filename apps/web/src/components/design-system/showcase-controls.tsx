@@ -1,12 +1,10 @@
-import {
-  ArrowRightIcon,
-  CaretDownIcon,
-  CopyIcon,
-  MagnifyingGlassIcon,
-  PlugIcon,
-  PlusIcon,
-  TrashIcon,
-} from "@phosphor-icons/react";
+import { AddIcon } from "@solar-icons/react/outline/add";
+import { AltArrowDownIcon } from "@solar-icons/react/outline/alt-arrow-down";
+import { ArrowRightIcon } from "@solar-icons/react/outline/arrow-right";
+import { CopyIcon } from "@solar-icons/react/outline/copy";
+import { MagnifierIcon } from "@solar-icons/react/outline/magnifier";
+import { PlugIcon } from "@solar-icons/react/outline/plug";
+import { TrashBinTrashIcon } from "@solar-icons/react/outline/trash-bin-trash";
 
 import { Showcase } from "~/components/design-system/showcase";
 import { Avatar, AvatarFallback, AvatarGroup } from "~/components/ui/avatar";
@@ -69,7 +67,7 @@ function ControlShowcases() {
       <Showcase title="Button">
         <div className="flex flex-wrap items-center justify-center gap-2">
           <Button>
-            <PlusIcon data-icon="inline-start" />
+            <AddIcon data-icon="inline-start" />
             New project
           </Button>
           <Button variant="secondary">
@@ -81,7 +79,7 @@ function ControlShowcases() {
         <div className="flex flex-wrap items-center justify-center gap-2">
           <Button variant="ghost">Ghost</Button>
           <Button variant="destructive">
-            <TrashIcon data-icon="inline-start" />
+            <TrashBinTrashIcon data-icon="inline-start" />
             Delete
           </Button>
           <Button variant="link">Read the docs</Button>
@@ -106,7 +104,7 @@ function ControlShowcases() {
             <CopyIcon />
           </Button>
           <Button size="icon" variant="secondary" aria-label="Add">
-            <PlusIcon />
+            <AddIcon />
           </Button>
           <Button disabled>
             <Spinner className="text-current" />
@@ -127,7 +125,7 @@ function ControlShowcases() {
         <ButtonGroup>
           <Button variant="outline">Deploy</Button>
           <Button variant="outline" size="icon" aria-label="More deploy options">
-            <CaretDownIcon />
+            <AltArrowDownIcon />
           </Button>
         </ButtonGroup>
       </Showcase>
@@ -152,7 +150,7 @@ function ControlShowcases() {
       <Showcase title="Input group" align="stretch" className="justify-center">
         <InputGroup>
           <InputGroupAddon>
-            <MagnifyingGlassIcon />
+            <MagnifierIcon />
           </InputGroupAddon>
           <InputGroupInput placeholder="Search" />
           <InputGroupAddon align="inline-end">

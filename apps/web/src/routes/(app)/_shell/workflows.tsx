@@ -1,4 +1,4 @@
-import { GraphIcon } from "@phosphor-icons/react";
+import { WorkflowIcon as WorkflowBoldIcon } from "@solar-icons/react/bold/workflow";
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 
 import { NewWorkflowButton } from "~/components/app/new-workflow-button";
@@ -40,7 +40,7 @@ function WorkflowsPage({
       <PageBody>
         <Tray>
           <TrayHeader>
-            <GraphIcon weight="fill" />
+            <WorkflowBoldIcon />
             <TrayTitle>All workflows</TrayTitle>
             {workflows ? (
               <TrayDescription>
@@ -60,7 +60,7 @@ function WorkflowsPage({
               <Empty>
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
-                    <GraphIcon weight="fill" />
+                    <WorkflowBoldIcon />
                   </EmptyMedia>
                   <EmptyTitle>No workflows yet</EmptyTitle>
                   <EmptyDescription>

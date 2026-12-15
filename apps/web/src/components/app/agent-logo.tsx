@@ -1,4 +1,4 @@
-import { PlugsIcon } from "@phosphor-icons/react";
+import { PlugIcon as PlugBoldIcon } from "@solar-icons/react/bold/plug";
 import { cn } from "cn";
 
 const tinted: Record<string, string> = {
@@ -44,5 +44,5 @@ export function AgentLogo({ agent, className }: { agent: string; className?: str
       </>
     );
   }
-  return <PlugsIcon weight="fill" className={cn("shrink-0", className)} />;
+  return <PlugBoldIcon className={cn("shrink-0", className)} />;
 }

@@ -1,4 +1,6 @@
-import { ArrowSquareOutIcon, DotsThreeIcon, TrashIcon } from "@phosphor-icons/react";
+import { MenuDotsIcon } from "@solar-icons/react/outline/menu-dots";
+import { SquareArrowRightUpIcon } from "@solar-icons/react/outline/square-arrow-right-up";
+import { TrashBinTrashIcon } from "@solar-icons/react/outline/trash-bin-trash";
 import { Link, useRouter } from "@tanstack/react-router";
 
 import { notifyError, notifySuccess } from "~/components/app/notify";
@@ -169,16 +171,16 @@ export function WorkflowsTable({
                     />
                   }
                 >
-                  <DotsThreeIcon weight="bold" />
+                  <MenuDotsIcon />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48">
                   <DropdownMenuItem onClick={() => open(workflow)}>
-                    <ArrowSquareOutIcon />
+                    <SquareArrowRightUpIcon />
                     Open
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem variant="destructive" onClick={() => moveToTrash(workflow)}>
-                    <TrashIcon />
+                    <TrashBinTrashIcon />
                     Move to trash
                   </DropdownMenuItem>
                 </DropdownMenuContent>
