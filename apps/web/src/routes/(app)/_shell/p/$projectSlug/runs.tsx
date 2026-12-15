@@ -1,4 +1,4 @@
-import { PlayIcon } from "@phosphor-icons/react";
+import { PlayIcon as PlayBoldIcon } from "@solar-icons/react/bold/play";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { PageBody } from "~/components/app/page";
@@ -67,7 +67,7 @@ function ProjectRunsPage({
     <PageBody>
       <Tray>
         <TrayHeader>
-          <PlayIcon weight="fill" />
+          <PlayBoldIcon />
           <TrayTitle>Runs</TrayTitle>
           <TrayDescription>Newest first.</TrayDescription>
           {data ? (
@@ -100,7 +100,7 @@ function ProjectRunsPage({
             <Empty>
               <EmptyHeader>
                 <EmptyMedia variant="icon">
-                  <PlayIcon weight="fill" />
+                  <PlayBoldIcon />
                 </EmptyMedia>
                 <EmptyTitle>{filtered ? "No runs match these filters" : "No runs yet"}</EmptyTitle>
                 <EmptyDescription>

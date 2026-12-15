@@ -1,4 +1,4 @@
-import { MinusIcon } from "@phosphor-icons/react";
+import { MinusIcon } from "@solar-icons/react/outline/minus";
 import { cn } from "cn";
 import { OTPInput, OTPInputContext } from "input-otp";
 import * as React from "react";

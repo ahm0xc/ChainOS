@@ -1,4 +1,4 @@
-import { PlayIcon } from "@phosphor-icons/react";
+import { PlayIcon as PlayBoldIcon } from "@solar-icons/react/bold/play";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { PageBody, PageHeader } from "~/components/app/page";
@@ -36,7 +36,7 @@ function RunsPage({ firstPage }: { firstPage?: Awaited<ReturnType<typeof listRun
       <PageBody>
         <Tray>
           <TrayHeader>
-            <PlayIcon weight="fill" />
+            <PlayBoldIcon />
             <TrayTitle>All runs</TrayTitle>
             <TrayDescription>Newest first, across every project.</TrayDescription>
             <RunStatusFilter
@@ -53,7 +53,7 @@ function RunsPage({ firstPage }: { firstPage?: Awaited<ReturnType<typeof listRun
               <Empty>
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
-                    <PlayIcon weight="fill" />
+                    <PlayBoldIcon />
                   </EmptyMedia>
                   <EmptyTitle>{status ? "No runs with this status" : "No runs yet"}</EmptyTitle>
                   <EmptyDescription>

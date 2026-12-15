@@ -1,4 +1,5 @@
-import { CheckIcon, CopyIcon } from "@phosphor-icons/react";
+import { CheckIcon } from "@solar-icons/react/outline/check";
+import { CopyIcon } from "@solar-icons/react/outline/copy";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import * as React from "react";
@@ -114,7 +115,7 @@ function CodeBlockCopyButton({
         }}
         {...props}
       >
-        {copied ? <CheckIcon weight="bold" /> : <CopyIcon />}
+        {copied ? <CheckIcon /> : <CopyIcon />}
       </Button>
       <span aria-live="polite" className="sr-only">
         {copied ? "Copied" : ""}

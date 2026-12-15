@@ -1,4 +1,5 @@
-import { DatabaseIcon, TrashIcon } from "@phosphor-icons/react";
+import { DatabaseIcon as DatabaseBoldIcon } from "@solar-icons/react/bold/database";
+import { TrashBinTrashIcon } from "@solar-icons/react/outline/trash-bin-trash";
 import { createFileRoute, getRouteApi, useRouter } from "@tanstack/react-router";
 
 import { ConfirmDialog } from "~/components/app/confirm-dialog";
@@ -57,7 +58,7 @@ function Storage({
   return (
     <Tray>
       <TrayHeader>
-        <DatabaseIcon weight="fill" />
+        <DatabaseBoldIcon />
         <TrayTitle>Storage</TrayTitle>
         <TrayDescription>Values the Storage node keeps between runs.</TrayDescription>
       </TrayHeader>
@@ -95,7 +96,7 @@ function Storage({
             <ConfirmDialog
               trigger={
                 <Button variant="ghost" size="icon-sm" aria-label={`Delete ${entry.key}`}>
-                  <TrashIcon />
+                  <TrashBinTrashIcon />
                 </Button>
               }
               title={`Delete ${entry.key}?`}

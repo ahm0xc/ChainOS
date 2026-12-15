@@ -1,4 +1,6 @@
-import { MonitorIcon, MoonIcon, SunIcon } from "@phosphor-icons/react";
+import { MonitorIcon as MonitorBoldIcon } from "@solar-icons/react/bold/monitor";
+import { MoonIcon as MoonBoldIcon } from "@solar-icons/react/bold/moon";
+import { SunIcon as SunBoldIcon } from "@solar-icons/react/bold/sun";
 import { createFileRoute } from "@tanstack/react-router";
 import * as React from "react";
 
@@ -72,15 +74,15 @@ function DesignSystem() {
           <Tabs value={theme} onValueChange={changeTheme}>
             <TabsList aria-label="Theme">
               <TabsTrigger value="dark">
-                <MoonIcon weight="fill" />
+                <MoonBoldIcon />
                 Dark
               </TabsTrigger>
               <TabsTrigger value="light">
-                <SunIcon weight="fill" />
+                <SunBoldIcon />
                 Light
               </TabsTrigger>
               <TabsTrigger value="system">
-                <MonitorIcon weight="fill" />
+                <MonitorBoldIcon />
                 System
               </TabsTrigger>
             </TabsList>

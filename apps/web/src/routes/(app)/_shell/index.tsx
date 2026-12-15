@@ -1,4 +1,5 @@
-import { GraphIcon, PlayIcon } from "@phosphor-icons/react";
+import { PlayIcon as PlayBoldIcon } from "@solar-icons/react/bold/play";
+import { WorkflowIcon as WorkflowBoldIcon } from "@solar-icons/react/bold/workflow";
 import { Link, createFileRoute, getRouteApi } from "@tanstack/react-router";
 
 import { NewWorkflowButton } from "~/components/app/new-workflow-button";
@@ -85,7 +86,7 @@ function OverviewPage({
 
         <Tray>
           <TrayHeader>
-            <PlayIcon weight="fill" />
+            <PlayBoldIcon />
             <TrayTitle>Recent runs</TrayTitle>
             <TrayDescription>The latest across every project.</TrayDescription>
             <Button variant="secondary" size="sm" nativeButton={false} render={<Link to="/runs" />}>
@@ -99,7 +100,7 @@ function OverviewPage({
               <Empty>
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
-                    <PlayIcon weight="fill" />
+                    <PlayBoldIcon />
                   </EmptyMedia>
                   <EmptyTitle>No runs yet</EmptyTitle>
                   <EmptyDescription>
@@ -113,7 +114,7 @@ function OverviewPage({
 
         <Tray>
           <TrayHeader>
-            <GraphIcon weight="fill" />
+            <WorkflowBoldIcon />
             <TrayTitle>Recently edited</TrayTitle>
             <TrayDescription>Pick up where you left off.</TrayDescription>
             <Button
@@ -134,7 +135,7 @@ function OverviewPage({
               <Empty>
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
-                    <GraphIcon weight="fill" />
+                    <WorkflowBoldIcon />
                   </EmptyMedia>
                   <EmptyTitle>No workflows yet</EmptyTitle>
                   <EmptyDescription>

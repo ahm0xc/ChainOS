@@ -435,6 +435,7 @@
   }
   html {
     @apply font-sans;
+    --solar-size: 1em;
   }
   body {
     @apply bg-background text-foreground antialiased;

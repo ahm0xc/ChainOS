@@ -48,6 +48,7 @@
     scroll-behavior: smooth;
     scroll-padding-top: 88px;
     background: var(--color-page);
+    --solar-size: 1em;
   }
 
   body {

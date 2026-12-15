@@ -1,4 +1,5 @@
-import { GearSixIcon, WarningIcon } from "@phosphor-icons/react";
+import { DangerTriangleIcon as DangerTriangleBoldIcon } from "@solar-icons/react/bold/danger-triangle";
+import { SettingsIcon as SettingsBoldIcon } from "@solar-icons/react/bold/settings";
 import { createFileRoute, getRouteApi, useRouter } from "@tanstack/react-router";
 import { useTransition } from "react";
 import type { FormEvent } from "react";
@@ -87,7 +88,7 @@ function GeneralSettings({ project }: { project?: Project }) {
   return (
     <Tray>
       <TrayHeader>
-        <GearSixIcon weight="fill" />
+        <SettingsBoldIcon />
         <TrayTitle>General</TrayTitle>
         <TrayDescription>What the project is called and where it lives.</TrayDescription>
       </TrayHeader>
@@ -164,7 +165,7 @@ function DangerSettings({ project }: { project?: Project }) {
   return (
     <Tray>
       <TrayHeader>
-        <WarningIcon weight="fill" />
+        <DangerTriangleBoldIcon />
         <TrayTitle>Move to trash</TrayTitle>
       </TrayHeader>
       <TrayPanel>

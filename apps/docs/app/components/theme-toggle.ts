@@ -1,6 +1,5 @@
-import moon from "@phosphor-icons/core/assets/regular/moon.svg?raw";
-import sun from "@phosphor-icons/core/assets/regular/sun.svg?raw";
-
+import moon from "../icons/moon.svg?raw";
+import sun from "../icons/sun.svg?raw";
 import { icon } from "./icon.ts";
 
 export function themeToggle() {

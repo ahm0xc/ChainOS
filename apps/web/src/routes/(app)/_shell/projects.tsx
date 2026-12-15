@@ -1,4 +1,4 @@
-import { PlusIcon } from "@phosphor-icons/react";
+import { AddIcon } from "@solar-icons/react/outline/add";
 import { Link, createFileRoute } from "@tanstack/react-router";
 
 import { NewProjectDialog } from "~/components/app/new-project-dialog";
@@ -57,7 +57,7 @@ function ProjectsPage({ projects }: { projects?: Awaited<ReturnType<typeof listP
         <NewProjectDialog
           trigger={
             <Button>
-              <PlusIcon data-icon="inline-start" />
+              <AddIcon data-icon="inline-start" />
               New project
             </Button>
           }

@@ -1,14 +1,12 @@
-import {
-  MagnifyingGlassIcon,
-  ArrowsClockwiseIcon,
-  PencilSimpleIcon,
-  PlugsConnectedIcon,
-  PlusIcon,
-  PulseIcon,
-  TrashIcon,
-} from "@phosphor-icons/react";
 import { installOf, installs, plugins } from "@repo/engine/registry";
 import type { RegisteredPlugin } from "@repo/engine/registry";
+import { PlugCircleIcon as PlugCircleBoldIcon } from "@solar-icons/react/bold/plug-circle";
+import { AddIcon } from "@solar-icons/react/outline/add";
+import { MagnifierIcon } from "@solar-icons/react/outline/magnifier";
+import { PenIcon } from "@solar-icons/react/outline/pen";
+import { PulseIcon } from "@solar-icons/react/outline/pulse";
+import { RefreshIcon } from "@solar-icons/react/outline/refresh";
+import { TrashBinTrashIcon } from "@solar-icons/react/outline/trash-bin-trash";
 import { createFileRoute, getRouteApi, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useState, useTransition } from "react";
 
@@ -95,7 +93,7 @@ function RemoveButton({ installed }: { installed: PluginRow }) {
   const router = useRouter();
   const trigger = (
     <Button variant="ghost" size="icon-sm" aria-label={`Remove ${installed.name}`}>
-      <TrashIcon />
+      <TrashBinTrashIcon />
     </Button>
   );
 
@@ -191,7 +189,7 @@ function InstalledItem({ installed }: { installed: PluginRow }) {
           installed={installed}
           trigger={
             <Button variant="ghost" size="icon-sm" aria-label={`Reconnect ${installed.name}`}>
-              <ArrowsClockwiseIcon />
+              <RefreshIcon />
             </Button>
           }
         />
@@ -200,7 +198,7 @@ function InstalledItem({ installed }: { installed: PluginRow }) {
         installed={installed}
         trigger={
           <Button variant="ghost" size="icon-sm" aria-label={`Rename ${installed.name}`}>
-            <PencilSimpleIcon />
+            <PenIcon />
           </Button>
         }
       />
@@ -241,7 +239,7 @@ function PluginCard({
         disabled={disabled}
         onClick={onAdd}
       >
-        <PlusIcon />
+        <AddIcon />
       </Button>
     </Card>
   );
@@ -275,7 +273,7 @@ function Catalog({
         </div>
         <InputGroup className="w-full sm:w-64">
           <InputGroupAddon>
-            <MagnifyingGlassIcon />
+            <MagnifierIcon />
           </InputGroupAddon>
           <InputGroupInput
             type="search"
@@ -306,7 +304,7 @@ function Catalog({
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <MagnifyingGlassIcon />
+              <MagnifierIcon />
             </EmptyMedia>
             <EmptyTitle>No plugin matches “{search.trim()}”</EmptyTitle>
             <EmptyDescription>Try a shorter search, or the name of the service.</EmptyDescription>
@@ -351,7 +349,7 @@ function ProjectPlugins() {
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <PlugsConnectedIcon weight="fill" />
+              <PlugCircleBoldIcon />
             </EmptyMedia>
             <EmptyTitle>No plugins yet</EmptyTitle>
             <EmptyDescription>This app has no plugins to add.</EmptyDescription>
@@ -366,7 +364,7 @@ function ProjectPlugins() {
       {installedPlugins.length > 0 ? (
         <Tray>
           <TrayHeader>
-            <PlugsConnectedIcon weight="fill" />
+            <PlugCircleBoldIcon />
             <TrayTitle>Installed</TrayTitle>
             <TrayDescription>
               Their nodes are available in this project’s workflows.
@@ -389,7 +387,7 @@ function ProjectPluginsPending() {
     <PageBody>
       <Tray>
         <TrayHeader>
-          <PlugsConnectedIcon weight="fill" />
+          <PlugCircleBoldIcon />
           <TrayTitle>Installed</TrayTitle>
           <TrayDescription>Their nodes are available in this project’s workflows.</TrayDescription>
         </TrayHeader>

@@ -84,7 +84,7 @@ The app has one design system. Please follow it rather than inventing a new look
 - Build screens from the components in `apps/web/src/components/ui`. If one is missing, add it there in the same style as its neighbours, and add a showcase for it in `apps/web/src/components/design-system`.
 - If a component needs to look or behave differently, change the component itself instead of overriding its styles where it's used.
 - Use the token classes for colour, such as `bg-surface-card`, `text-fg-secondary` and `border-edge-card`. Don't use raw hex, rgb or oklch values, or Tailwind palette classes like `bg-zinc-900`. If a token is missing, add it to `globals.css` with a light and a dark value, and list it in `apps/web/src/components/design-system/token-data.ts`.
-- Use only Geist (`font-sans`) and Geist Mono (`font-mono`), and icons from `@phosphor-icons/react`.
+- Use only Geist (`font-sans`) and Geist Mono (`font-mono`), and icons from `@solar-icons/react`.
 - Match the existing sizes: 13px body text on a 20px line, 32px controls, 0.5px borders, and the radius scale on the design system page.
 - A screen has one primary `Button`. Use `variant="secondary"` for the other actions.
 - Check every screen in both the light and the dark theme.

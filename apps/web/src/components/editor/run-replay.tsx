@@ -1,10 +1,8 @@
-import {
-  ArrowLeftIcon,
-  CheckCircleIcon,
-  PencilSimpleIcon,
-  StopIcon,
-  XCircleIcon,
-} from "@phosphor-icons/react";
+import { CheckCircleIcon as CheckCircleBoldIcon } from "@solar-icons/react/bold/check-circle";
+import { CloseCircleIcon as CloseCircleBoldIcon } from "@solar-icons/react/bold/close-circle";
+import { StopIcon as StopBoldIcon } from "@solar-icons/react/bold/stop";
+import { ArrowLeftIcon } from "@solar-icons/react/outline/arrow-left";
+import { PenIcon } from "@solar-icons/react/outline/pen";
 import { Link } from "@tanstack/react-router";
 import { ReactFlowProvider, useEdgesState, useNodesState } from "@xyflow/react";
 import { useState } from "react";
@@ -82,17 +80,12 @@ function StepRow({
           {formatDuration(step.finishedAt - step.startedAt)}
         </span>
         {step.status === "success" ? (
-          <CheckCircleIcon
-            weight="fill"
+          <CheckCircleBoldIcon
             aria-label="Succeeded"
             className="text-status-live size-4 shrink-0"
           />
         ) : (
-          <XCircleIcon
-            weight="fill"
-            aria-label="Failed"
-            className="text-status-down size-4 shrink-0"
-          />
+          <CloseCircleBoldIcon aria-label="Failed" className="text-status-down size-4 shrink-0" />
         )}
       </button>
     </li>
@@ -187,7 +180,7 @@ function Replay({ data }: { data: ReplayRun }) {
         <div className="ms-auto flex shrink-0 items-center gap-2">
           {finished ? null : (
             <Button variant="secondary" onClick={() => void stop()}>
-              <StopIcon weight="fill" data-icon="inline-start" />
+              <StopBoldIcon data-icon="inline-start" />
               Stop
             </Button>
           )}
@@ -195,7 +188,7 @@ function Replay({ data }: { data: ReplayRun }) {
             nativeButton={false}
             render={<Link to="/p/$projectSlug/$workflowId" params={params} />}
           >
-            <PencilSimpleIcon data-icon="inline-start" />
+            <PenIcon data-icon="inline-start" />
             Open in editor
           </Button>
         </div>

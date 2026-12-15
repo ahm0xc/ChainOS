@@ -1,4 +1,4 @@
-import { ArrowRightIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon } from "@solar-icons/react/outline/arrow-right";
 
 import { Container } from "../components/container.tsx";
 import { CopyButton } from "../components/copy-button.tsx";
@@ -31,7 +31,7 @@ export function SelfHostSection() {
           <div className="mt-7">
             <LinkButton href={links.github.href}>
               {links.github.label}
-              <ArrowRightIcon size={13} weight="bold" />
+              <ArrowRightIcon size={13} />
             </LinkButton>
           </div>
         </div>
