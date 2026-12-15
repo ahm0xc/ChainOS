@@ -129,6 +129,23 @@
       "name": "@repo/math",
       "version": "0.0.0",
     },
+    "packages/tracking": {
+      "name": "@repo/tracking",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@tanstack/react-router": "1.171.0",
+        "@types/react": "^19.2.0",
+        "react": "^19.2.0",
+      },
+      "peerDependencies": {
+        "@tanstack/react-router": ">=1.171.0",
+        "react": ">=19",
+      },
+      "optionalPeers": [
+        "@tanstack/react-router",
+        "react",
+      ],
+    },
   },
   "packages": {
     "@babel/code-frame": ["@babel/code-frame@7.29.17", "", { "dependencies": { "@babel/helper-validator-identifier": "^7.29.17", "js-tokens": "^4.0.0", "picocolors": "^1.1.1" } }, "sha512-IdlVpcDeoDATtN2cfmnVk0A4XJKhu7SlpGuSaiOFdko09YC1MD07WokWUSEdw5R2o4o8VObX2LzViQW6VXnzkA=="],
@@ -538,6 +555,8 @@
     "@repo/engine": ["@repo/engine@workspace:packages/engine"],
 
     "@repo/math": ["@repo/math@workspace:packages/math"],
+
+    "@repo/tracking": ["@repo/tracking@workspace:packages/tracking"],
 
     "@rolldown/binding-android-arm-eabi": ["@rolldown/binding-android-arm-eabi@1.4.0", "", { "os": "android", "cpu": "arm" }, "sha512-XvouOmCwiV6erLhn4u3gtzT3RE/tXmtG+0HS4r7t1sbUmSLzK4ZUsi8/dexfb/jGEgmjdh+9vWjsOz6pjpHw0Q=="],
 

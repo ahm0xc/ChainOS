@@ -1,0 +1,32 @@
+{
+  "name": "@repo/tracking",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./react": "./src/react.tsx",
+    "./tanstack-router": "./src/tanstack-router.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "@tanstack/react-router": ">=1.171.0",
+    "react": ">=19"
+  },
+  "peerDependenciesMeta": {
+    "@tanstack/react-router": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@tanstack/react-router": "1.171.0",
+    "@types/react": "^19.2.0",
+    "react": "^19.2.0"
+  }
+}
