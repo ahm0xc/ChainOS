@@ -24,6 +24,7 @@ import { githubPlugin } from "./github/index.ts";
 import { gmailPlugin } from "./gmail/index.ts";
 import { openrouterPlugin } from "./openrouter/index.ts";
 import { revenuecatPlugin } from "./revenuecat/index.ts";
+import { sheetsPlugin } from "./sheets/index.ts";
 import { youtubePlugin } from "./youtube/index.ts";
 
 export type RegisteredPlugin = {
@@ -225,6 +226,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   discordPlugin,
   gmailPlugin,
   drivePlugin,
+  sheetsPlugin,
   openrouterPlugin,
   revenuecatPlugin,
   clerkPlugin,

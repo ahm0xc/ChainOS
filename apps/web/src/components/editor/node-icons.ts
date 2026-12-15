@@ -21,7 +21,13 @@ import { StructureIcon as StructureBoldIcon } from "@solar-icons/react/bold/stru
 import { UserCircleIcon as UserCircleBoldIcon } from "@solar-icons/react/bold/user-circle";
 import type { ComponentType } from "react";
 
-import { DiscordIcon, GithubIcon, GoogleDriveIcon, YoutubeIcon } from "~/components/ui/brand-icons";
+import {
+  DiscordIcon,
+  GithubIcon,
+  GoogleDriveIcon,
+  GoogleSheetsIcon,
+  YoutubeIcon,
+} from "~/components/ui/brand-icons";
 
 type NodeIcon = ComponentType<{ className?: string }>;
 
@@ -40,6 +46,7 @@ const icons: Record<string, NodeIcon> = {
   GithubLogo: GithubIcon,
   Globe: GlobeBoldIcon,
   GoogleDriveLogo: GoogleDriveIcon,
+  GoogleSheetsLogo: GoogleSheetsIcon,
   Hourglass: HourglassBoldIcon,
   PaperPlaneTilt: SendSquareBoldIcon,
   Repeat: RepeatBoldIcon,
