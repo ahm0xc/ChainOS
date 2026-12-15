@@ -15,6 +15,7 @@ const logos: Record<string, Logo> = {
   gmail: { src: "/plugin-icons/gmail.svg" },
   openrouter: { src: "/plugin-icons/openrouter.svg", tinted: true },
   revenuecat: { src: "/plugin-icons/revenuecat.svg" },
+  sheets: { src: "/plugin-icons/sheets.svg" },
   youtube: { src: "/plugin-icons/youtube.svg" },
 };
 
