@@ -10,7 +10,7 @@
     "build": "hamur generate",
     "preview": "hamur preview --port 4321",
     "check-types": "hamur typecheck",
-    "postinstall": "hamur typegen"
+    "postinstall": "hamur typegen || true"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
