@@ -1,7 +1,7 @@
 export const docsUrl = import.meta.env.VITE_DOCS_URL ?? "https://docs.chainos.run";
 
 export function docsHref(path: string) {
-  return `${docsUrl}/docs${path}`;
+  return `${docsUrl}${path}`;
 }
 
 export function newTabProps(href: string) {
