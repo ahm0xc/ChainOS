@@ -109,8 +109,11 @@ function formFieldsOf(value: JsonValue | undefined): FormFieldItem[] {
 }
 
 function nameIssueOf(index: number, fields: FormFieldItem[]) {
-  const name = fields[index]!.name.trim();
+  const raw = fields[index]!.name;
+  const name = raw.trim();
   if (!name) return "Enter a name.";
+  if (raw !== name) return "Remove the spaces around this name.";
+  if (name === "__proto__" || name === "constructor") return "This name is reserved.";
   if (!formFieldNamePattern.test(name) || name.length > 64) {
     return "Use letters, numbers and underscores, starting with a letter.";
   }

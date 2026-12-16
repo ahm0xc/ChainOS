@@ -100,8 +100,15 @@ export const corePlugin = definePlugin({
         const names = new Set<string>();
         for (const field of fields) {
           if (!field || typeof field !== "object" || Array.isArray(field)) continue;
-          const name = typeof field.name === "string" ? field.name.trim() : "";
+          const raw = typeof field.name === "string" ? field.name : "";
+          const name = raw.trim();
           if (!name) return "Give every form field a name.";
+          if (raw !== name) {
+            return "A form field name starts or ends with a space. Remove it.";
+          }
+          if (name === "__proto__" || name === "constructor") {
+            return `The field name ${name} is reserved. Rename it.`;
+          }
           if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name) || name.length > 64) {
             return `The field name ${name} is not valid. Use letters, numbers and underscores, starting with a letter.`;
           }

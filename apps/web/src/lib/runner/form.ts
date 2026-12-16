@@ -73,8 +73,23 @@ type FormFound = {
 
 const emailPattern = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
+const reservedFieldNames = new Set(["__proto__", "constructor"]);
+
+function safeRedirectUrl(value: string) {
+  const url = value.trim();
+  if (!url) return "";
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? url : "";
+  } catch {
+    return "";
+  }
+}
+
 function fieldsOf(config: { fields: FormField[] }): FormField[] {
-  return config.fields.filter((field) => field.name.trim().length > 0);
+  return config.fields
+    .map((field) => ({ ...field, name: field.name.trim() }))
+    .filter((field) => field.name.length > 0 && !reservedFieldNames.has(field.name));
 }
 
 async function formOf(token: string, mode: "live" | "test"): Promise<FormFound | null> {
@@ -125,7 +140,7 @@ async function formOf(token: string, mode: "live" | "test"): Promise<FormFound |
     fields: fieldsOf(config),
     completionTitle: config.completionTitle.trim() || "Thank you",
     completionMessage: config.completionMessage,
-    redirectUrl: config.redirectUrl.trim(),
+    redirectUrl: safeRedirectUrl(config.redirectUrl),
   };
 }
 

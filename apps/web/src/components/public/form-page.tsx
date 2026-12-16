@@ -102,6 +102,15 @@ function FieldControl({
   );
 }
 
+function isHttpUrl(value: string) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 export function FormPageView({
   page,
   note,
@@ -127,15 +136,16 @@ export function FormPageView({
     });
   }
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
     setSubmitting(true);
     setError(null);
     setFieldErrors({});
-    void submit(values).then((outcome) => {
+    try {
+      const outcome = await submit(values);
       if (outcome.ok) {
-        if (outcome.redirectUrl) {
+        if (outcome.redirectUrl && isHttpUrl(outcome.redirectUrl)) {
           window.location.assign(outcome.redirectUrl);
           return;
         }
@@ -144,8 +154,11 @@ export function FormPageView({
         setError(outcome.error);
         setFieldErrors(outcome.fieldErrors);
       }
+    } catch {
+      setError("Something went wrong while submitting. Try again.");
+    } finally {
       setSubmitting(false);
-    });
+    }
   }
 
   if (done) {
