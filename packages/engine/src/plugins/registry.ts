@@ -196,6 +196,10 @@ export function createRegistry(plugins: readonly AnyPlugin[]) {
     return graph.nodes.filter((node) => nodeOf(node.type)?.trigger?.kind === "webhook");
   }
 
+  function formNodesOf(graph: WorkflowGraph) {
+    return graph.nodes.filter((node) => nodeOf(node.type)?.trigger?.kind === "form");
+  }
+
   function installedPluginIdsOf(graph: WorkflowGraph) {
     const ids = new Set<string>();
     for (const node of graph.nodes) {
@@ -216,6 +220,7 @@ export function createRegistry(plugins: readonly AnyPlugin[]) {
     installOf,
     triggerNodesOf,
     webhookNodesOf,
+    formNodesOf,
     installedPluginIdsOf,
   };
 }
@@ -249,5 +254,6 @@ export const {
   installOf,
   triggerNodesOf,
   webhookNodesOf,
+  formNodesOf,
   installedPluginIdsOf,
 } = registry;

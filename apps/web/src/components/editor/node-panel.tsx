@@ -19,6 +19,7 @@ import type { StepView } from "~/lib/runs/types";
 import { AvailableData } from "./available-data";
 import { ConfigField, OptionSelect, isFieldVisible } from "./config-fields";
 import type { InstalledPluginOption } from "./config-fields";
+import { FormUrls } from "./form-urls";
 import { upstreamNodeIds } from "./graph-model";
 import type { FlowEdge, FlowNode } from "./graph-model";
 import { nodeViewOf } from "./node-icons";
@@ -247,6 +248,15 @@ export function NodePanel({
             )}
             {definition?.trigger?.kind === "webhook" ? (
               <WebhookUrls
+                token={token}
+                listening={listening}
+                canListen={canListen}
+                onListen={() => actions.onListen(node.id)}
+                onCancelListen={actions.onCancelListen}
+              />
+            ) : null}
+            {definition?.trigger?.kind === "form" ? (
+              <FormUrls
                 token={token}
                 listening={listening}
                 canListen={canListen}

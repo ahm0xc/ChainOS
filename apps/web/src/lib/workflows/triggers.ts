@@ -1,13 +1,18 @@
 import type { WorkflowGraph } from "@repo/engine/graph";
-import { webhookNodesOf } from "@repo/engine/registry";
+import { formNodesOf, webhookNodesOf } from "@repo/engine/registry";
 import { and, eq, notInArray } from "drizzle-orm";
 
 import { db } from "~/lib/db";
 import { workflowTrigger } from "~/lib/db/schema";
 import { randomToken, uuidv7 } from "~/lib/id";
 
-function webhookNodeIds(graph: WorkflowGraph) {
-  return webhookNodesOf(graph).map((node) => node.id);
+type UrlTrigger = { nodeId: string; type: "webhook" | "form" };
+
+function urlTriggersOf(graph: WorkflowGraph) {
+  return [
+    ...webhookNodesOf(graph).map((node) => ({ nodeId: node.id, type: "webhook" as const })),
+    ...formNodesOf(graph).map((node) => ({ nodeId: node.id, type: "form" as const })),
+  ] satisfies UrlTrigger[];
 }
 
 export async function listTriggers(workflowId: string) {
@@ -18,16 +23,16 @@ export async function listTriggers(workflowId: string) {
 }
 
 export async function ensureTriggers(workflowId: string, graph: WorkflowGraph) {
-  const nodeIds = webhookNodeIds(graph);
-  if (nodeIds.length > 0) {
+  const urlTriggers = urlTriggersOf(graph);
+  if (urlTriggers.length > 0) {
     await db
       .insert(workflowTrigger)
       .values(
-        nodeIds.map((nodeId) => ({
+        urlTriggers.map((trigger) => ({
           id: uuidv7(),
           workflowId,
-          nodeId,
-          type: "webhook" as const,
+          nodeId: trigger.nodeId,
+          type: trigger.type,
           token: randomToken(),
         })),
       )
@@ -37,7 +42,7 @@ export async function ensureTriggers(workflowId: string, graph: WorkflowGraph) {
 }
 
 export async function pruneTriggers(workflowId: string, graph: WorkflowGraph) {
-  const nodeIds = webhookNodeIds(graph);
+  const nodeIds = urlTriggersOf(graph).map((trigger) => trigger.nodeId);
   await db
     .delete(workflowTrigger)
     .where(

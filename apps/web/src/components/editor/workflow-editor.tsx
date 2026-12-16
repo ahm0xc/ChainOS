@@ -115,7 +115,9 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
             nodeId: node.id,
             key: node.data.key,
             type: node.data.nodeType,
-            isWebhook: nodeOf(node.data.nodeType)?.trigger?.kind === "webhook",
+            isTestable:
+              nodeOf(node.data.nodeType)?.trigger?.kind === "webhook" ||
+              nodeOf(node.data.nodeType)?.trigger?.kind === "form",
           },
         ]
       : [],

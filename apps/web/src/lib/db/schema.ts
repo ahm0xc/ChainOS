@@ -34,7 +34,7 @@ export type TriggerActivation = {
   state: JsonValue;
 };
 
-export const runTriggers = ["manual", "webhook", "schedule", "workflow", "mcp"] as const;
+export const runTriggers = ["manual", "webhook", "schedule", "workflow", "mcp", "form"] as const;
 export const runStatuses = ["queued", "running", "success", "error", "canceled"] as const;
 export const stepStatuses = ["success", "error"] as const;
 
@@ -108,7 +108,7 @@ export const workflowTrigger = sqliteTable(
       .notNull()
       .references(() => workflow.id, { onDelete: "cascade" }),
     nodeId: text("node_id").notNull(),
-    type: text("type", { enum: ["webhook"] }).notNull(),
+    type: text("type", { enum: ["webhook", "form"] }).notNull(),
     token: text("token").notNull().unique(),
     activation: text("activation", { mode: "json" }).$type<TriggerActivation>(),
     createdAt: createdAt(),

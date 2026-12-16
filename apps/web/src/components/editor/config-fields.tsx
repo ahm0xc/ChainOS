@@ -1,10 +1,13 @@
 import type { JsonValue } from "@repo/engine/graph";
+import { formFieldTypes } from "@repo/engine/plugins";
 import type { FieldSpec, Pair } from "@repo/engine/plugins";
 import { AddIcon } from "@solar-icons/react/outline/add";
 import { CloseIcon } from "@solar-icons/react/outline/close";
 import type { KeyboardEvent } from "react";
+import { useState } from "react";
 
 import { Button } from "~/components/ui/button";
+import { Checkbox } from "~/components/ui/checkbox";
 import {
   Combobox,
   ComboboxContent,
@@ -13,8 +16,9 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "~/components/ui/combobox";
-import { Field, FieldDescription, FieldLabel } from "~/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
+import { Label } from "~/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -31,6 +35,31 @@ type Option = { value: string; label: string };
 
 export type InstalledPluginOption = { id: string; name: string; plugin: string; type: string };
 type Case = { id: string; value: string };
+type FormFieldItem = {
+  id: string;
+  label: string;
+  name: string;
+  type: string;
+  required: boolean;
+  placeholder: string;
+  options: string[];
+};
+
+const formFieldTypeLabels: Record<(typeof formFieldTypes)[number], string> = {
+  text: "Text",
+  email: "Email",
+  number: "Number",
+  textarea: "Long text",
+  select: "Dropdown",
+  checkbox: "Checkbox",
+};
+
+const formFieldTypeOptions = formFieldTypes.map((type) => ({
+  value: type,
+  label: formFieldTypeLabels[type],
+}));
+
+const formFieldNamePattern = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 
 const monoText = "font-mono text-[12.5px]/5 md:text-[12.5px]/5";
 
@@ -57,6 +86,199 @@ function casesOf(value: JsonValue | undefined): Case[] {
   );
 }
 
+function formFieldsOf(value: JsonValue | undefined): FormFieldItem[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+    return [
+      {
+        id: textOf(item.id) || shortId(6),
+        label: textOf(item.label),
+        name: textOf(item.name),
+        type: formFieldTypes.includes(textOf(item.type) as (typeof formFieldTypes)[number])
+          ? textOf(item.type)
+          : "text",
+        required: item.required === true,
+        placeholder: textOf(item.placeholder),
+        options: Array.isArray(item.options)
+          ? item.options.flatMap((option) => (typeof option === "string" ? [option] : []))
+          : [],
+      },
+    ];
+  });
+}
+
+function nameIssueOf(index: number, fields: FormFieldItem[]) {
+  const name = fields[index]!.name.trim();
+  if (!name) return "Enter a name.";
+  if (!formFieldNamePattern.test(name) || name.length > 64) {
+    return "Use letters, numbers and underscores, starting with a letter.";
+  }
+  if (fields.some((other, at) => at !== index && other.name.trim() === name)) {
+    return "Another field uses this name.";
+  }
+  return null;
+}
+
+function parseOptions(text: string) {
+  return text
+    .split(",")
+    .map((option) => option.trim())
+    .filter((option) => option !== "");
+}
+
+function OptionsInput({
+  ariaLabel,
+  options,
+  disabled,
+  onChange,
+}: {
+  ariaLabel: string;
+  options: string[];
+  disabled: boolean;
+  onChange: (options: string[]) => void;
+}) {
+  const [draft, setDraft] = useState(options.join(", "));
+  const parsed = parseOptions(draft);
+  const inSync =
+    parsed.length === options.length && parsed.every((option, at) => option === options[at]);
+  return (
+    <Input
+      aria-label={ariaLabel}
+      value={inSync ? draft : options.join(", ")}
+      placeholder="Option one, option two"
+      disabled={disabled}
+      spellCheck={false}
+      className={monoText}
+      onChange={(event) => {
+        setDraft(event.target.value);
+        onChange(parseOptions(event.target.value));
+      }}
+    />
+  );
+}
+
+function FormFieldsField({
+  fields,
+  disabled,
+  onChange,
+}: {
+  fields: FormFieldItem[];
+  disabled: boolean;
+  onChange: (fields: FormFieldItem[]) => void;
+}) {
+  function update(id: string, patch: Partial<FormFieldItem>) {
+    onChange(fields.map((field) => (field.id === id ? { ...field, ...patch } : field)));
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      {fields.map((field, index) => {
+        const issue = nameIssueOf(index, fields);
+        const showPlaceholder = ["text", "email", "number", "textarea"].includes(field.type);
+        return (
+          <div
+            key={field.id}
+            className="border-edge-row flex flex-col gap-2 rounded-[7px] border-[0.5px] p-2.5"
+          >
+            <div className="flex items-center gap-1.5">
+              <Input
+                aria-label={`Field ${index + 1} label`}
+                value={field.label}
+                placeholder="Label"
+                disabled={disabled}
+                className="w-2/5"
+                onChange={(event) => update(field.id, { label: event.target.value })}
+              />
+              <Input
+                aria-label={`Field ${index + 1} name`}
+                value={field.name}
+                placeholder="name"
+                disabled={disabled}
+                spellCheck={false}
+                className={`${monoText} w-2/5`}
+                aria-invalid={issue ? true : undefined}
+                onChange={(event) => update(field.id, { name: event.target.value })}
+              />
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Remove field ${index + 1}`}
+                disabled={disabled}
+                onClick={() => onChange(fields.filter((item) => item.id !== field.id))}
+              >
+                <CloseIcon />
+              </Button>
+            </div>
+            <div className="flex items-center gap-2">
+              <OptionSelect
+                ariaLabel={`Field ${index + 1} type`}
+                value={field.type}
+                options={formFieldTypeOptions}
+                disabled={disabled}
+                onChange={(type) => update(field.id, { type })}
+              />
+              <Checkbox
+                id={`field-${field.id}-required`}
+                checked={field.required}
+                disabled={disabled}
+                onCheckedChange={(checked) => update(field.id, { required: checked === true })}
+              />
+              <Label
+                htmlFor={`field-${field.id}-required`}
+                className="text-fg-secondary font-normal"
+              >
+                Required
+              </Label>
+            </div>
+            {showPlaceholder ? (
+              <Input
+                aria-label={`Field ${index + 1} placeholder`}
+                value={field.placeholder}
+                placeholder="Placeholder"
+                disabled={disabled}
+                onChange={(event) => update(field.id, { placeholder: event.target.value })}
+              />
+            ) : null}
+            {field.type === "select" ? (
+              <OptionsInput
+                ariaLabel={`Field ${index + 1} options`}
+                options={field.options}
+                disabled={disabled}
+                onChange={(options) => update(field.id, { options })}
+              />
+            ) : null}
+            {issue ? <FieldError>{issue}</FieldError> : null}
+          </div>
+        );
+      })}
+      <Button
+        variant="secondary"
+        size="sm"
+        className="self-start"
+        disabled={disabled || fields.length >= 20}
+        onClick={() =>
+          onChange([
+            ...fields,
+            {
+              id: shortId(6),
+              label: "",
+              name: `field_${fields.length + 1}`,
+              type: "text",
+              required: false,
+              placeholder: "",
+              options: [],
+            },
+          ])
+        }
+      >
+        <AddIcon data-icon="inline-start" />
+        Add field
+      </Button>
+    </div>
+  );
+}
+
 export function isFieldVisible(spec: FieldSpec, config: Record<string, JsonValue>) {
   if (!spec.showWhen) return true;
   return spec.showWhen.equals.includes(textOf(config[spec.showWhen.field]));
@@ -78,6 +300,7 @@ export function OptionSelect({
   options,
   placeholder,
   disabled,
+  ariaLabel,
   onChange,
 }: {
   id?: string;
@@ -85,6 +308,7 @@ export function OptionSelect({
   options: Option[];
   placeholder?: string;
   disabled?: boolean;
+  ariaLabel?: string;
   onChange: (value: string) => void;
 }) {
   return (
@@ -96,7 +320,7 @@ export function OptionSelect({
         if (typeof next === "string") onChange(next);
       }}
     >
-      <SelectTrigger id={id} className="w-full">
+      <SelectTrigger id={id} aria-label={ariaLabel} className="w-full">
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
@@ -344,6 +568,8 @@ export function ConfigField({
     );
   } else if (spec.kind === "cases") {
     control = <CasesField cases={casesOf(value)} disabled={disabled} onChange={set} />;
+  } else if (spec.kind === "formFields") {
+    control = <FormFieldsField fields={formFieldsOf(value)} disabled={disabled} onChange={set} />;
   } else if (spec.kind === "timezone") {
     control = <TimeZoneField id={id} value={textOf(value)} disabled={disabled} onChange={set} />;
   } else if (spec.kind === "plugin") {

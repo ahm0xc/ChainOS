@@ -26,6 +26,7 @@ import { Route as appShellProjectsRouteImport } from './routes/(app)/_shell/proj
 import { Route as appShellRunsRouteImport } from './routes/(app)/_shell/runs'
 import { Route as appShellSettingsRouteRouteImport } from './routes/(app)/_shell/settings/route'
 import { Route as appShellWorkflowsRouteImport } from './routes/(app)/_shell/workflows'
+import { Route as publicFTokenRouteImport } from './routes/(public)/f/$token'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCronTickRouteImport } from './routes/api/cron/tick'
 import { Route as ApiHooksTokenRouteImport } from './routes/api/hooks/$token'
@@ -33,6 +34,7 @@ import { Route as ApiUpdatesCheckRouteImport } from './routes/api/updates/check'
 import { Route as appShellPProjectSlugRouteRouteImport } from './routes/(app)/_shell/p/$projectSlug/route'
 import { Route as appShellSettingsIndexRouteImport } from './routes/(app)/_shell/settings/index'
 import { Route as appShellSettingsTrashRouteImport } from './routes/(app)/_shell/settings/trash'
+import { Route as publicFTestTokenRouteImport } from './routes/(public)/f/test/$token'
 import { Route as ApiHooksTestTokenRouteImport } from './routes/api/hooks/test/$token'
 import { Route as ApiPluginsOauthCallbackRouteImport } from './routes/api/plugins/oauth/callback'
 import { Route as ApiRunsRunIdEventsRouteImport } from './routes/api/runs/$runId/events'
@@ -126,6 +128,11 @@ const appShellWorkflowsRoute = appShellWorkflowsRouteImport.update({
   path: '/workflows',
   getParentRoute: () => appShellRoute,
 } as any)
+const publicFTokenRoute = publicFTokenRouteImport.update({
+  id: '/f/$token',
+  path: '/f/$token',
+  getParentRoute: () => publicRouteRoute,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -161,6 +168,11 @@ const appShellSettingsTrashRoute = appShellSettingsTrashRouteImport.update({
   id: '/trash',
   path: '/trash',
   getParentRoute: () => appShellSettingsRouteRoute,
+} as any)
+const publicFTestTokenRoute = publicFTestTokenRouteImport.update({
+  id: '/f/test/$token',
+  path: '/f/test/$token',
+  getParentRoute: () => publicRouteRoute,
 } as any)
 const ApiHooksTestTokenRoute = ApiHooksTestTokenRouteImport.update({
   id: '/api/hooks/test/$token',
@@ -240,12 +252,14 @@ export interface FileRoutesByFullPath {
   '/projects': typeof appShellProjectsRoute
   '/runs': typeof appShellRunsRoute
   '/workflows': typeof appShellWorkflowsRoute
+  '/f/$token': typeof publicFTokenRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/tick': typeof ApiCronTickRoute
   '/api/hooks/$token': typeof ApiHooksTokenRoute
   '/api/updates/check': typeof ApiUpdatesCheckRoute
   '/p/$projectSlug': typeof appShellPProjectSlugRouteRouteWithChildren
   '/settings/trash': typeof appShellSettingsTrashRoute
+  '/f/test/$token': typeof publicFTestTokenRoute
   '/api/hooks/test/$token': typeof ApiHooksTestTokenRoute
   '/api/plugins/oauth/callback': typeof ApiPluginsOauthCallbackRoute
   '/api/runs/$runId/events': typeof ApiRunsRunIdEventsRoute
@@ -272,11 +286,13 @@ export interface FileRoutesByTo {
   '/projects': typeof appShellProjectsRoute
   '/runs': typeof appShellRunsRoute
   '/workflows': typeof appShellWorkflowsRoute
+  '/f/$token': typeof publicFTokenRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/tick': typeof ApiCronTickRoute
   '/api/hooks/$token': typeof ApiHooksTokenRoute
   '/api/updates/check': typeof ApiUpdatesCheckRoute
   '/settings/trash': typeof appShellSettingsTrashRoute
+  '/f/test/$token': typeof publicFTestTokenRoute
   '/api/hooks/test/$token': typeof ApiHooksTestTokenRoute
   '/api/plugins/oauth/callback': typeof ApiPluginsOauthCallbackRoute
   '/api/runs/$runId/events': typeof ApiRunsRunIdEventsRoute
@@ -308,6 +324,7 @@ export interface FileRoutesById {
   '/(app)/_shell/projects': typeof appShellProjectsRoute
   '/(app)/_shell/runs': typeof appShellRunsRoute
   '/(app)/_shell/workflows': typeof appShellWorkflowsRoute
+  '/(public)/f/$token': typeof publicFTokenRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/tick': typeof ApiCronTickRoute
   '/api/hooks/$token': typeof ApiHooksTokenRoute
@@ -315,6 +332,7 @@ export interface FileRoutesById {
   '/(app)/_shell/': typeof appShellIndexRoute
   '/(app)/_shell/p/$projectSlug': typeof appShellPProjectSlugRouteRouteWithChildren
   '/(app)/_shell/settings/trash': typeof appShellSettingsTrashRoute
+  '/(public)/f/test/$token': typeof publicFTestTokenRoute
   '/api/hooks/test/$token': typeof ApiHooksTestTokenRoute
   '/api/plugins/oauth/callback': typeof ApiPluginsOauthCallbackRoute
   '/api/runs/$runId/events': typeof ApiRunsRunIdEventsRoute
@@ -344,12 +362,14 @@ export interface FileRouteTypes {
     | '/projects'
     | '/runs'
     | '/workflows'
+    | '/f/$token'
     | '/api/auth/$'
     | '/api/cron/tick'
     | '/api/hooks/$token'
     | '/api/updates/check'
     | '/p/$projectSlug'
     | '/settings/trash'
+    | '/f/test/$token'
     | '/api/hooks/test/$token'
     | '/api/plugins/oauth/callback'
     | '/api/runs/$runId/events'
@@ -376,11 +396,13 @@ export interface FileRouteTypes {
     | '/projects'
     | '/runs'
     | '/workflows'
+    | '/f/$token'
     | '/api/auth/$'
     | '/api/cron/tick'
     | '/api/hooks/$token'
     | '/api/updates/check'
     | '/settings/trash'
+    | '/f/test/$token'
     | '/api/hooks/test/$token'
     | '/api/plugins/oauth/callback'
     | '/api/runs/$runId/events'
@@ -411,6 +433,7 @@ export interface FileRouteTypes {
     | '/(app)/_shell/projects'
     | '/(app)/_shell/runs'
     | '/(app)/_shell/workflows'
+    | '/(public)/f/$token'
     | '/api/auth/$'
     | '/api/cron/tick'
     | '/api/hooks/$token'
@@ -418,6 +441,7 @@ export interface FileRouteTypes {
     | '/(app)/_shell/'
     | '/(app)/_shell/p/$projectSlug'
     | '/(app)/_shell/settings/trash'
+    | '/(public)/f/test/$token'
     | '/api/hooks/test/$token'
     | '/api/plugins/oauth/callback'
     | '/api/runs/$runId/events'
@@ -569,6 +593,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof appShellWorkflowsRouteImport
       parentRoute: typeof appShellRoute
     }
+    '/(public)/f/$token': {
+      id: '/(public)/f/$token'
+      path: '/f/$token'
+      fullPath: '/f/$token'
+      preLoaderRoute: typeof publicFTokenRouteImport
+      parentRoute: typeof publicRouteRoute
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -617,6 +648,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings/trash'
       preLoaderRoute: typeof appShellSettingsTrashRouteImport
       parentRoute: typeof appShellSettingsRouteRoute
+    }
+    '/(public)/f/test/$token': {
+      id: '/(public)/f/test/$token'
+      path: '/f/test/$token'
+      fullPath: '/f/test/$token'
+      preLoaderRoute: typeof publicFTestTokenRouteImport
+      parentRoute: typeof publicRouteRoute
     }
     '/api/hooks/test/$token': {
       id: '/api/hooks/test/$token'
@@ -795,11 +833,15 @@ const authRouteRouteWithChildren = authRouteRoute._addFileChildren(
 interface publicRouteRouteChildren {
   publicDesignSystemRoute: typeof publicDesignSystemRoute
   publicWelcomeRoute: typeof publicWelcomeRoute
+  publicFTokenRoute: typeof publicFTokenRoute
+  publicFTestTokenRoute: typeof publicFTestTokenRoute
 }
 
 const publicRouteRouteChildren: publicRouteRouteChildren = {
   publicDesignSystemRoute: publicDesignSystemRoute,
   publicWelcomeRoute: publicWelcomeRoute,
+  publicFTokenRoute: publicFTokenRoute,
+  publicFTestTokenRoute: publicFTestTokenRoute,
 }
 
 const publicRouteRouteWithChildren = publicRouteRoute._addFileChildren(

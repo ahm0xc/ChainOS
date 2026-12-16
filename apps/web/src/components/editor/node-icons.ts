@@ -3,6 +3,7 @@ import type { RegisteredNode } from "@repo/engine/registry";
 import { BoxIcon as BoxBoldIcon } from "@solar-icons/react/bold/box";
 import { BracesIcon as BracesBoldIcon } from "@solar-icons/react/bold/braces";
 import { BranchingPathsDownIcon as BranchingPathsDownBoldIcon } from "@solar-icons/react/bold/branching-paths-down";
+import { ClipboardTextIcon as ClipboardTextBoldIcon } from "@solar-icons/react/bold/clipboard-text";
 import { ClockCircleIcon as ClockCircleBoldIcon } from "@solar-icons/react/bold/clock-circle";
 import { CodeIcon as CodeBoldIcon } from "@solar-icons/react/bold/code";
 import { CursorClickIcon as CursorClickBoldIcon } from "@solar-icons/react/bold/cursor-click";
@@ -35,6 +36,7 @@ type NodeIcon = ComponentType<{ className?: string }>;
 const icons: Record<string, NodeIcon> = {
   ArrowsSplit: BranchingPathsDownBoldIcon,
   BracketsCurly: BracesBoldIcon,
+  ClipboardText: ClipboardTextBoldIcon,
   Clock: ClockCircleBoldIcon,
   Code: CodeBoldIcon,
   Cube: BoxBoldIcon,

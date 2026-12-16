@@ -38,6 +38,7 @@ const triggerLabels: Record<RunTrigger, string> = {
   schedule: "Started by a schedule",
   workflow: "Started by another workflow",
   mcp: "Started by an AI agent",
+  form: "Started by a form",
 };
 
 function StepRow({

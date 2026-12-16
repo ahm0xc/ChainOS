@@ -36,7 +36,7 @@ export type TriggerOption = {
   nodeId: string;
   key: string;
   type: string;
-  isWebhook: boolean;
+  isTestable: boolean;
 };
 
 function NameField({ name, onRename }: { name: string; onRename: (name: string) => void }) {
@@ -80,7 +80,7 @@ function RunControl({
 }) {
   const [only] = triggers;
 
-  if (triggers.length <= 1 && !only?.isWebhook) {
+  if (triggers.length <= 1 && !only?.isTestable) {
     return (
       <Button
         variant="secondary"
@@ -115,7 +115,7 @@ function RunControl({
             </DropdownMenuItem>
           ))}
           {triggers
-            .filter((trigger) => trigger.isWebhook)
+            .filter((trigger) => trigger.isTestable)
             .map((trigger) => (
               <DropdownMenuItem
                 key={`listen-${trigger.nodeId}`}

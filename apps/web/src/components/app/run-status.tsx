@@ -23,6 +23,7 @@ const triggerLabels: Record<RunTrigger, string> = {
   schedule: "Schedule",
   workflow: "Another workflow",
   mcp: "AI agent",
+  form: "Form",
 };
 
 export const runStatusOptions = Object.keys(statusLabels) as RunStatus[];
