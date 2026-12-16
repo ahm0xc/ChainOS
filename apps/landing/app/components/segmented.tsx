@@ -41,7 +41,7 @@ export function Segmented<T extends string>({
           type="button"
           data-id={item.id}
           aria-pressed={item.id === value}
-          className={`${segment} text-muted hover:text-soft aria-pressed:bg-line aria-pressed:text-ink group-data-ready/segmented:aria-pressed:bg-transparent group-data-ready/segmented:aria-pressed:text-muted transition-colors duration-150`}
+          className={`${segment} text-muted hover:text-soft aria-pressed:bg-line aria-pressed:text-ink group-data-ready/segmented:aria-pressed:text-muted transition-colors duration-150 group-data-ready/segmented:aria-pressed:bg-transparent`}
         >
           <SegmentLabel item={item} />
         </button>
