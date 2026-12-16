@@ -67,6 +67,15 @@ describe("form_trigger validation", () => {
     ).toBeUndefined();
   });
 
+  test("rejects a field name with surrounding spaces", () => {
+    expect(issueWith({ fields: [field({ name: " email " })] })).toContain("space");
+  });
+
+  test("rejects reserved field names", () => {
+    expect(issueWith({ fields: [field({ name: "__proto__" })] })).toContain("reserved");
+    expect(issueWith({ fields: [field({ name: "constructor" })] })).toContain("reserved");
+  });
+
   test("rejects a missing field name", () => {
     expect(issueWith({ fields: [field({ name: "" })] })).toContain("name");
   });
