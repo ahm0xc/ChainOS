@@ -40,6 +40,7 @@ function SelectTrigger({
   return (
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
+      data-cuelume-tap
       data-size={size}
       className={cn(
         "flex w-fit cursor-pointer items-center justify-between gap-1.5 whitespace-nowrap rounded-[7px] border-[0.5px] border-edge-field bg-surface-field px-2.5 text-[13px]/5 tracking-[-0.005em] text-fg-primary shadow-field transition-[border-color,box-shadow] outline-none hover:border-edge-checkbox focus-visible:border-edge-checkbox-hover focus-visible:ring-[3px] focus-visible:ring-ring/15 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-[3px] aria-invalid:ring-destructive/15 data-placeholder:text-fg-faint data-popup-open:border-edge-checkbox-hover data-[size=default]:h-8 data-[size=sm]:h-7 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
@@ -114,6 +115,7 @@ function SelectItem({ className, children, ...props }: SelectPrimitive.Item.Prop
   return (
     <SelectPrimitive.Item
       data-slot="select-item"
+      data-cuelume-select
       className={cn(
         "relative flex h-[34px] w-full cursor-pointer items-center gap-3 rounded-[7px] pr-8 pl-2.5 text-[13px]/5 tracking-[-0.005em] text-fg-secondary outline-none select-none focus:bg-surface-raised focus:text-fg-primary data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-fg-tertiary *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
         className,

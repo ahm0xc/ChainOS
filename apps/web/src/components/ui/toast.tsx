@@ -9,8 +9,11 @@ import { cn } from "cn";
 import * as React from "react";
 
 import { Button } from "~/components/ui/button";
+import { playSound } from "~/hooks/use-sounds";
 
 const toast = ToastPrimitive.createToastManager();
+
+const toastCues = { success: "success", error: "error", warning: "warning" } as const;
 
 function ToastProvider({ ...props }: ToastPrimitive.Provider.Props) {
   return <ToastPrimitive.Provider {...props} />;
@@ -34,6 +37,13 @@ function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
 }
 
 function Toast({ className, ...props }: ToastPrimitive.Root.Props) {
+  const type = props.toast.type;
+
+  React.useEffect(() => {
+    const cue = toastCues[type as keyof typeof toastCues];
+    if (cue) playSound(cue);
+  }, [type]);
+
   return (
     <ToastPrimitive.Root
       data-slot="toast"

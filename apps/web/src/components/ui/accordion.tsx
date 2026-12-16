@@ -28,6 +28,7 @@ function AccordionTrigger({ className, children, ...props }: AccordionPrimitive.
     <AccordionPrimitive.Header className="flex">
       <AccordionPrimitive.Trigger
         data-slot="accordion-trigger"
+        data-cuelume-tap
         className={cn(
           "group/accordion-trigger relative flex flex-1 cursor-pointer items-start justify-between gap-4 rounded-[6px] py-3 text-left text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary transition-colors duration-150 outline-none hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:pointer-events-none aria-disabled:opacity-50 **:data-[slot=accordion-trigger-icon]:mt-[3px] **:data-[slot=accordion-trigger-icon]:ml-auto **:data-[slot=accordion-trigger-icon]:size-3.5 **:data-[slot=accordion-trigger-icon]:text-fg-muted **:data-[slot=accordion-trigger-icon]:transition-colors hover:**:data-[slot=accordion-trigger-icon]:text-fg-secondary",
           className,

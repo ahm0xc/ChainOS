@@ -144,6 +144,7 @@ function CommandItem({
   return (
     <CommandPrimitive.Item
       data-slot="command-item"
+      data-cuelume-select
       className={cn(
         "group/command-item relative flex h-[34px] w-full cursor-pointer items-center gap-3 rounded-[7px] pr-2 pl-2.5 text-[13px]/5 tracking-[-0.005em] text-fg-secondary outline-none select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[selected=true]:bg-surface-raised data-[selected=true]:text-fg-primary [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-fg-tertiary",
         className,

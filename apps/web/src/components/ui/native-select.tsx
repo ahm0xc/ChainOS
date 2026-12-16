@@ -18,6 +18,7 @@ function NativeSelect({ className, size = "default", ...props }: NativeSelectPro
     >
       <select
         data-slot="native-select"
+        data-cuelume-select
         data-size={size}
         className="border-edge-field bg-surface-field text-fg-primary shadow-field selection:bg-primary selection:text-primary-foreground placeholder:text-fg-faint hover:border-edge-checkbox focus-visible:border-edge-checkbox-hover focus-visible:ring-ring/15 aria-invalid:border-destructive aria-invalid:ring-destructive/15 h-8 w-full min-w-0 cursor-pointer appearance-none rounded-[7px] border-[0.5px] pr-8 pl-2.5 text-base/5 tracking-[-0.005em] transition-[border-color,box-shadow] outline-none select-none focus-visible:ring-[3px] disabled:pointer-events-none disabled:cursor-not-allowed aria-invalid:ring-[3px] data-[size=sm]:h-7 md:text-[13px]/5"
         {...props}
