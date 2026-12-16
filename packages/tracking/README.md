@@ -1,8 +1,8 @@
 # @repo/tracking
 
-Privacy-friendly page and event tracking on top of [GoatCounter](https://www.goatcounter.com).
+Privacy-friendly page and event tracking on top of [Umami](https://umami.is).
 
-The package loads GoatCounter's `count.js` for you, queues anything you track before it has loaded, and counts client-side navigations that GoatCounter cannot see by itself. It is safe to import on the server: every function does nothing when there is no `window`.
+The package loads Umami's tracker script for you with automatic tracking turned off, queues anything you track before it has loaded, and counts client-side navigations itself so every pageview goes through one place. It is safe to import on the server: every function does nothing when there is no `window`.
 
 ## What it works with
 
@@ -34,7 +34,7 @@ bun install
 
 The package ships TypeScript source, so the app's bundler compiles it. There is no build step.
 
-You also need a GoatCounter endpoint. For a hosted site it is `https://<your-code>.goatcounter.com/count`; for a self-hosted GoatCounter it is `https://<your-domain>/count`.
+You also need an Umami website ID. Add the site in Umami (Umami Cloud or your own instance) and copy the ID from its tracking code. On Umami Cloud the default script URL works as is; for a self-hosted Umami set `scriptUrl` to `https://<your-domain>/script.js`.
 
 ## Usage
 
@@ -49,7 +49,7 @@ import { Outlet, createRootRoute } from "@tanstack/react-router";
 
 export const Route = createRootRoute({
   component: () => (
-    <TrackingProvider endpoint="https://example.goatcounter.com/count">
+    <TrackingProvider websiteId="94db1cb1-74f4-4a40-ad6c-962362670409">
       <RouterPageviews />
       <Outlet />
     </TrackingProvider>
@@ -89,7 +89,7 @@ function RootDocument({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        <TrackingProvider endpoint={import.meta.env.VITE_GOATCOUNTER_ENDPOINT}>
+        <TrackingProvider websiteId={import.meta.env.VITE_UMAMI_WEBSITE_ID}>
           <RouterPageviews />
           {children}
         </TrackingProvider>
@@ -109,7 +109,7 @@ import { TrackingProvider, usePageview } from "@repo/tracking/react";
 
 function App() {
   return (
-    <TrackingProvider endpoint="https://example.goatcounter.com/count">
+    <TrackingProvider websiteId="94db1cb1-74f4-4a40-ad6c-962362670409">
       <Page />
     </TrackingProvider>
   );
@@ -138,7 +138,7 @@ Call the core functions from your client-side entry file.
 ```ts
 import { initTracking, trackPageview } from "@repo/tracking";
 
-initTracking({ endpoint: "https://example.goatcounter.com/count" });
+initTracking({ websiteId: "94db1cb1-74f4-4a40-ad6c-962362670409" });
 trackPageview();
 ```
 
@@ -146,13 +146,13 @@ On a site that swaps pages without a full reload, call `trackPageview()` again a
 
 ### Tracking events
 
-Events are counted separately from pageviews in GoatCounter. `name` identifies the event; `title` is an optional label shown in the dashboard and defaults to the name.
+Events show up under Events in Umami. `name` identifies the event; `data` is optional event data made of string, number, boolean or null values.
 
 ```ts
 import { trackEvent } from "@repo/tracking";
 
 trackEvent({ name: "signup-clicked" });
-trackEvent({ name: "download-installer", title: "Download installer" });
+trackEvent({ name: "download-installer", data: { platform: "linux", arch: "arm64" } });
 ```
 
 In React you can import `trackEvent` directly as above, or get it from `useTracking`:
@@ -171,12 +171,13 @@ function SignupButton() {
 
 `initTracking` and `TrackingProvider` take the same options.
 
-| Option       | Type      | Default                      | What it does                                                                                    |
-| ------------ | --------- | ---------------------------- | ----------------------------------------------------------------------------------------------- |
-| `endpoint`   | `string`  | none                         | Your GoatCounter `/count` URL. Tracking stays off when it is missing.                           |
-| `scriptUrl`  | `string`  | `https://gc.zgo.at/count.js` | Where to load `count.js` from. Set it to self-host the script or serve it from your own domain. |
-| `allowLocal` | `boolean` | `false`                      | Count visits on `localhost` and other local addresses. Useful when testing the setup.           |
-| `enabled`    | `boolean` | `true`                       | Set to `false` to turn tracking off, for example outside production.                            |
+| Option       | Type      | Default                            | What it does                                                                                     |
+| ------------ | --------- | ---------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `websiteId`  | `string`  | none                               | Your Umami website ID. Tracking stays off when it is missing.                                    |
+| `scriptUrl`  | `string`  | `https://cloud.umami.is/script.js` | Where to load the tracker from. Set it for a self-hosted Umami or to serve it from your domain.  |
+| `hostUrl`    | `string`  | The origin of `scriptUrl`          | Where to send data, when it differs from where the script is loaded, for example behind a proxy. |
+| `allowLocal` | `boolean` | `false`                            | Count visits on `localhost` and other local addresses. Useful when testing the setup.            |
+| `enabled`    | `boolean` | `true`                             | Set to `false` to turn tracking off, for example outside production.                             |
 
 Only the first `initTracking` call takes effect. Options are read once, so changing the provider's props later does not reconfigure tracking.
 
@@ -184,11 +185,11 @@ Only the first `initTracking` call takes effect. Options are read once, so chang
 
 ### `@repo/tracking`
 
-| Function                   | Description                                                                                    |
-| -------------------------- | ---------------------------------------------------------------------------------------------- |
-| `initTracking(config)`     | Loads `count.js` and starts tracking. Does nothing on the server or when called a second time. |
-| `trackPageview(pageview?)` | Counts a pageview. Takes optional `path`, `title` and `referrer`.                              |
-| `trackEvent(event)`        | Counts an event. Takes `name` and an optional `title`.                                         |
+| Function                   | Description                                                                                          |
+| -------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `initTracking(config)`     | Loads the Umami script and starts tracking. Does nothing on the server or when called a second time. |
+| `trackPageview(pageview?)` | Counts a pageview. Takes optional `path`, `title` and `referrer`.                                    |
+| `trackEvent(event)`        | Counts an event. Takes `name` and optional `data`.                                                   |
 
 `trackPageview` fields:
 
@@ -215,10 +216,10 @@ Only the first `initTracking` call takes effect. Options are read once, so chang
 
 ## Behaviour
 
-- **Off without an endpoint.** With no `endpoint`, or with `enabled: false`, no script is loaded and every call does nothing. You can leave the tracking code in place and control it with one environment variable.
+- **Off without a website ID.** With no `websiteId`, or with `enabled: false`, no script is loaded and every call does nothing. You can leave the tracking code in place and control it with one environment variable.
 - **Query strings are not sent.** Pageviews use the pathname only, so tokens and other values in the URL stay out of your analytics. Pass `path` yourself if you want the query string counted.
-- **Early calls are queued.** Up to 50 pageviews and events tracked before `count.js` has loaded are sent once it is ready. If the script fails to load, for example because of an ad blocker, they are dropped and later calls do nothing.
-- **Local visits are skipped.** GoatCounter ignores `localhost` unless `allowLocal` is set.
+- **Early calls are queued.** Up to 50 pageviews and events tracked before the Umami script has loaded are sent once it is ready. If the script fails to load, for example because of an ad blocker, they are dropped and later calls do nothing.
+- **Local visits are skipped.** On `localhost` and loopback addresses the script is not loaded unless `allowLocal` is set.
 - **Navigations carry a referrer.** The first pageview uses the browser's referrer. Later ones send the previously tracked page, the way a site with full page loads would.
 - **Repeat navigations are not double counted.** `useRouterPageviews` skips a navigation that resolves to the path it just counted, so search-param changes on the same page count once.
 
@@ -227,22 +228,22 @@ Only the first `initTracking` call takes effect. Options are read once, so chang
 **Turn tracking off outside production**
 
 ```tsx
-<TrackingProvider endpoint={endpoint} enabled={import.meta.env.PROD}>
+<TrackingProvider websiteId={websiteId} enabled={import.meta.env.PROD}>
 ```
 
 **Serve the script from your own domain**
 
 ```ts
 initTracking({
-  endpoint: "https://stats.example.com/count",
-  scriptUrl: "https://stats.example.com/count.js",
+  websiteId,
+  scriptUrl: "https://stats.example.com/script.js",
 });
 ```
 
 **Test locally**
 
 ```ts
-initTracking({ endpoint, allowLocal: true });
+initTracking({ websiteId, allowLocal: true });
 ```
 
 **Count a custom path or title**
@@ -256,7 +257,7 @@ trackPageview({ path: "/pricing?plan=team", title: "Pricing: Team" });
 Keep the choice wherever you store preferences and pass it to `enabled`:
 
 ```tsx
-<TrackingProvider endpoint={endpoint} enabled={!hasOptedOut}>
+<TrackingProvider websiteId={websiteId} enabled={!hasOptedOut}>
 ```
 
 `enabled` is read when tracking starts, so a change takes effect on the next page load.

@@ -1,6 +1,7 @@
 export type TrackingConfig = {
-  endpoint?: string | undefined;
+  websiteId?: string | undefined;
   scriptUrl?: string | undefined;
+  hostUrl?: string | undefined;
   allowLocal?: boolean | undefined;
   enabled?: boolean | undefined;
 };
@@ -11,39 +12,49 @@ export type Pageview = {
   referrer?: string;
 };
 
+export type EventData = Record<string, string | number | boolean | null>;
+
 export type TrackingEvent = {
   name: string;
-  title?: string;
+  data?: EventData;
 };
 
-type CountVars = {
-  path?: string;
-  title?: string;
-  referrer?: string;
-  event?: boolean;
-};
+type Payload = Record<string, unknown>;
 
-type GoatCounter = {
-  no_onload?: boolean;
-  allow_local?: boolean;
-  endpoint?: string;
-  count?: (vars?: CountVars) => void;
+type Umami = {
+  track: {
+    (): void;
+    (name: string, data?: EventData): void;
+    (props: (payload: Payload) => Payload): void;
+  };
 };
 
 declare global {
   interface Window {
-    goatcounter?: GoatCounter;
+    umami?: Umami;
   }
 }
 
+type Call = (umami: Umami) => void;
+
 type Status = "idle" | "loading" | "ready" | "off";
 
-const defaultScriptUrl = "https://gc.zgo.at/count.js";
+const defaultScriptUrl = "https://cloud.umami.is/script.js";
 const maxQueued = 50;
-const queue: CountVars[] = [];
+const queue: Call[] = [];
 
 let status: Status = "idle";
 let previousUrl: string | undefined;
+
+function isLocal(hostname: string) {
+  return (
+    hostname === "localhost" ||
+    hostname === "[::1]" ||
+    hostname.endsWith(".localhost") ||
+    hostname.startsWith("127.") ||
+    hostname === "0.0.0.0"
+  );
+}
 
 function turnOff() {
   status = "off";
@@ -51,40 +62,43 @@ function turnOff() {
 }
 
 function flush() {
-  status = "ready";
-  for (const vars of queue.splice(0)) {
-    window.goatcounter?.count?.(vars);
-  }
-}
-
-function send(vars: CountVars) {
-  if (typeof window === "undefined" || status === "off") return;
-  if (status === "ready") {
-    window.goatcounter?.count?.(vars);
+  const umami = window.umami;
+  if (!umami) {
+    turnOff();
     return;
   }
-  if (queue.length < maxQueued) queue.push(vars);
+  status = "ready";
+  for (const call of queue.splice(0)) call(umami);
+}
+
+function send(call: Call) {
+  if (typeof window === "undefined" || status === "off") return;
+  if (status === "ready" && window.umami) {
+    call(window.umami);
+    return;
+  }
+  if (queue.length < maxQueued) queue.push(call);
 }
 
 export function initTracking(config: TrackingConfig) {
   if (typeof window === "undefined" || status !== "idle") return;
-  if (!config.endpoint || config.enabled === false) {
+  if (
+    !config.websiteId ||
+    config.enabled === false ||
+    (!config.allowLocal && isLocal(window.location.hostname))
+  ) {
     turnOff();
     return;
   }
 
   status = "loading";
-  window.goatcounter = {
-    ...window.goatcounter,
-    no_onload: true,
-    allow_local: config.allowLocal ?? false,
-    endpoint: config.endpoint,
-  };
 
   const script = document.createElement("script");
-  script.async = true;
+  script.defer = true;
   script.src = config.scriptUrl ?? defaultScriptUrl;
-  script.dataset.goatcounter = config.endpoint;
+  script.dataset.websiteId = config.websiteId;
+  script.dataset.autoTrack = "false";
+  if (config.hostUrl) script.dataset.hostUrl = config.hostUrl;
   script.addEventListener("load", flush);
   script.addEventListener("error", turnOff);
   document.head.append(script);
@@ -97,13 +111,16 @@ export function trackPageview(pageview: Pageview = {}) {
   const referrer = pageview.referrer ?? previousUrl;
   previousUrl = new URL(path, window.location.origin).href;
 
-  send({
-    path,
-    ...(pageview.title === undefined ? {} : { title: pageview.title }),
-    ...(referrer === undefined ? {} : { referrer }),
-  });
+  send((umami) =>
+    umami.track((payload) => ({
+      ...payload,
+      url: path,
+      ...(pageview.title === undefined ? {} : { title: pageview.title }),
+      ...(referrer === undefined ? {} : { referrer }),
+    })),
+  );
 }
 
 export function trackEvent(event: TrackingEvent) {
-  send({ path: event.name, title: event.title ?? event.name, event: true });
+  send((umami) => umami.track(event.name, event.data));
 }
