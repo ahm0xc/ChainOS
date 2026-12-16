@@ -13,10 +13,10 @@ jobs:
     strategy:
       matrix:
         include:
-          - runner: ubuntu-24.04
+          - runner: avrea-ubuntu-24.04-2-vcpu
             platform: linux/amd64
             arch: x64
-          - runner: ubuntu-24.04-arm
+          - runner: avrea-ubuntu-24.04-arm-2-vcpu
             platform: linux/arm64
             arch: arm64
     runs-on: ${{ matrix.runner }}
@@ -80,7 +80,7 @@ jobs:
 
   publish:
     needs: build
-    runs-on: ubuntu-24.04
+    runs-on: avrea-ubuntu-24.04-2-vcpu
     permissions:
       contents: write
       packages: write

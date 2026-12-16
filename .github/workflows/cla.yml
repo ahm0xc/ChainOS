@@ -19,7 +19,7 @@ permissions:
 jobs:
   cla:
     name: cla
-    runs-on: ubuntu-24.04
+    runs-on: avrea-ubuntu-24.04-2-vcpu
     timeout-minutes: 5
     steps:
       - name: Check signatures
