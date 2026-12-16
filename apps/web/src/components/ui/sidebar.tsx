@@ -478,6 +478,8 @@ const sidebarMenuButtonVariants = cva(
   },
 );
 
+const selectCue = { "data-cuelume-select": "" } as React.ComponentProps<"button">;
+
 function SidebarMenuButton({
   render,
   isActive = false,
@@ -497,8 +499,8 @@ function SidebarMenuButton({
     props: mergeProps<"button">(
       {
         className: cn(sidebarMenuButtonVariants({ variant, size }), className),
-        ...{ "data-cuelume-select": "" },
       },
+      selectCue,
       props,
     ),
     render: !tooltip ? render : <TooltipTrigger render={render} />,
