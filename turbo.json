@@ -4,7 +4,7 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "env": ["DOCS_URL", "UMAMI_WEBSITE_ID", "UMAMI_SCRIPT_URL"],
+      "env": ["VITE_DOCS_URL", "VITE_UMAMI_WEBSITE_ID", "VITE_UMAMI_SCRIPT_URL"],
       "outputs": ["dist/**", ".output/**", ".vercel/output/**"]
     },
     "dev": {

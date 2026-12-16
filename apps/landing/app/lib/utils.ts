@@ -1,4 +1,6 @@
-export const docsUrl = import.meta.env.DOCS_URL;
+import { env } from "./env.ts";
+
+export const docsUrl = env.VITE_DOCS_URL;
 
 export function docsHref(path: string) {
   return `${docsUrl}${path}`;
