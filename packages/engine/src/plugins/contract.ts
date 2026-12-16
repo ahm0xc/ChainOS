@@ -30,6 +30,7 @@ export type FieldSpec =
     })
   | (FieldBase & { kind: "pairs"; keyPlaceholder: string; valuePlaceholder: string })
   | (FieldBase & { kind: "cases" })
+  | (FieldBase & { kind: "formFields" })
   | (FieldBase & { kind: "workflow" })
   | (FieldBase & { kind: "timezone" })
   | (FieldBase & { kind: "plugin"; plugin: string; install: string });
@@ -166,6 +167,7 @@ export type WebhookTriggerSpec<TConfig> = {
 export type TriggerSpec<TConfig> =
   | { kind: "manual" }
   | { kind: "schedule" }
+  | { kind: "form" }
   | WebhookTriggerSpec<TConfig>;
 
 export type TriggerKind = TriggerSpec<unknown>["kind"];

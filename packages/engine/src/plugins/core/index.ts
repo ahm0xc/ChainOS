@@ -84,6 +84,74 @@ export const corePlugin = definePlugin({
         },
       }),
     },
+    form_trigger: {
+      kind: "form",
+      label: "Form Trigger",
+      description: "Start the workflow from a hosted form.",
+      category: "trigger",
+      keyPrefix: "form",
+      icon: "ClipboardText",
+      docs: {
+        result: "The submitted values, keyed by field name, for example {{ trigger.email }}.",
+      },
+      config: coreConfigSchemas.form_trigger,
+      validate: (config) => {
+        const fields = Array.isArray(config.fields) ? config.fields : [];
+        const names = new Set<string>();
+        for (const field of fields) {
+          if (!field || typeof field !== "object" || Array.isArray(field)) continue;
+          const name = typeof field.name === "string" ? field.name.trim() : "";
+          if (!name) return "Give every form field a name.";
+          if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name) || name.length > 64) {
+            return `The field name ${name} is not valid. Use letters, numbers and underscores, starting with a letter.`;
+          }
+          if (names.has(name)) return `Two form fields share the name ${name}.`;
+          names.add(name);
+        }
+        const redirectUrl = typeof config.redirectUrl === "string" ? config.redirectUrl.trim() : "";
+        if (redirectUrl && !/^https?:\/\//.test(redirectUrl)) {
+          return "The redirect URL must start with http:// or https://.";
+        }
+        return null;
+      },
+      fields: [
+        {
+          kind: "text",
+          name: "title",
+          label: "Form title",
+          placeholder: "Contact us",
+        },
+        {
+          kind: "textarea",
+          name: "description",
+          label: "Description",
+          rows: 3,
+          placeholder: "We usually reply within a day.",
+        },
+        { kind: "formFields", name: "fields", label: "Form fields" },
+        {
+          kind: "text",
+          name: "completionTitle",
+          label: "Completion title",
+          placeholder: "Thank you",
+        },
+        {
+          kind: "textarea",
+          name: "completionMessage",
+          label: "Completion message",
+          rows: 3,
+          placeholder: "Your response has been recorded.",
+          help: "Shown on the form page after a submission.",
+        },
+        {
+          kind: "text",
+          name: "redirectUrl",
+          label: "Redirect URL",
+          placeholder: "https://example.com/thanks",
+          help: "Send the visitor here after a submission instead of showing the completion message.",
+        },
+      ],
+    },
     schedule_trigger: {
       kind: "schedule",
       label: "Schedule Trigger",

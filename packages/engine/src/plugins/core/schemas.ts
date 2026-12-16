@@ -4,6 +4,25 @@ export const pairSchema = z.object({ key: z.string(), value: z.string() });
 
 export const httpMethods = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 
+export const formFieldTypes = [
+  "text",
+  "email",
+  "number",
+  "textarea",
+  "select",
+  "checkbox",
+] as const;
+
+export const formFieldSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().default(""),
+  name: z.string().default(""),
+  type: z.enum(formFieldTypes).default("text"),
+  required: z.boolean().default(false),
+  placeholder: z.string().default(""),
+  options: z.array(z.string()).default([]),
+});
+
 export const scheduleFrequencies = ["minutes", "hours", "days", "weeks", "cron"] as const;
 export const minuteSteps = ["1", "2", "5", "10", "15", "20", "30"] as const;
 export const hourSteps = ["1", "2", "3", "4", "6", "8", "12"] as const;
@@ -15,6 +34,14 @@ export const coreConfigSchemas = {
   webhook_trigger: z.object({
     method: z.enum(["ANY", ...httpMethods]).default("ANY"),
     respond: z.enum(["immediately", "node"]).default("immediately"),
+  }),
+  form_trigger: z.object({
+    title: z.string().default("Submit a response"),
+    description: z.string().default(""),
+    fields: z.array(formFieldSchema).max(20).default([]),
+    completionTitle: z.string().default("Thank you"),
+    completionMessage: z.string().default("Your response has been recorded."),
+    redirectUrl: z.string().default(""),
   }),
   schedule_trigger: z.object({
     frequency: z.enum(scheduleFrequencies).default("days"),
