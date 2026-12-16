@@ -1,7 +1,8 @@
+import { FolderWithFilesIcon } from "@solar-icons/react/outline/folder-with-files";
 import { MenuDotsIcon } from "@solar-icons/react/outline/menu-dots";
 import { SquareArrowRightUpIcon } from "@solar-icons/react/outline/square-arrow-right-up";
 import { TrashBinTrashIcon } from "@solar-icons/react/outline/trash-bin-trash";
-import { Link, useRouter } from "@tanstack/react-router";
+import { Link, getRouteApi, useRouter } from "@tanstack/react-router";
 
 import { notifyError, notifySuccess } from "~/components/app/notify";
 import { RunStatusBadge } from "~/components/app/run-status";
@@ -13,6 +14,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -24,8 +28,10 @@ import {
   TableHeader,
   TableRow,
 } from "~/components/ui/table";
-import { trashWorkflow } from "~/lib/workflows/functions";
+import { moveWorkflow, trashWorkflow } from "~/lib/workflows/functions";
 import type { listWorkflows } from "~/lib/workflows/functions";
+
+const shellRoute = getRouteApi("/(app)/_shell");
 
 export type WorkflowRow = Awaited<ReturnType<typeof listWorkflows>>[number];
 
@@ -101,6 +107,7 @@ export function WorkflowsTable({
   showProject?: boolean;
 }) {
   const router = useRouter();
+  const projects = shellRoute.useLoaderData();
 
   function open(workflow: WorkflowRow) {
     void router.navigate({
@@ -119,6 +126,29 @@ export function WorkflowsTable({
       );
     } catch (error) {
       notifyError("Couldn’t move the workflow to the trash", error);
+    }
+  }
+
+  async function moveToProject(workflow: WorkflowRow, projectId: string) {
+    try {
+      const moved = await moveWorkflow({ data: { workflowId: workflow.id, projectId } });
+      await router.invalidate();
+      notifySuccess(
+        `Moved ${workflow.name} to ${moved.projectName}`,
+        moved.needsPublish
+          ? "Its plugin and workflow connections were reset. Reconnect them, then publish and turn it on."
+          : "It was turned off. Turn it back on in the new project.",
+        {
+          label: "Go to project",
+          onClick: () =>
+            void router.navigate({
+              to: "/p/$projectSlug",
+              params: { projectSlug: moved.projectSlug },
+            }),
+        },
+      );
+    } catch (error) {
+      notifyError("Couldn’t move the workflow", error);
     }
   }
 
@@ -178,6 +208,24 @@ export function WorkflowsTable({
                     <SquareArrowRightUpIcon />
                     Open
                   </DropdownMenuItem>
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger disabled={projects.length < 2}>
+                      <FolderWithFilesIcon />
+                      Move to project
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent className="w-48">
+                      {projects
+                        .filter((item) => item.slug !== workflow.projectSlug)
+                        .map((item) => (
+                          <DropdownMenuItem
+                            key={item.id}
+                            onClick={() => moveToProject(workflow, item.id)}
+                          >
+                            <span className="truncate">{item.name}</span>
+                          </DropdownMenuItem>
+                        ))}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem variant="destructive" onClick={() => moveToTrash(workflow)}>
                     <TrashBinTrashIcon />

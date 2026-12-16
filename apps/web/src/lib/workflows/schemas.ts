@@ -28,5 +28,10 @@ export const setWorkflowActiveInput = z.object({
   isActive: z.boolean(),
 });
 
+export const moveWorkflowInput = z.object({
+  workflowId: z.string(),
+  projectId: z.string(),
+});
+
 export type CreateWorkflowInput = z.infer<typeof createWorkflowInput>;
 export type SaveDraftInput = z.infer<typeof saveDraftInput>;

@@ -5,6 +5,7 @@ import { requireUser } from "~/lib/auth/session";
 import {
   createWorkflowInput,
   listWorkflowsInput,
+  moveWorkflowInput,
   renameWorkflowInput,
   saveDraftInput,
   setWorkflowActiveInput,
@@ -66,4 +67,11 @@ export const trashWorkflow = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const user = await requireUser();
     await service.trashWorkflow(user.id, data.workflowId);
+  });
+
+export const moveWorkflow = createServerFn({ method: "POST" })
+  .validator(moveWorkflowInput)
+  .handler(async ({ data }) => {
+    const user = await requireUser();
+    return service.moveWorkflow(user.id, data.workflowId, data.projectId);
   });
