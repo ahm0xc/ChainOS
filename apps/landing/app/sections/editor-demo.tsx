@@ -1,5 +1,6 @@
 import { Island } from "@hamur/adapter-react";
-import { CodeIcon, PlayIcon } from "@phosphor-icons/react";
+import { PlayIcon as PlayBoldIcon } from "@solar-icons/react/bold/play";
+import { CodeIcon } from "@solar-icons/react/outline/code";
 
 import EditorRun from "#app/islands/html/editor-demo";
 
@@ -72,7 +73,7 @@ export function EditorDemo() {
             data-run
             className="bg-raised shadow-control hover:bg-line flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-[12px]/5 font-medium transition-[background-color,transform] duration-150 ease-out active:scale-[0.97]"
           >
-            <PlayIcon size={11} weight="fill" />
+            <PlayBoldIcon size={11} />
             Run
           </button>
         </div>
@@ -88,7 +89,7 @@ export function EditorDemo() {
                   {step.icon ? (
                     <img src={step.icon} width={16} height={16} alt="" className="size-4" />
                   ) : (
-                    <CodeIcon size={15} weight="bold" />
+                    <CodeIcon size={15} />
                   )}
                 </span>
                 <span className="min-w-0 flex-1">

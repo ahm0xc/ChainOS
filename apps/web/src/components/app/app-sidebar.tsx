@@ -1,26 +1,24 @@
-import {
-  BookOpenIcon,
-  CaretUpDownIcon,
-  FolderSimpleIcon,
-  GearSixIcon,
-  GraphIcon,
-  HouseSimpleIcon,
-  LifebuoyIcon,
-  MonitorIcon,
-  MoonIcon,
-  PaletteIcon,
-  PlayIcon,
-  PlugsIcon,
-  PlusIcon,
-  SignOutIcon,
-  SparkleIcon,
-  SquaresFourIcon,
-  SunIcon,
-  UserSwitchIcon,
-} from "@phosphor-icons/react";
+import { Book2Icon as Book2BoldIcon } from "@solar-icons/react/bold/book-2";
+import { FolderIcon as FolderBoldIcon } from "@solar-icons/react/bold/folder";
+import { HelpIcon as HelpBoldIcon } from "@solar-icons/react/bold/help";
+import { Home2Icon as Home2BoldIcon } from "@solar-icons/react/bold/home-2";
+import { Logout2Icon as Logout2BoldIcon } from "@solar-icons/react/bold/logout-2";
+import { MonitorIcon as MonitorBoldIcon } from "@solar-icons/react/bold/monitor";
+import { MoonIcon as MoonBoldIcon } from "@solar-icons/react/bold/moon";
+import { PaletteIcon as PaletteBoldIcon } from "@solar-icons/react/bold/palette";
+import { PlayIcon as PlayBoldIcon } from "@solar-icons/react/bold/play";
+import { PlugIcon as PlugBoldIcon } from "@solar-icons/react/bold/plug";
+import { SettingsIcon as SettingsBoldIcon } from "@solar-icons/react/bold/settings";
+import { StarsIcon as StarsBoldIcon } from "@solar-icons/react/bold/stars";
+import { SunIcon as SunBoldIcon } from "@solar-icons/react/bold/sun";
+import { UsersGroupRoundedIcon as UsersGroupRoundedBoldIcon } from "@solar-icons/react/bold/users-group-rounded";
+import { WidgetIcon as WidgetBoldIcon } from "@solar-icons/react/bold/widget";
+import { WorkflowIcon as WorkflowBoldIcon } from "@solar-icons/react/bold/workflow";
+import type { Icon } from "@solar-icons/react/lib/types";
+import { AddIcon } from "@solar-icons/react/outline/add";
+import { ChevronsUpDownIcon } from "@solar-icons/react/outline/chevrons-up-down";
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
-import type { ComponentType } from "react";
 
 import { NewProjectDialog } from "~/components/app/new-project-dialog";
 import { NewWorkflowDialog } from "~/components/app/new-workflow-dialog";
@@ -62,25 +60,25 @@ import { signOutAccount, switchToAccount } from "~/lib/auth/functions";
 type NavItem = {
   title: string;
   to: "/" | "/projects" | "/workflows" | "/runs";
-  icon: ComponentType<{ className?: string; weight?: "fill" }>;
+  icon: Icon;
   exact?: boolean;
 };
 
 const navItems: NavItem[] = [
-  { title: "Overview", to: "/", icon: HouseSimpleIcon, exact: true },
-  { title: "Projects", to: "/projects", icon: SquaresFourIcon },
-  { title: "Workflows", to: "/workflows", icon: GraphIcon },
-  { title: "Runs", to: "/runs", icon: PlayIcon },
+  { title: "Overview", to: "/", icon: Home2BoldIcon, exact: true },
+  { title: "Projects", to: "/projects", icon: WidgetBoldIcon },
+  { title: "Workflows", to: "/workflows", icon: WorkflowBoldIcon },
+  { title: "Runs", to: "/runs", icon: PlayBoldIcon },
 ];
 
 const themeOptions: {
   value: Theme;
   label: string;
-  icon: ComponentType<{ className?: string; weight?: "fill" }>;
+  icon: Icon;
 }[] = [
-  { value: "light", label: "Light", icon: SunIcon },
-  { value: "dark", label: "Dark", icon: MoonIcon },
-  { value: "system", label: "System", icon: MonitorIcon },
+  { value: "light", label: "Light", icon: SunBoldIcon },
+  { value: "dark", label: "Dark", icon: MoonBoldIcon },
+  { value: "system", label: "System", icon: MonitorBoldIcon },
 ];
 
 type AppSidebarUser = {
@@ -120,7 +118,7 @@ function MainNav() {
             return (
               <SidebarMenuItem key={item.to}>
                 <SidebarMenuButton isActive={isActive} render={<Link to={item.to} />}>
-                  <item.icon weight="fill" />
+                  <item.icon />
                   <span>{item.title}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -144,7 +142,7 @@ function FooterNav() {
               isActive={pathname.startsWith("/connect")}
               render={<Link to="/connect" />}
             >
-              <PlugsIcon weight="fill" />
+              <PlugBoldIcon />
               <span>Connect</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -153,7 +151,7 @@ function FooterNav() {
               isActive={pathname.startsWith("/settings")}
               render={<Link to="/settings" />}
             >
-              <GearSixIcon weight="fill" />
+              <SettingsBoldIcon />
               <span>Settings</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -169,14 +167,14 @@ function ThemeSwitcher() {
   return (
     <DropdownMenuSub>
       <DropdownMenuSubTrigger>
-        <PaletteIcon weight="fill" />
+        <PaletteBoldIcon />
         Theme
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent>
         <DropdownMenuRadioGroup value={theme} onValueChange={(value) => setTheme(value as Theme)}>
           {themeOptions.map((option) => (
             <DropdownMenuRadioItem key={option.value} value={option.value}>
-              <option.icon weight="fill" />
+              <option.icon />
               {option.label}
             </DropdownMenuRadioItem>
           ))}
@@ -203,7 +201,7 @@ function AccountSwitcher({ user, accounts }: { user: AppSidebarUser; accounts: D
   return (
     <DropdownMenuSub>
       <DropdownMenuSubTrigger>
-        <UserSwitchIcon weight="fill" />
+        <UsersGroupRoundedBoldIcon />
         Switch account
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent className="w-64">
@@ -236,7 +234,7 @@ function AccountSwitcher({ user, accounts }: { user: AppSidebarUser; accounts: D
             >
               <Avatar>
                 <AvatarFallback>
-                  <PlusIcon className="size-3.5" />
+                  <AddIcon className="size-3.5" />
                 </AvatarFallback>
               </Avatar>
               Add account
@@ -285,7 +283,7 @@ function UserNav({ user, accounts }: { user: AppSidebarUser; accounts: DeviceAcc
               </span>
               <span className="text-fg-muted truncate text-[12px]/4">{user.email}</span>
             </div>
-            <CaretUpDownIcon className="text-fg-muted size-4" />
+            <ChevronsUpDownIcon className="text-fg-muted size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="start" className="min-w-56">
             <DropdownMenuGroup>
@@ -294,13 +292,13 @@ function UserNav({ user, accounts }: { user: AppSidebarUser; accounts: DeviceAcc
                   <a href="https://www.chainos.run/changelog" target="_blank" rel="noreferrer" />
                 }
               >
-                <SparkleIcon weight="fill" />
+                <StarsBoldIcon />
                 What&apos;s new
               </DropdownMenuItem>
               <DropdownMenuItem
                 render={<a href="https://www.chainos.run/docs" target="_blank" rel="noreferrer" />}
               >
-                <BookOpenIcon weight="fill" />
+                <Book2BoldIcon />
                 Docs
               </DropdownMenuItem>
               <DropdownMenuItem
@@ -312,7 +310,7 @@ function UserNav({ user, accounts }: { user: AppSidebarUser; accounts: DeviceAcc
                   />
                 }
               >
-                <LifebuoyIcon weight="fill" />
+                <HelpBoldIcon />
                 Support
               </DropdownMenuItem>
             </DropdownMenuGroup>
@@ -324,7 +322,7 @@ function UserNav({ user, accounts }: { user: AppSidebarUser; accounts: DeviceAcc
               variant="destructive"
               onClick={() => void (others.length > 0 ? signOutThisAccount() : signOutLastAccount())}
             >
-              <SignOutIcon weight="fill" />
+              <Logout2BoldIcon />
               Sign out
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -375,7 +373,7 @@ export function AppSidebar({
                   />
                 }
               >
-                <PlusIcon />
+                <AddIcon />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem
@@ -388,11 +386,11 @@ export function AppSidebar({
                     setWorkflowOpen(true);
                   }}
                 >
-                  <GraphIcon weight="fill" />
+                  <WorkflowBoldIcon />
                   New workflow
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setProjectOpen(true)}>
-                  <FolderSimpleIcon weight="fill" />
+                  <FolderBoldIcon />
                   New project
                 </DropdownMenuItem>
               </DropdownMenuContent>

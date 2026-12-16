@@ -1,0 +1,306 @@
+export type ChangelogGroup = {
+  label: "Added" | "Changed" | "Fixed";
+  items: string[];
+};
+
+export type ChangelogRelease = {
+  version: string;
+  date: string;
+  title: string;
+  summary: string;
+  groups: ChangelogGroup[];
+  table?: { head: string[]; rows: string[][] };
+  note?: { label: string; body: string };
+  credit?: { name: string; href: string };
+};
+
+export const changelog = {
+  title: "Changelog",
+  lead: "Every ChainOS release, newest first. Each entry lists what was added, what changed and what you need to do when you upgrade.",
+  releasesLink: {
+    label: "All releases on GitHub",
+    href: "https://github.com/ahm0xc/ChainOS/releases",
+  },
+  releaseUrl: "https://github.com/ahm0xc/ChainOS/releases/tag/",
+  latestLabel: "Latest",
+  releaseLinkLabel: "Release on GitHub",
+  creditLabel: "Contributed by",
+  end: "v0.1.0 was the first release.",
+};
+
+export const releases: ChangelogRelease[] = [
+  {
+    version: "0.1.11",
+    date: "2026-12-15",
+    title: "A storage browser, and a new icon set",
+    summary:
+      "The storage page now lets you search your keys and read any value in place. Every icon in the app and on the website was redrawn in one new set.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "The storage page has a searchable list of keys on the left and the selected value on the right.",
+          "A value opens in a code block with its type and a button that copies it.",
+          "The selected key is kept in the address, so you can link straight to a value.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "The app, the website and the docs use Solar icons instead of Phosphor icons.",
+          "Links to the ChainOS website and the docs show a preview image when you share them.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "0.1.10",
+    date: "2026-12-14",
+    title: "Faster page changes",
+    summary:
+      "Moving between pages no longer waits on the server before anything appears. Each page shows its own outline while it loads, and the sidebar stays where it is.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "Every app page shows a skeleton of its own layout while its data loads.",
+          "What's new, Docs and Support in the account menu open the changelog, the docs and a new GitHub issue.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "Your session is kept between page changes and refreshed in the background, so a page change does not ask the server who you are first.",
+          "The sidebar and the project layout stay on screen while the next page loads.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "0.1.9",
+    date: "2026-12-14",
+    title: "Any libSQL server, and the AGPL-3.0 license",
+    summary:
+      "The database settings no longer name one provider. ChainOS works with any server that speaks the libSQL protocol, hosted or your own. The project also has a license now.",
+    groups: [
+      {
+        label: "Changed",
+        items: [
+          "`TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are now `DATABASE_URL` and `DATABASE_AUTH_TOKEN`.",
+          "Leaving both empty still keeps your data in a SQLite file in the data folder.",
+        ],
+      },
+      {
+        label: "Added",
+        items: [
+          "ChainOS is licensed under AGPL-3.0. The license file ships inside the Docker image.",
+          "A contributor license agreement and a trademark policy, with a check on pull requests that the agreement is signed.",
+        ],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "The old names are no longer read. If you set `TURSO_DATABASE_URL` or `TURSO_AUTH_TOKEN`, rename them before you upgrade, or ChainOS will start on a local SQLite file instead of your database server.",
+    },
+  },
+  {
+    version: "0.1.8",
+    date: "2026-12-14",
+    title: "Several accounts in one browser",
+    summary:
+      "One browser can stay signed in to more than one account, and you switch between them from the account menu. The docs also moved to a new engine.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "`MULTI_SESSION=true` adds an account switcher to the account menu. It is off unless you turn it on.",
+          "`MULTI_SESSION_MAX_ACCOUNTS` sets how many accounts one browser can hold, from 2 to 20. The default is 5.",
+          "With several accounts, signing out moves you to the next one. The sign-in page only appears when none are left.",
+          "The Linux self-hosting guide explains how to remove ChainOS.",
+          "A contributing guide, a security policy, issue templates and a CI check on pull requests.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: ["The docs are built with Hamur instead of Astro Starlight, at the same addresses."],
+      },
+    ],
+    credit: { name: "@productdevbook", href: "https://github.com/ahm0xc/ChainOS/pull/13" },
+  },
+  {
+    version: "0.1.7",
+    date: "2026-12-13",
+    title: "The installer finds Node.js from version managers",
+    summary:
+      "If Node.js came from a version manager, the installer could miss it. It now looks in the usual places, and tells you what kind of run it is about to do.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "The installer says whether it is a fresh install, a reinstall or an upgrade, and names both versions.",
+          "`CHAINOS_NODE` points the installer at a specific Node.js binary.",
+        ],
+      },
+      {
+        label: "Fixed",
+        items: [
+          "Node.js installed with nvm, fnm, mise, asdf, volta, nodenv or n is found, even when your shell loads it lazily.",
+          "Release images build faster, because the Docker build reuses the layers of the bundle build.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "0.1.6",
+    date: "2026-12-13",
+    title: "The installer cannot hang on a slow shell",
+    summary: "A one-fix release for the installer.",
+    groups: [
+      {
+        label: "Fixed",
+        items: [
+          "The search for Node.js in your shell stops after 20 seconds. A shell with a slow startup file could keep the installer waiting forever.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "0.1.5",
+    date: "2026-12-13",
+    title: "Run ChainOS as your user or isolated",
+    summary:
+      "The installer asks how ChainOS should run. Running as your own user keeps the data in your home folder. Isolated mode gives ChainOS its own system account.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "The installer asks which mode you want. The default is the account that ran it.",
+          "`--user`, `--isolated` and `CHAINOS_MODE` choose the mode without the question.",
+          "Data lives in `~/.local/share/chainos` in user mode and in `/var/lib/chainos` in isolated mode.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "An existing install keeps its mode. The installer refuses to switch it, so data is never left behind in the other folder.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "0.1.4",
+    date: "2026-12-13",
+    title: "An installer that shows its work",
+    summary:
+      "The installer used to print very little and finish before ChainOS was up. It now reports each step and waits until the app answers.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "Numbered steps with ok, warning and error marks, in colour when the terminal supports it.",
+          "Progress for the download, the unpack, the upgrade and the start.",
+          "The installer waits for ChainOS to answer on its port. If it does not, it stops and prints the service logs.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: ["When a step fails, the installer names it and removes its temporary files."],
+      },
+    ],
+  },
+  {
+    version: "0.1.3",
+    date: "2026-12-13",
+    title: "Large files between nodes",
+    summary:
+      "Until now a file travelled inside the run, in memory, so it could be at most 5 MB. A server can now keep files on disk or in an S3-compatible bucket, which raises the limit to 250 MB or 500 MB. Nothing changes unless you turn it on.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "`BINARY_DATA_MODE` sets where a file is kept while a run uses it.",
+          "`BINARY_DATA_MAX_MB` changes the largest file a node can hold, from 1 to 10240 MB.",
+          "`BINARY_DATA_DIR` sets the folder for `filesystem` mode.",
+          "`S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION`, `S3_ENDPOINT` and `S3_FORCE_PATH_STYLE` for `s3` mode. AWS S3, Cloudflare R2, Garage and MinIO all work.",
+          "On start, ChainOS checks the folder or the bucket and logs the reason if it cannot use it.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "Google Drive's Download File, Create File and Update File Content read and write in small pieces, so a large file needs little memory. Uploads to Drive are resumable.",
+          "OpenRouter's Generate Image and attachments, and YouTube's Set Thumbnail, work with files in every mode.",
+          "A file can only be used during the run that made it. It is deleted when the run ends and never kept in run history.",
+        ],
+      },
+    ],
+    table: {
+      head: ["Mode", "Where files are kept", "Largest file"],
+      rows: [
+        ["default", "In memory, inside the run", "5 MB"],
+        ["filesystem", "On the server's disk", "250 MB"],
+        ["s3", "In an S3-compatible bucket", "500 MB"],
+      ],
+    },
+    note: {
+      label: "Good to know",
+      body: "In `filesystem` and `s3` mode a file value holds an `id` instead of its content, so an expression that reads `.file.base64` is empty there. A file read as text, and the files attached to one OpenRouter request, stay at 5 MB in every mode.",
+    },
+  },
+  {
+    version: "0.1.2",
+    date: "2026-12-13",
+    title: "A documentation site",
+    summary:
+      "ChainOS has docs. They cover the product, the cloud and self-hosting, and they live under the same address as this site.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "The docs at `chainos.run/docs`, with general, cloud and self-hosted guides.",
+          "A short address for the install script: `chainos.run/install.sh` always serves the one from the latest release.",
+        ],
+      },
+      {
+        label: "Fixed",
+        items: ["Install commands and doc links that still pointed at the old domain."],
+      },
+    ],
+  },
+  {
+    version: "0.1.1",
+    date: "2026-12-13",
+    title: "A smaller Docker image",
+    summary: "A build-only release, cut an hour after the first one.",
+    groups: [
+      {
+        label: "Changed",
+        items: [
+          "The Docker image is smaller, and its layers are reused between releases, so an upgrade downloads less.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "0.1.0",
+    date: "2026-12-13",
+    title: "The first release",
+    summary:
+      "Self-hosted workflow automation you can install with one command. Build workflows on a canvas, or let a coding agent build them over MCP.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "A workflow editor on a canvas, with a tidy layout button, a side panel for picking nodes and triggers, and a live border on the node that is running.",
+          "Three triggers: Manual, Webhook and Schedule. A schedule takes a plain interval or a cron expression.",
+          "Eight plugins, installed per project: Discord, Gmail, Google Drive, OpenRouter, RevenueCat, Clerk, GitHub and YouTube.",
+          "An MCP server, so a coding agent can build, edit and run workflows with the scopes you allow.",
+          "Relative date expressions in node fields.",
+          "Projects, encrypted secrets, run history and a trash under Settings.",
+          "Sign-in with email and password or GitHub.",
+          "A Docker image for x86 and ARM, a `docker-compose.yml`, and an installer script for Linux.",
+        ],
+      },
+    ],
+  },
+];

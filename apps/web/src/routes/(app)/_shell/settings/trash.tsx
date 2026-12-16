@@ -1,4 +1,6 @@
-import { FolderSimpleIcon, GraphIcon, TrashIcon } from "@phosphor-icons/react";
+import { FolderIcon as FolderBoldIcon } from "@solar-icons/react/bold/folder";
+import { TrashBinTrashIcon as TrashBinTrashBoldIcon } from "@solar-icons/react/bold/trash-bin-trash";
+import { WorkflowIcon as WorkflowBoldIcon } from "@solar-icons/react/bold/workflow";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useTransition } from "react";
 
@@ -123,7 +125,7 @@ function Trash() {
         <Empty className="border-[0.5px]">
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <TrashIcon weight="fill" />
+              <TrashBinTrashBoldIcon />
             </EmptyMedia>
             <EmptyTitle>The trash is empty</EmptyTitle>
             <EmptyDescription>
@@ -137,7 +139,7 @@ function Trash() {
       {trash.projects.length > 0 && (
         <Tray>
           <TrayHeader>
-            <FolderSimpleIcon weight="fill" />
+            <FolderBoldIcon />
             <TrayTitle>Projects</TrayTitle>
             <TrayDescription>
               Restoring a project brings back its workflows, secrets and stored values.
@@ -173,7 +175,7 @@ function Trash() {
       {trash.workflows.length > 0 && (
         <Tray>
           <TrayHeader>
-            <GraphIcon weight="fill" />
+            <WorkflowBoldIcon />
             <TrayTitle>Workflows</TrayTitle>
             <TrayDescription>Restored workflows come back switched off.</TrayDescription>
           </TrayHeader>

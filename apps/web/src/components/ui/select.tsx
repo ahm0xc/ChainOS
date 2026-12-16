@@ -1,7 +1,9 @@
 "use client";
 
 import { Select as SelectPrimitive } from "@base-ui/react/select";
-import { CaretDownIcon, CheckIcon, CaretUpIcon } from "@phosphor-icons/react";
+import { AltArrowDownIcon } from "@solar-icons/react/outline/alt-arrow-down";
+import { AltArrowUpIcon } from "@solar-icons/react/outline/alt-arrow-up";
+import { CheckIcon } from "@solar-icons/react/outline/check";
 import { cn } from "cn";
 import * as React from "react";
 
@@ -47,7 +49,7 @@ function SelectTrigger({
     >
       {children}
       <SelectPrimitive.Icon
-        render={<CaretDownIcon className="text-fg-muted pointer-events-none size-3.5" />}
+        render={<AltArrowDownIcon className="text-fg-muted pointer-events-none size-3.5" />}
       />
     </SelectPrimitive.Trigger>
   );
@@ -126,7 +128,7 @@ function SelectItem({ className, children, ...props }: SelectPrimitive.Item.Prop
           <span className="pointer-events-none absolute right-2.5 flex size-4 items-center justify-center" />
         }
       >
-        <CheckIcon weight="bold" className="text-fg-primary pointer-events-none size-3.5" />
+        <CheckIcon className="text-fg-primary pointer-events-none size-3.5" />
       </SelectPrimitive.ItemIndicator>
     </SelectPrimitive.Item>
   );
@@ -155,7 +157,7 @@ function SelectScrollUpButton({
       )}
       {...props}
     >
-      <CaretUpIcon />
+      <AltArrowUpIcon />
     </SelectPrimitive.ScrollUpArrow>
   );
 }
@@ -173,7 +175,7 @@ function SelectScrollDownButton({
       )}
       {...props}
     >
-      <CaretDownIcon />
+      <AltArrowDownIcon />
     </SelectPrimitive.ScrollDownArrow>
   );
 }

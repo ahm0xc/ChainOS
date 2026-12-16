@@ -1,7 +1,9 @@
-import { CheckCircleIcon, PlusIcon, XCircleIcon } from "@phosphor-icons/react";
 import { defaultHandle } from "@repo/engine/graph";
 import type { OutputHandle } from "@repo/engine/plugins";
 import { outputHandlesOf } from "@repo/engine/registry";
+import { CheckCircleIcon as CheckCircleBoldIcon } from "@solar-icons/react/bold/check-circle";
+import { CloseCircleIcon as CloseCircleBoldIcon } from "@solar-icons/react/bold/close-circle";
+import { AddIcon } from "@solar-icons/react/outline/add";
 import { Handle, Position, useNodeConnections, useUpdateNodeInternals } from "@xyflow/react";
 import type { NodeProps } from "@xyflow/react";
 import { useEffect } from "react";
@@ -21,17 +23,11 @@ function StatusMark({ status }: { status: NodeRunStatus | undefined }) {
   if (status === "running") return <Spinner className="text-status-deploying size-4" />;
   if (status === "success") {
     return (
-      <CheckCircleIcon
-        weight="fill"
-        aria-label="Succeeded"
-        className="text-status-live size-4 shrink-0"
-      />
+      <CheckCircleBoldIcon aria-label="Succeeded" className="text-status-live size-4 shrink-0" />
     );
   }
   if (status === "error") {
-    return (
-      <XCircleIcon weight="fill" aria-label="Failed" className="text-status-down size-4 shrink-0" />
-    );
+    return <CloseCircleBoldIcon aria-label="Failed" className="text-status-down size-4 shrink-0" />;
   }
   return null;
 }
@@ -67,7 +63,7 @@ function SourceHandle({ nodeId, handleId }: { nodeId: string; handleId: string }
               canvas.onPickNode({ nodeId, handleId });
             }}
           >
-            <PlusIcon weight="bold" />
+            <AddIcon />
           </Button>
         </div>
       )}

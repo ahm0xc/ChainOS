@@ -1,5 +1,5 @@
 import { Island } from "@hamur/adapter-react";
-import { CheckIcon } from "@phosphor-icons/react";
+import { CheckIcon } from "@solar-icons/react/outline/check";
 
 import AgentsClients from "#app/islands/html/agents-demo";
 
@@ -55,7 +55,7 @@ export function AgentsDemo() {
                 className="reveal-child flex items-center gap-2.5"
                 style={{ transitionDelay: `${350 + index * 240}ms` }}
               >
-                <CheckIcon size={12} weight="bold" className="text-ok shrink-0" />
+                <CheckIcon size={12} className="text-ok shrink-0" />
                 <span className="text-code shrink-0">{call.tool}</span>
                 <span className="text-muted min-w-0 truncate">{call.result}</span>
               </li>

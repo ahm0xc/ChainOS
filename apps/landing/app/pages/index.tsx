@@ -12,7 +12,7 @@ export const meta = { hydrate: "islands" } satisfies PageMeta;
 
 export default function Home() {
   return (
-    <>
+    <main id="top">
       <Hero />
       <PluginsSection />
       <EditorSection />
@@ -20,6 +20,6 @@ export default function Home() {
       <RunsSection />
       <SelfHostSection />
       <QuestionsSection />
-    </>
+    </main>
   );
 }

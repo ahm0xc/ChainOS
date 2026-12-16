@@ -2,7 +2,7 @@
 
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
-import { SidebarIcon } from "@phosphor-icons/react";
+import { SidebarMinimalisticIcon } from "@solar-icons/react/outline/sidebar-minimalistic";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import * as React from "react";
@@ -260,7 +260,7 @@ function SidebarTrigger({ className, onClick, ...props }: React.ComponentProps<t
       }}
       {...props}
     >
-      <SidebarIcon />
+      <SidebarMinimalisticIcon />
       <span className="sr-only">Toggle Sidebar</span>
     </Button>
   );

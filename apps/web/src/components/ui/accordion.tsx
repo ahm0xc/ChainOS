@@ -1,5 +1,6 @@
 import { Accordion as AccordionPrimitive } from "@base-ui/react/accordion";
-import { CaretDownIcon, CaretUpIcon } from "@phosphor-icons/react";
+import { AltArrowDownIcon } from "@solar-icons/react/outline/alt-arrow-down";
+import { AltArrowUpIcon } from "@solar-icons/react/outline/alt-arrow-up";
 import { cn } from "cn";
 
 function Accordion({ className, ...props }: AccordionPrimitive.Root.Props) {
@@ -34,11 +35,11 @@ function AccordionTrigger({ className, children, ...props }: AccordionPrimitive.
         {...props}
       >
         {children}
-        <CaretDownIcon
+        <AltArrowDownIcon
           data-slot="accordion-trigger-icon"
           className="pointer-events-none shrink-0 group-aria-expanded/accordion-trigger:hidden"
         />
-        <CaretUpIcon
+        <AltArrowUpIcon
           data-slot="accordion-trigger-icon"
           className="pointer-events-none hidden shrink-0 group-aria-expanded/accordion-trigger:inline"
         />

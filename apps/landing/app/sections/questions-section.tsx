@@ -1,4 +1,5 @@
-import { ArrowRightIcon, PlusIcon } from "@phosphor-icons/react";
+import { AddIcon } from "@solar-icons/react/outline/add";
+import { ArrowRightIcon } from "@solar-icons/react/outline/arrow-right";
 
 import { Container } from "../components/container.tsx";
 import { links, questions } from "../content.ts";
@@ -20,7 +21,7 @@ export function QuestionsSection() {
             className="mt-5 inline-flex items-center gap-1.5 text-[13px]/5 font-medium hover:underline"
           >
             {links.github.label}
-            <ArrowRightIcon size={13} weight="bold" />
+            <ArrowRightIcon size={13} />
           </a>
         </div>
         <div className="shadow-[0_-0.5px_0_var(--color-line)]">
@@ -33,9 +34,9 @@ export function QuestionsSection() {
             >
               <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-[16px]/6 font-medium tracking-[-0.01em]">
                 {item.question}
-                <PlusIcon
+                <AddIcon
                   size={14}
-                  weight="bold"
+
                   className="text-muted shrink-0 transition-transform duration-200 ease-out group-open:rotate-45"
                 />
               </summary>

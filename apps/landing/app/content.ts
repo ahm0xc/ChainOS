@@ -1,13 +1,16 @@
+import { docsHref } from "./lib/utils.ts";
+
 export const links = {
-  mainAction: { label: "Self-host", href: "/docs/self-hosted/overview/" },
+  mainAction: { label: "Self-host", href: docsHref("/self-hosted/overview/") },
   demo: { label: "Try the demo", note: "coming soon" },
   github: { label: "See the code on GitHub", href: "https://github.com/ahm0xc/ChainOS" },
 };
 
 export const navWords = [
-  { label: "Docs", href: "/docs/general/getting-started/introduction/" },
-  { label: "Self-host", href: "/docs/self-hosted/overview/" },
-  { label: "FAQ", href: "#questions" },
+  { label: "Docs", href: docsHref("/general/getting-started/introduction/") },
+  { label: "Self-host", href: docsHref("/self-hosted/overview/") },
+  { label: "Changelog", href: "/changelog" },
+  { label: "FAQ", href: "/#questions" },
 ];
 
 export const hero = {
@@ -326,6 +329,13 @@ export const questions = {
   ],
 };
 
+export const notFound = {
+  code: "404",
+  title: "Page not found",
+  lead: "The page you are looking for does not exist or has moved.",
+  action: "Back to home",
+};
+
 export const footer = {
   line: "Self-hosted workflow automation. A lightweight n8n alternative with an MCP server for coding agents.",
   command: "git clone https://github.com/ahm0xc/ChainOS.git",
@@ -333,18 +343,19 @@ export const footer = {
     {
       title: "Product",
       items: [
-        { label: "Editor", href: "#editor" },
-        { label: "Agents", href: "#agents" },
-        { label: "Plugins", href: "#plugins" },
-        { label: "Runs", href: "#runs" },
+        { label: "Editor", href: "/#editor" },
+        { label: "Agents", href: "/#agents" },
+        { label: "Plugins", href: "/#plugins" },
+        { label: "Runs", href: "/#runs" },
       ],
     },
     {
       title: "Run it",
       items: [
-        { label: "Docs", href: "/docs" },
-        { label: "Self-host", href: "/docs/self-hosted/overview/" },
-        { label: "Questions", href: "#questions" },
+        { label: "Docs", href: docsHref("/general/getting-started/introduction/") },
+        { label: "Self-host", href: docsHref("/self-hosted/overview/") },
+        { label: "Changelog", href: "/changelog" },
+        { label: "Questions", href: "/#questions" },
         { label: "GitHub", href: "https://github.com/ahm0xc/ChainOS" },
       ],
     },

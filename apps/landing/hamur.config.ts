@@ -1,5 +1,5 @@
 import tailwind from "@hamur/tailwind";
-import { defineConfig, env } from "hamur";
+import { defineConfig } from "hamur";
 
 export default defineConfig({
   framework: "react",
@@ -30,7 +30,10 @@ export default defineConfig({
           content:
             "A lightweight n8n alternative with 13 built-in nodes, 8 plugins and an MCP server for coding agents.",
         },
-        { property: "og:image", content: "/share.jpg" },
+        { property: "og:image", content: "https://chainos.run/og-image.png" },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+        { name: "twitter:image", content: "https://chainos.run/og-image.png" },
         { name: "twitter:card", content: "summary_large_image" },
         { name: "theme-color", content: "#3652d9" },
       ],
@@ -47,13 +50,12 @@ export default defineConfig({
   },
   routeRules: {
     "/": { prerender: true },
+    "/changelog": { prerender: true },
     "/install.sh": {
       redirect: {
         to: "https://github.com/ahm0xc/ChainOS/releases/latest/download/install.sh",
         status: 302,
       },
     },
-    "/docs": { proxy: `${env("DOCS_URL")}/docs` },
-    "/docs/**": { proxy: `${env("DOCS_URL")}/docs/**` },
   },
 });

@@ -18,3 +18,10 @@ export const deleteStorageEntry = createServerFn({ method: "POST" })
     const user = await requireUser();
     await service.deleteStorageEntry(user.id, data.projectId, data.key);
   });
+
+export const getStorageEntry = createServerFn({ method: "GET" })
+  .validator(storageKeyInput)
+  .handler(async ({ data }) => {
+    const user = await requireUser();
+    return service.getStorageValue(user.id, data.projectId, data.key);
+  });

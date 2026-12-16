@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
-import { XIcon } from "@phosphor-icons/react";
+import { CloseIcon } from "@solar-icons/react/outline/close";
 import { cn } from "cn";
 import * as React from "react";
 
@@ -70,7 +70,7 @@ function SheetContent({
               />
             }
           >
-            <XIcon />
+            <CloseIcon />
             <span className="sr-only">Close</span>
           </SheetPrimitive.Close>
         )}

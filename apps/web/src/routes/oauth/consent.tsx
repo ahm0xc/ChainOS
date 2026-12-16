@@ -1,4 +1,5 @@
-import { PlugsConnectedIcon, WarningIcon } from "@phosphor-icons/react";
+import { DangerTriangleIcon as DangerTriangleBoldIcon } from "@solar-icons/react/bold/danger-triangle";
+import { PlugCircleIcon as PlugCircleBoldIcon } from "@solar-icons/react/bold/plug-circle";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useRef, useTransition } from "react";
 
@@ -75,7 +76,7 @@ function Consent() {
       <ConsentFrame>
         <Tray>
           <TrayHeader>
-            <WarningIcon weight="fill" />
+            <DangerTriangleBoldIcon />
             <TrayTitle>This connection request isn’t valid</TrayTitle>
             <TrayDescription>Start connecting again from the app you were using.</TrayDescription>
           </TrayHeader>
@@ -96,7 +97,7 @@ function Consent() {
       </div>
       <Tray>
         <TrayHeader>
-          <PlugsConnectedIcon weight="fill" />
+          <PlugCircleBoldIcon />
           <TrayTitle>{appName} is asking to</TrayTitle>
           <TrayDescription>Untick what you don’t want to allow</TrayDescription>
         </TrayHeader>

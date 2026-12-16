@@ -1,7 +1,7 @@
-import { PlusIcon } from "@phosphor-icons/react";
 import { defaultHandle } from "@repo/engine/graph";
 import type { JsonValue, NodeType } from "@repo/engine/graph";
 import { isTriggerType, nodeOf } from "@repo/engine/registry";
+import { AddIcon } from "@solar-icons/react/outline/add";
 import {
   Panel,
   ReactFlowProvider,
@@ -417,7 +417,7 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
               {nodes.length > 0 && !locked ? (
                 <Panel position="top-left">
                   <Button variant="secondary" onClick={() => setPicker({ kind: "node" })}>
-                    <PlusIcon data-icon="inline-start" />
+                    <AddIcon data-icon="inline-start" />
                     Add node
                   </Button>
                 </Panel>

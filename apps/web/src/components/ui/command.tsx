@@ -1,6 +1,7 @@
 "use client";
 
-import { MagnifyingGlassIcon, CheckIcon } from "@phosphor-icons/react";
+import { CheckIcon } from "@solar-icons/react/outline/check";
+import { MagnifierIcon } from "@solar-icons/react/outline/magnifier";
 import { Command as CommandPrimitive } from "cmdk";
 import { cn } from "cn";
 import * as React from "react";
@@ -73,7 +74,7 @@ function CommandInput({
           {...props}
         />
         <InputGroupAddon>
-          <MagnifyingGlassIcon className="text-fg-muted size-3.5 shrink-0" />
+          <MagnifierIcon className="text-fg-muted size-3.5 shrink-0" />
         </InputGroupAddon>
       </InputGroup>
     </div>
@@ -150,10 +151,7 @@ function CommandItem({
       {...props}
     >
       {children}
-      <CheckIcon
-        weight="bold"
-        className="text-fg-primary ml-auto size-3.5 opacity-0 group-has-data-[slot=command-shortcut]/command-item:hidden group-data-[checked=true]/command-item:opacity-100"
-      />
+      <CheckIcon className="text-fg-primary ml-auto size-3.5 opacity-0 group-has-data-[slot=command-shortcut]/command-item:hidden group-data-[checked=true]/command-item:opacity-100" />
     </CommandPrimitive.Item>
   );
 }

@@ -1,4 +1,4 @@
-import { MagnifyingGlassIcon } from "@phosphor-icons/react";
+import { MagnifierIcon as MagnifierBoldIcon } from "@solar-icons/react/bold/magnifier";
 import { Link } from "@tanstack/react-router";
 
 import { Button } from "~/components/ui/button";
@@ -17,7 +17,7 @@ export function NotFound() {
       <Empty className="max-w-md flex-none">
         <EmptyHeader>
           <EmptyMedia variant="icon">
-            <MagnifyingGlassIcon weight="fill" />
+            <MagnifierBoldIcon />
           </EmptyMedia>
           <EmptyTitle>This page doesn’t exist</EmptyTitle>
           <EmptyDescription>

@@ -1,7 +1,7 @@
-import { PlusIcon } from "@phosphor-icons/react";
 import type { NodeType } from "@repo/engine/graph";
 import { nodeDefinitions, plugins } from "@repo/engine/registry";
 import type { RegisteredNode, RegisteredPlugin } from "@repo/engine/registry";
+import { AddIcon } from "@solar-icons/react/outline/add";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
@@ -94,7 +94,7 @@ export function TriggerPanel({
               media={
                 definition.plugin.isCore ? (
                   <PickerIcon>
-                    <TriggerIcon weight="fill" />
+                    <TriggerIcon />
                   </PickerIcon>
                 ) : (
                   logoOf(definition.plugin)
@@ -205,7 +205,7 @@ export function TriggerPlaceholder({
         className="border-edge-strong bg-surface-card/60 hover:border-brand hover:bg-surface-card focus-visible:outline-ring pointer-events-auto flex w-56 cursor-pointer items-center gap-2.5 rounded-[10px] border border-dashed p-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-55"
       >
         <span className="border-edge-tile bg-surface-tile text-fg-secondary shadow-tile flex size-8 shrink-0 items-center justify-center rounded-[8px] border-[0.5px]">
-          <PlusIcon weight="bold" className="size-4" />
+          <AddIcon className="size-4" />
         </span>
         <span className="flex min-w-0 grow flex-col">
           <span className="text-fg-primary truncate text-[13px]/5 font-medium tracking-[-0.01em]">

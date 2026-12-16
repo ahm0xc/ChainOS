@@ -1,4 +1,5 @@
-import { KeyIcon, TrashIcon } from "@phosphor-icons/react";
+import { KeyIcon as KeyBoldIcon } from "@solar-icons/react/bold/key";
+import { TrashBinTrashIcon } from "@solar-icons/react/outline/trash-bin-trash";
 import { createFileRoute, getRouteApi, useRouter } from "@tanstack/react-router";
 import { useTransition } from "react";
 import type { FormEvent } from "react";
@@ -97,7 +98,7 @@ function Secrets({
   return (
     <Tray>
       <TrayHeader>
-        <KeyIcon weight="fill" />
+        <KeyBoldIcon />
         <TrayTitle>Secrets</TrayTitle>
         <TrayDescription>
           Encrypted API keys and tokens for this project’s workflows.
@@ -127,7 +128,7 @@ function Secrets({
             <ConfirmDialog
               trigger={
                 <Button variant="ghost" size="icon-sm" aria-label={`Delete ${secret.name}`}>
-                  <TrashIcon />
+                  <TrashBinTrashIcon />
                 </Button>
               }
               title={`Delete ${secret.name}?`}

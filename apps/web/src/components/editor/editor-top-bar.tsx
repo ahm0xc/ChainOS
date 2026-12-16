@@ -1,11 +1,9 @@
-import {
-  ArrowLeftIcon,
-  BroadcastIcon,
-  CaretDownIcon,
-  ClockCounterClockwiseIcon,
-  PlayIcon,
-  StopIcon,
-} from "@phosphor-icons/react";
+import { PlayIcon as PlayBoldIcon } from "@solar-icons/react/bold/play";
+import { StationIcon as StationBoldIcon } from "@solar-icons/react/bold/station";
+import { StopIcon as StopBoldIcon } from "@solar-icons/react/bold/stop";
+import { AltArrowDownIcon } from "@solar-icons/react/outline/alt-arrow-down";
+import { ArrowLeftIcon } from "@solar-icons/react/outline/arrow-left";
+import { HistoryIcon } from "@solar-icons/react/outline/history";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
@@ -89,7 +87,7 @@ function RunControl({
         disabled={busy || !only}
         onClick={() => only && onRun(only.nodeId)}
       >
-        <PlayIcon weight="fill" data-icon="inline-start" />
+        <PlayBoldIcon data-icon="inline-start" />
         Run
       </Button>
     );
@@ -100,9 +98,9 @@ function RunControl({
       <DropdownMenuTrigger
         render={
           <Button variant="secondary" disabled={busy}>
-            <PlayIcon weight="fill" data-icon="inline-start" />
+            <PlayBoldIcon data-icon="inline-start" />
             Run
-            <CaretDownIcon data-icon="inline-end" className="text-fg-muted size-3" />
+            <AltArrowDownIcon data-icon="inline-end" className="text-fg-muted size-3" />
           </Button>
         }
       />
@@ -110,7 +108,7 @@ function RunControl({
         <DropdownMenuGroup>
           {triggers.map((trigger) => (
             <DropdownMenuItem key={trigger.nodeId} onClick={() => onRun(trigger.nodeId)}>
-              <PlayIcon weight="fill" />
+              <PlayBoldIcon />
               <span className="truncate">
                 Run from <span className="font-mono text-[12.5px]">{trigger.key}</span>
               </span>
@@ -123,7 +121,7 @@ function RunControl({
                 key={`listen-${trigger.nodeId}`}
                 onClick={() => onListen(trigger.nodeId)}
               >
-                <BroadcastIcon weight="fill" />
+                <StationBoldIcon />
                 <span className="truncate">
                   Listen for a test request on{" "}
                   <span className="font-mono text-[12.5px]">{trigger.key}</span>
@@ -245,7 +243,7 @@ export function EditorTopBar({
             </Button>
             {runInProgress ? (
               <Button variant="secondary" onClick={onStop}>
-                <StopIcon weight="fill" data-icon="inline-start" />
+                <StopBoldIcon data-icon="inline-start" />
                 Stop
               </Button>
             ) : null}
@@ -263,7 +261,7 @@ export function EditorTopBar({
             />
           }
         >
-          <ClockCounterClockwiseIcon data-icon="inline-start" />
+          <HistoryIcon data-icon="inline-start" />
           <span className="hidden sm:inline">Runs</span>
         </Button>
         <div className="flex items-center gap-2 px-1">

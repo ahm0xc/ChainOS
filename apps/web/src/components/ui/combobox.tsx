@@ -1,5 +1,7 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react";
-import { CaretDownIcon, XIcon, CheckIcon } from "@phosphor-icons/react";
+import { AltArrowDownIcon } from "@solar-icons/react/outline/alt-arrow-down";
+import { CheckIcon } from "@solar-icons/react/outline/check";
+import { CloseIcon } from "@solar-icons/react/outline/close";
 import { cn } from "cn";
 import * as React from "react";
 
@@ -25,7 +27,7 @@ function ComboboxTrigger({ className, children, ...props }: ComboboxPrimitive.Tr
       {...props}
     >
       {children}
-      <CaretDownIcon className="text-fg-muted pointer-events-none size-3.5" />
+      <AltArrowDownIcon className="text-fg-muted pointer-events-none size-3.5" />
     </ComboboxPrimitive.Trigger>
   );
 }
@@ -38,7 +40,7 @@ function ComboboxClear({ className, ...props }: ComboboxPrimitive.Clear.Props) {
       className={cn(className)}
       {...props}
     >
-      <XIcon className="pointer-events-none" />
+      <CloseIcon className="pointer-events-none" />
     </ComboboxPrimitive.Clear>
   );
 }
@@ -141,7 +143,7 @@ function ComboboxItem({ className, children, ...props }: ComboboxPrimitive.Item.
           <span className="pointer-events-none absolute right-2.5 flex size-4 items-center justify-center" />
         }
       >
-        <CheckIcon weight="bold" className="text-fg-primary pointer-events-none size-3.5" />
+        <CheckIcon className="text-fg-primary pointer-events-none size-3.5" />
       </ComboboxPrimitive.ItemIndicator>
     </ComboboxPrimitive.Item>
   );
@@ -233,7 +235,7 @@ function ComboboxChip({
           className="-ml-1 opacity-50 hover:opacity-100"
           data-slot="combobox-chip-remove"
         >
-          <XIcon className="pointer-events-none" />
+          <CloseIcon className="pointer-events-none" />
         </ComboboxPrimitive.ChipRemove>
       )}
     </ComboboxPrimitive.Chip>

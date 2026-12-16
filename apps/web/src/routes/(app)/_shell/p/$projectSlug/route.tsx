@@ -1,4 +1,4 @@
-import { FolderSimpleIcon } from "@phosphor-icons/react";
+import { FolderIcon as FolderBoldIcon } from "@solar-icons/react/bold/folder";
 import { Link, Outlet, createFileRoute, useRouterState } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
@@ -90,7 +90,7 @@ function ProjectNotFound() {
       <Empty>
         <EmptyHeader>
           <EmptyMedia variant="icon">
-            <FolderSimpleIcon weight="fill" />
+            <FolderBoldIcon />
           </EmptyMedia>
           <EmptyTitle>This project isn’t here</EmptyTitle>
           <EmptyDescription>

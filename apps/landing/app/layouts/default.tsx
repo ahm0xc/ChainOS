@@ -1,4 +1,7 @@
+import { Island } from "@hamur/adapter-react";
 import type { ReactNode } from "react";
+
+import Tracking from "#app/islands/html/tracking";
 
 import { SiteFooter } from "../sections/site-footer.tsx";
 import { SiteNav } from "../sections/site-nav.tsx";
@@ -6,8 +9,16 @@ import { SiteNav } from "../sections/site-nav.tsx";
 export default function DefaultLayout({ children }: { children?: ReactNode }) {
   return (
     <>
+      <Island
+        component={Tracking}
+        props={{
+          websiteId: import.meta.env.UMAMI_WEBSITE_ID,
+          scriptUrl: import.meta.env.UMAMI_SCRIPT_URL,
+        }}
+        on="idle"
+      />
       <SiteNav />
-      <main id="top">{children}</main>
+      {children}
       <SiteFooter />
     </>
   );

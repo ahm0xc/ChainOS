@@ -1,5 +1,7 @@
-import { ArrowUpIcon, GithubLogoIcon } from "@phosphor-icons/react";
+import { ArrowUpIcon } from "@solar-icons/react/outline/arrow-up";
 
+import { AppLink } from "../components/app-link.tsx";
+import { GithubIcon } from "../components/brand-icons.tsx";
 import { CommandBox } from "../components/command-box.tsx";
 import { Container } from "../components/container.tsx";
 import { footer, links } from "../content.ts";
@@ -14,13 +16,13 @@ export function SiteFooter() {
       <Container className="relative">
         <div className="grid grid-cols-2 gap-x-10 gap-y-12 pt-14 pb-14 sm:pt-20 sm:pb-20 md:grid-cols-[minmax(0,1fr)_160px_160px]">
           <div className="max-md:col-span-2">
-            <a
-              href="#top"
+            <AppLink
+              href="/#top"
               className="inline-flex items-center gap-2 text-[19px] font-medium tracking-[-0.02em]"
             >
               <ChainosMark />
               ChainOS
-            </a>
+            </AppLink>
             <p className="text-muted mt-5 max-w-[340px] text-[14px]/6 text-pretty">{footer.line}</p>
             <div className="mt-6 max-w-[440px]">
               <CommandBox command={footer.command} />
@@ -32,9 +34,9 @@ export function SiteFooter() {
               <ul className="mt-4 flex flex-col gap-3">
                 {column.items.map((item) => (
                   <li key={item.label}>
-                    <a href={item.href} className={link}>
+                    <AppLink href={item.href} className={link}>
                       {item.label}
-                    </a>
+                    </AppLink>
                   </li>
                 ))}
               </ul>
@@ -46,14 +48,14 @@ export function SiteFooter() {
           <p className="max-sm:order-last max-sm:w-full">{footer.legal}</p>
           <div className="ml-auto flex items-center gap-5">
             <a href={links.github.href} className={`${link} inline-flex items-center gap-1.5`}>
-              <GithubLogoIcon size={15} weight="fill" />
+              <GithubIcon size={15} />
               GitHub
             </a>
             <a href="#top" className={`${link} group inline-flex items-center gap-1.5`}>
               Back to top
               <ArrowUpIcon
                 size={12}
-                weight="bold"
+
                 className="transition-transform duration-200 ease-out group-hover:-translate-y-0.5"
               />
             </a>

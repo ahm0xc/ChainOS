@@ -1,7 +1,8 @@
 "use client";
 
 import { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu";
-import { CaretRightIcon, CheckIcon } from "@phosphor-icons/react";
+import { AltArrowRightIcon } from "@solar-icons/react/outline/alt-arrow-right";
+import { CheckIcon } from "@solar-icons/react/outline/check";
 import { cn } from "cn";
 import * as React from "react";
 
@@ -124,7 +125,7 @@ function ContextMenuSubTrigger({
       {...props}
     >
       {children}
-      <CaretRightIcon className="text-fg-muted ml-auto size-3.5" />
+      <AltArrowRightIcon className="text-fg-muted ml-auto size-3.5" />
     </ContextMenuPrimitive.SubmenuTrigger>
   );
 }
@@ -163,7 +164,7 @@ function ContextMenuCheckboxItem({
     >
       <span className="pointer-events-none absolute right-2.5 flex size-4 items-center justify-center">
         <ContextMenuPrimitive.CheckboxItemIndicator>
-          <CheckIcon weight="bold" className="text-fg-primary size-3.5" />
+          <CheckIcon className="text-fg-primary size-3.5" />
         </ContextMenuPrimitive.CheckboxItemIndicator>
       </span>
       {children}
@@ -195,7 +196,7 @@ function ContextMenuRadioItem({
     >
       <span className="pointer-events-none absolute right-2.5 flex size-4 items-center justify-center">
         <ContextMenuPrimitive.RadioItemIndicator>
-          <CheckIcon weight="bold" className="text-fg-primary size-3.5" />
+          <CheckIcon className="text-fg-primary size-3.5" />
         </ContextMenuPrimitive.RadioItemIndicator>
       </span>
       {children}

@@ -1,5 +1,5 @@
-import { WarningCircleIcon } from "@phosphor-icons/react";
 import type { RegisteredNode } from "@repo/engine/registry";
+import { DangerCircleIcon as DangerCircleBoldIcon } from "@solar-icons/react/bold/danger-circle";
 import { cn } from "cn";
 import { createElement } from "react";
 
@@ -13,8 +13,10 @@ const logos: Record<string, Logo> = {
   drive: { src: "/plugin-icons/drive.svg" },
   github: { src: "/plugin-icons/github.svg", tinted: true },
   gmail: { src: "/plugin-icons/gmail.svg" },
+  notion: { src: "/plugin-icons/notion.svg" },
   openrouter: { src: "/plugin-icons/openrouter.svg", tinted: true },
   revenuecat: { src: "/plugin-icons/revenuecat.svg" },
+  sheets: { src: "/plugin-icons/sheets.svg" },
   youtube: { src: "/plugin-icons/youtube.svg" },
 };
 
@@ -42,7 +44,6 @@ export function PluginGlyph({
     return <img src={logo.src} alt="" className={cn("shrink-0 object-contain", className)} />;
   }
   return createElement(iconOf(plugin?.icon ?? ""), {
-    weight: "fill",
     className: cn("shrink-0", className),
   });
 }
@@ -55,8 +56,7 @@ export function NodeGlyph({
   className: string;
 }) {
   if (!definition || definition.plugin.isCore) {
-    return createElement(definition ? iconOf(definition.icon) : WarningCircleIcon, {
-      weight: "fill",
+    return createElement(definition ? iconOf(definition.icon) : DangerCircleBoldIcon, {
       className: cn("shrink-0", className),
     });
   }

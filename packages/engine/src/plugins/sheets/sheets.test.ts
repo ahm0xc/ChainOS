@@ -1,0 +1,515 @@
+import { describe, expect, test } from "bun:test";
+
+import type { JsonValue } from "../../graph.ts";
+import type { HttpResponseOutput } from "../../http.ts";
+import { defaultLimits } from "../../types.ts";
+import { createPluginFiles } from "../context.ts";
+import type { InstallValues, PluginHttpRequest } from "../contract.ts";
+import { nodeOf } from "../registry.ts";
+import { columnIndexOf, columnLetterOf, spreadsheetRefOf } from "./sheet.ts";
+
+type Reply = Partial<HttpResponseOutput>;
+
+type Route = (request: PluginHttpRequest, url: URL) => Reply | undefined;
+
+const spreadsheetId = "1AbCdEfGhIjKlMnOpQrStUv";
+const link = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit#gid=77`;
+
+let counter = 0;
+
+function installedValues(): InstallValues {
+  counter++;
+  return {
+    clientId: "client-id",
+    clientSecret: "client-secret",
+    refreshToken: `sheets-refresh-${counter}`,
+  };
+}
+
+const metadata = {
+  spreadsheetId,
+  spreadsheetUrl: `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit`,
+  properties: { title: "Leads" },
+  sheets: [
+    {
+      properties: {
+        sheetId: 0,
+        title: "Sheet1",
+        index: 0,
+        gridProperties: { rowCount: 100, columnCount: 3 },
+      },
+    },
+    {
+      properties: {
+        sheetId: 77,
+        title: "Orders",
+        index: 1,
+        gridProperties: { rowCount: 50, columnCount: 26 },
+      },
+    },
+  ],
+};
+
+const table = [
+  ["Name", "Email", "Status"],
+  ["Ada", "ada@example.com", "Paid"],
+  [],
+  ["Grace", "grace@example.com", "Trial"],
+  ["Linus", "linus@example.com", "Paid"],
+];
+
+function isMetadata(url: URL) {
+  return url.pathname === `/v4/spreadsheets/${spreadsheetId}`;
+}
+
+function isValuesRead(request: PluginHttpRequest, url: URL) {
+  return (request.method ?? "GET") === "GET" && url.pathname.includes("/values/");
+}
+
+function sheetRoute(rows: JsonValue[][], route: Route = () => undefined): Route {
+  return (request, url) => {
+    if (isMetadata(url)) return { body: metadata };
+    if (isValuesRead(request, url)) return { body: { values: rows } };
+    return route(request, url);
+  };
+}
+
+async function runAction(type: string, config: Record<string, JsonValue>, route: Route) {
+  const definition = nodeOf(type);
+  if (!definition?.run) throw new Error(`${type} is not registered.`);
+  const requests: PluginHttpRequest[] = [];
+  const http = {
+    request: async (input: PluginHttpRequest): Promise<HttpResponseOutput> => {
+      requests.push(input);
+      const result: Reply =
+        input.url === "https://oauth2.googleapis.com/token"
+          ? { body: { access_token: "access-token", expires_in: 3600 } }
+          : (route(input, new URL(input.url)) ?? {});
+      return { status: result.status ?? 200, headers: {}, body: result.body ?? {} };
+    },
+  };
+  const result = await definition.run({
+    config: definition.config.parse(config),
+    installed: installedValues(),
+    http,
+    limits: defaultLimits,
+    files: createPluginFiles({ limits: defaultLimits }),
+  } as never);
+  return {
+    output: result.output as Record<string, JsonValue>,
+    requests: requests.filter((item) => !item.url.includes("oauth2")),
+  };
+}
+
+function rangeOf(request: PluginHttpRequest) {
+  const path = new URL(request.url).pathname;
+  return decodeURIComponent(path.split("/values/")[1] ?? "");
+}
+
+function writesOf(requests: PluginHttpRequest[]) {
+  return requests.filter((item) => item.method === "POST" || item.method === "PUT");
+}
+
+describe("sheets helpers", () => {
+  test("reads the spreadsheet id and tab from a link", () => {
+    expect(spreadsheetRefOf(link)).toEqual({ id: spreadsheetId, gid: 77 });
+    expect(spreadsheetRefOf(spreadsheetId)).toEqual({ id: spreadsheetId, gid: null });
+    expect(() => spreadsheetRefOf("https://example.com/file")).toThrow("not a link");
+  });
+
+  test("converts between column letters and numbers", () => {
+    expect(columnLetterOf(0)).toBe("A");
+    expect(columnLetterOf(25)).toBe("Z");
+    expect(columnLetterOf(26)).toBe("AA");
+    expect(columnLetterOf(701)).toBe("ZZ");
+    expect(columnIndexOf("AA", "Column")).toBe(26);
+    expect(columnIndexOf("3", "Column")).toBe(2);
+    expect(() => columnIndexOf("A1", "Column")).toThrow("column letter");
+  });
+});
+
+describe("sheets plugin", () => {
+  test("get rows returns objects with row numbers and skips empty rows", async () => {
+    const { output, requests } = await runAction(
+      "sheets.get_rows",
+      { spreadsheetId, sheet: "Sheet1" },
+      sheetRoute(table),
+    );
+    expect(output.count).toBe(3);
+    expect(output.rows).toEqual([
+      { Name: "Ada", Email: "ada@example.com", Status: "Paid", rowNumber: 2 },
+      { Name: "Grace", Email: "grace@example.com", Status: "Trial", rowNumber: 4 },
+      { Name: "Linus", Email: "linus@example.com", Status: "Paid", rowNumber: 5 },
+    ]);
+    const read = requests.find((item) => item.url.includes("/values/"))!;
+    expect(rangeOf(read)).toBe("'Sheet1'!1:100");
+    expect(new URL(read.url).searchParams.get("valueRenderOption")).toBe("FORMATTED_VALUE");
+  });
+
+  test("get rows filters, uses the tab from the link and can return the first match", async () => {
+    const { output, requests } = await runAction(
+      "sheets.get_rows",
+      {
+        spreadsheetId: link,
+        filters: [
+          { key: "Status", value: "Paid" },
+          { key: "Name", value: "Grace" },
+        ],
+        combine: "any",
+        returnAll: "first",
+      },
+      sheetRoute(table),
+    );
+    expect(rangeOf(requests.find((item) => item.url.includes("/values/"))!)).toBe("'Orders'!1:50");
+    expect(output.rows).toEqual([
+      { Name: "Ada", Email: "ada@example.com", Status: "Paid", rowNumber: 2 },
+    ]);
+  });
+
+  test("get rows names the sheets when the tab does not exist", async () => {
+    await expect(
+      runAction("sheets.get_rows", { spreadsheetId, sheet: "Missing" }, sheetRoute(table)),
+    ).rejects.toThrow("Its sheets are: Sheet1, Orders.");
+  });
+
+  test("get rows rejects a filter on an unknown column", async () => {
+    await expect(
+      runAction(
+        "sheets.get_rows",
+        { spreadsheetId, filters: [{ key: "Plan", value: "Pro" }] },
+        sheetRoute(table),
+      ),
+    ).rejects.toThrow("no column called Plan");
+  });
+
+  test("append adds missing columns, widens the grid and returns the new row", async () => {
+    const { output, requests } = await runAction(
+      "sheets.append_row",
+      {
+        spreadsheetId,
+        sheet: "Sheet1",
+        columns: [
+          { key: "Name", value: "Alan" },
+          { key: "Plan", value: "Pro" },
+          { key: "Seats", value: 3 },
+        ],
+      },
+      sheetRoute([table[0]!], (request) =>
+        request.url.includes(":append")
+          ? { body: { updates: { updatedRange: "Sheet1!A6:E6" } } }
+          : undefined,
+      ),
+    );
+    const writes = writesOf(requests);
+    expect(writes.map((item) => new URL(item.url).pathname.split("/").pop())).toEqual([
+      `${spreadsheetId}:batchUpdate`,
+      "values:batchUpdate",
+      `${encodeURIComponent("'Sheet1'!A1:E1")}:append`,
+    ]);
+    expect(writes[0]!.json).toEqual({
+      requests: [{ appendDimension: { sheetId: 0, dimension: "COLUMNS", length: 2 } }],
+    });
+    expect(writes[1]!.json).toEqual({
+      valueInputOption: "USER_ENTERED",
+      data: [{ range: "'Sheet1'!D1", values: [["Plan", "Seats"]] }],
+    });
+    expect(writes[2]!.json).toEqual({
+      majorDimension: "ROWS",
+      values: [["Alan", "", "", "Pro", 3]],
+    });
+    expect(new URL(writes[2]!.url).searchParams.get("insertDataOption")).toBe("INSERT_ROWS");
+    expect(output).toEqual({
+      rows: [{ Name: "Alan", Email: "", Status: "", Plan: "Pro", Seats: 3, rowNumber: 6 }],
+      count: 1,
+    });
+  });
+
+  test("append takes a list of rows from JSON and can refuse unknown columns", async () => {
+    const route = sheetRoute([table[0]!], (request) =>
+      request.url.includes(":append")
+        ? { body: { updates: { updatedRange: "'Sheet1'!A3:C4" } } }
+        : undefined,
+    );
+    const { output, requests } = await runAction(
+      "sheets.append_row",
+      {
+        spreadsheetId,
+        mapping: "json",
+        data: [{ Name: "A", Email: "a@x.io" }, { Name: "B" }],
+        cellFormat: "raw",
+      },
+      route,
+    );
+    const append = writesOf(requests)[0]!;
+    expect(new URL(append.url).searchParams.get("valueInputOption")).toBe("RAW");
+    expect(append.json).toEqual({
+      majorDimension: "ROWS",
+      values: [
+        ["A", "a@x.io", ""],
+        ["B", "", ""],
+      ],
+    });
+    expect((output.rows as Record<string, JsonValue>[]).map((row) => row.rowNumber)).toEqual([
+      3, 4,
+    ]);
+    await expect(
+      runAction(
+        "sheets.append_row",
+        { spreadsheetId, mapping: "json", data: '{ "Plan": "Pro" }', unknownColumns: "error" },
+        route,
+      ),
+    ).rejects.toThrow("no column called Plan");
+    await expect(
+      runAction("sheets.append_row", { spreadsheetId, mapping: "json", data: "[1, 2]" }, route),
+    ).rejects.toThrow("Row data must be an object");
+  });
+
+  test("update writes only the given cells of every matching row", async () => {
+    const { output, requests } = await runAction(
+      "sheets.update_row",
+      {
+        spreadsheetId,
+        matchColumn: "Status",
+        columns: [
+          { key: "Status", value: "Paid" },
+          { key: "Name", value: "Customer" },
+        ],
+      },
+      sheetRoute(table),
+    );
+    const write = writesOf(requests)[0]!;
+    expect(new URL(write.url).pathname.endsWith("/values:batchUpdate")).toBe(true);
+    expect(write.json).toEqual({
+      valueInputOption: "USER_ENTERED",
+      data: [
+        { range: "'Sheet1'!C2", values: [["Paid"]] },
+        { range: "'Sheet1'!A2", values: [["Customer"]] },
+        { range: "'Sheet1'!C5", values: [["Paid"]] },
+        { range: "'Sheet1'!A5", values: [["Customer"]] },
+      ],
+    });
+    expect(output.count).toBe(2);
+    expect(output.unmatched).toBe(0);
+    expect((output.rows as JsonValue[])[0]).toEqual({
+      Name: "Customer",
+      Email: "ada@example.com",
+      Status: "Paid",
+      rowNumber: 2,
+    });
+  });
+
+  test("update by row number and reports rows that matched nothing", async () => {
+    const { output, requests } = await runAction(
+      "sheets.update_row",
+      {
+        spreadsheetId,
+        matchBy: "rowNumber",
+        mapping: "json",
+        data: [{ rowNumber: 4, Status: "Paid" }],
+      },
+      sheetRoute(table),
+    );
+    expect(writesOf(requests)[0]!.json).toEqual({
+      valueInputOption: "USER_ENTERED",
+      data: [{ range: "'Sheet1'!C4", values: [["Paid"]] }],
+    });
+    expect(output.count).toBe(1);
+    const missed = await runAction(
+      "sheets.update_row",
+      { spreadsheetId, matchColumn: "Email", columns: [{ key: "Email", value: "nobody@x.io" }] },
+      sheetRoute(table),
+    );
+    expect(missed.output).toEqual({ rows: [], count: 0, unmatched: 1 });
+    expect(writesOf(missed.requests)).toEqual([]);
+    await expect(
+      runAction(
+        "sheets.update_row",
+        { spreadsheetId, matchColumn: "Phone", columns: [{ key: "Phone", value: "1" }] },
+        sheetRoute(table),
+      ),
+    ).rejects.toThrow("no column called Phone to match on");
+  });
+
+  test("append or update updates matches and appends the rest", async () => {
+    const { output, requests } = await runAction(
+      "sheets.append_or_update_row",
+      {
+        spreadsheetId,
+        matchColumn: "Email",
+        mapping: "json",
+        data: [
+          { Email: "grace@example.com", Status: "Paid" },
+          { Email: "new@example.com", Name: "New", Status: "Trial" },
+        ],
+      },
+      sheetRoute(table, (request) =>
+        request.url.includes(":append")
+          ? { body: { updates: { updatedRange: "Sheet1!A6:C6" } } }
+          : undefined,
+      ),
+    );
+    const [update, append] = writesOf(requests);
+    expect(update!.json).toEqual({
+      valueInputOption: "USER_ENTERED",
+      data: [
+        { range: "'Sheet1'!B4", values: [["grace@example.com"]] },
+        { range: "'Sheet1'!C4", values: [["Paid"]] },
+      ],
+    });
+    expect(append!.json).toEqual({
+      majorDimension: "ROWS",
+      values: [["New", "new@example.com", "Trial"]],
+    });
+    expect(output.updated).toBe(1);
+    expect(output.appended).toBe(1);
+    expect((output.rows as Record<string, JsonValue>[]).map((row) => row.rowNumber)).toEqual([
+      4, 6,
+    ]);
+  });
+
+  test("clear builds the range for each target", async () => {
+    const cleared = async (config: Record<string, JsonValue>) => {
+      const { requests } = await runAction(
+        "sheets.clear",
+        { spreadsheetId, ...config },
+        sheetRoute(table),
+      );
+      const request = writesOf(requests)[0]!;
+      expect(request.url.endsWith(":clear")).toBe(true);
+      return rangeOf(request).replace(/:clear$/, "");
+    };
+    expect(await cleared({})).toBe("'Sheet1'!2:100");
+    expect(await cleared({ target: "sheet", sheet: "Orders" })).toBe("'Orders'");
+    expect(await cleared({ target: "rows", start: "5", count: "3" })).toBe("'Sheet1'!5:7");
+    expect(await cleared({ target: "columns", start: "B", count: "2" })).toBe("'Sheet1'!B:C");
+    expect(await cleared({ target: "range", range: "A2:B9" })).toBe("'Sheet1'!A2:B9");
+    expect(await cleared({ target: "range", range: "Orders!A1" })).toBe("Orders!A1");
+  });
+
+  test("delete rows or columns sends zero-based indexes within the grid", async () => {
+    const { output, requests } = await runAction(
+      "sheets.delete_rows_or_columns",
+      { spreadsheetId, start: "4", count: "2" },
+      sheetRoute(table),
+    );
+    expect(writesOf(requests)[0]!.json).toEqual({
+      requests: [
+        {
+          deleteDimension: {
+            range: { sheetId: 0, dimension: "ROWS", startIndex: 3, endIndex: 5 },
+          },
+        },
+      ],
+    });
+    expect(output).toEqual({
+      spreadsheetId,
+      sheet: "Sheet1",
+      dimension: "rows",
+      start: 4,
+      count: 2,
+    });
+    const columns = await runAction(
+      "sheets.delete_rows_or_columns",
+      { spreadsheetId, dimension: "columns", start: "C", count: "5" },
+      sheetRoute(table),
+    );
+    expect(columns.output.count).toBe(1);
+    expect(columns.output.start).toBe("C");
+    await expect(
+      runAction(
+        "sheets.delete_rows_or_columns",
+        { spreadsheetId, dimension: "columns", start: "D" },
+        sheetRoute(table),
+      ),
+    ).rejects.toThrow("has only 3 columns");
+  });
+
+  test("create sheet adds a tab and writes its column names", async () => {
+    const { output, requests } = await runAction(
+      "sheets.create_sheet",
+      { spreadsheetId: link, title: "Refunds", headers: "Order, Amount" },
+      (request) =>
+        request.url.endsWith(":batchUpdate")
+          ? {
+              body: {
+                replies: [
+                  {
+                    addSheet: {
+                      properties: { sheetId: 9, title: "Refunds", index: 2, gridProperties: {} },
+                    },
+                  },
+                ],
+              },
+            }
+          : undefined,
+    );
+    expect(requests[0]!.json).toEqual({
+      requests: [{ addSheet: { properties: { title: "Refunds", hidden: false } } }],
+    });
+    expect(requests[1]!.method).toBe("PUT");
+    expect(rangeOf(requests[1]!)).toBe("'Refunds'!A1");
+    expect(requests[1]!.json).toEqual({ values: [["Order", "Amount"]] });
+    expect(output).toEqual({
+      spreadsheetId,
+      sheetId: 9,
+      title: "Refunds",
+      index: 2,
+      url: `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit#gid=9`,
+    });
+  });
+
+  test("create spreadsheet names its tabs", async () => {
+    const { output, requests } = await runAction(
+      "sheets.create_spreadsheet",
+      { title: "Report", sheets: "Orders, Customers" },
+      () => ({ body: metadata }),
+    );
+    expect(requests[0]!.url).toBe("https://sheets.googleapis.com/v4/spreadsheets");
+    expect(requests[0]!.json).toEqual({
+      properties: { title: "Report" },
+      sheets: [{ properties: { title: "Orders" } }, { properties: { title: "Customers" } }],
+    });
+    expect(output.spreadsheetId).toBe(spreadsheetId);
+    expect(output.sheets).toEqual([
+      { sheetId: 0, title: "Sheet1", index: 0 },
+      { sheetId: 77, title: "Orders", index: 1 },
+    ]);
+  });
+
+  test("drops the request prefix from a duplicate tab error", async () => {
+    await expect(
+      runAction("sheets.create_sheet", { spreadsheetId, title: "Orders" }, () => ({
+        status: 400,
+        body: {
+          error: {
+            message:
+              'Invalid requests[0].addSheet: A sheet with the name "Orders" already exists. Please enter another name.',
+            status: "INVALID_ARGUMENT",
+          },
+        },
+      })),
+    ).rejects.toThrow(/^A sheet with the name "Orders" already exists/);
+  });
+
+  test("explains a protected range", async () => {
+    await expect(
+      runAction(
+        "sheets.append_row",
+        { spreadsheetId, columns: [{ key: "Name", value: "X" }] },
+        sheetRoute([table[0]!], (request) =>
+          request.url.includes(":append")
+            ? {
+                status: 400,
+                body: {
+                  error: {
+                    message: "You are trying to edit a protected cell or object.",
+                    status: "INVALID_ARGUMENT",
+                  },
+                },
+              }
+            : undefined,
+        ),
+      ),
+    ).rejects.toThrow("Those cells are protected");
+  });
+});

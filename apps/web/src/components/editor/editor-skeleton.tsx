@@ -1,4 +1,6 @@
-import { ArrowLeftIcon, PencilSimpleIcon, PlayIcon } from "@phosphor-icons/react";
+import { PlayIcon as PlayBoldIcon } from "@solar-icons/react/bold/play";
+import { ArrowLeftIcon } from "@solar-icons/react/outline/arrow-left";
+import { PenIcon } from "@solar-icons/react/outline/pen";
 import { Link } from "@tanstack/react-router";
 
 import { Button } from "~/components/ui/button";
@@ -30,7 +32,7 @@ export function EditorSkeleton({ projectSlug }: { projectSlug: string }) {
           <Skeleton className="h-8 w-[72px] rounded-[8px]" />
           <Skeleton className="mx-1 h-[18px] w-[76px] rounded-full" />
           <Button variant="secondary" disabled>
-            <PlayIcon weight="fill" data-icon="inline-start" />
+            <PlayBoldIcon data-icon="inline-start" />
             Run
           </Button>
           <Button disabled>Publish</Button>
@@ -86,7 +88,7 @@ export function RunReplaySkeleton({
             nativeButton={false}
             render={<Link to="/p/$projectSlug/$workflowId" params={params} />}
           >
-            <PencilSimpleIcon data-icon="inline-start" />
+            <PenIcon data-icon="inline-start" />
             Open in editor
           </Button>
         </div>

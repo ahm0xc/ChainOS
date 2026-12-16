@@ -1,5 +1,5 @@
 import { Island } from "@hamur/adapter-react";
-import { LockSimpleIcon } from "@phosphor-icons/react";
+import { LockIcon as LockBoldIcon } from "@solar-icons/react/bold/lock";
 
 import RunsView from "#app/islands/html/runs-demo";
 
@@ -68,7 +68,7 @@ export function RunsDemo() {
             <div key={secret.name} className={`${row} ${secretColumns}`}>
               <span className="truncate font-mono text-[12px]">{secret.name}</span>
               <span className="text-muted flex items-center gap-1.5">
-                <LockSimpleIcon size={12} weight="fill" />
+                <LockBoldIcon size={12} />
                 Never shown
               </span>
               <span className="text-muted max-sm:hidden">{secret.saved}</span>

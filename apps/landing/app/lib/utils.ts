@@ -1,0 +1,9 @@
+export const docsUrl = import.meta.env.DOCS_URL;
+
+export function docsHref(path: string) {
+  return `${docsUrl}${path}`;
+}
+
+export function newTabProps(href: string) {
+  return href.startsWith(docsUrl) ? { target: "_blank", rel: "noopener noreferrer" } : {};
+}

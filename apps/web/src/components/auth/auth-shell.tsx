@@ -1,7 +1,7 @@
-import { GithubLogoIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
 import { LastUsedBadge } from "~/components/auth/last-used-badge";
+import { GithubIcon } from "~/components/ui/brand-icons";
 import { Button } from "~/components/ui/button";
 import { ChainosLogo } from "~/components/ui/chainos-logo";
 import { FieldSeparator } from "~/components/ui/field";
@@ -63,7 +63,7 @@ function AuthShell({
                 {githubPending ? (
                   <Spinner data-icon="inline-start" className="text-current" />
                 ) : (
-                  <GithubLogoIcon data-icon="inline-start" weight="fill" />
+                  <GithubIcon data-icon="inline-start" />
                 )}
                 Continue with GitHub
               </Button>

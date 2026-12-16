@@ -22,8 +22,10 @@ import { discordPlugin } from "./discord/index.ts";
 import { drivePlugin } from "./drive/index.ts";
 import { githubPlugin } from "./github/index.ts";
 import { gmailPlugin } from "./gmail/index.ts";
+import { notionPlugin } from "./notion/index.ts";
 import { openrouterPlugin } from "./openrouter/index.ts";
 import { revenuecatPlugin } from "./revenuecat/index.ts";
+import { sheetsPlugin } from "./sheets/index.ts";
 import { youtubePlugin } from "./youtube/index.ts";
 
 export type RegisteredPlugin = {
@@ -225,11 +227,13 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   discordPlugin,
   gmailPlugin,
   drivePlugin,
+  sheetsPlugin,
   openrouterPlugin,
   revenuecatPlugin,
   clerkPlugin,
   githubPlugin,
   youtubePlugin,
+  notionPlugin,
 ];
 
 export const registry = createRegistry(builtInPlugins);

@@ -1,4 +1,4 @@
-import { BroadcastIcon } from "@phosphor-icons/react";
+import { StationIcon } from "@solar-icons/react/outline/station";
 
 import { Button } from "~/components/ui/button";
 import {
@@ -70,7 +70,7 @@ export function WebhookUrls({
         </Button>
       ) : (
         <Button variant="secondary" className="self-start" disabled={!canListen} onClick={onListen}>
-          <BroadcastIcon data-icon="inline-start" />
+          <StationIcon data-icon="inline-start" />
           Listen for test request
         </Button>
       )}
