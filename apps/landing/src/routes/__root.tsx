@@ -13,7 +13,10 @@ export const Route = createRootRoute({
 
 function RootLayout() {
   return (
-    <TrackingProvider websiteId={import.meta.env.VITE_UMAMI_WEBSITE_ID}>
+    <TrackingProvider
+      websiteId={import.meta.env.VITE_UMAMI_WEBSITE_ID}
+      scriptUrl={import.meta.env.VITE_UMAMI_SCRIPT_URL}
+    >
       <RouterPageviews />
       <SiteNav />
       <Outlet />
