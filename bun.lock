@@ -19,7 +19,7 @@
       "dependencies": {
         "@fontsource-variable/geist": "^5.3.1",
         "@fontsource-variable/geist-mono": "^5.3.1",
-        "@hamur/adapter-html": "0.1.0",
+        "@hamur/adapter-react": "0.1.0",
         "@hamur/content": "0.1.0",
         "@tanstack/hotkeys": "^0.50.0",
         "@tanstack/react-hotkeys": "^0.38.0",
@@ -323,7 +323,7 @@
 
     "@fontsource-variable/geist-mono": ["@fontsource-variable/geist-mono@5.3.1", "", {}, "sha512-v56FPkAweNYp/9XlfU2pTs+8nDAKDuP8VGyXty/95BDJjEuGftAY7sWQ58C7iQF2MXM4rL2zGlpzPDIEGJWebw=="],
 
-    "@hamur/adapter-html": ["@hamur/adapter-html@0.1.0", "", { "peerDependencies": { "hamur": "0.1.0" } }, "sha512-AF+G2PJhvsjC0WwnrHQEPn2uMBczvvcwxRmI7qsQ7fz7CagKOQ990Jyv7jRnEv90PSykEdLagfHrozTExKUcCw=="],
+    "@hamur/adapter-react": ["@hamur/adapter-react@0.1.0", "", { "peerDependencies": { "hamur": "0.1.0", "react": "^19.3.1", "react-dom": "^19.3.1" } }, "sha512-wvh4pkDmYJ+Ax7x/XyinizQ4OPyAzzPrpoWX7pdTqt9KKBNw1hzHDXXzAD91XBmYpRtGS94V0cd0Lm44K+gbSQ=="],
 
     "@hamur/content": ["@hamur/content@0.1.0", "", { "peerDependencies": { "@hamur/adapter-html": "0.1.0", "@hamur/adapter-preact": "0.1.0", "@hamur/adapter-qwik": "0.1.0", "@hamur/adapter-react": "0.1.0", "@hamur/adapter-solid": "0.1.0", "@hamur/adapter-svelte": "0.1.0", "@hamur/adapter-vue": "0.1.0", "@qwik.dev/core": "2.0.0-rc.6", "@solidjs/web": "^2.0.4", "hamur": "0.1.0", "preact": "^11.0.2", "react": "^19.3.1", "solid-js": "^2.0.4", "svelte": "^5.57.2", "vue": "^3.5.44" }, "optionalPeers": ["@hamur/adapter-html", "@hamur/adapter-preact", "@hamur/adapter-qwik", "@hamur/adapter-react", "@hamur/adapter-solid", "@hamur/adapter-svelte", "@hamur/adapter-vue", "@qwik.dev/core", "@solidjs/web", "preact", "react", "solid-js", "svelte", "vue"] }, "sha512-4ugdhEwFQvaTvjxQtLzCv/K+1YR+gbcCcHOKGfrnpoi8WEw38MNL1bhm8f15T46cTGCGdFHldNMz8ZqUrmfGTw=="],
 

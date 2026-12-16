@@ -1,7 +1,7 @@
 import { defineCollection, defineContentConfig, defineTransformer } from "@hamur/content";
 
-import { renderCodeBlocks } from "./lib/code-blocks.ts";
-import { smartQuotes } from "./lib/smart-quotes.ts";
+import { renderCodeBlocks } from "./src/lib/code-blocks.ts";
+import { smartQuotes } from "./src/lib/smart-quotes.ts";
 
 export default defineContentConfig({
   collections: {
