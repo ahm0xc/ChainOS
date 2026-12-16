@@ -12,14 +12,15 @@ const tracking = { trackEvent, trackPageview };
 
 export function TrackingProvider({
   children,
-  endpoint,
+  websiteId,
   scriptUrl,
+  hostUrl,
   allowLocal,
   enabled,
 }: TrackingProviderProps) {
   useEffect(() => {
-    initTracking({ endpoint, scriptUrl, allowLocal, enabled });
-  }, [endpoint, scriptUrl, allowLocal, enabled]);
+    initTracking({ websiteId, scriptUrl, hostUrl, allowLocal, enabled });
+  }, [websiteId, scriptUrl, hostUrl, allowLocal, enabled]);
 
   return children;
 }
