@@ -1,3 +1,5 @@
+import { TrackingProvider } from "@repo/tracking/react";
+import { RouterPageviews } from "@repo/tracking/tanstack-router";
 import { Outlet, createRootRoute } from "@tanstack/react-router";
 
 import { NotFound } from "../components/not-found.tsx";
@@ -11,10 +13,11 @@ export const Route = createRootRoute({
 
 function RootLayout() {
   return (
-    <>
+    <TrackingProvider websiteId={import.meta.env.VITE_UMAMI_WEBSITE_ID}>
+      <RouterPageviews />
       <SiteNav />
       <Outlet />
       <SiteFooter />
-    </>
+    </TrackingProvider>
   );
 }
