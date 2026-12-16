@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRouter as createTanStackRouter } from "@tanstack/react-router";
 
 import { NotFound } from "./components/app/not-found";
@@ -6,6 +7,7 @@ import { routeTree } from "./routeTree.gen";
 
 export function getRouter() {
   const appSession = createAppSessionCache();
+  const queryClient = new QueryClient();
 
   const router = createTanStackRouter({
     routeTree,
@@ -19,6 +21,9 @@ export function getRouter() {
     defaultNotFoundComponent: NotFound,
     dehydrate: () => ({ appSession: appSession.dehydrate() }),
     hydrate: (dehydrated) => appSession.hydrate(dehydrated.appSession),
+    Wrap: ({ children }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    ),
   });
 
   appSession.onAccountChange(() => void router.invalidate());

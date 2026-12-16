@@ -37,6 +37,7 @@ import {
   CardHeader,
   CardTitle,
 } from "~/components/ui/card";
+import { ChainosLogo } from "~/components/ui/chainos-logo";
 import {
   type ChartConfig,
   ChartContainer,
@@ -244,6 +245,21 @@ function SurfaceShowcases() {
           <DangerTriangleBoldIcon />
           <AlertTitle>stats-1 is almost out of disk</AlertTitle>
           <AlertDescription>4% left. Backups stop when it reaches zero.</AlertDescription>
+        </Alert>
+        <Alert
+          variant="promo"
+          className="aspect-[5/4] bg-[url(/images/new-version-banner.webp)] bg-cover"
+        >
+          <div className="flex h-full flex-col items-start justify-between">
+            <div className="flex flex-col gap-0.5">
+              <ChainosLogo className="mb-2 size-6" aria-hidden="true" />
+              <AlertTitle>Update available</AlertTitle>
+              <AlertDescription>ChainOS v0.2.0 is out. You&apos;re on v0.1.9.</AlertDescription>
+            </div>
+            <Button variant="promo" size="xs">
+              Upgrade guide
+            </Button>
+          </div>
         </Alert>
       </Showcase>
 

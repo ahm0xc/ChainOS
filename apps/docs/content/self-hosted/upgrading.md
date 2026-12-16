@@ -5,6 +5,12 @@ description: Move a self-hosted ChainOS to a new version, check that it worked, 
 
 A new version applies its own database changes when it starts, so an upgrade is a back up, a pull and a restart.
 
+## Find out about new versions
+
+When a new version is out, ChainOS shows a notice at the bottom of the sidebar with a link to this guide. Dismiss it and it stays hidden until the next version. To turn the check off, set `UPDATE_CHECK=false`. See [Configuration](/self-hosted/configuration/#update-check).
+
+To hear about releases outside the app, watch the [GitHub repository](https://github.com/ahm0xc/ChainOS) for releases, or follow its [release feed](https://github.com/ahm0xc/ChainOS/releases.atom).
+
 ## Before you upgrade
 
 1. Read the [release notes](https://github.com/ahm0xc/ChainOS/releases) for the versions between yours and the new one.

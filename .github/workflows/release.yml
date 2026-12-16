@@ -47,6 +47,7 @@ jobs:
           context: .
           target: bundle
           platforms: ${{ matrix.platform }}
+          build-args: CHAINOS_VERSION=${{ github.ref_name }}
           outputs: type=local,dest=${{ runner.temp }}/bundle
 
       - name: Pack the tarball
@@ -64,6 +65,7 @@ jobs:
         with:
           context: .
           platforms: ${{ matrix.platform }}
+          build-args: CHAINOS_VERSION=${{ github.ref_name }}
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true,rewrite-timestamp=true
 
       - name: Record the image digest

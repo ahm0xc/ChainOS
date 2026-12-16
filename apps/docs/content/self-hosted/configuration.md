@@ -182,3 +182,11 @@ Set it to `true` when your workflows need to call services on your own network, 
 | `CRON_SECRET` |            | The secret for the cron endpoint. At least 16 characters. |
 
 Only change these on a host that stops the process between requests. See [Scheduling](/self-hosted/scheduling/).
+
+## Update check
+
+| Variable       | Default | What it does                                                       |
+| -------------- | ------- | ------------------------------------------------------------------ |
+| `UPDATE_CHECK` | `true`  | Checks GitHub for a new version and shows a notice in the sidebar. |
+
+When someone has ChainOS open, the server asks GitHub for the latest release, at most once every 12 hours per browser. It sends no data about your install. Set it to `false` on a server that cannot reach the internet or should not contact GitHub. See [Upgrading](/self-hosted/upgrading/#find-out-about-new-versions).

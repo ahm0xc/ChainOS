@@ -22,6 +22,7 @@ import { useState } from "react";
 
 import { NewProjectDialog } from "~/components/app/new-project-dialog";
 import { NewWorkflowDialog } from "~/components/app/new-workflow-dialog";
+import { UpdateNotice } from "~/components/app/update-notice";
 import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar";
 import { Button } from "~/components/ui/button";
 import { ChainosLogo } from "~/components/ui/chainos-logo";
@@ -135,7 +136,8 @@ function FooterNav() {
 
   return (
     <SidebarGroup className="mt-auto">
-      <SidebarGroupContent>
+      <SidebarGroupContent className="flex flex-col gap-2">
+        <UpdateNotice />
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton

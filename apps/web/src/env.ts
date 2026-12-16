@@ -33,6 +33,7 @@ export const env = createEnv({
     S3_FORCE_PATH_STYLE: z.enum(["true", "false"]).default("true"),
     SCHEDULER: z.enum(["internal", "external"]).default("internal"),
     CRON_SECRET: z.string().min(16).optional(),
+    UPDATE_CHECK: z.enum(["true", "false"]).default("true"),
   },
 
   /**
