@@ -1,5 +1,7 @@
 # ChainOS
 
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18246/badge)](https://www.bestpractices.dev/projects/18246) [![CI](https://github.com/ahm0xc/ChainOS/actions/workflows/ci.yml/badge.svg)](https://github.com/ahm0xc/ChainOS/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/ahm0xc/ChainOS)](https://github.com/ahm0xc/ChainOS/releases) [![License: AGPL v3](https://img.shields.io/badge/license-AGPL%20v3-blue)](LICENSE) [![Node.js 22+](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org) [![Docs](https://img.shields.io/badge/docs-docs.chainos.run-blue)](https://docs.chainos.run)
+
 ChainOS is a lightweight, self-hosted workflow automation platform, an alternative to n8n. You connect triggers, logic and apps on a visual canvas, and ChainOS runs the workflow whenever it's started by hand, by a webhook or on a schedule.
 
 It runs as one process with a SQLite file, so it fits on a small VPS or a Raspberry Pi with 512 MB of memory.
