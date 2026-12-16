@@ -1,4 +1,5 @@
 import { SettingsIcon as SettingsBoldIcon } from "@solar-icons/react/bold/settings";
+import { VolumeLoudIcon as VolumeLoudBoldIcon } from "@solar-icons/react/bold/volume-loud";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useTransition } from "react";
 import type { FormEvent } from "react";
@@ -10,6 +11,7 @@ import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
+import { Switch } from "~/components/ui/switch";
 import {
   Tray,
   TrayDescription,
@@ -19,6 +21,7 @@ import {
   TrayRow,
   TrayTitle,
 } from "~/components/ui/tray";
+import { setSoundsEnabled, useSoundsEnabled } from "~/hooks/use-sounds";
 import { getMcpActivity } from "~/lib/mcp/functions";
 import { getSettings, updateSettings } from "~/lib/settings/functions";
 import { settingLimits } from "~/lib/settings/limits";
@@ -59,6 +62,39 @@ const fields: { name: SettingName; label: string; help: string; unit: string }[]
     unit: "days",
   },
 ];
+
+function SoundsCard() {
+  const soundsEnabled = useSoundsEnabled();
+
+  return (
+    <Tray>
+      <TrayHeader>
+        <VolumeLoudBoldIcon />
+        <TrayTitle>Sounds</TrayTitle>
+        <TrayDescription>Saved in this browser only.</TrayDescription>
+      </TrayHeader>
+      <TrayPanel>
+        <TrayRow className="flex-row items-center gap-4">
+          <div className="flex min-w-0 grow flex-col gap-0.5">
+            <Label htmlFor="setting-sounds">Play interface sounds</Label>
+            <span
+              id="setting-sounds-help"
+              className="text-fg-tertiary text-[12.5px]/[18px] tracking-[-0.005em]"
+            >
+              Soft clicks on buttons, switches and menus, and a chime when a run finishes.
+            </span>
+          </div>
+          <Switch
+            id="setting-sounds"
+            checked={soundsEnabled}
+            onCheckedChange={setSoundsEnabled}
+            aria-describedby="setting-sounds-help"
+          />
+        </TrayRow>
+      </TrayPanel>
+    </Tray>
+  );
+}
 
 function SettingsPage({
   data,
@@ -153,6 +189,7 @@ function SettingsPage({
           </form>
         </TrayPanel>
       </Tray>
+      <SoundsCard />
       {data ? <ActivityCard {...data.activity} /> : <ActivityCardSkeleton />}
     </PageBody>
   );

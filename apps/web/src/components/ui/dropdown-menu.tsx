@@ -87,6 +87,7 @@ function DropdownMenuItem({
   return (
     <MenuPrimitive.Item
       data-slot="dropdown-menu-item"
+      data-cuelume-select
       data-inset={inset}
       data-variant={variant}
       data-size={size}
@@ -160,6 +161,7 @@ function DropdownMenuCheckboxItem({
   return (
     <MenuPrimitive.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
+      data-cuelume-toggle
       data-inset={inset}
       className={cn(
         "relative flex h-[34px] w-full cursor-pointer items-center gap-3 rounded-[7px] pr-8 pl-2.5 text-[13px]/5 tracking-[-0.005em] text-fg-secondary outline-none select-none focus:bg-surface-raised focus:text-fg-primary data-inset:pl-9 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-fg-tertiary",
@@ -198,6 +200,7 @@ function DropdownMenuRadioItem({
   return (
     <MenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
+      data-cuelume-select
       data-inset={inset}
       data-size={size}
       className={cn(

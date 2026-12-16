@@ -25,7 +25,7 @@ export function NotFound() {
           </EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
-          <Button variant="secondary" render={<Link to="/" />}>
+          <Button variant="secondary" nativeButton={false} render={<Link to="/" />}>
             Go to overview
           </Button>
         </EmptyContent>

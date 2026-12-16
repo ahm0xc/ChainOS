@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import { playSound } from "~/hooks/use-sounds";
 import { getRun } from "~/lib/runs/functions";
 import { isFinished } from "~/lib/runs/types";
 import type { RunEvent, RunView, StepView } from "~/lib/runs/types";
@@ -44,6 +45,11 @@ function applyEvent(stream: RunStream, event: RunEvent): RunStream {
   return { ...stream, run: event.run, runningNodeIds: [] };
 }
 
+function playRunCue(run: RunView) {
+  if (run.status === "success") playSound("success", { emphasis: "strong" });
+  if (run.status === "error") playSound("error", { emphasis: "strong" });
+}
+
 function endsRun(event: RunEvent) {
   return event.type === "finished" || (event.type === "snapshot" && isFinished(event.run.status));
 }
@@ -84,7 +90,10 @@ export function useRunStream(runId: string | null, initial?: InitialRun): RunStr
           steps: result.steps,
           runningNodeIds: result.runningNodeIds,
         });
-        if (isFinished(result.run.status)) return;
+        if (isFinished(result.run.status)) {
+          playRunCue(result.run);
+          return;
+        }
         failed = 0;
       } catch {
         failed++;
@@ -97,6 +106,7 @@ export function useRunStream(runId: string | null, initial?: InitialRun): RunStr
     source.onmessage = (message) => {
       const event = JSON.parse(String(message.data)) as RunEvent;
       apply(event);
+      if (event.type === "finished") playRunCue(event.run);
       if (endsRun(event)) {
         done = true;
         source.close();

@@ -2,6 +2,7 @@ import { HeadContent, Scripts, createRootRouteWithContext } from "@tanstack/reac
 
 import { Toaster } from "~/components/ui/toast";
 import { TooltipProvider } from "~/components/ui/tooltip";
+import { useSounds } from "~/hooks/use-sounds";
 import { themeInitScript } from "~/hooks/use-theme";
 import type { AppSessionCache } from "~/lib/auth/app-session";
 
@@ -37,6 +38,8 @@ export const Route = createRootRouteWithContext<{ appSession: AppSessionCache }>
 });
 
 function RootDocument({ children }: { children: React.ReactNode }) {
+  useSounds();
+
   return (
     <html lang="en" className="dark" suppressHydrationWarning>
       <head>

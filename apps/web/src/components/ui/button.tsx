@@ -49,6 +49,9 @@ function Button({
   return (
     <ButtonPrimitive
       data-slot="button"
+      {...(props.nativeButton === false
+        ? { "data-cuelume-select": "" }
+        : { "data-cuelume-tap": "" })}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />

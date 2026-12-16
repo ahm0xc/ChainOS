@@ -50,6 +50,7 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
   return (
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
+      data-cuelume-select
       className={cn(
         "relative inline-flex cursor-pointer items-center justify-center gap-1.5 text-[13px]/5 font-medium tracking-[-0.01em] whitespace-nowrap text-fg-muted transition-[color,background-color,box-shadow] duration-150 outline-none group-data-vertical/tabs:justify-start hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-active:text-fg-primary [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         "group-data-[variant=default]/tabs-list:rounded-[7px] group-data-[variant=default]/tabs-list:px-3 group-data-[variant=default]/tabs-list:py-1 group-data-[variant=default]/tabs-list:data-active:bg-surface-segment-thumb group-data-[variant=default]/tabs-list:data-active:shadow-segment",
