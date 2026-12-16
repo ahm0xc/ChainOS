@@ -4,9 +4,9 @@ import { defineConfig } from "hamur";
 export default defineConfig({
   framework: "react",
   modules: [tailwind],
-  islands: true,
   experimental: { reactCompiler: true, islandLibraries: ["html"] },
   app: {
+    hydrate: "islands",
     head: {
       htmlAttrs: { lang: "en" },
       title: "ChainOS: self-hosted workflow automation for developers",

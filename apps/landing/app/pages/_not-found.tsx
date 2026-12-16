@@ -1,10 +1,6 @@
-import type { PageMeta } from "hamur/app";
-
 import { Container } from "../components/container.tsx";
 import { LinkButton } from "../components/link-button.tsx";
 import { notFound } from "../content.ts";
-
-export const meta = { hydrate: "islands" } satisfies PageMeta;
 
 export default function NotFound() {
   return (

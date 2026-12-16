@@ -1,5 +1,3 @@
-import type { PageMeta } from "hamur/app";
-
 import { AgentsSection } from "../sections/agents-section.tsx";
 import { EditorSection } from "../sections/editor-section.tsx";
 import { Hero } from "../sections/hero.tsx";
@@ -7,8 +5,6 @@ import { PluginsSection } from "../sections/plugins-section.tsx";
 import { QuestionsSection } from "../sections/questions-section.tsx";
 import { RunsSection } from "../sections/runs-section.tsx";
 import { SelfHostSection } from "../sections/self-host-section.tsx";
-
-export const meta = { hydrate: "islands" } satisfies PageMeta;
 
 export default function Home() {
   return (

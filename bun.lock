@@ -40,16 +40,16 @@
       "name": "landing",
       "version": "0.0.0",
       "dependencies": {
-        "@hamur/adapter-html": "^0.0.8",
-        "@hamur/adapter-react": "^0.0.7",
+        "@hamur/adapter-html": "0.2.0",
+        "@hamur/adapter-react": "0.2.0",
         "@repo/tracking": "workspace:*",
         "@solar-icons/react": "^2.8.0",
-        "hamur": "^0.0.8",
+        "hamur": "0.2.0",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
       },
       "devDependencies": {
-        "@hamur/tailwind": "^0.0.6",
+        "@hamur/tailwind": "0.2.0",
         "@tailwindcss/node": "^4.3.5",
         "@tailwindcss/oxide": "^4.3.5",
         "@types/bun": "^1.4.5",
@@ -321,9 +321,13 @@
 
     "@fontsource-variable/geist-mono": ["@fontsource-variable/geist-mono@5.3.1", "", {}, "sha512-v56FPkAweNYp/9XlfU2pTs+8nDAKDuP8VGyXty/95BDJjEuGftAY7sWQ58C7iQF2MXM4rL2zGlpzPDIEGJWebw=="],
 
+    "@hamur/adapter-html": ["@hamur/adapter-html@0.2.0", "", { "peerDependencies": { "hamur": "0.2.0" } }, "sha512-F44ocQcqPDZ4LcsvDOKuf5xqExzT/Ypg4swf22fYl+4K3YGZWISWl4uNMP9aABJ8BCL9160/fkaxgadPXzKzVg=="],
+
     "@hamur/adapter-react": ["@hamur/adapter-react@0.2.0", "", { "peerDependencies": { "hamur": "0.2.0", "react": "^19.3.1", "react-dom": "^19.3.1" } }, "sha512-dbOvMsCkN7REbncft1dOQoj0Qr7Du3ENwVBA6gc79IlAZ78jQWyNxiLyg/WtEv/0hkpjXD6lFr9dt6w/DVKjIw=="],
 
     "@hamur/content": ["@hamur/content@0.2.0", "", { "peerDependencies": { "@hamur/adapter-html": "0.2.0", "@hamur/adapter-preact": "0.2.0", "@hamur/adapter-qwik": "0.2.0", "@hamur/adapter-react": "0.2.0", "@hamur/adapter-solid": "0.2.0", "@hamur/adapter-svelte": "0.2.0", "@hamur/adapter-vue": "0.2.0", "@qwik.dev/core": "2.0.0-rc.6", "@solidjs/web": "^2.0.4", "hamur": "0.2.0", "preact": "^11.0.2", "react": "^19.3.1", "solid-js": "^2.0.4", "svelte": "^5.57.2", "vue": "^3.5.44" }, "optionalPeers": ["@hamur/adapter-html", "@hamur/adapter-preact", "@hamur/adapter-qwik", "@hamur/adapter-react", "@hamur/adapter-solid", "@hamur/adapter-svelte", "@hamur/adapter-vue", "@qwik.dev/core", "@solidjs/web", "preact", "react", "solid-js", "svelte", "vue"] }, "sha512-8svNyr6KNjWfCcSQoCRZv7vowXIvuRVb4yGS65jjR8mzLr78015Db5iCmx6+LDxEImywRrY8ehZm0B7vTxA75Q=="],
+
+    "@hamur/tailwind": ["@hamur/tailwind@0.2.0", "", { "peerDependencies": { "@tailwindcss/node": "^4.3.5", "@tailwindcss/oxide": "^4.3.5", "hamur": "0.2.0", "tailwindcss": "^4.3.5" } }, "sha512-KNNqG3tdSFwqyRy7rinh/jlgfVFgBRojT8Go0RhxbNoGHZses5nqrw8/h8U7LhMhhun385gJMqd2antnCbkS5g=="],
 
     "@isaacs/nonrecursive-glob-match": ["@isaacs/nonrecursive-glob-match@1.1.0", "", {}, "sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw=="],
 
@@ -1584,14 +1588,6 @@
     "h3/rou3": ["rou3@0.8.1", "", {}, "sha512-ePa+XGk00/3HuCqrEnK3LxJW7I0SdNg6EFzKUJG73hMAdDcOUC/i/aSz7LSDwLrGr33kal/rqOGydzwl6U7zBA=="],
 
     "is-inside-container/is-docker": ["is-docker@3.0.0", "", { "bin": { "is-docker": "cli.js" } }, "sha512-eljcgEDlEns/7AXFosB5K/2nCM4P7FQPkGc/DWLy5rmFEWvZayGrik1d9/QIY5nJ4f9YsVvBkA6kJpHn9rISdQ=="],
-
-    "landing/@hamur/adapter-html": ["@hamur/adapter-html@0.0.8", "", { "peerDependencies": { "hamur": ">=0.0.8 <0.1.0" } }, "sha512-+RyFomytmW6SdfEBhmUHO0l6d7yN11a0QwkLcv/3T7J3E9/RS3eUsw+hkoHYxHgw1BFfIZnKttMCJrdr7Qr2yw=="],
-
-    "landing/@hamur/adapter-react": ["@hamur/adapter-react@0.0.7", "", { "peerDependencies": { "hamur": ">=0.0.8 <0.1.0", "react": "^19.3.1", "react-dom": "^19.3.1" } }, "sha512-02hCmWsoOHBCfgXyoKIWRZAljcYR1oImNnazdqkmgtswaTQLGplWKg8R9C5l7kTnwNutPTqPkMPWYg32eNZANQ=="],
-
-    "landing/@hamur/tailwind": ["@hamur/tailwind@0.0.6", "", { "peerDependencies": { "@tailwindcss/node": "^4.3.5", "@tailwindcss/oxide": "^4.3.5", "hamur": ">=0.0.7 <0.1.0", "tailwindcss": "^4.3.5" } }, "sha512-Yf46OaGQeHgCoOMvTTWn2qqNn3sNQedOSCoBRxPpTREEEhszco6aInIPcH7wl9OSnvoLqrDaeuvS0LKJ8Dp/8g=="],
-
-    "landing/hamur": ["hamur@0.0.8", "", { "peerDependencies": { "@mdx-js/mdx": "^3.1.1" }, "optionalPeers": ["@mdx-js/mdx"], "bin": { "hamur": "bin/hamur.ts" } }, "sha512-MiY/8igbwYHRIVrjnNBc2+WYCrR9mDg6VOk9o89IRdJyodAW6egJO1z+PcMge/iZQ2s5GBoU/ZTiN1vFKQAJWw=="],
 
     "libsql/detect-libc": ["detect-libc@2.0.2", "", {}, "sha512-UX6sGumvvqSaXgdKGUsgZWqcUyIXZ/vZTrlRT/iobiKhGL0zL4d3osHj3uqllWJK+i+sixDS/3COVEOFbupFyw=="],
 

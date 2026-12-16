@@ -1,12 +1,9 @@
 import { useHead } from "@hamur/adapter-react";
 import { ArrowRightIcon } from "@solar-icons/react/outline/arrow-right";
-import type { PageMeta } from "hamur/app";
 
 import { changelog, releases } from "../changelog.ts";
 import { Container } from "../components/container.tsx";
 import { ChangelogEntry } from "../sections/changelog-entry.tsx";
-
-export const meta = { hydrate: "islands" } satisfies PageMeta;
 
 export default function ChangelogPage() {
   useHead({ title: `${changelog.title} · ChainOS` });
