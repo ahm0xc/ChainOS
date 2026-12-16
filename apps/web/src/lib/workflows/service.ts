@@ -1,10 +1,11 @@
 import type { WorkflowGraph } from "@repo/engine/graph";
+import { installedPluginField, nodeOf } from "@repo/engine/registry";
 import { validateGraph } from "@repo/engine/validate";
-import { and, desc, eq, isNull, max, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, max, ne, sql } from "drizzle-orm";
 
 import { ownedProject, ownedProjectBySlug, ownedWorkflow } from "~/lib/access";
 import { db } from "~/lib/db";
-import { project, secret, workflow, workflowSnapshot } from "~/lib/db/schema";
+import { installedPlugin, project, run, secret, workflow, workflowSnapshot } from "~/lib/db/schema";
 import type { RunStatus } from "~/lib/db/schema";
 import { uuidv7 } from "~/lib/id";
 import { installedPluginOptionsOf } from "~/lib/plugins/service";
@@ -195,4 +196,81 @@ export async function trashWorkflow(userId: string, workflowId: string) {
     .where(eq(workflow.id, found.workflow.id));
   await syncSchedules(found.workflow.id);
   await syncPluginWebhooks(found.workflow.id).catch(() => {});
+}
+
+async function graphForProject(graph: WorkflowGraph, from: string, to: string) {
+  const sourceInstalls = await db
+    .select()
+    .from(installedPlugin)
+    .where(eq(installedPlugin.projectId, from));
+  const targetInstalls = await db
+    .select()
+    .from(installedPlugin)
+    .where(eq(installedPlugin.projectId, to));
+  let changed = false;
+  const nodes = graph.nodes.map((node) => {
+    const definition = nodeOf(node.type);
+    const installId = node.config[installedPluginField];
+    if (definition?.install && typeof installId === "string" && installId) {
+      const source = sourceInstalls.find((item) => item.id === installId);
+      const match = source
+        ? targetInstalls.find(
+            (item) =>
+              item.plugin === source.plugin &&
+              item.type === source.type &&
+              item.name === source.name,
+          )
+        : undefined;
+      if (match?.id === installId) return node;
+      changed = true;
+      return { ...node, config: { ...node.config, [installedPluginField]: match?.id ?? "" } };
+    }
+    if (node.type === "run_workflow" && node.config.workflowId) {
+      changed = true;
+      return { ...node, config: { ...node.config, workflowId: "" } };
+    }
+    return node;
+  });
+  return { graph: { ...graph, nodes }, changed };
+}
+
+export async function moveWorkflow(userId: string, workflowId: string, projectId: string) {
+  const found = await ownedWorkflow(userId, workflowId);
+  const target = await ownedProject(userId, projectId);
+  if (target.id === found.project.id) {
+    throw new Error(`${found.workflow.name} is already in ${target.name}.`);
+  }
+  const [unfinished] = await db
+    .select({ id: run.id })
+    .from(run)
+    .where(and(eq(run.workflowId, found.workflow.id), inArray(run.status, ["queued", "running"])))
+    .limit(1);
+  if (unfinished) {
+    throw new Error("This workflow has a run in progress. Wait for it to finish, then move it.");
+  }
+
+  await db.update(workflow).set({ isActive: false }).where(eq(workflow.id, found.workflow.id));
+  await syncSchedules(found.workflow.id);
+  await syncPluginWebhooks(found.workflow.id).catch(() => {});
+
+  const draft = await graphForProject(found.workflow.draftGraph, found.project.id, target.id);
+  await db.transaction(async (tx) => {
+    await tx
+      .update(workflow)
+      .set({
+        projectId: target.id,
+        isActive: false,
+        ...(draft.changed
+          ? {
+              draftGraph: draft.graph,
+              draftRevision: found.workflow.draftRevision + 1,
+              publishedSnapshotId: null,
+            }
+          : {}),
+      })
+      .where(eq(workflow.id, found.workflow.id));
+    await tx.update(run).set({ projectId: target.id }).where(eq(run.workflowId, found.workflow.id));
+  });
+  await ensureTriggers(found.workflow.id, draft.graph);
+  return { projectSlug: target.slug, projectName: target.name, needsPublish: draft.changed };
 }
