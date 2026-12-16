@@ -30,6 +30,36 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.12",
+    date: "2026-12-16",
+    title: "Notion, Google Sheets and update notices",
+    summary:
+      "Two new plugins bring Notion and Google Sheets into your workflows. ChainOS also tells you when a new version is out.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "A Notion plugin with nodes for database pages, pages, blocks, databases and users, and a Notion Event trigger that starts a workflow when Notion sends an event.",
+          "A Google Sheets plugin with nodes to read, add, update, append or update, clear and delete rows, and to create sheets and spreadsheets.",
+          "A notice at the bottom of the sidebar when a newer version is out. It links to the upgrade guide, and stays hidden once you dismiss it until the next version.",
+          "`UPDATE_CHECK` turns the version check off. It is on by default.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "The docs run on the Hamur React adapter and have a search dialog, opened with a keyboard shortcut.",
+          "The website counts visits with Umami instead of GoatCounter.",
+          "Links to the docs from the website open in a new tab, and the website has a menu for small screens.",
+        ],
+      },
+    ],
+    note: {
+      label: "Update check",
+      body: "Once every 12 hours per browser, the server asks GitHub for the latest release. It sends no data about your install. Set `UPDATE_CHECK=false` on a server that cannot reach the internet or should not contact GitHub.",
+    },
+  },
+  {
     version: "0.1.11",
     date: "2026-12-15",
     title: "A storage browser, and a new icon set",
