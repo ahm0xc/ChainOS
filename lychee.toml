@@ -6,7 +6,6 @@ timeout = 30
 max_concurrency = 8
 cache = true
 max_cache_age = "1d"
-include_fragments = false
 exclude_all_private = true
 exclude_loopback = true
 exclude = [
