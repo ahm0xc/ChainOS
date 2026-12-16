@@ -13,8 +13,7 @@
     "**/node_modules/**",
     "**/.output/**",
     "**/.turbo/**",
-    "public/assets/**",
-    "**/routeTree.gen.ts"
+    "public/assets/**"
   ],
   "rules": {
     "react/rules-of-hooks": "error",
