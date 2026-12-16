@@ -6,6 +6,7 @@ COPY apps/web/package.json apps/web/
 COPY apps/landing/package.json apps/landing/
 COPY packages/engine/package.json packages/engine/
 COPY packages/math/package.json packages/math/
+COPY packages/tracking/package.json packages/tracking/
 RUN bun install --frozen-lockfile --ignore-scripts --filter web
 COPY . .
 ARG CHAINOS_VERSION=dev
