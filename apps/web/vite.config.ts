@@ -8,6 +8,7 @@ import { defineConfig } from "vite";
 
 const config = defineConfig({
   resolve: { tsconfigPaths: true },
+  define: { __CHAINOS_VERSION__: JSON.stringify(process.env.CHAINOS_VERSION ?? "dev") },
   plugins: [
     devtools(),
     nitro({

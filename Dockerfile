@@ -8,6 +8,7 @@ COPY packages/engine/package.json packages/engine/
 COPY packages/math/package.json packages/math/
 RUN bun install --frozen-lockfile --ignore-scripts --filter web
 COPY . .
+ARG CHAINOS_VERSION=dev
 RUN cd apps/web && bun run build
 RUN mkdir /out \
   && mv apps/web/.output/server/node_modules /out/node_modules \

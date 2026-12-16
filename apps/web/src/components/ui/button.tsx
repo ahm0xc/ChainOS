@@ -18,6 +18,8 @@ const buttonVariants = cva(
         destructive:
           "bg-linear-to-b from-destructive-from to-destructive-to text-destructive-foreground shadow-button-primary hover:from-destructive-hover-from hover:to-destructive-hover-to",
         link: "text-brand-strong underline-offset-4 hover:underline",
+        promo: "bg-promo-fg text-promo shadow-button hover:bg-promo-fg/90",
+        "promo-ghost": "text-promo-fg-muted hover:bg-promo-fg/15 hover:text-promo-fg",
       },
       size: {
         default:

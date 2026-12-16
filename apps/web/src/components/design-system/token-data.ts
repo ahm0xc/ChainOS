@@ -84,6 +84,11 @@ export const colorGroups: ColorGroup[] = [
     ],
   },
   {
+    title: "Promo",
+    description: "A blue panel with white text, the same in both themes, for announcements.",
+    tokens: ["promo", "promo-fg", "promo-fg-muted", "promo-edge"],
+  },
+  {
     title: "Status",
     description: "State of a machine, deploy or check.",
     tokens: ["status-live", "status-deploying", "status-pending", "status-down", "status-stopped"],

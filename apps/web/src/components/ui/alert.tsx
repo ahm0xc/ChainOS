@@ -10,6 +10,8 @@ const alertVariants = cva(
         default: "border-edge-card bg-surface-card text-fg-primary *:[svg]:text-fg-tertiary",
         destructive:
           "border-status-down/45 bg-status-down/8 text-status-down *:data-[slot=alert-title]:text-status-down *:[svg]:text-status-down",
+        promo:
+          "overflow-hidden rounded-[20px] border-promo-edge bg-promo p-3.5 bg-no-repeat text-promo-fg **:data-[slot=alert-description]:text-promo-fg-muted **:data-[slot=alert-title]:text-promo-fg *:[svg]:text-promo-fg",
       },
     },
     defaultVariants: {

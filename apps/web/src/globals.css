@@ -107,6 +107,11 @@
   --color-brand-border: var(--brand-border);
   --color-brand-mark: var(--brand-mark);
 
+  --color-promo: var(--promo);
+  --color-promo-fg: var(--promo-fg);
+  --color-promo-fg-muted: var(--promo-fg-muted);
+  --color-promo-edge: var(--promo-edge);
+
   --color-status-live: var(--status-live);
   --color-status-deploying: var(--status-deploying);
   --color-status-pending: var(--status-pending);
@@ -258,6 +263,11 @@
   --brand-border: #c3d5fb;
   --brand-mark: #545454;
 
+  --promo: #214ff1;
+  --promo-fg: #ffffff;
+  --promo-fg-muted: #ffffffc7;
+  --promo-edge: #ffffff33;
+
   --status-live: #1f9d4f;
   --status-deploying: #1f7ae0;
   --status-pending: #c56a12;
@@ -386,6 +396,11 @@
   --brand-bg: #3b7bff1f;
   --brand-border: #3b7bff61;
   --brand-mark: #b4b4b4;
+
+  --promo: #214ff1;
+  --promo-fg: #ffffff;
+  --promo-fg-muted: #ffffffc7;
+  --promo-edge: #ffffff2e;
 
   --status-live: #3ec46d;
   --status-deploying: #3b9cff;

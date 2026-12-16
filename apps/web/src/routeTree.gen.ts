@@ -29,6 +29,7 @@ import { Route as appShellWorkflowsRouteImport } from './routes/(app)/_shell/wor
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCronTickRouteImport } from './routes/api/cron/tick'
 import { Route as ApiHooksTokenRouteImport } from './routes/api/hooks/$token'
+import { Route as ApiUpdatesCheckRouteImport } from './routes/api/updates/check'
 import { Route as appShellPProjectSlugRouteRouteImport } from './routes/(app)/_shell/p/$projectSlug/route'
 import { Route as appShellSettingsIndexRouteImport } from './routes/(app)/_shell/settings/index'
 import { Route as appShellSettingsTrashRouteImport } from './routes/(app)/_shell/settings/trash'
@@ -140,6 +141,11 @@ const ApiHooksTokenRoute = ApiHooksTokenRouteImport.update({
   path: '/api/hooks/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiUpdatesCheckRoute = ApiUpdatesCheckRouteImport.update({
+  id: '/api/updates/check',
+  path: '/api/updates/check',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const appShellPProjectSlugRouteRoute =
   appShellPProjectSlugRouteRouteImport.update({
     id: '/p/$projectSlug',
@@ -237,6 +243,7 @@ export interface FileRoutesByFullPath {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/tick': typeof ApiCronTickRoute
   '/api/hooks/$token': typeof ApiHooksTokenRoute
+  '/api/updates/check': typeof ApiUpdatesCheckRoute
   '/p/$projectSlug': typeof appShellPProjectSlugRouteRouteWithChildren
   '/settings/trash': typeof appShellSettingsTrashRoute
   '/api/hooks/test/$token': typeof ApiHooksTestTokenRoute
@@ -268,6 +275,7 @@ export interface FileRoutesByTo {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/tick': typeof ApiCronTickRoute
   '/api/hooks/$token': typeof ApiHooksTokenRoute
+  '/api/updates/check': typeof ApiUpdatesCheckRoute
   '/settings/trash': typeof appShellSettingsTrashRoute
   '/api/hooks/test/$token': typeof ApiHooksTestTokenRoute
   '/api/plugins/oauth/callback': typeof ApiPluginsOauthCallbackRoute
@@ -303,6 +311,7 @@ export interface FileRoutesById {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/tick': typeof ApiCronTickRoute
   '/api/hooks/$token': typeof ApiHooksTokenRoute
+  '/api/updates/check': typeof ApiUpdatesCheckRoute
   '/(app)/_shell/': typeof appShellIndexRoute
   '/(app)/_shell/p/$projectSlug': typeof appShellPProjectSlugRouteRouteWithChildren
   '/(app)/_shell/settings/trash': typeof appShellSettingsTrashRoute
@@ -338,6 +347,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/cron/tick'
     | '/api/hooks/$token'
+    | '/api/updates/check'
     | '/p/$projectSlug'
     | '/settings/trash'
     | '/api/hooks/test/$token'
@@ -369,6 +379,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/cron/tick'
     | '/api/hooks/$token'
+    | '/api/updates/check'
     | '/settings/trash'
     | '/api/hooks/test/$token'
     | '/api/plugins/oauth/callback'
@@ -403,6 +414,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/cron/tick'
     | '/api/hooks/$token'
+    | '/api/updates/check'
     | '/(app)/_shell/'
     | '/(app)/_shell/p/$projectSlug'
     | '/(app)/_shell/settings/trash'
@@ -430,6 +442,7 @@ export interface RootRouteChildren {
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiCronTickRoute: typeof ApiCronTickRoute
   ApiHooksTokenRoute: typeof ApiHooksTokenRoute
+  ApiUpdatesCheckRoute: typeof ApiUpdatesCheckRoute
   ApiHooksTestTokenRoute: typeof ApiHooksTestTokenRoute
   ApiPluginsOauthCallbackRoute: typeof ApiPluginsOauthCallbackRoute
   ApiRunsRunIdEventsRoute: typeof ApiRunsRunIdEventsRoute
@@ -575,6 +588,13 @@ declare module '@tanstack/react-router' {
       path: '/api/hooks/$token'
       fullPath: '/api/hooks/$token'
       preLoaderRoute: typeof ApiHooksTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/updates/check': {
+      id: '/api/updates/check'
+      path: '/api/updates/check'
+      fullPath: '/api/updates/check'
+      preLoaderRoute: typeof ApiUpdatesCheckRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/(app)/_shell/p/$projectSlug': {
@@ -796,6 +816,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiCronTickRoute: ApiCronTickRoute,
   ApiHooksTokenRoute: ApiHooksTokenRoute,
+  ApiUpdatesCheckRoute: ApiUpdatesCheckRoute,
   ApiHooksTestTokenRoute: ApiHooksTestTokenRoute,
   ApiPluginsOauthCallbackRoute: ApiPluginsOauthCallbackRoute,
   ApiRunsRunIdEventsRoute: ApiRunsRunIdEventsRoute,
