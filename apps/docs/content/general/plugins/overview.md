@@ -3,7 +3,7 @@ title: Plugins
 description: Add nodes for outside services by saving their credentials once.
 ---
 
-A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has twelve:
+A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has thirteen:
 
 | Plugin                                               | What it does                                                        |
 | ---------------------------------------------------- | ------------------------------------------------------------------- |
@@ -13,6 +13,7 @@ A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS ha
 | [Gmail](/general/plugins/gmail/)                     | Send, read, search and organize email.                              |
 | [Google Calendar](/general/plugins/google-calendar/) | Search and manage events, calendars, RSVPs and availability.        |
 | [Google Drive](/general/plugins/google-drive/)       | Search, read, upload, organize and share files.                     |
+| [Google Forms](/general/plugins/google-forms/)       | Create and update forms, read responses, and react to changes.      |
 | [Google Sheets](/general/plugins/google-sheets/)     | Read, add, update and clear rows in spreadsheets.                   |
 | [Notion](/general/plugins/notion/)                   | Update pages and databases, add blocks, and react to changes.       |
 | [OpenRouter](/general/plugins/openrouter/)           | Run language, vision, image and embedding models.                   |
@@ -42,7 +43,7 @@ Nothing is picked for you, and a workflow cannot be published while a plugin nod
 
 ## Google plugins
 
-Gmail, Google Calendar, Google Drive, Google Sheets and the YouTube account install sign in with Google. You bring your own Google OAuth client:
+Gmail, Google Calendar, Google Drive, Google Forms, Google Sheets and the YouTube account install sign in with Google. You bring your own Google OAuth client:
 
 1. In Google Cloud, create an OAuth client of type **Web application**.
 2. Turn on the API the plugin needs, such as the Gmail API.

@@ -71,6 +71,7 @@ const sidebar: { label: string; groups: Group[] }[] = [
           "general/plugins/gmail",
           "general/plugins/google-calendar",
           "general/plugins/google-drive",
+          "general/plugins/google-forms",
           "general/plugins/google-sheets",
           "general/plugins/notion",
           "general/plugins/openrouter",

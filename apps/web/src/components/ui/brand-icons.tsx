@@ -40,6 +40,9 @@ const googleDrivePath =
 const googleSheetsPath =
   "M11.318 12.545H7.91v-1.909h3.41v1.91zM14.728 0v6h6l-6-6zm1.363 10.636h-3.41v1.91h3.41v-1.91zm0 3.273h-3.41v1.91h3.41v-1.91zM20.727 6.5v15.864c0 .904-.732 1.636-1.636 1.636H4.909a1.636 1.636 0 0 1-1.636-1.636V1.636C3.273.732 4.005 0 4.909 0h9.318v6.5h6.5zm-3.273 2.773H6.545v7.909h10.91v-7.91zm-6.136 4.636H7.91v1.91h3.41v-1.91z";
 
+const googleFormsPath =
+  "M14.727 0H4.909C4.005 0 3.273.732 3.273 1.636v20.728c0 .904.732 1.636 1.636 1.636h14.182c.904 0 1.636-.732 1.636-1.636V6.5h-6V0zM14.727 0v6h6l-6-6zM8.727 17.727a.955.955 0 1 1 0-1.909.955.955 0 0 1 0 1.91zm0-3.272a.955.955 0 1 1 0-1.91.955.955 0 0 1 0 1.91zm0-3.273a.955.955 0 1 1 0-1.91.955.955 0 0 1 0 1.91zm7.909 6.273H10.91v-1.364h5.727v1.364zm0-3.273H10.91v-1.364h5.727v1.364zm0-3.273H10.91V9.545h5.727v1.364z";
+
 const youtubePath =
   "M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z";
 
@@ -64,6 +67,10 @@ export function GoogleDriveIcon(props: BrandIconProps) {
 
 export function GoogleSheetsIcon(props: BrandIconProps) {
   return <BrandIcon path={googleSheetsPath} {...props} />;
+}
+
+export function GoogleFormsIcon(props: BrandIconProps) {
+  return <BrandIcon path={googleFormsPath} {...props} />;
 }
 
 export function YoutubeIcon(props: BrandIconProps) {
