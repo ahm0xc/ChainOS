@@ -24,17 +24,32 @@ function expressionEnd(source: string, from: number) {
   return -1;
 }
 
-export function parseTemplate(source: string): TemplatePart[] {
-  const parts: TemplatePart[] = [];
+export type TemplateSpan = { open: number; close: number };
+
+// Every {{ }} in a template, by offset. open is the first brace and close the
+// first closing brace. A {{ that is never closed ends the list with close -1.
+export function templateSpans(source: string): TemplateSpan[] {
+  const spans: TemplateSpan[] = [];
   let cursor = 0;
   while (cursor < source.length) {
     const open = source.indexOf("{{", cursor);
     if (open === -1) break;
     const close = expressionEnd(source, open + 2);
+    spans.push({ open, close });
     if (close === -1) break;
-    if (open > cursor) parts.push({ kind: "text", value: source.slice(cursor, open) });
-    parts.push({ kind: "expression", value: source.slice(open + 2, close).trim() });
     cursor = close + 2;
+  }
+  return spans;
+}
+
+export function parseTemplate(source: string): TemplatePart[] {
+  const parts: TemplatePart[] = [];
+  let cursor = 0;
+  for (const span of templateSpans(source)) {
+    if (span.close === -1) break;
+    if (span.open > cursor) parts.push({ kind: "text", value: source.slice(cursor, span.open) });
+    parts.push({ kind: "expression", value: source.slice(span.open + 2, span.close).trim() });
+    cursor = span.close + 2;
   }
   if (cursor < source.length) parts.push({ kind: "text", value: source.slice(cursor) });
   return parts;

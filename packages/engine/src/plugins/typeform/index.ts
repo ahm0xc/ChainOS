@@ -34,6 +34,20 @@ import {
   timeOf,
 } from "./input.ts";
 import {
+  choicesOutput,
+  deletedFormOutput,
+  deletedResponsesOutput,
+  fileOutput,
+  formOutput,
+  formsOutput,
+  insightsOutput,
+  responseEventOutput,
+  responseOutput,
+  responsesOutput,
+  updatedFormOutput,
+  workspacesOutput,
+} from "./outputs.ts";
+import {
   fieldsOf,
   formOf,
   formSummaryOf,
@@ -211,6 +225,7 @@ export const typeformPlugin = definePlugin({
       docs: {
         result: `{ eventId, eventType, isPartial, formId, formTitle, id, landedAt, submittedAt, answers, byRef, byTitle, hidden, variables, score, ending, payload }. ${answerDocs} ending is the { id, ref } of the ending the person saw. payload is the full Typeform payload. Runs only while the workflow is published and on. Turning the workflow on adds a webhook to the form and turning it off removes it, so the token needs the webhooks:write scope. Typeform can deliver a response twice, so use eventId to skip repeats. After replacing the token, turn the workflow off and on again.`,
       },
+      output: responseEventOutput,
       config: z.object({
         formId: z.json().default(""),
         responses: z.enum(responseStatuses).default("completed"),
@@ -285,6 +300,7 @@ export const typeformPlugin = definePlugin({
       docs: {
         result: `{ count, total, hasMore, items }. total is how many responses match and hasMore is true when that is more than the most results asked for. Each item is ${responseDocs} Typeform can take up to 30 minutes to list a new response.`,
       },
+      output: responsesOutput,
       config: z.object({
         formId: z.json().default(""),
         status: z.enum(responseStatuses).default("completed"),
@@ -377,6 +393,7 @@ export const typeformPlugin = definePlugin({
       keyPrefix: "response",
       install: "token",
       docs: { result: responseDocs },
+      output: responseOutput,
       config: z.object({ formId: z.json().default(""), responseId: z.json().default("") }),
       fields: [
         formField,
@@ -423,6 +440,7 @@ export const typeformPlugin = definePlugin({
         result:
           "{ formId, responseIds, count }. Typeform deletes the responses shortly after and ignores IDs it does not know.",
       },
+      output: deletedResponsesOutput,
       config: z.object({ formId: z.json().default(""), responseIds: z.json().default("") }),
       fields: [
         formField,
@@ -468,6 +486,7 @@ export const typeformPlugin = definePlugin({
         result:
           "{ file }. file can be passed to any node that takes a file, such as an upload or an email attachment.",
       },
+      output: fileOutput,
       config: z.object({ fileUrl: z.json().default(""), name: z.json().default("") }),
       fields: [
         {
@@ -516,6 +535,7 @@ export const typeformPlugin = definePlugin({
         result:
           "{ count, hasMore, items }. Each item is { id, title, url, isPublic, createdAt, lastUpdatedAt }. url is the address people fill the form in at. isPublic is false for a closed form.",
       },
+      output: formsOutput,
       config: z.object({
         search: z.json().default(""),
         workspaceId: z.json().default(""),
@@ -565,6 +585,7 @@ export const typeformPlugin = definePlugin({
         result:
           "{ id, title, url, isPublic, createdAt, lastUpdatedAt, type, language, workspaceId, fields, hiddenFields, form }. fields is a flat list of { id, ref, title, type, required, choices, group }, where choices holds the labels of a choice question and group is the title of the question group it sits in. form is the full Typeform definition.",
       },
+      output: formOutput,
       config: z.object({ formId: z.json().default("") }),
       fields: [formField],
       validate: requireForm,
@@ -578,6 +599,7 @@ export const typeformPlugin = definePlugin({
       keyPrefix: "new_form",
       install: "token",
       docs: { result: "The new form, as returned by Get Form." },
+      output: formOutput,
       config: z.object({
         title: z.json().default(""),
         workspaceId: z.json().default(""),
@@ -624,6 +646,7 @@ export const typeformPlugin = definePlugin({
       docs: {
         result: "The new form, as returned by Get Form. Responses are not copied.",
       },
+      output: formOutput,
       config: z.object({
         formId: z.json().default(""),
         title: z.json().default(""),
@@ -672,6 +695,7 @@ export const typeformPlugin = definePlugin({
         result:
           "{ formId, changed }. changed lists what was set, from title, isPublic and workspace.",
       },
+      output: updatedFormOutput,
       config: z.object({
         formId: z.json().default(""),
         title: z.json().default(""),
@@ -752,6 +776,7 @@ export const typeformPlugin = definePlugin({
         result:
           "{ formId, fieldId, title, choices }. choices is the new list of labels. A choice whose label stays the same keeps its ID, so logic that points at it keeps working.",
       },
+      output: choicesOutput,
       config: z.object({
         formId: z.json().default(""),
         question: z.json().default(""),
@@ -835,6 +860,7 @@ export const typeformPlugin = definePlugin({
       keyPrefix: "deleted_form",
       install: "token",
       docs: { result: "{ formId, deleted }." },
+      output: deletedFormOutput,
       config: z.object({ formId: z.json().default("") }),
       fields: [formField],
       validate: requireForm,
@@ -861,6 +887,7 @@ export const typeformPlugin = definePlugin({
         result:
           "{ responsesCount, totalVisits, uniqueVisits, completionRate, averageTime, platforms, questions }. completionRate is a percentage and averageTime is in seconds. platforms has the same numbers for each device type. questions is a list of { id, ref, title, type, views, dropoffs }, where dropoffs is how many people left the form at that question.",
       },
+      output: insightsOutput,
       config: z.object({ formId: z.json().default("") }),
       fields: [formField],
       validate: requireForm,
@@ -885,6 +912,7 @@ export const typeformPlugin = definePlugin({
         result:
           "{ count, hasMore, items }. Each item is { id, name, formCount, isShared, isDefault }.",
       },
+      output: workspacesOutput,
       config: z.object({ search: z.json().default(""), limit: limitConfig }),
       fields: [
         {

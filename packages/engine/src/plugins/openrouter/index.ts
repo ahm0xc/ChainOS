@@ -16,6 +16,13 @@ import {
 } from "./api.ts";
 import { chatBodyOf, chatResultOf, outputFormats, reasoningEfforts } from "./chat.ts";
 import { attachmentsOf, isBlank, modelOf, numberOptionOf } from "./input.ts";
+import {
+  chatOutput,
+  embeddingOutput,
+  imageOutput,
+  keyInfoOutput,
+  modelsOutput,
+} from "./outputs.ts";
 
 const maxImages = 10;
 const maxModelResults = 500;
@@ -141,6 +148,7 @@ export const openrouterPlugin = definePlugin({
         result:
           "{ text, json, model, finishReason, id, reasoning, usage }. text is the answer. json is the parsed answer when Output is JSON. model is the model that answered, which can be a fallback. usage is { promptTokens, completionTokens, totalTokens, cost } with cost in US dollars.",
       },
+      output: chatOutput,
       config: z.object({
         model: z.json().default(""),
         fallbackModels: z.json().default(""),
@@ -260,6 +268,7 @@ export const openrouterPlugin = definePlugin({
         result:
           "{ images, image, count, model, usage }. images is a list of files that other nodes such as Drive accept. image is the first one.",
       },
+      output: imageOutput,
       config: z.object({
         model: z.json().default(""),
         prompt: z.json().default(""),
@@ -392,6 +401,7 @@ export const openrouterPlugin = definePlugin({
         result:
           "{ embeddings, embedding, count, dimensions, model, usage }. embeddings holds one vector per input text, in order. embedding is the first vector.",
       },
+      output: embeddingOutput,
       config: z.object({
         model: z.json().default(""),
         input: z.json().default(""),
@@ -460,6 +470,7 @@ export const openrouterPlugin = definePlugin({
         result:
           "{ count, total, models }. Each model is { id, name, contextLength, inputModalities, outputModalities, pricing } where pricing is the US dollar price per token as { prompt, completion }. Use an id as the model of another node.",
       },
+      output: modelsOutput,
       config: z.object({
         kind: z.enum(modelKinds).default("text"),
         search: z.json().default(""),
@@ -551,6 +562,7 @@ export const openrouterPlugin = definePlugin({
         result:
           "{ label, usage, limit, limitRemaining, isFreeTier }. Amounts are in US dollars. limit and limitRemaining are null when the key has no spending limit.",
       },
+      output: keyInfoOutput,
       config: z.object({}),
       fields: [],
       run: async ({ installed, http }) => {

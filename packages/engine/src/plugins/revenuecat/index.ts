@@ -28,6 +28,22 @@ import {
   pathIdOf,
   revenueTypes,
 } from "./input.ts";
+import {
+  accessOutput,
+  attributesOutput,
+  customerOutput,
+  customersOutput,
+  entitlementListOutput,
+  eventOutput,
+  grantOutput,
+  offeringsOutput,
+  overviewOutput,
+  productsOutput,
+  purchasesOutput,
+  revenueOutput,
+  revokeOutput,
+  subscriptionsOutput,
+} from "./outputs.ts";
 import { shapeAll, shapeOf } from "./shape.ts";
 import {
   environments,
@@ -157,6 +173,7 @@ export const revenuecatPlugin = definePlugin({
         result:
           "{ type, id, eventAt, environment, appUserId, originalAppUserId, aliases, productId, newProductId, entitlementIds, store, periodType, price, priceInPurchasedCurrency, currency, countryCode, purchasedAt, expiresAt, cancelReason, presentedOfferingId, takehomePercentage, commissionPercentage, taxPercentage, subscriberAttributes, transactionId, originalTransactionId, appId, event }. type is the event name such as INITIAL_PURCHASE or TEST. price is in US dollars, negative for refunds and 0 for free trials. subscriberAttributes maps each attribute name to its value. event is the full RevenueCat payload. Runs only while the workflow is published and on. RevenueCat can deliver an event twice, so use id to skip repeats. Webhooks need a RevenueCat Pro plan and an API key with the project_configuration:integrations:read_write permission.",
       },
+      output: eventOutput,
       config: z.object({
         events: z.enum(eventPresets).default("all"),
         customEvents: z.json().default(""),
@@ -276,6 +293,7 @@ export const revenuecatPlugin = definePlugin({
         result:
           "{ id, firstSeenAt, lastSeenAt, lastSeenCountry, lastSeenPlatform, lastSeenAppVersion, activeEntitlements, attributes, entitlementIds }. activeEntitlements is a list of { entitlementId, expiresAt }, and expiresAt is null for access that does not end. entitlementIds is the same list as plain IDs.",
       },
+      output: customerOutput,
       config: z.object({ customerId: z.json().default("") }),
       fields: [customerField],
       validate: requireCustomer,
@@ -310,6 +328,7 @@ export const revenuecatPlugin = definePlugin({
       keyPrefix: "customers",
       install: "api_key",
       docs: { result: `${listDocs} Each item is a customer as returned by Get Customer.` },
+      output: customersOutput,
       config: z.object({ search: z.json().default(""), limit: limitConfig }),
       fields: [
         {
@@ -346,6 +365,7 @@ export const revenuecatPlugin = definePlugin({
         result:
           "{ customerId, entitlementId, hasAccess, expiresAt }. expiresAt is null when the customer has no access or the access does not end. A customer RevenueCat has never seen is an error.",
       },
+      output: accessOutput,
       config: z.object({ customerId: z.json().default(""), entitlementId: z.json().default("") }),
       fields: [customerField, entitlementField],
       validate: (config) =>
@@ -384,6 +404,7 @@ export const revenuecatPlugin = definePlugin({
         result:
           "{ customerId, attributes }. attributes is the list of { name, value, updatedAt } that was saved. A pair with an empty value removes that attribute.",
       },
+      output: attributesOutput,
       config: z.object({
         customerId: z.json().default(""),
         attributes: z.array(pairSchema).default([]),
@@ -429,6 +450,7 @@ export const revenuecatPlugin = definePlugin({
       docs: {
         result: `${listDocs} Each item has id, productId, store, status, givesAccess, autoRenewalStatus, startsAt, currentPeriodStartsAt, currentPeriodEndsAt, endsAt, environment, totalRevenueInUsd { gross, commission, tax, proceeds } and entitlements as a list of { id, lookupKey, displayName }. status is one of trialing, active, expired, in_grace_period, in_billing_retry, paused or unknown.`,
       },
+      output: subscriptionsOutput,
       config: z.object({
         customerId: z.json().default(""),
         environment: z.enum(environmentFilters).default("both"),
@@ -463,6 +485,7 @@ export const revenuecatPlugin = definePlugin({
       docs: {
         result: `${listDocs} Each item has id, productId, store, status, purchasedAt, quantity, environment, country, revenueInUsd { gross, commission, tax, proceeds } and entitlements as a list of { id, lookupKey, displayName }. status is owned or refunded.`,
       },
+      output: purchasesOutput,
       config: z.object({
         customerId: z.json().default(""),
         environment: z.enum(environmentFilters).default("both"),
@@ -498,6 +521,7 @@ export const revenuecatPlugin = definePlugin({
         result:
           "{ customerId, entitlementId, expiresAt }. expiresAt is when the access ends. RevenueCat ignores a grant that ends within two hours of an existing grant for the same entitlement, so extend by at least two hours.",
       },
+      output: grantOutput,
       config: z.object({
         customerId: z.json().default(""),
         entitlementId: z.json().default(""),
@@ -570,6 +594,7 @@ export const revenuecatPlugin = definePlugin({
         result:
           "{ customerId, entitlementId, revoked }. Only access granted with Grant Entitlement is revoked. Paid subscriptions are not touched.",
       },
+      output: revokeOutput,
       config: z.object({ customerId: z.json().default(""), entitlementId: z.json().default("") }),
       fields: [customerField, entitlementField],
       validate: (config) =>
@@ -604,6 +629,7 @@ export const revenuecatPlugin = definePlugin({
       docs: {
         result: `${listDocs} Each item has id, lookupKey, displayName and createdAt. Use an id in the other nodes.`,
       },
+      output: entitlementListOutput,
       config: z.object({ limit: limitConfig }),
       fields: [limitField],
       run: async ({ config, installed, http, signal }) => {
@@ -626,6 +652,7 @@ export const revenuecatPlugin = definePlugin({
       docs: {
         result: `${listDocs} Each item has id, lookupKey, displayName, isCurrent and createdAt.`,
       },
+      output: offeringsOutput,
       config: z.object({ limit: limitConfig }),
       fields: [limitField],
       run: async ({ config, installed, http, signal }) => {
@@ -648,6 +675,7 @@ export const revenuecatPlugin = definePlugin({
       docs: {
         result: `${listDocs} Each item has id, storeIdentifier, type (subscription or one_time), displayName, appId, subscription { duration, gracePeriodDuration, trialDuration } and createdAt.`,
       },
+      output: productsOutput,
       config: z.object({ appId: z.json().default(""), limit: limitConfig }),
       fields: [
         {
@@ -684,6 +712,7 @@ export const revenuecatPlugin = definePlugin({
         result:
           "{ currency, metrics, items }. metrics maps each metric ID, such as mrr, active_subscriptions or active_trials, to its value. items lists every metric as { id, name, unit, period, value, lastUpdatedAt }. RevenueCat allows 25 of these requests a minute.",
       },
+      output: overviewOutput,
       config: z.object({ currency: z.json().default("") }),
       fields: [
         {
@@ -724,6 +753,7 @@ export const revenuecatPlugin = definePlugin({
         result:
           "{ startDate, endDate, currency, value, revenueType }. value is the total for the range in currency, which is the project's currency unless set. Both dates are included, and today may be partial. RevenueCat allows 25 of these requests a minute.",
       },
+      output: revenueOutput,
       config: z.object({
         startDate: z.json().default(""),
         endDate: z.json().default(""),

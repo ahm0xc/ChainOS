@@ -3,6 +3,7 @@ import type { JsonValue } from "../../graph.ts";
 import { scheduleOf } from "../../schedule.ts";
 import { sleep } from "../../sleep.ts";
 import { corePluginId, definePlugin } from "../contract.ts";
+import { coreOutputs } from "./outputs.ts";
 import { done, matches, resolveJsonText, resolvePairs, resolveText, truthy } from "./resolve.ts";
 import { coreConfigSchemas, hourSteps, httpMethods, minuteSteps, options } from "./schemas.ts";
 
@@ -34,6 +35,7 @@ export const corePlugin = definePlugin({
         result: "The run input JSON.",
       },
       config: coreConfigSchemas.manual_trigger,
+      output: coreOutputs.manual_trigger,
       fields: [
         {
           kind: "code",
@@ -55,6 +57,7 @@ export const corePlugin = definePlugin({
         result: "{ method, headers, query, body } of the HTTP request.",
       },
       config: coreConfigSchemas.webhook_trigger,
+      output: coreOutputs.webhook_trigger,
       fields: [
         {
           kind: "select",
@@ -95,6 +98,7 @@ export const corePlugin = definePlugin({
         result: "The submitted values, keyed by field name, for example {{ trigger.email }}.",
       },
       config: coreConfigSchemas.form_trigger,
+      output: coreOutputs.form_trigger,
       validate: (config) => {
         const fields = Array.isArray(config.fields) ? config.fields : [];
         const names = new Set<string>();
@@ -171,6 +175,7 @@ export const corePlugin = definePlugin({
           "{ scheduledAt, firedAt, cron, timezone }. Runs only while the workflow is published and on. Set timezone to an IANA name such as Europe/Berlin; it defaults to UTC. With frequency cron, cron takes five fields and runs at most once a minute.",
       },
       config: coreConfigSchemas.schedule_trigger,
+      output: coreOutputs.schedule_trigger,
       validate: (config) => {
         try {
           scheduleOf(config);
@@ -258,6 +263,7 @@ export const corePlugin = definePlugin({
         result: "{ status, headers, body }. body is parsed JSON when the response is JSON.",
       },
       config: coreConfigSchemas.http_request,
+      output: coreOutputs.http_request,
       fields: [
         {
           kind: "select",
@@ -380,6 +386,7 @@ export const corePlugin = definePlugin({
         result: "Whatever the code returns.",
       },
       config: coreConfigSchemas.code,
+      output: coreOutputs.code,
       fields: [
         {
           kind: "code",
@@ -405,6 +412,7 @@ export const corePlugin = definePlugin({
         result: "The object built from fields, or the parsed JSON.",
       },
       config: coreConfigSchemas.set,
+      output: coreOutputs.set,
       fields: [
         {
           kind: "select",
@@ -459,6 +467,7 @@ export const corePlugin = definePlugin({
         outputs: "true, false",
       },
       config: coreConfigSchemas.if,
+      output: coreOutputs.if,
       fields: [
         {
           kind: "text",
@@ -490,6 +499,7 @@ export const corePlugin = definePlugin({
         outputs: "one output per case id in config.cases, plus default",
       },
       config: coreConfigSchemas.switch,
+      output: coreOutputs.switch,
       fields: [
         {
           kind: "text",
@@ -527,6 +537,7 @@ export const corePlugin = definePlugin({
         outputs: "each (runs once per item), done (runs after the last item)",
       },
       config: coreConfigSchemas.loop,
+      output: coreOutputs.loop,
       fields: [
         {
           kind: "text",
@@ -555,6 +566,7 @@ export const corePlugin = definePlugin({
         result: "The number of seconds waited.",
       },
       config: coreConfigSchemas.wait,
+      output: coreOutputs.wait,
       fields: [{ kind: "text", name: "seconds", label: "Seconds" }],
       run: async ({ config, evaluate, limits, signal, setInput }) => {
         const seconds = Number(await resolveText(config.seconds, evaluate));
@@ -582,6 +594,7 @@ export const corePlugin = definePlugin({
         result: "The response that was sent.",
       },
       config: coreConfigSchemas.respond_webhook,
+      output: coreOutputs.respond_webhook,
       fields: [
         { kind: "text", name: "status", label: "Status code" },
         {
@@ -622,6 +635,7 @@ export const corePlugin = definePlugin({
         result: "The output of the called workflow.",
       },
       config: coreConfigSchemas.run_workflow,
+      output: coreOutputs.run_workflow,
       fields: [
         { kind: "workflow", name: "workflowId", label: "Workflow" },
         {
@@ -651,6 +665,7 @@ export const corePlugin = definePlugin({
         result: "The stored value (get, set, increment) or null (delete).",
       },
       config: coreConfigSchemas.storage,
+      output: coreOutputs.storage,
       fields: [
         {
           kind: "select",

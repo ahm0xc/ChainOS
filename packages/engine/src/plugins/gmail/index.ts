@@ -16,6 +16,14 @@ import {
   mailboxesOfHeader,
 } from "./mime.ts";
 import type { Mailbox, MessageFormat } from "./mime.ts";
+import {
+  draftOutput,
+  emailOutput,
+  labelsOutput,
+  replyOutput,
+  searchOutput,
+  sentOutput,
+} from "./outputs.ts";
 
 type Call = {
   http: PluginHttp;
@@ -277,6 +285,7 @@ export const gmailPlugin = definePlugin({
       keyPrefix: "gmail_send",
       install: "account",
       docs: { result: "{ id, threadId, labelIds } of the sent email." },
+      output: sentOutput,
       config: z.object({ ...composeConfig, replyTo: z.json().default("") }),
       fields: [
         ...recipientFields,
@@ -314,6 +323,7 @@ export const gmailPlugin = definePlugin({
       keyPrefix: "gmail_reply",
       install: "account",
       docs: { result: "{ id, threadId, labelIds } of the reply." },
+      output: replyOutput,
       config: z.object({
         messageId: z.json().default(""),
         body: z.json().default(""),
@@ -400,6 +410,7 @@ export const gmailPlugin = definePlugin({
       keyPrefix: "gmail_draft",
       install: "account",
       docs: { result: "{ id, messageId, threadId } of the draft." },
+      output: draftOutput,
       config: z.object(composeConfig),
       fields: [...recipientFields, ...bodyFields],
       validate: (config) =>
@@ -434,6 +445,7 @@ export const gmailPlugin = definePlugin({
       keyPrefix: "gmail_get",
       install: "account",
       docs: { result: emailDocs },
+      output: emailOutput,
       config: z.object({ messageId: z.json().default("") }),
       fields: [messageIdField],
       validate: (config) => (isBlank(config.messageId) ? "Enter a message ID." : null),
@@ -456,6 +468,7 @@ export const gmailPlugin = definePlugin({
         result:
           "{ emails, count, hasMore }. Each email is { id, threadId, from, to, cc, subject, date, snippet, labelIds }. Use Get Email for the full text.",
       },
+      output: searchOutput,
       config: z.object({ query: z.json().default(""), maxResults: z.json().default("10") }),
       fields: [
         {
@@ -516,6 +529,7 @@ export const gmailPlugin = definePlugin({
         result:
           "{ id, threadId, labelIds } of the email after the change. Trash only moves the email to Trash, where Gmail deletes it after 30 days.",
       },
+      output: sentOutput,
       config: z.object({
         messageId: z.json().default(""),
         action: z.enum(updateActions).default("mark_read"),
@@ -593,6 +607,7 @@ export const gmailPlugin = definePlugin({
         result:
           "{ labels, count }. Each label is { id, name, type }, where type is system or user.",
       },
+      output: labelsOutput,
       config: z.object({}),
       fields: [],
       run: async ({ installed, http, signal }) => {

@@ -14,6 +14,8 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "~/c
 import { Input } from "~/components/ui/input";
 import { Separator } from "~/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
+import type { NodeSample } from "~/lib/expressions/samples";
+import { lazyScope } from "~/lib/expressions/scope";
 import type { StepView } from "~/lib/runs/types";
 
 import { AvailableData } from "./available-data";
@@ -168,6 +170,7 @@ export function NodePanel({
   workflows,
   installedPlugins,
   steps,
+  samples,
   running,
   listening,
   canListen,
@@ -182,6 +185,7 @@ export function NodePanel({
   workflows: { id: string; name: string }[];
   installedPlugins: InstalledPluginOption[];
   steps: StepView[];
+  samples: Record<string, NodeSample>;
   running: boolean;
   listening: boolean;
   canListen: boolean;
@@ -192,6 +196,20 @@ export function NodePanel({
   const fields = (definition?.fields ?? []).filter((spec) =>
     isFieldVisible(spec, node.data.config),
   );
+  const scope = view.isTrigger
+    ? null
+    : lazyScope({
+        nodeId: node.id,
+        nodes: nodes.map((item) => ({
+          id: item.id,
+          key: item.data.key,
+          type: item.data.nodeType,
+          config: item.data.config,
+        })),
+        edges,
+        secretNames,
+        samples,
+      });
 
   return (
     <aside
@@ -273,6 +291,7 @@ export function NodePanel({
                 workflows={workflows}
                 installedPlugins={installedPlugins}
                 disabled={readOnly}
+                scope={scope}
                 onChange={(name, value) => actions.onConfigChange(node.id, name, value)}
               />
             ))}
