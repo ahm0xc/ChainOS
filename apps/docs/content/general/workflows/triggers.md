@@ -118,4 +118,4 @@ On a host that stops the process between requests, schedules need an outside cro
 
 ## Plugin triggers
 
-Some plugins add triggers for their own events. The [Clerk](/general/plugins/clerk/), [GitHub](/general/plugins/github/) and [RevenueCat](/general/plugins/revenuecat/) plugins each have one.
+Some plugins add triggers for their own events. The [Clerk](/general/plugins/clerk/), [GitHub](/general/plugins/github/), [RevenueCat](/general/plugins/revenuecat/) and [Typeform](/general/plugins/typeform/) plugins each have one.

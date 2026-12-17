@@ -26,6 +26,7 @@ import { notionPlugin } from "./notion/index.ts";
 import { openrouterPlugin } from "./openrouter/index.ts";
 import { revenuecatPlugin } from "./revenuecat/index.ts";
 import { sheetsPlugin } from "./sheets/index.ts";
+import { typeformPlugin } from "./typeform/index.ts";
 import { youtubePlugin } from "./youtube/index.ts";
 
 export type RegisteredPlugin = {
@@ -239,6 +240,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   githubPlugin,
   youtubePlugin,
   notionPlugin,
+  typeformPlugin,
 ];
 
 export const registry = createRegistry(builtInPlugins);
