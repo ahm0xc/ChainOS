@@ -1,9 +1,9 @@
+import { StarIcon as StarBoldIcon } from "@solar-icons/react/bold/star";
 import { CloseIcon } from "@solar-icons/react/outline/close";
 import { HamburgerMenuIcon } from "@solar-icons/react/outline/hamburger-menu";
 import { useEffect, useRef } from "react";
 
 import { AppLink } from "../components/app-link.tsx";
-import { GithubIcon } from "../components/brand-icons.tsx";
 import { Container } from "../components/container.tsx";
 import { LinkButton } from "../components/link-button.tsx";
 import { links, navWords } from "../content.ts";
@@ -66,15 +66,9 @@ export function SiteNav() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-4">
-          <a
-            href={links.github.href}
-            className="text-ink/80 hover:text-ink hidden items-center gap-1.5 text-[13px]/5 transition-colors sm:flex"
-          >
-            <GithubIcon size={16} />
-            GitHub
-          </a>
-          <LinkButton href={links.mainAction.href} className="max-md:hidden">
-            {links.mainAction.label}
+          <LinkButton href={links.starAction.href} variant="primary" className="max-md:hidden">
+            <StarBoldIcon size={14} className="shrink-0 text-yellow-400" />
+            {links.starAction.label}
           </LinkButton>
           <button
             ref={toggleRef}
@@ -106,15 +100,9 @@ export function SiteNav() {
               {word.label}
             </AppLink>
           ))}
-          <a
-            href={links.github.href}
-            className="text-ink/80 hover:text-ink flex h-11 items-center gap-2 text-[15px] transition-colors"
-          >
-            <GithubIcon size={16} />
-            GitHub
-          </a>
-          <LinkButton href={links.mainAction.href} size="lg" className="mt-2">
-            {links.mainAction.label}
+          <LinkButton href={links.starAction.href} variant="primary" size="lg" className="mt-2">
+            <StarBoldIcon size={14} className="shrink-0 text-yellow-400" />
+            {links.starAction.label}
           </LinkButton>
         </Container>
       </nav>

@@ -4,6 +4,7 @@ export const links = {
   mainAction: { label: "Self-host", href: docsHref("/self-hosted/overview/") },
   demo: { label: "Try the demo", note: "coming soon" },
   github: { label: "See the code on GitHub", href: "https://github.com/ahm0xc/ChainOS" },
+  starAction: { label: "Star on Github", href: "https://github.com/ahm0xc/ChainOS" },
 };
 
 export const navWords = [
