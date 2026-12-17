@@ -30,6 +30,43 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.13",
+    date: "2026-12-17",
+    title: "Hosted forms, Typeform and smarter expressions",
+    summary:
+      "A workflow can now start from a form hosted by ChainOS, and a new Typeform plugin reads and manages your Typeform forms. The expression editor suggests what you can use as you type.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "A Form Trigger that starts a workflow when someone submits a form hosted by ChainOS. You choose the title, the fields, the message shown afterwards and an optional redirect. Each submitted value is available as `{{ trigger.<field name> }}`.",
+          "A Typeform plugin with a New Response trigger, and nodes to read, delete and download responses, and to list, create, duplicate, update and delete forms and read their insights.",
+          "Expression fields suggest variables, node outputs and their properties as you type, and flag mistakes before you run. Plugin nodes now describe the shape of what they return.",
+          "A Move to project action in the workflows list that sends a workflow to another project. The workflow is turned off after the move, and connections that do not exist in the new project are cleared so you can pick new ones.",
+          "A Sounds setting that plays soft clicks on buttons, switches and menus, and a chime when a run finishes. It is saved in the browser and can be turned off.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "The website's main button asks for a star on GitHub.",
+          "The README shows status badges for CI, the latest release and the license.",
+        ],
+      },
+      {
+        label: "Fixed",
+        items: [
+          "A form field name that is empty, reserved or padded with spaces is rejected with a clear message.",
+          "A form can only redirect to an address that starts with http:// or https://, and a failed submission shows an error instead of nothing.",
+        ],
+      },
+    ],
+    note: {
+      label: "Public address",
+      body: "Typeform registers a webhook that points at your server, so the Typeform trigger needs a public address that Typeform can reach over HTTPS. Form links work from any address your visitors can reach.",
+    },
+  },
+  {
     version: "0.1.12",
     date: "2026-12-16",
     title: "Notion, Google Sheets and update notices",
