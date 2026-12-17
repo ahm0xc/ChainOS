@@ -69,6 +69,7 @@ const sidebar: { label: string; groups: Group[] }[] = [
           "general/plugins/discord",
           "general/plugins/github",
           "general/plugins/gmail",
+          "general/plugins/google-calendar",
           "general/plugins/google-drive",
           "general/plugins/google-sheets",
           "general/plugins/notion",

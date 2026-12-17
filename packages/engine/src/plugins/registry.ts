@@ -1,5 +1,6 @@
 import { defaultHandle } from "../graph.ts";
 import type { JsonValue, WorkflowGraph } from "../graph.ts";
+import { calendarPlugin } from "./calendar/index.ts";
 import { clerkPlugin } from "./clerk/index.ts";
 import type {
   ActionDefinition,
@@ -243,6 +244,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   gmailPlugin,
   drivePlugin,
   sheetsPlugin,
+  calendarPlugin,
   openrouterPlugin,
   revenuecatPlugin,
   clerkPlugin,

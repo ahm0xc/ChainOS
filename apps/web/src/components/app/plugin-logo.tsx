@@ -8,6 +8,7 @@ import { iconOf } from "~/components/editor/node-icons";
 type Logo = { src: string; tinted?: boolean };
 
 const logos: Record<string, Logo> = {
+  calendar: { src: "/plugin-icons/calendar.svg" },
   clerk: { src: "/plugin-icons/clerk.svg" },
   discord: { src: "/plugin-icons/discord.svg" },
   drive: { src: "/plugin-icons/drive.svg" },
