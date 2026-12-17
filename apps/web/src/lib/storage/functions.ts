@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 
 import { requireUser } from "~/lib/auth/session";
 
-import { listStorageInput, storageKeyInput } from "./schemas";
+import { listStorageInput, setStorageValueInput, storageKeyInput } from "./schemas";
 import * as service from "./service";
 
 export const listStorageEntries = createServerFn({ method: "GET" })
@@ -10,6 +10,13 @@ export const listStorageEntries = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const user = await requireUser();
     return service.listStorageEntries(user.id, data.projectId);
+  });
+
+export const setStorageEntry = createServerFn({ method: "POST" })
+  .validator(setStorageValueInput)
+  .handler(async ({ data }) => {
+    const user = await requireUser();
+    return service.setStorageValue(user.id, data);
   });
 
 export const deleteStorageEntry = createServerFn({ method: "POST" })

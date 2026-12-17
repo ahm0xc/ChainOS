@@ -38,7 +38,7 @@ function scopeIn(state: EditorState) {
   return state.facet(scopeFacet)?.get() ?? emptyScope;
 }
 
-const highlightStyle = HighlightStyle.define([
+export const highlightStyle = HighlightStyle.define([
   { tag: [tags.keyword, tags.operatorKeyword], color: "var(--tag-purple)" },
   { tag: [tags.string, tags.special(tags.string)], color: "var(--tag-green)" },
   { tag: [tags.number, tags.bool, tags.null], color: "var(--tag-orange)" },
