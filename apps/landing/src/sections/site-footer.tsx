@@ -1,7 +1,7 @@
 import { ArrowUpIcon } from "@solar-icons/react/outline/arrow-up";
 
 import { AppLink } from "../components/app-link.tsx";
-import { GithubIcon } from "../components/brand-icons.tsx";
+import { DiscordIcon, GithubIcon } from "../components/brand-icons.tsx";
 import { CommandBox } from "../components/command-box.tsx";
 import { Container } from "../components/container.tsx";
 import { footer, links } from "../content.ts";
@@ -50,6 +50,10 @@ export function SiteFooter() {
             <a href={links.github.href} className={`${link} inline-flex items-center gap-1.5`}>
               <GithubIcon size={15} />
               GitHub
+            </a>
+            <a href={links.discord.href} className={`${link} inline-flex items-center gap-1.5`}>
+              <DiscordIcon size={15} />
+              Discord
             </a>
             <a href="#top" className={`${link} group inline-flex items-center gap-1.5`}>
               Back to top

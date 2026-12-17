@@ -1,6 +1,6 @@
 # ChainOS
 
-[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18246/badge)](https://www.bestpractices.dev/projects/18246) [![CI](https://github.com/ahm0xc/ChainOS/actions/workflows/ci.yml/badge.svg)](https://github.com/ahm0xc/ChainOS/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/ahm0xc/ChainOS)](https://github.com/ahm0xc/ChainOS/releases) [![License: AGPL v3](https://img.shields.io/badge/license-AGPL%20v3-blue)](LICENSE) [![Node.js 22+](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org) [![Docs](https://img.shields.io/badge/docs-docs.chainos.run-blue)](https://docs.chainos.run)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18246/badge)](https://www.bestpractices.dev/projects/18246) [![CI](https://github.com/ahm0xc/ChainOS/actions/workflows/ci.yml/badge.svg)](https://github.com/ahm0xc/ChainOS/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/ahm0xc/ChainOS)](https://github.com/ahm0xc/ChainOS/releases) [![License: AGPL v3](https://img.shields.io/badge/license-AGPL%20v3-blue)](LICENSE) [![Node.js 22+](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org) [![Docs](https://img.shields.io/badge/docs-docs.chainos.run-blue)](https://docs.chainos.run) [![Discord](https://img.shields.io/badge/chat-Discord-5865F2?logo=discord&logoColor=white)](https://discord.gg/UdydDa7Dm4)
 
 ChainOS is a lightweight, self-hosted workflow automation platform, an alternative to n8n. You connect triggers, logic and apps on a visual canvas, and ChainOS runs the workflow whenever it's started by hand, by a webhook or on a schedule.
 
@@ -43,6 +43,10 @@ The full documentation lives at [docs.chainos.run](https://docs.chainos.run). It
 - Self-hosting with Docker and on Linux, configuration, the public address, secrets and backups
 - Building workflows, triggers, scheduling and the built-in nodes
 - Plugins and the MCP server
+
+## Community
+
+Ask questions, share workflows and follow development on the [ChainOS Discord](https://discord.gg/UdydDa7Dm4).
 
 ## Contributing
 

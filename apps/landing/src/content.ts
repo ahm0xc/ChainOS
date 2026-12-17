@@ -4,6 +4,7 @@ export const links = {
   mainAction: { label: "Self-host", href: docsHref("/self-hosted/overview/") },
   demo: { label: "Try the demo", note: "coming soon" },
   github: { label: "See the code on GitHub", href: "https://github.com/ahm0xc/ChainOS" },
+  discord: { label: "Join the Discord", href: "https://discord.gg/UdydDa7Dm4" },
   starAction: { label: "Star on Github", href: "https://github.com/ahm0xc/ChainOS" },
 };
 
@@ -358,6 +359,7 @@ export const footer = {
         { label: "Changelog", href: "/changelog" },
         { label: "Questions", href: "/#questions" },
         { label: "GitHub", href: "https://github.com/ahm0xc/ChainOS" },
+        { label: "Discord", href: "https://discord.gg/UdydDa7Dm4" },
       ],
     },
   ],
