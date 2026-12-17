@@ -7,4 +7,5 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [tanstackRouter(), tailwindcss(), react(), babel({ presets: [reactCompilerPreset()] })],
   build: { assetsDir: "build" },
+  server: { port: 5691 },
 });

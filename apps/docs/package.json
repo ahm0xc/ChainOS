@@ -5,10 +5,10 @@
   "private": true,
   "license": "AGPL-3.0-only",
   "scripts": {
-    "dev": "hamur dev --port 4321",
-    "start": "hamur dev --port 4321",
+    "dev": "hamur dev --port 5692",
+    "start": "hamur dev --port 5692",
     "build": "hamur generate",
-    "preview": "hamur preview --port 4321",
+    "preview": "hamur preview --port 5692",
     "check-types": "hamur typecheck",
     "postinstall": "hamur typegen || true"
   },
