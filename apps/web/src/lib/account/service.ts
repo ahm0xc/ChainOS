@@ -1,0 +1,124 @@
+import { and, eq, ne } from "drizzle-orm";
+
+import { auth, socialProviders } from "~/lib/auth";
+import { db } from "~/lib/db";
+import { account, session, user } from "~/lib/db/auth-schema";
+
+import type { ChangeEmailInput, ChangePasswordInput } from "./schemas";
+
+async function requireSession(headers: Headers) {
+  const current = await auth.api.getSession({ headers });
+  if (!current) throw new Error("You are signed out. Sign in again to continue.");
+  return current;
+}
+
+function signInMethodsOf(userId: string) {
+  return db
+    .select({ id: account.id, providerId: account.providerId, password: account.password })
+    .from(account)
+    .where(eq(account.userId, userId));
+}
+
+export async function getAccount(headers: Headers) {
+  const current = await requireSession(headers);
+  const [methods, sessions] = await Promise.all([
+    signInMethodsOf(current.user.id),
+    db
+      .select({
+        id: session.id,
+        userAgent: session.userAgent,
+        createdAt: session.createdAt,
+        expiresAt: session.expiresAt,
+      })
+      .from(session)
+      .where(eq(session.userId, current.user.id)),
+  ]);
+  const now = Date.now();
+
+  return {
+    name: current.user.name,
+    email: current.user.email,
+    hasPassword: methods.some((method) => method.providerId === "credential" && method.password),
+    github: {
+      available: socialProviders.github,
+      linked: methods.some((method) => method.providerId === "github"),
+    },
+    sessions: sessions
+      .filter((entry) => entry.expiresAt.getTime() > now)
+      .map((entry) => ({
+        id: entry.id,
+        userAgent: entry.userAgent,
+        createdAt: entry.createdAt.getTime(),
+        current: entry.id === current.session.id,
+      }))
+      .sort((a, b) => Number(b.current) - Number(a.current) || b.createdAt - a.createdAt),
+  };
+}
+
+export async function updateName(headers: Headers, name: string) {
+  await auth.api.updateUser({ headers, body: { name } });
+}
+
+export async function changeEmail(headers: Headers, input: ChangeEmailInput) {
+  const current = await requireSession(headers);
+  if (input.email === current.user.email.toLowerCase()) return;
+
+  const methods = await signInMethodsOf(current.user.id);
+  if (methods.some((method) => method.providerId === "credential" && method.password)) {
+    if (!input.password) throw new Error("Enter your password to change your email.");
+    try {
+      await auth.api.verifyPassword({ headers, body: { password: input.password } });
+    } catch {
+      throw new Error("That password isn’t right.");
+    }
+  }
+
+  const [taken] = await db.select({ id: user.id }).from(user).where(eq(user.email, input.email));
+  if (taken) throw new Error("Another account already uses that email.");
+
+  // This server sends no email, so the new address cannot be confirmed and is
+  // stored as unverified.
+  await db
+    .update(user)
+    .set({ email: input.email, emailVerified: false })
+    .where(eq(user.id, current.user.id));
+}
+
+export async function changePassword(headers: Headers, input: ChangePasswordInput) {
+  await auth.api.changePassword({ headers, body: input });
+}
+
+export async function setPassword(headers: Headers, newPassword: string) {
+  await auth.api.setPassword({ headers, body: { newPassword } });
+}
+
+export async function disconnectGithub(headers: Headers) {
+  const current = await requireSession(headers);
+  const methods = await signInMethodsOf(current.user.id);
+  const canStillSignIn = methods.some(
+    (method) => method.providerId === "credential" && method.password,
+  );
+  if (!canStillSignIn) {
+    throw new Error("Set a password first, or you would have no way to sign in.");
+  }
+  await db
+    .delete(account)
+    .where(and(eq(account.userId, current.user.id), eq(account.providerId, "github")));
+}
+
+export async function revokeSession(headers: Headers, sessionId: string) {
+  const current = await requireSession(headers);
+  if (sessionId === current.session.id) {
+    throw new Error("Use Sign out to end the session you are using now.");
+  }
+  await db
+    .delete(session)
+    .where(and(eq(session.id, sessionId), eq(session.userId, current.user.id)));
+}
+
+export async function revokeOtherSessions(headers: Headers) {
+  const current = await requireSession(headers);
+  await db
+    .delete(session)
+    .where(and(eq(session.userId, current.user.id), ne(session.id, current.session.id)));
+}

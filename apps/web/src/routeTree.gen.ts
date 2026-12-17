@@ -33,6 +33,7 @@ import { Route as ApiHooksTokenRouteImport } from './routes/api/hooks/$token'
 import { Route as ApiUpdatesCheckRouteImport } from './routes/api/updates/check'
 import { Route as appShellPProjectSlugRouteRouteImport } from './routes/(app)/_shell/p/$projectSlug/route'
 import { Route as appShellSettingsIndexRouteImport } from './routes/(app)/_shell/settings/index'
+import { Route as appShellSettingsAccountRouteImport } from './routes/(app)/_shell/settings/account'
 import { Route as appShellSettingsTrashRouteImport } from './routes/(app)/_shell/settings/trash'
 import { Route as publicFTestTokenRouteImport } from './routes/(public)/f/test/$token'
 import { Route as ApiHooksTestTokenRouteImport } from './routes/api/hooks/test/$token'
@@ -164,6 +165,11 @@ const appShellSettingsIndexRoute = appShellSettingsIndexRouteImport.update({
   path: '/',
   getParentRoute: () => appShellSettingsRouteRoute,
 } as any)
+const appShellSettingsAccountRoute = appShellSettingsAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => appShellSettingsRouteRoute,
+} as any)
 const appShellSettingsTrashRoute = appShellSettingsTrashRouteImport.update({
   id: '/trash',
   path: '/trash',
@@ -258,6 +264,7 @@ export interface FileRoutesByFullPath {
   '/api/hooks/$token': typeof ApiHooksTokenRoute
   '/api/updates/check': typeof ApiUpdatesCheckRoute
   '/p/$projectSlug': typeof appShellPProjectSlugRouteRouteWithChildren
+  '/settings/account': typeof appShellSettingsAccountRoute
   '/settings/trash': typeof appShellSettingsTrashRoute
   '/f/test/$token': typeof publicFTestTokenRoute
   '/api/hooks/test/$token': typeof ApiHooksTestTokenRoute
@@ -291,6 +298,7 @@ export interface FileRoutesByTo {
   '/api/cron/tick': typeof ApiCronTickRoute
   '/api/hooks/$token': typeof ApiHooksTokenRoute
   '/api/updates/check': typeof ApiUpdatesCheckRoute
+  '/settings/account': typeof appShellSettingsAccountRoute
   '/settings/trash': typeof appShellSettingsTrashRoute
   '/f/test/$token': typeof publicFTestTokenRoute
   '/api/hooks/test/$token': typeof ApiHooksTestTokenRoute
@@ -331,6 +339,7 @@ export interface FileRoutesById {
   '/api/updates/check': typeof ApiUpdatesCheckRoute
   '/(app)/_shell/': typeof appShellIndexRoute
   '/(app)/_shell/p/$projectSlug': typeof appShellPProjectSlugRouteRouteWithChildren
+  '/(app)/_shell/settings/account': typeof appShellSettingsAccountRoute
   '/(app)/_shell/settings/trash': typeof appShellSettingsTrashRoute
   '/(public)/f/test/$token': typeof publicFTestTokenRoute
   '/api/hooks/test/$token': typeof ApiHooksTestTokenRoute
@@ -368,6 +377,7 @@ export interface FileRouteTypes {
     | '/api/hooks/$token'
     | '/api/updates/check'
     | '/p/$projectSlug'
+    | '/settings/account'
     | '/settings/trash'
     | '/f/test/$token'
     | '/api/hooks/test/$token'
@@ -401,6 +411,7 @@ export interface FileRouteTypes {
     | '/api/cron/tick'
     | '/api/hooks/$token'
     | '/api/updates/check'
+    | '/settings/account'
     | '/settings/trash'
     | '/f/test/$token'
     | '/api/hooks/test/$token'
@@ -440,6 +451,7 @@ export interface FileRouteTypes {
     | '/api/updates/check'
     | '/(app)/_shell/'
     | '/(app)/_shell/p/$projectSlug'
+    | '/(app)/_shell/settings/account'
     | '/(app)/_shell/settings/trash'
     | '/(public)/f/test/$token'
     | '/api/hooks/test/$token'
@@ -642,6 +654,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof appShellSettingsIndexRouteImport
       parentRoute: typeof appShellSettingsRouteRoute
     }
+    '/(app)/_shell/settings/account': {
+      id: '/(app)/_shell/settings/account'
+      path: '/account'
+      fullPath: '/settings/account'
+      preLoaderRoute: typeof appShellSettingsAccountRouteImport
+      parentRoute: typeof appShellSettingsRouteRoute
+    }
     '/(app)/_shell/settings/trash': {
       id: '/(app)/_shell/settings/trash'
       path: '/trash'
@@ -737,11 +756,13 @@ declare module '@tanstack/react-router' {
 }
 
 interface appShellSettingsRouteRouteChildren {
+  appShellSettingsAccountRoute: typeof appShellSettingsAccountRoute
   appShellSettingsTrashRoute: typeof appShellSettingsTrashRoute
   appShellSettingsIndexRoute: typeof appShellSettingsIndexRoute
 }
 
 const appShellSettingsRouteRouteChildren: appShellSettingsRouteRouteChildren = {
+  appShellSettingsAccountRoute: appShellSettingsAccountRoute,
   appShellSettingsTrashRoute: appShellSettingsTrashRoute,
   appShellSettingsIndexRoute: appShellSettingsIndexRoute,
 }
