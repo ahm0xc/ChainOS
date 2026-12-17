@@ -3,21 +3,22 @@ title: Plugins
 description: Add nodes for outside services by saving their credentials once.
 ---
 
-A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has eleven:
+A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has twelve:
 
-| Plugin                                           | What it does                                                        |
-| ------------------------------------------------ | ------------------------------------------------------------------- |
-| [Clerk](/general/plugins/clerk/)                 | Manage users, organizations and invitations, and react to sign-ups. |
-| [Discord](/general/plugins/discord/)             | Send messages to channels and members.                              |
-| [GitHub](/general/plugins/github/)               | Work with issues, pull requests, files, releases and Actions.       |
-| [Gmail](/general/plugins/gmail/)                 | Send, read, search and organize email.                              |
-| [Google Drive](/general/plugins/google-drive/)   | Search, read, upload, organize and share files.                     |
-| [Google Sheets](/general/plugins/google-sheets/) | Read, add, update and clear rows in spreadsheets.                   |
-| [Notion](/general/plugins/notion/)               | Update pages and databases, add blocks, and react to changes.       |
-| [OpenRouter](/general/plugins/openrouter/)       | Run language, vision, image and embedding models.                   |
-| [RevenueCat](/general/plugins/revenuecat/)       | Look up customers and subscriptions, and react to purchases.        |
-| [Typeform](/general/plugins/typeform/)           | React to form responses, and read and manage forms and responses.   |
-| [YouTube](/general/plugins/youtube/)             | Search YouTube and manage the videos and comments of your channel.  |
+| Plugin                                               | What it does                                                        |
+| ---------------------------------------------------- | ------------------------------------------------------------------- |
+| [Clerk](/general/plugins/clerk/)                     | Manage users, organizations and invitations, and react to sign-ups. |
+| [Discord](/general/plugins/discord/)                 | Send messages to channels and members.                              |
+| [GitHub](/general/plugins/github/)                   | Work with issues, pull requests, files, releases and Actions.       |
+| [Gmail](/general/plugins/gmail/)                     | Send, read, search and organize email.                              |
+| [Google Calendar](/general/plugins/google-calendar/) | Search and manage events, calendars, RSVPs and availability.        |
+| [Google Drive](/general/plugins/google-drive/)       | Search, read, upload, organize and share files.                     |
+| [Google Sheets](/general/plugins/google-sheets/)     | Read, add, update and clear rows in spreadsheets.                   |
+| [Notion](/general/plugins/notion/)                   | Update pages and databases, add blocks, and react to changes.       |
+| [OpenRouter](/general/plugins/openrouter/)           | Run language, vision, image and embedding models.                   |
+| [RevenueCat](/general/plugins/revenuecat/)           | Look up customers and subscriptions, and react to purchases.        |
+| [Typeform](/general/plugins/typeform/)               | React to form responses, and read and manage forms and responses.   |
+| [YouTube](/general/plugins/youtube/)                 | Search YouTube and manage the videos and comments of your channel.  |
 
 ## Install a plugin
 
@@ -41,7 +42,7 @@ Nothing is picked for you, and a workflow cannot be published while a plugin nod
 
 ## Google plugins
 
-Gmail, Google Drive, Google Sheets and the YouTube account install sign in with Google. You bring your own Google OAuth client:
+Gmail, Google Calendar, Google Drive, Google Sheets and the YouTube account install sign in with Google. You bring your own Google OAuth client:
 
 1. In Google Cloud, create an OAuth client of type **Web application**.
 2. Turn on the API the plugin needs, such as the Gmail API.

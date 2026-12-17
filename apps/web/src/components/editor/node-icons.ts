@@ -25,6 +25,7 @@ import type { ComponentType } from "react";
 import {
   DiscordIcon,
   GithubIcon,
+  GoogleCalendarIcon,
   GoogleDriveIcon,
   GoogleSheetsIcon,
   NotionIcon,
@@ -48,6 +49,7 @@ const icons: Record<string, NodeIcon> = {
   GitBranch: GitBranchBoldIcon,
   GithubLogo: GithubIcon,
   Globe: GlobeBoldIcon,
+  GoogleCalendarLogo: GoogleCalendarIcon,
   GoogleDriveLogo: GoogleDriveIcon,
   GoogleSheetsLogo: GoogleSheetsIcon,
   Hourglass: HourglassBoldIcon,
