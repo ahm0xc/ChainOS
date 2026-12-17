@@ -120,7 +120,7 @@ const sidebar: { label: string; groups: Group[] }[] = [
       },
       {
         label: "Install",
-        items: ["self-hosted/docker", "self-hosted/linux"],
+        items: ["self-hosted/docker", "self-hosted/linux", "self-hosted/render"],
       },
       {
         label: "Run it",

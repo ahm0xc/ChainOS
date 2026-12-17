@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: chainos
+    runtime: image
+    image:
+      url: ghcr.io/ahm0xc/chainos:latest
+    envVars:
+      - key: PORT
+        value: 5690
+      - key: BETTER_AUTH_URL
+        sync: false
+      - key: BETTER_AUTH_SECRET
+        generateValue: true
+      - key: ENCRYPTION_KEY
+        generateValue: true
+    disk:
+      name: chainos-data
+      mountPath: /data
+      sizeGB: 10

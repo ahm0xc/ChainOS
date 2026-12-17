@@ -23,12 +23,13 @@ There is no separate worker, queue or cache to set up.
 
 ## Pick an install
 
-| Install                        | Choose it when                                             |
-| ------------------------------ | ---------------------------------------------------------- |
-| [Docker](/self-hosted/docker/) | You already use Docker, or want the simplest upgrade path. |
-| [Linux](/self-hosted/linux/)   | You are on a small board, or would rather not run Docker.  |
+| Install                        | Choose it when                                                |
+| ------------------------------ | ------------------------------------------------------------- |
+| [Docker](/self-hosted/docker/) | You already use Docker, or want the simplest upgrade path.    |
+| [Linux](/self-hosted/linux/)   | You are on a small board, or would rather not run Docker.     |
+| [Render](/self-hosted/render/) | You want a hosted server with HTTPS and no machine to manage. |
 
-Both download a release, so nothing is compiled on your machine. The commands are on the [Installation](/self-hosted/installation/) page.
+Docker and Linux download a release, so nothing is compiled on your machine. Render runs the published Docker image. The commands are on the [Installation](/self-hosted/installation/) page.
 
 ## After it is running
 

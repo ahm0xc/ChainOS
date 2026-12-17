@@ -24,6 +24,12 @@ curl -fsSL https://chainos.run/install.sh | sudo sh
 This needs Node.js 22 or newer and systemd. It asks whether ChainOS should run as your account or as an isolated system user, then installs it as a `chainos` service.
 :::
 
+:::tab{label="Render"}
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/ahm0xc/ChainOS)
+
+Render creates the service from the repository's `render.yaml`. See [Render](/self-hosted/render/) for the steps.
+:::
+
 ::
 
 ## Create your account
