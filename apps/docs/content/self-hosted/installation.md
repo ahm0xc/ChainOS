@@ -30,6 +30,12 @@ This needs Node.js 22 or newer and systemd. It asks whether ChainOS should run a
 Render creates the service from the repository's `render.yaml`. See [Render](/self-hosted/render/) for the steps.
 :::
 
+:::tab{label="Railway"}
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/O-wGyk)
+
+Railway creates the service from the ChainOS template. See [Railway](/self-hosted/railway/) for the steps.
+:::
+
 ::
 
 ## Create your account
