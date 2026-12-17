@@ -3,7 +3,7 @@ title: Plugins
 description: Add nodes for outside services by saving their credentials once.
 ---
 
-A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has thirteen:
+A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has fourteen:
 
 | Plugin                                               | What it does                                                        |
 | ---------------------------------------------------- | ------------------------------------------------------------------- |
@@ -18,6 +18,7 @@ A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS ha
 | [Notion](/general/plugins/notion/)                   | Update pages and databases, add blocks, and react to changes.       |
 | [OpenRouter](/general/plugins/openrouter/)           | Run language, vision, image and embedding models.                   |
 | [RevenueCat](/general/plugins/revenuecat/)           | Look up customers and subscriptions, and react to purchases.        |
+| [Slack](/general/plugins/slack/)                     | Send messages, manage channels, users, files, and react to events.  |
 | [Typeform](/general/plugins/typeform/)               | React to form responses, and read and manage forms and responses.   |
 | [YouTube](/general/plugins/youtube/)                 | Search YouTube and manage the videos and comments of your channel.  |
 
