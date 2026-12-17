@@ -199,6 +199,7 @@ function CodeInput({
   rows,
   placeholder,
   disabled = false,
+  autoFocus = false,
   extensions = noExtensions,
   className,
   "aria-label": ariaLabel,
@@ -211,6 +212,7 @@ function CodeInput({
   rows?: number;
   placeholder?: string;
   disabled?: boolean;
+  autoFocus?: boolean;
   extensions?: Extension[];
   className?: string;
   "aria-label"?: string;
@@ -220,6 +222,7 @@ function CodeInput({
   const viewRef = React.useRef<EditorView | null>(null);
   const onChangeRef = React.useRef(onChange);
   const emittedRef = React.useRef<string[]>([]);
+  const autoFocusRef = React.useRef(autoFocus);
   const [slots] = React.useState(() => ({
     extras: new Compartment(),
     access: new Compartment(),
@@ -267,6 +270,7 @@ function CodeInput({
       }),
     });
     viewRef.current = view;
+    if (autoFocusRef.current) view.focus();
     return () => {
       viewRef.current = null;
       view.destroy();

@@ -69,13 +69,15 @@ export async function setStorageValue(userId: string, input: SetStorageValueInpu
   if (JSON.stringify(value ?? null).length > maxStoredValueBytes) {
     throw new Error("A stored value can be at most 256 KB.");
   }
-  await db
+  const [saved] = await db
     .insert(storageEntry)
     .values({ projectId: owner.id, key: input.key, value })
     .onConflictDoUpdate({
       target: [storageEntry.projectId, storageEntry.key],
       set: { value, updatedAt: new Date() },
-    });
+    })
+    .returning({ updatedAt: storageEntry.updatedAt });
+  return { updatedAt: saved.updatedAt.getTime() };
 }
 
 export async function deleteStorageEntry(userId: string, projectId: string, key: string) {
