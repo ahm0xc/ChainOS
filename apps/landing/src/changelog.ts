@@ -30,6 +30,29 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.14",
+    date: "2026-12-17",
+    title: "Parallel workflow branches and account settings",
+    summary:
+      "Independent branches in a workflow now run at the same time instead of one after another. A new Account settings page lets you manage your profile, sign-in methods and active sessions.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "Independent workflow branches run concurrently, up to 10 nodes at once, while join nodes still wait for every incoming branch to finish. Cancelling a run stops active branches and sub-workflows.",
+          "An Account page in Settings to update your name and email, change or set a password, connect or disconnect GitHub, and sign out individual devices or all other sessions.",
+          "Links to the ChainOS Discord community in the website footer and README.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "MCP activity moved from Settings to the Connect page, next to your MCP connections.",
+        ],
+      },
+    ],
+  },
+  {
     version: "0.1.13",
     date: "2026-12-17",
     title: "Hosted forms, Typeform and smarter expressions",
