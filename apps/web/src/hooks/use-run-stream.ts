@@ -35,12 +35,11 @@ function applyEvent(stream: RunStream, event: RunEvent): RunStream {
     return { ...stream, runningNodeIds: event.nodeIds };
   }
   if (event.type === "step") {
-    return {
-      ...stream,
-      steps: stream.steps.some((step) => step.id === event.step.id)
-        ? stream.steps
-        : [...stream.steps, event.step],
-    };
+    if (stream.steps.some((step) => step.id === event.step.id)) return stream;
+    const steps = [...stream.steps, event.step];
+    const last = stream.steps.at(-1);
+    if (last && event.step.seq < last.seq) steps.sort((a, b) => a.seq - b.seq);
+    return { ...stream, steps };
   }
   return { ...stream, run: event.run, runningNodeIds: [] };
 }

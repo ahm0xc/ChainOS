@@ -16,6 +16,7 @@ import type { ExecuteOptions, ExecuteResult, StepRecord } from "./types.ts";
 import { hasCycle } from "./validate.ts";
 
 const canceled = Symbol("canceled");
+const abortedByFailure = Symbol("abortedByFailure");
 
 type NodeFailure = Error & { nodeId: string; isNodeFailure: true };
 
@@ -47,8 +48,48 @@ function todayOf(triggerType: string, payload: JsonValue) {
   );
 }
 
+function compareNodes(a: GraphNode, b: GraphNode) {
+  return a.position.x - b.position.x || a.position.y - b.position.y || a.id.localeCompare(b.id);
+}
+
+function createSemaphore(limit: number) {
+  const cap = Math.max(1, limit);
+  let active = 0;
+  const queue: (() => void)[] = [];
+  async function run<T>(fn: () => Promise<T>): Promise<T> {
+    if (active >= cap) {
+      await new Promise<void>((resolve) => queue.push(resolve));
+    } else {
+      active++;
+    }
+    try {
+      return await fn();
+    } finally {
+      const next = queue.shift();
+      if (next) next();
+      else active--;
+    }
+  }
+  return { run };
+}
+
+function createRunSignal(external?: AbortSignal) {
+  const failureAbort = new AbortController();
+  const combined = new AbortController();
+  if (external?.aborted) combined.abort(external.reason);
+  const onExternal = () => combined.abort(external?.reason);
+  const onFailure = () => combined.abort(failureAbort.signal.reason);
+  external?.addEventListener("abort", onExternal, { once: true });
+  failureAbort.signal.addEventListener("abort", onFailure, { once: true });
+  function dispose() {
+    external?.removeEventListener("abort", onExternal);
+    failureAbort.signal.removeEventListener("abort", onFailure);
+  }
+  return { signal: combined.signal, failureAbort, dispose };
+}
+
 export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteResult> {
-  const { graph, limits, host, signal } = options;
+  const { graph, limits, host } = options;
   const registry = options.registry ?? builtInRegistry;
   const installedPlugins = options.installedPlugins ?? {};
 
@@ -60,6 +101,9 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
   if (!trigger || !registry.isTriggerType(trigger.type)) {
     return failed("The trigger this run started from is no longer in the workflow.", null);
   }
+
+  const { signal, failureAbort, dispose: disposeSignal } = createRunSignal(options.signal);
+  const semaphore = createSemaphore(limits.maxConcurrentNodes);
 
   const today = todayOf(trigger.type, options.triggerPayload);
 
@@ -117,10 +161,7 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     const order: GraphNode[] = [];
     const ready = [...own].filter((id) => waiting.get(id) === 0).map((id) => nodeById.get(id)!);
     while (ready.length > 0) {
-      ready.sort(
-        (a, b) =>
-          a.position.x - b.position.x || a.position.y - b.position.y || a.id.localeCompare(b.id),
-      );
+      ready.sort(compareNodes);
       const node = ready.shift()!;
       order.push(node);
       for (const edge of outgoing.get(node.id) ?? []) {
@@ -133,33 +174,48 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     return order;
   }
 
-  const scope: { nodes: Record<string, JsonValue>; loop: JsonValue } = { nodes: {}, loop: null };
+  const scope: { nodes: Record<string, JsonValue> } = { nodes: {} };
   const redactor = createRedactor([
     ...Object.values(options.secrets),
     ...Object.values(installedPlugins).flatMap((installed) => Object.values(installed.values)),
   ]);
   let sandbox: Sandbox | null = null;
+  let sandboxPromise = null as Promise<Sandbox> | null;
+  let activeLoopValue: JsonValue = null;
   let lastOutput: JsonValue = null;
   let seq = 0;
   let recorded = 0;
+  let emitQueue = Promise.resolve();
 
   async function sandboxOf() {
-    if (!sandbox) {
-      sandbox = await createSandbox({
+    if (sandbox) return sandbox;
+    if (!sandboxPromise) {
+      sandboxPromise = createSandbox({
         memoryBytes: limits.sandboxMemoryBytes,
         timeoutMs: limits.codeTimeoutMs,
         today,
+      }).then((created) => {
+        created.setGlobal("trigger", options.triggerPayload);
+        created.setGlobal("secrets", options.secrets);
+        created.setGlobal("nodes", scope.nodes);
+        created.setGlobal("loop", null);
+        activeLoopValue = null;
+        sandbox = created;
+        return created;
       });
-      sandbox.setGlobal("trigger", options.triggerPayload);
-      sandbox.setGlobal("secrets", options.secrets);
-      sandbox.setGlobal("nodes", scope.nodes);
-      sandbox.setGlobal("loop", scope.loop);
     }
-    return sandbox;
+    return sandboxPromise;
   }
 
-  async function evaluate(expression: string) {
+  function syncLoop(active: Sandbox, loopValue: JsonValue) {
+    if (loopValue === activeLoopValue) return;
+    active.setGlobal("loop", loopValue);
+    activeLoopValue = loopValue;
+  }
+
+  async function evaluate(expression: string, loopValue: JsonValue) {
     const active = await sandboxOf();
+    syncLoop(active, loopValue);
     try {
       return active.evaluate(expression);
     } catch (error) {
@@ -167,8 +223,10 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     }
   }
 
-  async function runCode(code: string) {
-    return (await sandboxOf()).runCode(code);
+  async function runCode(code: string, loopValue: JsonValue) {
+    const active = await sandboxOf();
+    syncLoop(active, loopValue);
+    return active.runCode(code);
   }
 
   function setNodeOutput(key: string, value: JsonValue) {
@@ -177,20 +235,19 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     lastOutput = value;
   }
 
-  function setLoop(value: JsonValue) {
-    scope.loop = value;
-    sandbox?.setGlobal("loop", value);
-  }
-
-  async function emit(step: StepRecord) {
-    if (step.status !== "error" && recorded >= limits.maxRecordedSteps) return;
-    recorded++;
-    await options.onStep({
-      ...step,
-      input: redactor.json(step.input),
-      output: redactor.json(step.output),
-      error: step.error === null ? null : redactor.text(step.error),
+  function emit(step: StepRecord) {
+    const run = emitQueue.then(async () => {
+      if (step.status !== "error" && recorded >= limits.maxRecordedSteps) return;
+      recorded++;
+      await options.onStep({
+        ...step,
+        input: redactor.json(step.input),
+        output: redactor.json(step.output),
+        error: step.error === null ? null : redactor.text(step.error),
+      });
     });
+    emitQueue = run.catch(() => undefined);
+    return run;
   }
 
   function installedOf(node: GraphNode, definition: RegisteredNode): InstallValues | null {
@@ -212,12 +269,16 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     return found.values;
   }
 
-  async function configOf(node: GraphNode, definition: RegisteredNode) {
+  async function configOf(
+    node: GraphNode,
+    definition: RegisteredNode,
+    evalExpression: (expression: string) => Promise<JsonValue>,
+  ) {
     if (definition.templates === "raw") {
       return { config: definition.config.parse(node.config), resolved: null };
     }
     const { [installedPluginField]: _installed, ...rest } = node.config;
-    const resolved = await resolveDeep(rest, evaluate);
+    const resolved = await resolveDeep(rest, evalExpression);
     const parsed = definition.config.safeParse(resolved);
     if (!parsed.success) {
       throw new Error(`The settings are not valid. ${z.prettifyError(parsed.error)}`);
@@ -228,6 +289,7 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
   async function runDefinition(
     node: GraphNode,
     definition: RegisteredNode,
+    loopValue: JsonValue,
     setInput: (input: JsonValue) => void,
   ): Promise<NodeResult> {
     if (definition.isTrigger) {
@@ -236,8 +298,10 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
       return { output: options.triggerPayload, ...(continues ? {} : { handles: [] }) };
     }
     if (!definition.run) throw new Error(`${definition.label} cannot run on its own.`);
+    const evalExpression = (expression: string) => evaluate(expression, loopValue);
+    const runScript = (code: string) => runCode(code, loopValue);
     const installed = installedOf(node, definition);
-    const { config, resolved } = await configOf(node, definition);
+    const { config, resolved } = await configOf(node, definition, evalExpression);
     if (resolved !== null) setInput(resolved);
     return definition.run({
       ...createPluginContext({ plugin: definition.plugin, host, limits, signal }),
@@ -245,8 +309,8 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
       config,
       installed,
       triggerPayload: options.triggerPayload,
-      evaluate,
-      runCode,
+      evaluate: evalExpression,
+      runCode: runScript,
       host,
       setInput,
     });
@@ -254,10 +318,13 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
 
   async function runLoop(
     node: GraphNode,
+    loopValue: JsonValue,
     setInput: (input: JsonValue) => void,
   ): Promise<NodeResult> {
     const config = coreConfigSchemas.loop.parse(node.config);
-    const items = await resolveTemplate(config.items, evaluate);
+    const items = await resolveTemplate(config.items, (expression) =>
+      evaluate(expression, loopValue),
+    );
     setInput({ items });
     if (!Array.isArray(items)) {
       throw new Error("Items must be a list, for example {{ nodes.http_1.body.items }}.");
@@ -269,22 +336,22 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     }
     const body = bodyOf(node.id);
     const entries = new Set(eachTargets(node.id));
-    const previous = scope.loop;
     const results: JsonValue[] = [];
-    try {
-      for (const [index, item] of items.entries()) {
-        if (signal?.aborted) throw canceled;
-        setLoop({ item, index });
-        results.push(body.size > 0 ? await runRegion(body, entries) : item);
-      }
-    } finally {
-      setLoop(previous);
+    for (const [index, item] of items.entries()) {
+      if (options.signal?.aborted) throw canceled;
+      if (failureAbort.signal.aborted) throw abortedByFailure;
+      results.push(body.size > 0 ? await runRegion(body, entries, { item, index }) : item);
     }
     return { output: results, handles: ["done"] };
   }
 
-  async function runNode(node: GraphNode) {
-    if (signal?.aborted) throw canceled;
+  function throwIfAborted() {
+    if (options.signal?.aborted) throw canceled;
+    if (failureAbort.signal.aborted) throw abortedByFailure;
+  }
+
+  async function executeNode(node: GraphNode, loopValue: JsonValue) {
+    throwIfAborted();
     options.onNodeStart?.(node.id);
     const startedAt = Date.now();
     const stepSeq = seq++;
@@ -299,8 +366,8 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
       }
       const result =
         node.type === "loop" && definition.plugin.isCore
-          ? await runLoop(node, setInput)
-          : await runDefinition(node, definition, setInput);
+          ? await runLoop(node, loopValue, setInput)
+          : await runDefinition(node, definition, loopValue, setInput);
       setNodeOutput(node.key, result.output);
       await emit({
         nodeId: node.id,
@@ -312,10 +379,12 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
         startedAt,
         finishedAt: Date.now(),
       });
-      return result.handles ?? [defaultHandle];
+      throwIfAborted();
+      return { handles: result.handles ?? [defaultHandle], output: result.output };
     } catch (error) {
-      if (error === canceled || signal?.aborted) throw canceled;
       if (isNodeFailure(error)) throw error;
+      if (options.signal?.aborted || error === canceled) throw canceled;
+      if (failureAbort.signal.aborted || error === abortedByFailure) throw abortedByFailure;
       const message = redactor.text(messageOf(error));
       const output: JsonValue = node.onError === "continue" ? { error: message } : null;
       await emit({
@@ -330,38 +399,140 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
       });
       if (node.onError !== "continue") throw nodeFailure(message, node.id);
       setNodeOutput(node.key, output);
-      return [defaultHandle];
+      return { handles: [defaultHandle], output };
     } finally {
       options.onNodeEnd?.(node.id);
     }
   }
 
-  async function runRegion(members: Set<string>, entries: Set<string>): Promise<JsonValue> {
-    const own = ownNodes(members);
-    const active = new Set<string>();
-    let regionOutput: JsonValue = null;
-    for (const node of ordered(own)) {
-      const shouldRun =
-        entries.has(node.id) ||
-        (incoming.get(node.id) ?? []).some((edge) => own.has(edge.source) && active.has(edge.id));
-      if (!shouldRun) continue;
-      const handles = await runNode(node);
-      regionOutput = scope.nodes[node.key] ?? null;
-      for (const edge of outgoing.get(node.id) ?? []) {
-        if (handles.includes(edge.sourceHandle)) active.add(edge.id);
-      }
+  function runNode(node: GraphNode, loopValue: JsonValue) {
+    const definition = registry.nodeOf(node.type);
+    if (definition && node.type === "loop" && definition.plugin.isCore) {
+      return executeNode(node, loopValue);
     }
-    return regionOutput;
+    return semaphore.run(() => executeNode(node, loopValue));
+  }
+
+  async function runRegion(
+    members: Set<string>,
+    entries: Set<string>,
+    loopValue: JsonValue,
+  ): Promise<JsonValue> {
+    throwIfAborted();
+    const own = ownNodes(members);
+    if (own.size === 0) return null;
+
+    const topoOrder = ordered(own);
+    const waiting = new Map<string, number>();
+    for (const id of own) {
+      waiting.set(id, (incoming.get(id) ?? []).filter((edge) => own.has(edge.source)).length);
+    }
+    const activated = new Set<string>(entries);
+    const executed = new Map<string, JsonValue>();
+
+    return new Promise<JsonValue>((resolve, reject) => {
+      let inFlight = 0;
+      let settled = false;
+      let failure: unknown = null;
+
+      function finishIfIdle() {
+        if (settled || inFlight > 0) return;
+        settled = true;
+        if (options.signal?.aborted) {
+          reject(canceled);
+          return;
+        }
+        if (failure !== null) {
+          reject(failure);
+          return;
+        }
+        if (failureAbort.signal.aborted) {
+          reject(abortedByFailure);
+          return;
+        }
+        let regionOutput: JsonValue = null;
+        for (const node of topoOrder) {
+          if (executed.has(node.id)) regionOutput = executed.get(node.id) ?? null;
+        }
+        resolve(regionOutput);
+      }
+
+      function recordFailure(error: unknown) {
+        if (error === canceled || options.signal?.aborted) {
+          failure = canceled;
+        } else if (error === abortedByFailure) {
+          if (failure === null) failure = error;
+        } else {
+          if (failure === null || failure === abortedByFailure) failure = error;
+          if (!failureAbort.signal.aborted) failureAbort.abort(error);
+        }
+      }
+
+      function propagate(nodeId: string, handles: string[]) {
+        if (failure !== null || options.signal?.aborted || failureAbort.signal.aborted) return;
+        const readyToRun: GraphNode[] = [];
+        const toSkip: string[] = [];
+        for (const edge of outgoing.get(nodeId) ?? []) {
+          if (!own.has(edge.target)) continue;
+          if (handles.includes(edge.sourceHandle)) activated.add(edge.target);
+          const left = (waiting.get(edge.target) ?? 0) - 1;
+          waiting.set(edge.target, left);
+          if (left === 0) {
+            if (activated.has(edge.target)) readyToRun.push(nodeById.get(edge.target)!);
+            else toSkip.push(edge.target);
+          }
+        }
+        for (const skippedId of toSkip) propagate(skippedId, []);
+        readyToRun.sort(compareNodes);
+        for (const next of readyToRun) launch(next);
+      }
+
+      function launch(node: GraphNode) {
+        if (failure !== null || options.signal?.aborted || failureAbort.signal.aborted) return;
+        inFlight++;
+        void (async () => {
+          try {
+            const { handles, output } = await runNode(node, loopValue);
+            executed.set(node.id, output);
+            propagate(node.id, handles);
+          } catch (error) {
+            recordFailure(error);
+          } finally {
+            inFlight--;
+            finishIfIdle();
+          }
+        })();
+      }
+
+      const initialReady: GraphNode[] = [];
+      const initialSkipped: string[] = [];
+      for (const id of own) {
+        if (waiting.get(id) !== 0) continue;
+        if (activated.has(id)) initialReady.push(nodeById.get(id)!);
+        else initialSkipped.push(id);
+      }
+      for (const skippedId of initialSkipped) propagate(skippedId, []);
+      initialReady.sort(compareNodes);
+      for (const node of initialReady) launch(node);
+      finishIfIdle();
+    });
   }
 
   try {
-    await runRegion(reach([trigger.id]), new Set([trigger.id]));
-    return { status: "success", output: lastOutput, error: null };
+    const output = await runRegion(reach([trigger.id]), new Set([trigger.id]), null);
+    return { status: "success", output, error: null };
   } catch (error) {
-    if (error === canceled) return { status: "canceled", output: lastOutput, error: null };
-    if (isNodeFailure(error)) return failed(error.message, error.nodeId, lastOutput);
-    return failed(redactor.text(messageOf(error)), null, lastOutput);
+    if (error === canceled || options.signal?.aborted) {
+      return { status: "canceled", output: lastOutput, error: null };
+    }
+    const resolved = error === abortedByFailure ? failureAbort.signal.reason : error;
+    if (isNodeFailure(resolved)) return failed(resolved.message, resolved.nodeId, lastOutput);
+    return failed(redactor.text(messageOf(resolved)), null, lastOutput);
   } finally {
-    (sandbox as Sandbox | null)?.dispose();
+    disposeSignal();
+    await sandboxPromise?.then(
+      (created) => created.dispose(),
+      () => undefined,
+    );
   }
 }
