@@ -4,7 +4,6 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useTransition } from "react";
 import type { FormEvent } from "react";
 
-import { ActivityCard, ActivityCardSkeleton } from "~/components/app/mcp-cards";
 import { notifyError, notifySuccess } from "~/components/app/notify";
 import { PageBody } from "~/components/app/page";
 import { Button } from "~/components/ui/button";
@@ -22,16 +21,12 @@ import {
   TrayTitle,
 } from "~/components/ui/tray";
 import { setSoundsEnabled, useSoundsEnabled } from "~/hooks/use-sounds";
-import { getMcpActivity } from "~/lib/mcp/functions";
 import { getSettings, updateSettings } from "~/lib/settings/functions";
 import { settingLimits } from "~/lib/settings/limits";
 import type { SettingName } from "~/lib/settings/limits";
 
 export const Route = createFileRoute("/(app)/_shell/settings/")({
-  loader: async () => {
-    const [settings, activity] = await Promise.all([getSettings(), getMcpActivity()]);
-    return { settings, activity };
-  },
+  loader: () => getSettings(),
   component: Settings,
   pendingComponent: SettingsPending,
 });
@@ -96,15 +91,7 @@ function SoundsCard() {
   );
 }
 
-function SettingsPage({
-  data,
-}: {
-  data?: {
-    settings: Awaited<ReturnType<typeof getSettings>>;
-    activity: Awaited<ReturnType<typeof getMcpActivity>>;
-  };
-}) {
-  const settings = data?.settings;
+function SettingsPage({ settings }: { settings?: Awaited<ReturnType<typeof getSettings>> }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
@@ -190,15 +177,14 @@ function SettingsPage({
         </TrayPanel>
       </Tray>
       <SoundsCard />
-      {data ? <ActivityCard {...data.activity} /> : <ActivityCardSkeleton />}
     </PageBody>
   );
 }
 
 function Settings() {
-  const data = Route.useLoaderData();
+  const settings = Route.useLoaderData();
 
-  return <SettingsPage data={data} />;
+  return <SettingsPage settings={settings} />;
 }
 
 function SettingsPending() {
