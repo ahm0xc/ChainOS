@@ -119,18 +119,6 @@ export async function handleWebhook(request: Request, token: string, mode: "live
     });
   }
 
-  const [queued] = await db
-    .select({ total: count() })
-    .from(run)
-    .where(and(eq(run.workflowId, found.workflowId), eq(run.status, "queued")));
-  if ((queued?.total ?? 0) >= env.MAX_QUEUED_RUNS_PER_WORKFLOW) {
-    return reply(
-      429,
-      { error: "Too many runs are waiting for this workflow. Try again shortly." },
-      { "Retry-After": "5" },
-    );
-  }
-
   const url = new URL(request.url);
   let installed: Record<string, string> | null = null;
   if (definition.install) {
@@ -163,10 +151,22 @@ export async function handleWebhook(request: Request, token: string, mode: "live
       error: error instanceof Error ? error.message : "The request was rejected.",
     });
   }
-  if ("response" in parsed) {
+  if (!("payload" in parsed)) {
     return responseOf(parsed.response.status, parsed.response.headers, parsed.response.body);
   }
   const payload: JsonValue = parsed.payload;
+
+  const [queued] = await db
+    .select({ total: count() })
+    .from(run)
+    .where(and(eq(run.workflowId, found.workflowId), eq(run.status, "queued")));
+  if ((queued?.total ?? 0) >= env.MAX_QUEUED_RUNS_PER_WORKFLOW) {
+    return reply(
+      429,
+      { error: "Too many runs are waiting for this workflow. Try again shortly." },
+      { "Retry-After": "5" },
+    );
+  }
 
   const testListener = mode === "test" ? takeTestListener(token) : null;
   if (mode === "test" && !testListener) return notFound();
@@ -188,7 +188,11 @@ export async function handleWebhook(request: Request, token: string, mode: "live
   });
   testListener?.(runId);
 
-  if (!held) return reply(202, { runId });
+  if (!held) {
+    return parsed.response
+      ? responseOf(parsed.response.status, parsed.response.headers, parsed.response.body)
+      : reply(202, { runId });
+  }
 
   const outcome = await held;
   if (outcome.kind === "response") {

@@ -140,7 +140,9 @@ export type WebhookRequest = {
   text: string;
 };
 
-export type WebhookParseResult = { payload: JsonValue } | { response: WebhookResponse };
+export type WebhookParseResult =
+  | { payload: JsonValue; response?: WebhookResponse }
+  | { response: WebhookResponse };
 
 export type WebhookParseContext<TConfig> = {
   request: WebhookRequest;

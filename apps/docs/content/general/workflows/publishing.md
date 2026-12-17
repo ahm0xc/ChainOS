@@ -34,7 +34,7 @@ A workflow is in one of three states:
 | **Published, off** | Has a version, but triggers do not start it. |
 | **Active**         | Triggers start the published version.        |
 
-Turning a workflow on also registers the webhooks that the [GitHub](/general/plugins/github/), [RevenueCat](/general/plugins/revenuecat/) and [Typeform](/general/plugins/typeform/) triggers need. Turning it off removes them.
+Turning a workflow on also registers the webhooks that the [GitHub](/general/plugins/github/), [Google Forms](/general/plugins/google-forms/), [RevenueCat](/general/plugins/revenuecat/) and [Typeform](/general/plugins/typeform/) triggers need. Turning it off removes them.
 
 ## What blocks publishing
 
