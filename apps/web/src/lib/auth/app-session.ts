@@ -35,6 +35,7 @@ export function createAppSessionCache() {
       }
       return session;
     },
+    refresh,
     onAccountChange(listener: () => void) {
       cached.onAccountChange = listener;
     },

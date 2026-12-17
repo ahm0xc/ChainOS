@@ -12,6 +12,7 @@ export const Route = createFileRoute("/(app)/_shell/settings")({
 
 const tabs = [
   { value: "general", label: "General", to: "/settings" },
+  { value: "account", label: "Account", to: "/settings/account" },
   { value: "trash", label: "Trash", to: "/settings/trash" },
 ] as const;
 

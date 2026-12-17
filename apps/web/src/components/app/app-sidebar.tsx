@@ -11,6 +11,7 @@ import { PlugIcon as PlugBoldIcon } from "@solar-icons/react/bold/plug";
 import { SettingsIcon as SettingsBoldIcon } from "@solar-icons/react/bold/settings";
 import { StarsIcon as StarsBoldIcon } from "@solar-icons/react/bold/stars";
 import { SunIcon as SunBoldIcon } from "@solar-icons/react/bold/sun";
+import { UserCircleIcon as UserCircleBoldIcon } from "@solar-icons/react/bold/user-circle";
 import { UsersGroupRoundedIcon as UsersGroupRoundedBoldIcon } from "@solar-icons/react/bold/users-group-rounded";
 import { WidgetIcon as WidgetBoldIcon } from "@solar-icons/react/bold/widget";
 import { WorkflowIcon as WorkflowBoldIcon } from "@solar-icons/react/bold/workflow";
@@ -317,6 +318,10 @@ function UserNav({ user, accounts }: { user: AppSidebarUser; accounts: DeviceAcc
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
+            <DropdownMenuItem render={<Link to="/settings/account" />}>
+              <UserCircleBoldIcon />
+              Account
+            </DropdownMenuItem>
             <ThemeSwitcher />
             {accounts && <AccountSwitcher user={user} accounts={accounts} />}
             <DropdownMenuSeparator />
