@@ -24,6 +24,7 @@ import { githubPlugin } from "./github/index.ts";
 import { gmailPlugin } from "./gmail/index.ts";
 import { notionPlugin } from "./notion/index.ts";
 import { openrouterPlugin } from "./openrouter/index.ts";
+import type { OutputShape } from "./output.ts";
 import { revenuecatPlugin } from "./revenuecat/index.ts";
 import { sheetsPlugin } from "./sheets/index.ts";
 import { typeformPlugin } from "./typeform/index.ts";
@@ -65,6 +66,7 @@ export type RegisteredNode = {
     webhook: WebhookTriggerSpec<Record<string, unknown>> | null;
   } | null;
   outputs: (config: Record<string, JsonValue>) => OutputHandle[];
+  outputShape: (config: Record<string, JsonValue>) => OutputShape | null;
   validate: (config: Record<string, JsonValue>) => string | null;
   run: ActionDefinition["run"] | null;
 };
@@ -103,6 +105,7 @@ function registerNode(
       ]
     : definition.fields;
   const outputs = definition.outputs;
+  const output = definition.output;
   const trigger =
     isTrigger && "kind" in definition
       ? { kind: definition.kind, webhook: definition.kind === "webhook" ? definition : null }
@@ -128,6 +131,12 @@ function registerNode(
       if (!outputs) return [{ id: defaultHandle, label: null }];
       const parsed = definition.config.safeParse(config);
       return parsed.success ? outputs(parsed.data) : outputs(definition.config.parse({}));
+    },
+    outputShape: (config) => {
+      if (!output) return null;
+      if (typeof output !== "function") return output;
+      const parsed = definition.config.safeParse(config);
+      return parsed.success ? output(parsed.data) : output(definition.config.parse({}));
     },
     validate: (config) => definition.validate?.(config) ?? null,
     run: "run" in definition ? definition.run : null,

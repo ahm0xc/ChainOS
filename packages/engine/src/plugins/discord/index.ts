@@ -6,6 +6,7 @@ import type { HttpResponseOutput } from "../../http.ts";
 import { sleep } from "../../sleep.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec, PluginHttp, PluginHttpRequest } from "../contract.ts";
+import { out } from "../output.ts";
 
 type InstallKind = "bot" | "webhook";
 
@@ -201,6 +202,18 @@ function messageOf(body: JsonValue): JsonValue {
   };
 }
 
+const messageOutput = out.object(
+  {
+    id: out.nullable(out.string("The ID of the message.", "1234567890123456789")),
+    channelId: out.nullable(out.string("The ID of the channel or thread it was posted in.")),
+    content: out.string("The text of the message as Discord stored it."),
+    timestamp: out.nullable(
+      out.string("When it was sent, as an ISO date.", "2026-01-15T09:30:00.000000+00:00"),
+    ),
+  },
+  "The message Discord created.",
+);
+
 function validateMessage(config: Record<string, JsonValue>) {
   return isBlank(config.content) && isBlank(config.embeds) ? "Enter a message or an embed." : null;
 }
@@ -261,6 +274,7 @@ export const discordPlugin = definePlugin({
       docs: {
         result: `${messageDocs} username and avatarUrl replace the webhook's name and picture for this message.`,
       },
+      output: messageOutput,
       config: z.object({
         ...messageConfig,
         username: z.json().default(""),
@@ -312,6 +326,7 @@ export const discordPlugin = definePlugin({
       docs: {
         result: `${messageDocs} channelId is the numeric ID of a channel or thread the bot can post in, passed as text.`,
       },
+      output: messageOutput,
       config: z.object({ channelId: z.json().default(""), ...messageConfig }),
       fields: [
         {
@@ -350,6 +365,7 @@ export const discordPlugin = definePlugin({
       docs: {
         result: `${messageDocs} userId is the numeric ID of a member who shares a server with the bot, passed as text.`,
       },
+      output: messageOutput,
       config: z.object({ userId: z.json().default(""), ...messageConfig }),
       fields: [
         {

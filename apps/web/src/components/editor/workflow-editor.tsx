@@ -10,14 +10,16 @@ import {
   useReactFlow,
 } from "@xyflow/react";
 import type { Connection } from "@xyflow/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "~/components/ui/resizable";
 import { toast } from "~/components/ui/toast";
 import { useAutosave } from "~/hooks/use-autosave";
 import { useRunStream } from "~/hooks/use-run-stream";
-import { listenForTestWebhook, startRun, stopRun } from "~/lib/runs/functions";
+import { samplesOf } from "~/lib/expressions/samples";
+import type { NodeSample } from "~/lib/expressions/samples";
+import { getNodeSamples, listenForTestWebhook, startRun, stopRun } from "~/lib/runs/functions";
 import { isFinished } from "~/lib/runs/types";
 import type { getWorkflow } from "~/lib/workflows/functions";
 import { publishWorkflow, renameWorkflow, setWorkflowActive } from "~/lib/workflows/functions";
@@ -81,6 +83,7 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
     kind: "node" | "trigger";
     from?: AddNodeSource;
   } | null>(null);
+  const [savedSamples, setSavedSamples] = useState<Record<string, NodeSample>>({});
   const listenAttempt = useRef(0);
   const canvasRef = useRef<HTMLDivElement>(null);
 
@@ -101,7 +104,24 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
     notify(graphJson);
   }, [graphJson, notify]);
 
+  const workflowId = workflow.id;
+  useEffect(() => {
+    let ignored = false;
+    getNodeSamples({ data: { workflowId } })
+      .then((found) => {
+        if (!ignored) setSavedSamples(found);
+      })
+      .catch(() => {});
+    return () => {
+      ignored = true;
+    };
+  }, [workflowId]);
+
   const stream = useRunStream(runId);
+  const samples = useMemo(
+    () => ({ ...savedSamples, ...samplesOf(stream.steps) }),
+    [savedSamples, stream.steps],
+  );
   const statuses = nodeStatusesOf(stream.steps, stream.runningNodeIds);
   const runInProgress = runId !== null && (stream.run === null || !isFinished(stream.run.status));
   const selected = nodes.filter((node) => node.selected);
@@ -481,6 +501,7 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
                 workflows={workflow.workflows}
                 installedPlugins={workflow.installedPlugins}
                 steps={stepsOfNode(stream.steps, selectedNode.id)}
+                samples={samples}
                 running={runInProgress}
                 listening={listeningNodeId === selectedNode.id}
                 canListen={listeningNodeId === null && !runInProgress && !starting}

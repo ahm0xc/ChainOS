@@ -24,5 +24,7 @@ export const listenForTestWebhookInput = z.object({
   nodeId: z.string(),
 });
 
+export const nodeSamplesInput = z.object({ workflowId: z.string() });
+
 export type ListRunsInput = z.infer<typeof listRunsInput>;
 export type StartRunInput = z.infer<typeof startRunInput>;

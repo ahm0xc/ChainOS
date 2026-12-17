@@ -5,6 +5,7 @@ import { CopyIcon } from "@solar-icons/react/outline/copy";
 import { MagnifierIcon } from "@solar-icons/react/outline/magnifier";
 import { PlugIcon } from "@solar-icons/react/outline/plug";
 import { TrashBinTrashIcon } from "@solar-icons/react/outline/trash-bin-trash";
+import { useState } from "react";
 
 import { Showcase } from "~/components/design-system/showcase";
 import { Avatar, AvatarFallback, AvatarGroup } from "~/components/ui/avatar";
@@ -12,6 +13,7 @@ import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { ButtonGroup } from "~/components/ui/button-group";
 import { Checkbox } from "~/components/ui/checkbox";
+import { CodeInput } from "~/components/ui/code-input";
 import {
   Combobox,
   ComboboxContent,
@@ -51,6 +53,8 @@ import { Slider } from "~/components/ui/slider";
 import { Spinner } from "~/components/ui/spinner";
 import { Switch } from "~/components/ui/switch";
 import { Textarea } from "~/components/ui/textarea";
+import { expressionExtensions } from "~/lib/expressions/editor";
+import type { ScopeSource } from "~/lib/expressions/scope";
 
 const roles = [
   { label: "Owner", value: "owner" },
@@ -60,6 +64,121 @@ const roles = [
 ];
 
 const regions = ["Frankfurt", "Helsinki", "London", "New York", "Singapore", "Sydney"];
+
+const demoScope: ScopeSource = {
+  get: () => ({
+    roots: {
+      trigger: {
+        type: "object",
+        description: "What started this run.",
+        fields: {
+          email: {
+            type: "string",
+            description: "The value submitted for Email.",
+            example: "sam@acme.dev",
+          },
+          seats: { type: "number", description: "The value submitted for Seats.", example: 12 },
+        },
+      },
+      nodes: {
+        type: "object",
+        description: "The output of every node that ran before this one.",
+        fields: {
+          http_1: {
+            type: "object",
+            description: "The output of HTTP Request.",
+            fields: {
+              status: {
+                type: "number",
+                description: "The HTTP status code of the response.",
+                example: 200,
+                seen: true,
+              },
+              body: {
+                type: "object",
+                seen: true,
+                fields: {
+                  items: {
+                    type: "list",
+                    seen: true,
+                    items: {
+                      type: "object",
+                      seen: true,
+                      fields: {
+                        id: { type: "number", example: 7, seen: true },
+                        title: { type: "string", example: "Deploy the docs", seen: true },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      secrets: {
+        type: "object",
+        description: "The project’s secrets. Their values stay hidden in run logs.",
+        fields: {
+          API_KEY: { type: "string", description: "A secret. Its value stays hidden in run logs." },
+        },
+      },
+    },
+    functions: [
+      {
+        name: "today",
+        signature: "today()",
+        description: "Today’s date as YYYY-MM-DD.",
+        returns: { type: "string" },
+      },
+    ],
+    unreachable: {},
+  }),
+};
+
+const templateDemo = expressionExtensions("template", demoScope);
+const codeDemo = expressionExtensions("code", demoScope);
+
+function CodeInputShowcase() {
+  const [url, setUrl] = useState("https://api.acme.dev/users/{{ trigger.email }}");
+  const [message, setMessage] = useState(
+    "{{ nodes.http_1.body.items.length }} tasks are open.\nFirst: {{ nodes.http_1.body.items[0].title }}",
+  );
+  const [code, setCode] = useState(
+    "const open = nodes.http_1.body.items;\nreturn open.map((item) => item.title);",
+  );
+  return (
+    <Showcase title="Code input" span={2} align="stretch" className="justify-center">
+      <div className="flex flex-col gap-2">
+        <Label>One line, with expressions</Label>
+        <CodeInput value={url} onChange={setUrl} extensions={templateDemo} aria-label="URL" />
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label>Wrapped text</Label>
+        <CodeInput
+          variant="text"
+          rows={3}
+          value={message}
+          onChange={setMessage}
+          extensions={templateDemo}
+          aria-label="Message"
+        />
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label>Code</Label>
+        <CodeInput
+          variant="code"
+          className="data-[variant=code]:min-h-24"
+          value={code}
+          onChange={setCode}
+          extensions={codeDemo}
+          aria-label="JavaScript"
+        />
+      </div>
+      <CodeInput value="" onChange={() => {}} placeholder="Disabled" disabled />
+    </Showcase>
+  );
+}
 
 function ControlShowcases() {
   return (
@@ -179,6 +298,8 @@ function ControlShowcases() {
           <Textarea id="ds-note" className="min-h-24" placeholder="What changed in this release?" />
         </div>
       </Showcase>
+
+      <CodeInputShowcase />
 
       <Showcase title="Field" align="stretch" className="justify-center">
         <FieldGroup>

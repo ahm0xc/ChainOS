@@ -5,6 +5,7 @@ import type { GraphNode, JsonValue } from "../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../http.ts";
 import type { EngineHost, EngineLimits, WebhookResponse } from "../types.ts";
 import type { FileValue } from "./files.ts";
+import type { OutputShape } from "./output.ts";
 
 export const corePluginId = "core";
 
@@ -122,6 +123,7 @@ type NodeBase<TConfig extends ConfigSchema> = {
   install?: string;
   templates?: "resolve" | "raw";
   docs?: NodeDocs;
+  output?: OutputShape | ((config: z.output<TConfig>) => OutputShape);
   outputs?: (config: z.output<TConfig>) => OutputHandle[];
   validate?: (config: Record<string, JsonValue>) => string | null;
 };

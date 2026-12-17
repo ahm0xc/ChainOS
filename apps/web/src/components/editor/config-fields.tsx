@@ -28,7 +28,9 @@ import {
   SelectValue,
 } from "~/components/ui/select";
 import { Textarea } from "~/components/ui/textarea";
+import type { ScopeSource } from "~/lib/expressions/scope";
 
+import { ExpressionField } from "./expression-field";
 import { shortId } from "./graph-model";
 
 type Option = { value: string; label: string };
@@ -345,6 +347,7 @@ function PairsField({
   valuePlaceholder,
   label,
   disabled,
+  scope,
   onChange,
 }: {
   pairs: Pair[];
@@ -352,6 +355,7 @@ function PairsField({
   valuePlaceholder: string;
   label: string;
   disabled: boolean;
+  scope: ScopeSource | null;
   onChange: (pairs: Pair[]) => void;
 }) {
   function update(index: number, patch: Partial<Pair>) {
@@ -371,15 +375,26 @@ function PairsField({
             className={`w-2/5 ${monoText}`}
             onChange={(event) => update(index, { key: event.target.value })}
           />
-          <Input
-            aria-label={`${label} value ${index + 1}`}
-            value={pair.value}
-            placeholder={valuePlaceholder}
-            disabled={disabled}
-            spellCheck={false}
-            className={monoText}
-            onChange={(event) => update(index, { value: event.target.value })}
-          />
+          {scope ? (
+            <ExpressionField
+              ariaLabel={`${label} value ${index + 1}`}
+              value={pair.value}
+              placeholder={valuePlaceholder}
+              disabled={disabled}
+              scope={scope}
+              onChange={(value) => update(index, { value })}
+            />
+          ) : (
+            <Input
+              aria-label={`${label} value ${index + 1}`}
+              value={pair.value}
+              placeholder={valuePlaceholder}
+              disabled={disabled}
+              spellCheck={false}
+              className={monoText}
+              onChange={(event) => update(index, { value: event.target.value })}
+            />
+          )}
           <Button
             variant="ghost"
             size="icon-sm"
@@ -408,31 +423,42 @@ function PairsField({
 function CasesField({
   cases,
   disabled,
+  scope,
   onChange,
 }: {
   cases: Case[];
   disabled: boolean;
+  scope: ScopeSource | null;
   onChange: (cases: Case[]) => void;
 }) {
+  function update(id: string, value: string) {
+    onChange(cases.map((current) => (current.id === id ? { ...current, value } : current)));
+  }
+
   return (
     <div className="flex flex-col gap-1.5">
       {cases.map((item, index) => (
         <div key={item.id} className="flex items-center gap-1.5">
-          <Input
-            aria-label={`Case ${index + 1}`}
-            value={item.value}
-            placeholder="order.created"
-            disabled={disabled}
-            spellCheck={false}
-            className={monoText}
-            onChange={(event) =>
-              onChange(
-                cases.map((current) =>
-                  current.id === item.id ? { ...current, value: event.target.value } : current,
-                ),
-              )
-            }
-          />
+          {scope ? (
+            <ExpressionField
+              ariaLabel={`Case ${index + 1}`}
+              value={item.value}
+              placeholder="order.created"
+              disabled={disabled}
+              scope={scope}
+              onChange={(value) => update(item.id, value)}
+            />
+          ) : (
+            <Input
+              aria-label={`Case ${index + 1}`}
+              value={item.value}
+              placeholder="order.created"
+              disabled={disabled}
+              spellCheck={false}
+              className={monoText}
+              onChange={(event) => update(item.id, event.target.value)}
+            />
+          )}
           <Button
             variant="ghost"
             size="icon-sm"
@@ -505,6 +531,7 @@ export function ConfigField({
   workflows,
   installedPlugins,
   disabled,
+  scope,
   onChange,
 }: {
   spec: FieldSpec;
@@ -513,6 +540,7 @@ export function ConfigField({
   workflows: { id: string; name: string }[];
   installedPlugins: InstalledPluginOption[];
   disabled: boolean;
+  scope: ScopeSource | null;
   onChange: (name: string, value: JsonValue) => void;
 }) {
   const id = `${nodeId}-${spec.name}`;
@@ -521,7 +549,23 @@ export function ConfigField({
   let control;
   let help = spec.help;
 
-  if (spec.kind === "text") {
+  if (scope && (spec.kind === "text" || spec.kind === "textarea" || spec.kind === "code")) {
+    const isScript = spec.kind === "code" && spec.language === "javascript";
+    control = (
+      <ExpressionField
+        id={id}
+        value={textOf(value)}
+        placeholder={spec.placeholder}
+        disabled={disabled}
+        scope={scope}
+        ariaLabel={spec.label}
+        variant={spec.kind === "text" ? "line" : spec.kind === "code" ? "code" : "text"}
+        language={isScript ? "code" : "template"}
+        rows={spec.kind === "textarea" ? (spec.rows ?? 4) : undefined}
+        onChange={set}
+      />
+    );
+  } else if (spec.kind === "text") {
     control = (
       <Input
         id={id}
@@ -566,11 +610,14 @@ export function ConfigField({
         keyPlaceholder={spec.keyPlaceholder}
         valuePlaceholder={spec.valuePlaceholder}
         disabled={disabled}
+        scope={scope}
         onChange={set}
       />
     );
   } else if (spec.kind === "cases") {
-    control = <CasesField cases={casesOf(value)} disabled={disabled} onChange={set} />;
+    control = (
+      <CasesField cases={casesOf(value)} disabled={disabled} scope={scope} onChange={set} />
+    );
   } else if (spec.kind === "formFields") {
     control = <FormFieldsField fields={formFieldsOf(value)} disabled={disabled} onChange={set} />;
   } else if (spec.kind === "timezone") {

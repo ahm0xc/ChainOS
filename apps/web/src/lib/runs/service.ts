@@ -2,7 +2,7 @@ import type { JsonValue } from "@repo/engine/graph";
 import { isTriggerType } from "@repo/engine/registry";
 import { schedulePayloadOf, scheduleOf } from "@repo/engine/schedule";
 import { notFound } from "@tanstack/react-router";
-import { and, desc, eq, isNull, lt } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lt } from "drizzle-orm";
 
 import { ownedProjectBySlug, ownedWorkflow } from "~/lib/access";
 import { db } from "~/lib/db";
@@ -15,6 +15,7 @@ import {
   workflowTrigger,
 } from "~/lib/db/schema";
 import type { RunTrigger } from "~/lib/db/schema";
+import { samplesOf } from "~/lib/expressions/samples";
 import { runningNodeIdsOf, subscribeToRun } from "~/lib/runner/events";
 import { cancelRun, enqueueRun, waitForTestWebhook } from "~/lib/runner/queue";
 import { upsertSnapshot } from "~/lib/runner/snapshots";
@@ -24,6 +25,8 @@ import { isFinished } from "./types";
 import { toRunView, toStepView } from "./views";
 
 const pageSize = 50;
+const sampleRuns = 5;
+const sampleSteps = 2000;
 
 export async function listRuns(userId: string, input: ListRunsInput, limit = pageSize) {
   const scope = input.projectSlug ? await ownedProjectBySlug(userId, input.projectSlug) : null;
@@ -94,6 +97,50 @@ export async function getRun(userId: string, runId: string) {
     steps: steps.map(toStepView),
     runningNodeIds: runningNodeIdsOf(found.run.id),
   };
+}
+
+export async function getNodeSamples(userId: string, workflowId: string) {
+  const found = await ownedWorkflow(userId, workflowId);
+  const runs = await db
+    .select({ id: run.id })
+    .from(run)
+    .where(eq(run.workflowId, found.workflow.id))
+    .orderBy(desc(run.id))
+    .limit(sampleRuns);
+  if (runs.length === 0) return {};
+  const steps = await db
+    .select({
+      runId: runStep.runId,
+      nodeId: runStep.nodeId,
+      status: runStep.status,
+      input: runStep.input,
+      output: runStep.output,
+    })
+    .from(runStep)
+    .where(
+      inArray(
+        runStep.runId,
+        runs.map((item) => item.id),
+      ),
+    )
+    .orderBy(desc(runStep.runId), runStep.seq)
+    .limit(sampleSteps);
+  const newestRun = new Map<string, string>();
+  for (const step of steps) {
+    if (step.status === "success" && !newestRun.has(step.nodeId)) {
+      newestRun.set(step.nodeId, step.runId);
+    }
+  }
+  return samplesOf(
+    steps
+      .filter((step) => newestRun.get(step.nodeId) === step.runId)
+      .map((step) => ({
+        nodeId: step.nodeId,
+        status: step.status,
+        input: step.input ?? null,
+        output: step.output ?? null,
+      })),
+  );
 }
 
 function parseManualInput(raw: JsonValue | undefined): JsonValue {

@@ -20,6 +20,21 @@ import {
   userOrders,
   withoutEmpty,
 } from "./input.ts";
+import {
+  eventOutput,
+  invitationListOutput,
+  invitationOutput,
+  membershipListOutput,
+  membershipOutput,
+  organizationInvitationOutput,
+  organizationListOutput,
+  organizationOutput,
+  sessionListOutput,
+  sessionOutput,
+  userCountOutput,
+  userListOutput,
+  userOutput,
+} from "./outputs.ts";
 import { shapeOf } from "./shape.ts";
 import {
   eventPatternsOf,
@@ -246,6 +261,7 @@ export const clerkPlugin = definePlugin({
         result:
           "{ type, id, eventAt, instanceId, data, event }. type is the event name such as user.created. data is the user, session or organization the event is about, in the same form the Clerk actions return. event is the full Clerk payload. Runs only while the workflow is published and on. Clerk can deliver an event twice or out of order, so use id to skip repeats. A deleted object has only data.id and data.deleted.",
       },
+      output: eventOutput,
       config: z.object({
         events: z.enum(eventPresets).default("all"),
         customEvents: z.json().default(""),
@@ -299,6 +315,7 @@ export const clerkPlugin = definePlugin({
       keyPrefix: "user",
       install: "api_key",
       docs: { result: `A user with ${userDocs}` },
+      output: userOutput,
       config: z.object({ userId: z.json().default("") }),
       fields: [userField],
       validate: requireUser,
@@ -321,6 +338,7 @@ export const clerkPlugin = definePlugin({
       docs: {
         result: `${listDocs} Each item is a user as returned by Get User. Leave every filter empty to list all users.`,
       },
+      output: userListOutput,
       config: z.object({
         ...userFilterConfig,
         order: z.enum(userOrders).default("newest"),
@@ -361,6 +379,7 @@ export const clerkPlugin = definePlugin({
       keyPrefix: "user_count",
       install: "api_key",
       docs: { result: "{ count }. Leave every filter empty to count all users." },
+      output: userCountOutput,
       config: z.object(userFilterConfig),
       fields: userFilterFields,
       run: async ({ config, installed, http, signal }) => {
@@ -381,6 +400,7 @@ export const clerkPlugin = definePlugin({
       docs: {
         result: `The new user with ${userDocs} Without a password the user signs in with an email code, a link or a social account, whichever your instance allows.`,
       },
+      output: userOutput,
       config: z.object({
         email: z.json().default(""),
         firstName: z.json().default(""),
@@ -451,6 +471,7 @@ export const clerkPlugin = definePlugin({
       docs: {
         result: `The user after the change, with ${userDocs} Fields left empty stay as they are.`,
       },
+      output: userOutput,
       config: z.object({
         userId: z.json().default(""),
         firstName: z.json().default(""),
@@ -504,6 +525,7 @@ export const clerkPlugin = definePlugin({
       docs: {
         result: `The user after the change, with ${userDocs} The JSON is merged into what is already saved, and a key set to null is removed.`,
       },
+      output: userOutput,
       config: z.object({
         userId: z.json().default(""),
         publicMetadata: z.json().default(""),
@@ -552,6 +574,7 @@ export const clerkPlugin = definePlugin({
       docs: {
         result: `The user after the change, with ${userDocs} A banned user is signed out everywhere and cannot sign in until unbanned. A locked user cannot sign in until unlocked or until the lockout time of your instance passes.`,
       },
+      output: userOutput,
       config: z.object({
         userId: z.json().default(""),
         change: z.enum(accessChanges).default("ban"),
@@ -590,6 +613,7 @@ export const clerkPlugin = definePlugin({
       docs: {
         result: `${listDocs} Each item has id, userId, clientId, status, lastActiveAt, expireAt, abandonAt, createdAt, updatedAt and latestActivity.`,
       },
+      output: sessionListOutput,
       config: z.object({
         userId: z.json().default(""),
         status: z.enum(sessionStatuses).default("any"),
@@ -643,6 +667,7 @@ export const clerkPlugin = definePlugin({
         result:
           "The session after it was revoked, with id, userId, status, lastActiveAt, expireAt, createdAt and updatedAt.",
       },
+      output: sessionOutput,
       config: z.object({ sessionId: z.json().default("") }),
       fields: [
         {
@@ -674,6 +699,7 @@ export const clerkPlugin = definePlugin({
       keyPrefix: "organization",
       install: "api_key",
       docs: { result: `An organization with ${organizationDocs}.` },
+      output: organizationOutput,
       config: z.object({ organizationId: z.json().default("") }),
       fields: [
         {
@@ -700,6 +726,7 @@ export const clerkPlugin = definePlugin({
       keyPrefix: "organizations",
       install: "api_key",
       docs: { result: `${listDocs} Each item has ${organizationDocs}.` },
+      output: organizationListOutput,
       config: z.object({ search: z.json().default(""), limit: limitConfig }),
       fields: [
         {
@@ -731,6 +758,7 @@ export const clerkPlugin = definePlugin({
       keyPrefix: "new_organization",
       install: "api_key",
       docs: { result: `The new organization with ${organizationDocs}.` },
+      output: organizationOutput,
       config: z.object({
         name: z.json().default(""),
         createdBy: z.json().default(""),
@@ -787,6 +815,7 @@ export const clerkPlugin = definePlugin({
       docs: {
         result: `The organization after the change, with ${organizationDocs}. Fields left empty stay as they are.`,
       },
+      output: organizationOutput,
       config: z.object({
         organizationId: z.json().default(""),
         name: z.json().default(""),
@@ -826,6 +855,7 @@ export const clerkPlugin = definePlugin({
       docs: {
         result: `The organization after the change, with ${organizationDocs}. The JSON is merged into what is already saved, and a key set to null is removed.`,
       },
+      output: organizationOutput,
       config: z.object({
         organizationId: z.json().default(""),
         publicMetadata: z.json().default(""),
@@ -859,6 +889,7 @@ export const clerkPlugin = definePlugin({
       keyPrefix: "members",
       install: "api_key",
       docs: { result: `${listDocs} Each item has ${membershipDocs}.` },
+      output: membershipListOutput,
       config: z.object({ organizationId: z.json().default(""), limit: limitConfig }),
       fields: [organizationField, limitField],
       validate: requireOrganization,
@@ -882,6 +913,7 @@ export const clerkPlugin = definePlugin({
       docs: {
         result: `${listDocs} Each item has ${membershipDocs}. organization holds the name, slug and ID.`,
       },
+      output: membershipListOutput,
       config: z.object({ userId: z.json().default(""), limit: limitConfig }),
       fields: [userField, limitField],
       validate: requireUser,
@@ -903,6 +935,7 @@ export const clerkPlugin = definePlugin({
       keyPrefix: "new_member",
       install: "api_key",
       docs: { result: `The new membership with ${membershipDocs}.` },
+      output: membershipOutput,
       config: z.object({
         organizationId: z.json().default(""),
         userId: z.json().default(""),
@@ -934,6 +967,7 @@ export const clerkPlugin = definePlugin({
       keyPrefix: "member_role",
       install: "api_key",
       docs: { result: `The membership after the change, with ${membershipDocs}.` },
+      output: membershipOutput,
       config: z.object({
         organizationId: z.json().default(""),
         userId: z.json().default(""),
@@ -963,6 +997,7 @@ export const clerkPlugin = definePlugin({
       keyPrefix: "removed_member",
       install: "api_key",
       docs: { result: `The membership that was removed, with ${membershipDocs}.` },
+      output: membershipOutput,
       config: z.object({
         organizationId: z.json().default(""),
         userId: z.json().default(""),
@@ -989,6 +1024,7 @@ export const clerkPlugin = definePlugin({
         result:
           "{ id, emailAddress, status, url, revoked, publicMetadata, createdAt, updatedAt, expiresAt }. status is pending, accepted, revoked or expired. url is the invitation link, to send yourself when Clerk does not send the email. Clerk allows 100 invitations an hour.",
       },
+      output: invitationOutput,
       config: z.object({
         email: z.json().default(""),
         notify: z.enum(["yes", "no"]).default("yes"),
@@ -1053,6 +1089,7 @@ export const clerkPlugin = definePlugin({
       docs: {
         result: `${listDocs} Each item has id, emailAddress, status, url, revoked, publicMetadata, createdAt, updatedAt and expiresAt.`,
       },
+      output: invitationListOutput,
       config: z.object({
         status: z.enum(invitationStatuses).default("any"),
         limit: limitConfig,
@@ -1094,6 +1131,7 @@ export const clerkPlugin = definePlugin({
       docs: {
         result: "The invitation after it was revoked, with id, emailAddress, status and revoked.",
       },
+      output: invitationOutput,
       config: z.object({ invitationId: z.json().default("") }),
       fields: [
         {
@@ -1127,6 +1165,7 @@ export const clerkPlugin = definePlugin({
         result:
           "{ id, emailAddress, role, organizationId, status, url, publicMetadata, createdAt, updatedAt, expiresAt }. status is pending, accepted, revoked or expired. Clerk allows 250 organization invitations an hour.",
       },
+      output: organizationInvitationOutput,
       config: z.object({
         organizationId: z.json().default(""),
         email: z.json().default(""),
@@ -1182,6 +1221,7 @@ export const clerkPlugin = definePlugin({
         result:
           "The invitation after it was revoked, with id, emailAddress, role, organizationId and status.",
       },
+      output: organizationInvitationOutput,
       config: z.object({
         organizationId: z.json().default(""),
         invitationId: z.json().default(""),

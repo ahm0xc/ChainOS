@@ -2,7 +2,13 @@ import { createServerFn } from "@tanstack/react-start";
 
 import { requireUser } from "~/lib/auth/session";
 
-import { listenForTestWebhookInput, listRunsInput, runIdInput, startRunInput } from "./schemas";
+import {
+  listenForTestWebhookInput,
+  listRunsInput,
+  nodeSamplesInput,
+  runIdInput,
+  startRunInput,
+} from "./schemas";
 import * as service from "./service";
 
 export const listRuns = createServerFn({ method: "GET" })
@@ -17,6 +23,13 @@ export const getRun = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const user = await requireUser();
     return service.getRun(user.id, data.runId);
+  });
+
+export const getNodeSamples = createServerFn({ method: "GET" })
+  .validator(nodeSamplesInput)
+  .handler(async ({ data }) => {
+    const user = await requireUser();
+    return service.getNodeSamples(user.id, data.workflowId);
   });
 
 export const startRun = createServerFn({ method: "POST" })
