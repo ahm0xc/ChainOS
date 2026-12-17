@@ -63,6 +63,9 @@ async function run(
 ) {
   const steps: StepRecord[] = [];
   const started: string[] = [];
+  const ended: string[] = [];
+  let active = 0;
+  let maxConcurrent = 0;
   const mock = createHost();
   const result = await executeWorkflow({
     graph,
@@ -72,13 +75,21 @@ async function run(
     host: mock.host,
     limits: { ...defaultLimits, ...extra.limits },
     signal: extra.signal,
-    onNodeStart: (id) => started.push(id),
+    onNodeStart: (id) => {
+      started.push(id);
+      active++;
+      if (active > maxConcurrent) maxConcurrent = active;
+    },
+    onNodeEnd: (id) => {
+      ended.push(id);
+      active--;
+    },
     onStep: (step) => {
       steps.push(step);
     },
   });
   const byNode = (id: string) => steps.filter((step) => step.nodeId === id);
-  return { result, steps, started, byNode, ...mock };
+  return { result, steps, started, ended, maxConcurrent, byNode, ...mock };
 }
 
 describe("expressions and data flow", () => {
@@ -716,5 +727,410 @@ describe("network guard", () => {
     await expect(assertPublicUrl(new URL("file:///etc/passwd"), true)).rejects.toThrow("Only http");
     await expect(assertPublicUrl(new URL("http://localhost:3000"), true)).resolves.toBeUndefined();
     await expect(assertPublicUrl(new URL("http://8.8.8.8/"), false)).resolves.toBeUndefined();
+  });
+});
+
+describe("parallel branches", () => {
+  test("runs fanned-out HTTP checks concurrently and waits at join node", async () => {
+    let inFlight = 0;
+    let peak = 0;
+    let releaseAll: (() => void) | undefined;
+    const allArrived = new Promise<void>((resolve) => {
+      releaseAll = resolve;
+    });
+    const server = Bun.serve({
+      port: 0,
+      fetch: async (request) => {
+        const site = new URL(request.url).pathname.slice(1);
+        inFlight++;
+        if (inFlight > peak) peak = inFlight;
+        if (inFlight === 3) releaseAll?.();
+        await allArrived;
+        inFlight--;
+        return Response.json({ site, ok: true });
+      },
+    });
+    try {
+      const base = `http://127.0.0.1:${server.port}`;
+      const { result, maxConcurrent, steps } = await run(
+        {
+          nodes: [
+            node("start", "manual_trigger"),
+            node("site1", "http_request", { url: `${base}/one` }),
+            node("site2", "http_request", { url: `${base}/two` }),
+            node("site3", "http_request", { url: `${base}/three` }),
+            node("summary", "set", {
+              fields: [
+                { key: "one", value: "{{ nodes.site1.body.site }}" },
+                { key: "two", value: "{{ nodes.site2.body.site }}" },
+                { key: "three", value: "{{ nodes.site3.body.site }}" },
+              ],
+            }),
+          ],
+          edges: [
+            edge("start", "site1"),
+            edge("start", "site2"),
+            edge("start", "site3"),
+            edge("site1", "summary"),
+            edge("site2", "summary"),
+            edge("site3", "summary"),
+          ],
+        },
+        { limits: { allowPrivateNetwork: true } },
+      );
+      expect(result.status).toBe("success");
+      expect(result.output).toEqual({ one: "one", two: "two", three: "three" });
+      expect(peak).toBe(3);
+      expect(maxConcurrent).toBe(3);
+      expect(steps.at(-1)?.nodeId).toBe("summary");
+      expect(steps.map((step) => step.seq).sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4]);
+    } finally {
+      await server.stop(true);
+    }
+  });
+
+  test("respects maxConcurrentNodes without deadlocking loops", async () => {
+    const { result, maxConcurrent, steps } = await run(
+      {
+        nodes: [
+          node("start", "manual_trigger"),
+          node("w1", "wait", { seconds: "0.03" }),
+          node("w2", "wait", { seconds: "0.03" }),
+          node("w3", "wait", { seconds: "0.03" }),
+          node("each", "loop", { items: "{{ [1, 2] }}" }),
+          node("body", "wait", { seconds: "0.01" }),
+        ],
+        edges: [
+          edge("start", "w1"),
+          edge("start", "w2"),
+          edge("start", "w3"),
+          edge("w1", "each"),
+          edge("w2", "each"),
+          edge("w3", "each"),
+          edge("each", "body", "each"),
+        ],
+      },
+      { limits: { maxConcurrentNodes: 2 } },
+    );
+    expect(result.status).toBe("success");
+    expect(maxConcurrent).toBeLessThanOrEqual(2);
+    expect(steps.filter((s) => s.nodeId === "body")).toHaveLength(2);
+
+    const serialLoop = await run(
+      {
+        nodes: [
+          node("start", "manual_trigger"),
+          node("each", "loop", { items: "{{ [1, 2] }}" }),
+          node("body", "set", { fields: [{ key: "v", value: "{{ loop.item }}" }] }),
+        ],
+        edges: [edge("start", "each"), edge("each", "body", "each")],
+      },
+      { limits: { maxConcurrentNodes: 1 } },
+    );
+    expect(serialLoop.result.status).toBe("success");
+    expect(serialLoop.result.output).toEqual([{ v: 1 }, { v: 2 }]);
+  });
+
+  test("skips untaken conditional branches while running parallel sibling to join", async () => {
+    const { result, steps } = await run({
+      nodes: [
+        node("start", "manual_trigger"),
+        node("branch", "if", { condition: "true" }),
+        node("fast", "set", { fields: [{ key: "ok", value: "fast" }] }),
+        node("dead", "set", { fields: [{ key: "ok", value: "dead" }] }),
+        node("deadChild", "set", { fields: [{ key: "ok", value: "deadChild" }] }),
+        node("parallel", "wait", { seconds: "0.03" }),
+        node("join", "set", {
+          fields: [
+            { key: "fast", value: "{{ nodes.fast.ok }}" },
+            { key: "waited", value: "{{ nodes.parallel.waitedSeconds }}" },
+          ],
+        }),
+      ],
+      edges: [
+        edge("start", "branch"),
+        edge("start", "parallel"),
+        edge("branch", "fast", "true"),
+        edge("branch", "dead", "false"),
+        edge("dead", "deadChild"),
+        edge("fast", "join"),
+        edge("deadChild", "join"),
+        edge("parallel", "join"),
+      ],
+    });
+    expect(result.status).toBe("success");
+    expect(result.output).toEqual({ fast: "fast", waited: 0.03 });
+    expect(steps.map((s) => s.nodeId)).not.toContain("dead");
+    expect(steps.map((s) => s.nodeId)).not.toContain("deadChild");
+    expect(steps.at(-1)?.nodeId).toBe("join");
+  });
+
+  test("a fatal node error aborts sibling parallel branches without recording fake errors", async () => {
+    const startedAt = Date.now();
+    const { result, steps, started, ended } = await run({
+      nodes: [
+        node("start", "manual_trigger"),
+        node("failFast", "code", { code: 'throw new Error("boom")' }),
+        node("slowSibling", "wait", { seconds: "10" }),
+        node("downstream", "set"),
+      ],
+      edges: [
+        edge("start", "failFast"),
+        edge("start", "slowSibling"),
+        edge("slowSibling", "downstream"),
+      ],
+    });
+    expect(result.status).toBe("error");
+    expect(result.error).toEqual({ message: "boom", nodeId: "failFast" });
+    expect(Date.now() - startedAt).toBeLessThan(1000);
+    expect(steps.map((s) => s.nodeId)).toEqual(["start", "failFast"]);
+    expect(ended.length).toBe(started.length);
+  });
+
+  test("onError continue on one parallel branch lets siblings finish and join", async () => {
+    const { result, byNode } = await run({
+      nodes: [
+        node("start", "manual_trigger"),
+        node("flaky", "code", { code: 'throw new Error("timeout")' }, "continue"),
+        node("healthy", "set", { fields: [{ key: "status", value: "up" }] }),
+        node("join", "set", {
+          fields: [
+            { key: "flaky", value: "{{ nodes.flaky.error }}" },
+            { key: "healthy", value: "{{ nodes.healthy.status }}" },
+          ],
+        }),
+      ],
+      edges: [
+        edge("start", "flaky"),
+        edge("start", "healthy"),
+        edge("flaky", "join"),
+        edge("healthy", "join"),
+      ],
+    });
+    expect(result.status).toBe("success");
+    expect(result.output).toEqual({ flaky: "timeout", healthy: "up" });
+    expect(byNode("flaky")[0]?.status).toBe("error");
+  });
+
+  test("parallel loops keep their loop variables isolated", async () => {
+    const { result } = await run({
+      nodes: [
+        node("start", "manual_trigger"),
+        node("loopA", "loop", { items: '{{ ["a1", "a2"] }}' }),
+        node("waitA", "wait", { seconds: "0.02" }),
+        node("readA", "set", { fields: [{ key: "v", value: "{{ loop.item }}:{{ loop.index }}" }] }),
+        node("loopB", "loop", { items: '{{ ["b1", "b2"] }}' }),
+        node("waitB", "wait", { seconds: "0.01" }),
+        node("readB", "set", { fields: [{ key: "v", value: "{{ loop.item }}:{{ loop.index }}" }] }),
+        node("join", "set", {
+          fields: [
+            { key: "a", value: "{{ nodes.loopA.map((r) => r.v) }}" },
+            { key: "b", value: "{{ nodes.loopB.map((r) => r.v) }}" },
+          ],
+        }),
+      ],
+      edges: [
+        edge("start", "loopA"),
+        edge("start", "loopB"),
+        edge("loopA", "waitA", "each"),
+        edge("waitA", "readA"),
+        edge("loopA", "join", "done"),
+        edge("loopB", "waitB", "each"),
+        edge("waitB", "readB"),
+        edge("loopB", "join", "done"),
+      ],
+    });
+    expect(result.status).toBe("success");
+    expect(result.output).toEqual({
+      a: ["a1:0", "a2:1"],
+      b: ["b1:0", "b2:1"],
+    });
+  });
+
+  test("produces deterministic output when parallel leaf branches finish out of position order", async () => {
+    const fast = node("fast", "set", { fields: [{ key: "name", value: "fast" }] });
+    fast.position = { x: 200, y: 200 };
+    const slow = node("slow", "wait", { seconds: "0.04" });
+    slow.position = { x: 100, y: 0 };
+    const start = node("start", "manual_trigger");
+    start.position = { x: 0, y: 0 };
+    const { result } = await run({
+      nodes: [start, slow, fast],
+      edges: [edge("start", "slow"), edge("start", "fast")],
+    });
+    expect(result.status).toBe("success");
+    expect(result.output).toEqual({ name: "fast" });
+  });
+
+  test("loop body failure reports the failing body node error even alongside parallel branches", async () => {
+    const startedAt = Date.now();
+    const { result, steps } = await run({
+      nodes: [
+        node("start", "manual_trigger"),
+        node("each", "loop", { items: "{{ [1, 2] }}" }),
+        node("body", "code", { code: 'throw new Error("boom")' }),
+        node("slowSibling", "wait", { seconds: "10" }),
+      ],
+      edges: [edge("start", "each"), edge("each", "body", "each"), edge("start", "slowSibling")],
+    });
+    expect(result.status).toBe("error");
+    expect(result.error).toEqual({ message: "boom", nodeId: "body" });
+    expect(Date.now() - startedAt).toBeLessThan(1000);
+    expect(steps.map((s) => s.nodeId)).toEqual(["start", "body"]);
+  });
+
+  test("nested loops inside parallel branches keep outer and inner loop scopes isolated", async () => {
+    const { result } = await run({
+      nodes: [
+        node("start", "manual_trigger"),
+        node("outerA", "loop", { items: "{{ [[1, 2], [3]] }}" }),
+        node("innerA", "loop", { items: "{{ loop.item }}" }),
+        node("waitA", "wait", { seconds: "0.015" }),
+        node("cellA", "set", {
+          fields: [{ key: "v", value: "{{ 'A' + loop.item + ':' + loop.index }}" }],
+        }),
+        node("rowA", "set", {
+          fields: [
+            { key: "items", value: "{{ nodes.innerA.map((c) => c.v) }}" },
+            { key: "outerIndex", value: "{{ loop.index }}" },
+          ],
+        }),
+        node("outerB", "loop", { items: "{{ [[4], [5, 6]] }}" }),
+        node("innerB", "loop", { items: "{{ loop.item }}" }),
+        node("waitB", "wait", { seconds: "0.01" }),
+        node("cellB", "set", {
+          fields: [{ key: "v", value: "{{ 'B' + loop.item + ':' + loop.index }}" }],
+        }),
+        node("rowB", "set", {
+          fields: [
+            { key: "items", value: "{{ nodes.innerB.map((c) => c.v) }}" },
+            { key: "outerIndex", value: "{{ loop.index }}" },
+          ],
+        }),
+        node("join", "set", {
+          fields: [
+            { key: "a", value: "{{ nodes.outerA }}" },
+            { key: "b", value: "{{ nodes.outerB }}" },
+          ],
+        }),
+      ],
+      edges: [
+        edge("start", "outerA"),
+        edge("start", "outerB"),
+        edge("outerA", "innerA", "each"),
+        edge("innerA", "waitA", "each"),
+        edge("waitA", "cellA"),
+        edge("innerA", "rowA", "done"),
+        edge("outerA", "join", "done"),
+        edge("outerB", "innerB", "each"),
+        edge("innerB", "waitB", "each"),
+        edge("waitB", "cellB"),
+        edge("innerB", "rowB", "done"),
+        edge("outerB", "join", "done"),
+      ],
+    });
+    expect(result.status).toBe("success");
+    expect(result.output).toEqual({
+      a: [
+        { items: ["A1:0", "A2:1"], outerIndex: 0 },
+        { items: ["A3:0"], outerIndex: 1 },
+      ],
+      b: [
+        { items: ["B4:0"], outerIndex: 0 },
+        { items: ["B5:0", "B6:1"], outerIndex: 1 },
+      ],
+    });
+  });
+
+  test("aborting external signal cancels all in-flight parallel branches cleanly", async () => {
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), 40);
+    const started: string[] = [];
+    const ended: string[] = [];
+    const startedAt = Date.now();
+    const result = await executeWorkflow({
+      graph: {
+        nodes: [
+          node("start", "manual_trigger"),
+          node("w1", "wait", { seconds: "10" }),
+          node("w2", "wait", { seconds: "10" }),
+          node("join", "set"),
+        ],
+        edges: [edge("start", "w1"), edge("start", "w2"), edge("w1", "join"), edge("w2", "join")],
+      },
+      triggerNodeId: "start",
+      triggerPayload: {},
+      secrets: {},
+      host: createHost().host,
+      limits: defaultLimits,
+      signal: controller.signal,
+      onNodeStart: (id) => started.push(id),
+      onNodeEnd: (id) => ended.push(id),
+      onStep: () => undefined,
+    });
+    expect(result.status).toBe("canceled");
+    expect(Date.now() - startedAt).toBeLessThan(1000);
+    expect(started.sort()).toEqual(["start", "w1", "w2"]);
+    expect(ended.sort()).toEqual(["start", "w1", "w2"]);
+  });
+
+  test("fail-fast aborts run_workflow children immediately", async () => {
+    let childAborted = false;
+    const steps: StepRecord[] = [];
+    const startedAt = Date.now();
+    const baseHost = createHost().host;
+    const result = await executeWorkflow({
+      graph: {
+        nodes: [
+          node("start", "manual_trigger"),
+          node("failFast", "code", { code: 'throw new Error("boom")' }),
+          node("child", "run_workflow", { workflowId: "wf-slow", input: "{}" }),
+        ],
+        edges: [edge("start", "failFast"), edge("start", "child")],
+      },
+      triggerNodeId: "start",
+      triggerPayload: {},
+      secrets: {},
+      host: {
+        ...baseHost,
+        runWorkflow: (_workflowId, _input, childSignal) =>
+          new Promise((_, reject) => {
+            const onAbort = () => {
+              childAborted = true;
+              reject(childSignal?.reason ?? new Error("aborted"));
+            };
+            if (childSignal?.aborted) onAbort();
+            else childSignal?.addEventListener("abort", onAbort, { once: true });
+          }),
+      },
+      limits: defaultLimits,
+      onStep: (step) => {
+        steps.push(step);
+      },
+    });
+    expect(result.status).toBe("error");
+    expect(result.error).toEqual({ message: "boom", nodeId: "failFast" });
+    expect(childAborted).toBe(true);
+    expect(Date.now() - startedAt).toBeLessThan(1000);
+    expect(steps.map((s) => s.nodeId)).toEqual(["start", "failFast"]);
+  });
+
+  test("respects maxRecordedSteps under parallel execution", async () => {
+    const { result, steps } = await run(
+      {
+        nodes: [
+          node("start", "manual_trigger"),
+          node("a", "wait", { seconds: "0.01" }),
+          node("b", "wait", { seconds: "0.02" }),
+          node("c", "wait", { seconds: "0.03" }),
+          node("d", "wait", { seconds: "0.04" }),
+        ],
+        edges: [edge("start", "a"), edge("start", "b"), edge("start", "c"), edge("start", "d")],
+      },
+      { limits: { maxRecordedSteps: 3 } },
+    );
+    expect(result.status).toBe("success");
+    expect(steps).toHaveLength(3);
+    expect(new Set(steps.map((s) => s.seq)).size).toBe(3);
   });
 });

@@ -88,7 +88,7 @@ export function createHost(context: RunContext, executeChild: ExecuteChild): Eng
   return {
     storage: createProjectStorage(projectId),
     files: createRunFiles({ projectId, runId: context.rootRunId }),
-    async runWorkflow(workflowId, input) {
+    async runWorkflow(workflowId, input, signal) {
       if (context.depth + 1 >= maxDepth) {
         throw new Error(`Workflows can call each other at most ${maxDepth} levels deep.`);
       }
@@ -132,7 +132,7 @@ export function createHost(context: RunContext, executeChild: ExecuteChild): Eng
         })
         .returning();
       if (!child) throw new Error("Could not start the workflow.");
-      const result = await executeChild(child, context);
+      const result = await executeChild(child, { ...context, signal: signal ?? context.signal });
       if (result.error) throw new Error(`${target.name} failed: ${result.error}`);
       return result.output;
     },

@@ -30,7 +30,7 @@ export type EngineHost = {
     increment: (key: string, by: number) => Promise<number>;
   };
   files?: FileStore;
-  runWorkflow: (workflowId: string, input: JsonValue) => Promise<JsonValue>;
+  runWorkflow: (workflowId: string, input: JsonValue, signal?: AbortSignal) => Promise<JsonValue>;
   respond: (response: WebhookResponse) => void;
 };
 
@@ -40,6 +40,7 @@ export type EngineLimits = {
   maxLoopIterations: number;
   maxWaitMs: number;
   maxRecordedSteps: number;
+  maxConcurrentNodes: number;
   maxHttpResponseBytes: number;
   maxHttpRequestBytes: number;
   maxFileBytes: number;
@@ -52,6 +53,7 @@ export const defaultLimits: EngineLimits = {
   maxLoopIterations: 1000,
   maxWaitMs: 5 * 60_000,
   maxRecordedSteps: 500,
+  maxConcurrentNodes: 10,
   maxHttpResponseBytes: 5 * 1024 * 1024,
   maxHttpRequestBytes: 5 * 1024 * 1024,
   maxFileBytes: 5 * 1024 * 1024,

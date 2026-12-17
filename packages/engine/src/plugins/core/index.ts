@@ -647,11 +647,11 @@ export const corePlugin = definePlugin({
           help: "Passed to the other workflow as its trigger.",
         },
       ],
-      run: async ({ config, evaluate, host, setInput }) => {
+      run: async ({ config, evaluate, host, signal, setInput }) => {
         const input = config.input.trim() ? await resolveTemplate(config.input, evaluate) : {};
         setInput({ workflowId: config.workflowId, input });
         if (!config.workflowId) throw new Error("Choose a workflow to run.");
-        return done(await host.runWorkflow(config.workflowId, input));
+        return done(await host.runWorkflow(config.workflowId, input, signal));
       },
     },
     storage: {
