@@ -2,6 +2,7 @@ import { useRuntimeConfig } from "@hamur/adapter-react";
 import { ContentRenderer } from "@hamur/content/react";
 
 import { Caution, Danger, Note } from "../components/markdown/aside.tsx";
+import { Card, Cards } from "../components/markdown/cards.tsx";
 import { CodeBlock } from "../components/markdown/code-block.tsx";
 import { heading } from "../components/markdown/heading.tsx";
 import { Tab, Tabs } from "../components/markdown/tabs.tsx";
@@ -20,6 +21,8 @@ const components = {
   note: Note,
   caution: Caution,
   danger: Danger,
+  cards: Cards,
+  card: Card,
   tabs: Tabs,
   tab: Tab,
   ProseH2: heading("h2"),

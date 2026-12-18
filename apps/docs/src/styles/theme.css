@@ -446,6 +446,86 @@ body {
   display: none;
 }
 
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-block: 1.5rem;
+}
+
+@media (max-width: 40rem) {
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.card {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background-color: color-mix(in srgb, var(--muted) 50%, transparent);
+  transition:
+    border-color 150ms ease-out,
+    background-color 150ms ease-out;
+}
+
+.card:hover {
+  border-color: var(--ring);
+  background-color: var(--muted);
+}
+
+.card:has(.card__link:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.card__icon {
+  display: flex;
+  margin-bottom: 0.75rem;
+}
+
+.card__img {
+  width: 2rem;
+  height: 2rem;
+  object-fit: contain;
+}
+
+.card__img--dark {
+  display: none;
+}
+
+:root:not([data-theme="light"]) .card__img--light:has(+ .card__img--dark) {
+  display: none;
+}
+
+:root:not([data-theme="light"]) .card__img--dark {
+  display: block;
+}
+
+.card__link {
+  color: var(--foreground);
+  font-weight: 600;
+  line-height: 1.25;
+  text-decoration: none;
+  outline: none;
+}
+
+.card__link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.card__body {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
 .tabs {
   display: block;
   padding: 0.5rem;
