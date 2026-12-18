@@ -23,14 +23,15 @@ There is no separate worker, queue or cache to set up.
 
 ## Pick an install
 
-| Install                          | Choose it when                                                        |
-| -------------------------------- | --------------------------------------------------------------------- |
-| [Docker](/self-hosted/docker/)   | You already use Docker, or want the simplest upgrade path.            |
-| [Linux](/self-hosted/linux/)     | You are on a small board, or would rather not run Docker.             |
-| [Render](/self-hosted/render/)   | You want a hosted server with HTTPS and no machine to manage.         |
-| [Railway](/self-hosted/railway/) | You want a hosted server with HTTPS and a volume, managed in Railway. |
+| Install                            | Choose it when                                                        |
+| ---------------------------------- | --------------------------------------------------------------------- |
+| [Docker](/self-hosted/docker/)     | You already use Docker, or want the simplest upgrade path.            |
+| [Linux](/self-hosted/linux/)       | You are on a small board, or would rather not run Docker.             |
+| [Render](/self-hosted/render/)     | You want a hosted server with HTTPS and no machine to manage.         |
+| [Railway](/self-hosted/railway/)   | You want a hosted server with HTTPS and a volume, managed in Railway. |
+| [ServerOS](/self-hosted/serveros/) | You manage your own server with ServerOS and want a one-click deploy. |
 
-Docker and Linux download a release, so nothing is compiled on your machine. Render and Railway run the published Docker image. The commands are on the [Installation](/self-hosted/installation/) page.
+Docker and Linux download a release, so nothing is compiled on your machine. Render, Railway and ServerOS run the published Docker image. The commands are on the [Installation](/self-hosted/installation/) page.
 
 ## After it is running
 

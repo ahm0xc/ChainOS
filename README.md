@@ -40,7 +40,7 @@ curl -fsSL https://chainos.run/install.sh | sudo sh
 
 The full documentation lives at [docs.chainos.run](https://docs.chainos.run). It covers:
 
-- Self-hosting with [Docker](https://docs.chainos.run/self-hosted/docker/), on [Linux](https://docs.chainos.run/self-hosted/linux/), on [Render](https://docs.chainos.run/self-hosted/render/) and on [Railway](https://docs.chainos.run/self-hosted/railway/), plus configuration, the public address, secrets and backups
+- Self-hosting with [Docker](https://docs.chainos.run/self-hosted/docker/), on [Linux](https://docs.chainos.run/self-hosted/linux/), on [Render](https://docs.chainos.run/self-hosted/render/), on [Railway](https://docs.chainos.run/self-hosted/railway/) and on [ServerOS](https://docs.chainos.run/self-hosted/serveros/), plus configuration, the public address, secrets and backups
 - Building workflows, triggers, scheduling and the built-in nodes
 - Plugins and the MCP server
 

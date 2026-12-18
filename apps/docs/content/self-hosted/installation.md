@@ -36,6 +36,10 @@ Render creates the service from the repository's `render.yaml`. See [Render](/se
 Railway creates the service from the ChainOS template. See [Railway](/self-hosted/railway/) for the steps.
 :::
 
+:::tab{label="ServerOS"}
+Deploy ChainOS from the ServerOS Marketplace, with a domain and HTTPS. See [ServerOS](/self-hosted/serveros/) for the steps.
+:::
+
 ::
 
 ## Create your account

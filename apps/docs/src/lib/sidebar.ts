@@ -125,6 +125,7 @@ const sidebar: { label: string; groups: Group[] }[] = [
           "self-hosted/linux",
           "self-hosted/render",
           "self-hosted/railway",
+          "self-hosted/serveros",
         ],
       },
       {
