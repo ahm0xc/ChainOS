@@ -9,6 +9,8 @@ import {
   signOutCurrentAccount,
   switchAccount,
 } from "~/lib/auth/accounts";
+import { billingEnabled } from "~/lib/billing/config";
+import { getBillingAccount } from "~/lib/billing/service";
 
 export const getSession = createServerFn({ method: "GET" }).handler(() =>
   auth.api.getSession({ headers: getRequestHeaders() }),
@@ -18,7 +20,15 @@ export const getAppSession = createServerFn({ method: "GET" }).handler(async () 
   const headers = getRequestHeaders();
   const session = await auth.api.getSession({ headers });
   if (!session) return null;
-  return { user: session.user, accounts: await listDeviceAccounts(headers, session.user.id) };
+  const [accounts, billing] = await Promise.all([
+    listDeviceAccounts(headers, session.user.id),
+    billingEnabled ? getBillingAccount(session.user.id) : null,
+  ]);
+  return {
+    user: session.user,
+    accounts,
+    billing: { enabled: billingEnabled, chosen: !billingEnabled || billing !== null },
+  };
 });
 
 export const getSignInMethods = createServerFn({ method: "GET" }).handler(() => signInMethods);

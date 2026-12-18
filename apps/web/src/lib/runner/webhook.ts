@@ -4,12 +4,13 @@ import { installedPluginField, nodeOf } from "@repo/engine/registry";
 import { and, count, eq } from "drizzle-orm";
 
 import { env } from "~/env";
+import { isRunLimitError } from "~/lib/billing/limits";
 import { db } from "~/lib/db";
 import { project, run, workflow, workflowSnapshot, workflowTrigger } from "~/lib/db/schema";
 import { uuidv7 } from "~/lib/id";
 import { resolveInstalledPlugins } from "~/lib/plugins/service";
 
-import { hasTestListener, holdRequest, takeTestListener } from "./held-requests";
+import { finishHeldRequest, hasTestListener, holdRequest, takeTestListener } from "./held-requests";
 import { enqueueRunWithId } from "./queue";
 import { upsertSnapshot } from "./snapshots";
 
@@ -178,14 +179,21 @@ export async function handleWebhook(request: Request, token: string, mode: "live
 
   const runId = uuidv7();
   const held = webhook.respondsLater?.(config) ? holdRequest(runId, holdTimeoutMs) : null;
-  await enqueueRunWithId(runId, {
-    workflowId: found.workflowId,
-    projectId: found.projectId,
-    snapshotId,
-    trigger: "webhook",
-    triggerNodeId: node.id,
-    input: payload,
-  });
+  try {
+    await enqueueRunWithId(runId, {
+      workflowId: found.workflowId,
+      projectId: found.projectId,
+      snapshotId,
+      trigger: "webhook",
+      triggerNodeId: node.id,
+      input: payload,
+    });
+  } catch (error) {
+    if (!isRunLimitError(error)) throw error;
+    finishHeldRequest(runId, "canceled");
+    testListener?.("");
+    return reply(429, { error: "This workflow has used all the runs its plan allows this month." });
+  }
   testListener?.(runId);
 
   if (!held) {

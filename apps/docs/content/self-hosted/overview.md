@@ -18,7 +18,7 @@ There is no separate worker, queue or cache to set up.
 ## What it needs
 
 - 64-bit x86 or 64-bit ARM
-- Docker, or Linux with systemd and Node.js 22 or newer
+- Docker, or Linux with systemd and Node.js 24 or newer
 - About 512 MB of memory at the low end, with one run at a time
 
 ## Pick an install

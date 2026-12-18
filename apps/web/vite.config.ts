@@ -9,6 +9,9 @@ import { defineConfig } from "vite";
 const config = defineConfig({
   resolve: { tsconfigPaths: true },
   define: { __CHAINOS_VERSION__: JSON.stringify(process.env.CHAINOS_VERSION ?? "dev") },
+  server: {
+    allowedHosts: ["5bdf-103-151-75-240.ngrok-free.app"],
+  },
   plugins: [
     devtools(),
     nitro({

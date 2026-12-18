@@ -1,6 +1,8 @@
 import { and, eq, sql } from "drizzle-orm";
 
 import { env } from "~/env";
+import { billingEnabled, totalConcurrentRuns } from "~/lib/billing/config";
+import { concurrentRunsSql } from "~/lib/billing/limits";
 import { checkBinaryData } from "~/lib/binary-data/run-files";
 import { db } from "~/lib/db";
 import { applyMigrations } from "~/lib/db/migrate";
@@ -22,6 +24,28 @@ async function recover() {
     .where(eq(run.status, "running"));
 }
 
+const oldestQueued = sql`(select id from run where status = 'queued' order by id limit 1)`;
+
+// Child runs execute inside their parent's slot, so they are neither limited nor counted.
+const oldestQueuedWithRoom = sql`(
+  select r.id from run r
+  inner join project p on p.id = r.project_id
+  left join billing_account b on b.user_id = p.owner_id
+  where r.status = 'queued'
+    and (
+      r.parent_run_id is not null
+      or (
+        select count(*) from run running
+        inner join project owned on owned.id = running.project_id
+        where running.status = 'running'
+          and running.parent_run_id is null
+          and owned.owner_id = p.owner_id
+      ) < ${concurrentRunsSql(sql`b.plan`)}
+    )
+  order by r.id
+  limit 1
+)`;
+
 async function claim() {
   const [claimed] = await db
     .update(run)
@@ -29,12 +53,14 @@ async function claim() {
     .where(
       and(
         eq(run.status, "queued"),
-        eq(run.id, sql`(select id from run where status = 'queued' order by id limit 1)`),
+        eq(run.id, billingEnabled ? oldestQueuedWithRoom : oldestQueued),
       ),
     )
     .returning();
   return claimed ?? null;
 }
+
+const maxConcurrentRuns = billingEnabled ? totalConcurrentRuns : env.MAX_CONCURRENT_RUNS;
 
 async function pump() {
   if (runnerState.pumping) {
@@ -46,7 +72,7 @@ async function pump() {
     await runnerState.ready;
     do {
       runnerState.pumpAgain = false;
-      while (runnerState.running < env.MAX_CONCURRENT_RUNS) {
+      while (runnerState.running < maxConcurrentRuns) {
         const claimed = await claim();
         if (!claimed) break;
         runnerState.running++;

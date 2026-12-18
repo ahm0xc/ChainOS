@@ -4,6 +4,7 @@ import { nodeOf } from "@repo/engine/registry";
 import { and, count, eq } from "drizzle-orm";
 
 import { env } from "~/env";
+import { isRunLimitError } from "~/lib/billing/limits";
 import { db } from "~/lib/db";
 import { project, run, workflow, workflowSnapshot, workflowTrigger } from "~/lib/db/schema";
 import { uuidv7 } from "~/lib/id";
@@ -265,14 +266,20 @@ export async function submitForm(
       : (found.publishedSnapshotId as string);
 
   const runId = uuidv7();
-  await enqueueRunWithId(runId, {
-    workflowId: found.workflowId,
-    projectId: found.projectId,
-    snapshotId,
-    trigger: "form",
-    triggerNodeId: found.nodeId,
-    input: payload,
-  });
+  try {
+    await enqueueRunWithId(runId, {
+      workflowId: found.workflowId,
+      projectId: found.projectId,
+      snapshotId,
+      trigger: "form",
+      triggerNodeId: found.nodeId,
+      input: payload,
+    });
+  } catch (error) {
+    if (!isRunLimitError(error)) throw error;
+    testListener?.("");
+    return { ok: false, status: 429, error: error.message, fieldErrors: {} };
+  }
   testListener?.(runId);
 
   return {

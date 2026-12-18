@@ -3,8 +3,9 @@ import type { Schedule } from "@repo/engine/schedule";
 import { and, asc, count, eq, inArray, lte, min } from "drizzle-orm";
 
 import { env } from "~/env";
+import { clampScheduleTime, isRunLimitError } from "~/lib/billing/limits";
 import { db } from "~/lib/db";
-import { project, run, workflow, workflowSchedule } from "~/lib/db/schema";
+import { billingAccount, project, run, workflow, workflowSchedule } from "~/lib/db/schema";
 
 import { enqueueRun } from "./queue";
 import { runnerState } from "./state";
@@ -50,10 +51,12 @@ export async function runDueSchedules(now = new Date()) {
       isActive: workflow.isActive,
       workflowDeletedAt: workflow.deletedAt,
       projectDeletedAt: project.deletedAt,
+      plan: billingAccount.plan,
     })
     .from(workflowSchedule)
     .innerJoin(workflow, eq(workflow.id, workflowSchedule.workflowId))
     .innerJoin(project, eq(project.id, workflow.projectId))
+    .leftJoin(billingAccount, eq(billingAccount.userId, project.ownerId))
     .where(lte(workflowSchedule.nextRunAt, now))
     .orderBy(asc(workflowSchedule.nextRunAt))
     .limit(batchSize);
@@ -61,7 +64,8 @@ export async function runDueSchedules(now = new Date()) {
   let started = 0;
   for (const row of due) {
     const { schedule } = row;
-    const nextRunAt = nextRunAfter(schedule, now);
+    const cronNext = nextRunAfter(schedule, now);
+    const nextRunAt = cronNext && clampScheduleTime(cronNext, now, row.plan);
     if (
       !row.snapshotId ||
       !row.isActive ||
@@ -87,14 +91,19 @@ export async function runDueSchedules(now = new Date()) {
     if (claimed.length === 0) continue;
     if (!(await hasRoomFor(schedule.workflowId, schedule.nodeId))) continue;
 
-    await enqueueRun({
-      workflowId: schedule.workflowId,
-      projectId: row.projectId,
-      snapshotId: row.snapshotId,
-      trigger: "schedule",
-      triggerNodeId: schedule.nodeId,
-      input: schedulePayloadOf(schedule, schedule.nextRunAt, now),
-    });
+    try {
+      await enqueueRun({
+        workflowId: schedule.workflowId,
+        projectId: row.projectId,
+        snapshotId: row.snapshotId,
+        trigger: "schedule",
+        triggerNodeId: schedule.nodeId,
+        input: schedulePayloadOf(schedule, schedule.nextRunAt, now),
+      });
+    } catch (error) {
+      if (isRunLimitError(error)) continue;
+      throw error;
+    }
     started++;
   }
   return { started, more: due.length === batchSize };

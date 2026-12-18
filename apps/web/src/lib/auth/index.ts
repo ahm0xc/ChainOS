@@ -2,11 +2,15 @@ import { cimd } from "@better-auth/cimd";
 import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { mcp } from "@better-auth/mcp";
+import { checkout, polar, portal, webhooks } from "@polar-sh/better-auth";
 import { betterAuth } from "better-auth/minimal";
 import { emailOTP, jwt, lastLoginMethod, multiSession } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 
 import { env } from "~/env";
+import { billingEnabled, billingProducts } from "~/lib/billing/config";
+import { polarClient } from "~/lib/billing/polar";
+import { applyCustomerState } from "~/lib/billing/service";
 import { db } from "~/lib/db";
 import * as schema from "~/lib/db/auth-schema";
 import { identityScopes, mcpScopes } from "~/lib/mcp/scopes";
@@ -40,6 +44,37 @@ export const multiSessionLimit =
   env.MULTI_SESSION === "true" ? env.MULTI_SESSION_MAX_ACCOUNTS : undefined;
 
 export const mcpResource = new URL("/mcp", env.BETTER_AUTH_URL).toString();
+
+function appUrl(path: string) {
+  return new URL(path, env.BETTER_AUTH_URL).toString();
+}
+
+const billingPlugins =
+  billingEnabled && polarClient && env.INTERNAL_POLAR_WEBHOOK_SECRET
+    ? [
+        polar({
+          client: polarClient,
+          createCustomerOnSignUp: true,
+          use: [
+            checkout({
+              products: billingProducts.map(({ productId, slug }) => ({ productId, slug })),
+              successUrl: appUrl("/paywall/success?checkout_id={CHECKOUT_ID}"),
+              returnUrl: appUrl("/paywall"),
+              authenticatedUsersOnly: true,
+            }),
+            portal({ returnUrl: appUrl("/settings/billing") }),
+            webhooks({
+              secret: env.INTERNAL_POLAR_WEBHOOK_SECRET,
+              onCustomerStateChanged: async (payload) => {
+                if (payload.data.external_id) {
+                  await applyCustomerState(payload.data.external_id, payload.data);
+                }
+              },
+            }),
+          ],
+        }),
+      ]
+    : [];
 
 export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
@@ -82,6 +117,7 @@ export const auth = betterAuth({
     }),
     cimd({ fetchClientMetadataResource, metadataProfile: "mcp-2026-07-28" }),
     ...(multiSessionLimit ? [multiSession({ maximumSessions: multiSessionLimit })] : []),
+    ...billingPlugins,
     tanstackStartCookies(),
   ],
 });
