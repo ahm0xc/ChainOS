@@ -3,6 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { env } from "~/env";
 import { billingEnabled, totalConcurrentRuns } from "~/lib/billing/config";
 import { concurrentRunsSql } from "~/lib/billing/limits";
+import { kickUsageEvents } from "~/lib/billing/usage-events";
 import { checkBinaryData } from "~/lib/binary-data/run-files";
 import { db } from "~/lib/db";
 import { applyMigrations } from "~/lib/db/migrate";
@@ -98,6 +99,7 @@ export function startRunner() {
     void checkBinaryData();
     startMaintenance();
     kickScheduler();
+    kickUsageEvents();
   });
 }
 

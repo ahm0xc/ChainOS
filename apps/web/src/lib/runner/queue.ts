@@ -1,7 +1,8 @@
 import type { JsonValue } from "@repo/engine/graph";
 import { and, eq } from "drizzle-orm";
 
-import { checkRunAllowance, countBillableRun } from "~/lib/billing/limits";
+import { billableOwnerOf, insertBillableRun, sendsUsageEvents } from "~/lib/billing/limits";
+import { kickUsageEvents } from "~/lib/billing/usage-events";
 import { db } from "~/lib/db";
 import { run } from "~/lib/db/schema";
 import type { RunTrigger } from "~/lib/db/schema";
@@ -24,8 +25,8 @@ export type EnqueueInput = {
 };
 
 export async function enqueueRunWithId(id: string, input: EnqueueInput) {
-  const owner = input.parentRunId ? null : await checkRunAllowance(input.projectId);
-  await db.insert(run).values({
+  const owner = input.parentRunId ? null : await billableOwnerOf(input.projectId);
+  const values = {
     id,
     workflowId: input.workflowId,
     projectId: input.projectId,
@@ -34,13 +35,11 @@ export async function enqueueRunWithId(id: string, input: EnqueueInput) {
     triggerNodeId: input.triggerNodeId,
     parentRunId: input.parentRunId,
     input: input.input,
-  });
+  };
+  if (owner) await insertBillableRun(owner, values);
+  else await db.insert(run).values(values);
   kickWorker();
-  if (owner) {
-    await countBillableRun(owner, id).catch((error: unknown) => {
-      console.error("Could not count a run toward the plan", error);
-    });
-  }
+  if (owner && sendsUsageEvents(owner)) kickUsageEvents();
   return id;
 }
 

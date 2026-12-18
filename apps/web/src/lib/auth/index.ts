@@ -10,7 +10,7 @@ import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { env } from "~/env";
 import { billingEnabled, billingProducts } from "~/lib/billing/config";
 import { polarClient } from "~/lib/billing/polar";
-import { applyCustomerState } from "~/lib/billing/service";
+import { syncPlanFromPolar } from "~/lib/billing/service";
 import { db } from "~/lib/db";
 import * as schema from "~/lib/db/auth-schema";
 import { identityScopes, mcpScopes } from "~/lib/mcp/scopes";
@@ -66,9 +66,7 @@ const billingPlugins =
             webhooks({
               secret: env.INTERNAL_POLAR_WEBHOOK_SECRET,
               onCustomerStateChanged: async (payload) => {
-                if (payload.data.external_id) {
-                  await applyCustomerState(payload.data.external_id, payload.data);
-                }
+                if (payload.data.external_id) await syncPlanFromPolar(payload.data.external_id);
               },
             }),
           ],
