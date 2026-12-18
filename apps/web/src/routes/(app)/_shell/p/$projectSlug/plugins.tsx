@@ -316,6 +316,7 @@ function Catalog({
           key={picked.id}
           projectId={project.id}
           plugin={picked}
+          installedPlugins={installedPlugins}
           takenNames={installedPlugins.map((item) => item.name)}
           redirectUri={redirectUri}
           open={open}
