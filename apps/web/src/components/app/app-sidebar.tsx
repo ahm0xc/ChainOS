@@ -1,5 +1,7 @@
 import { Book2Icon as Book2BoldIcon } from "@solar-icons/react/bold/book-2";
+import { CardIcon as CardBoldIcon } from "@solar-icons/react/bold/card";
 import { FolderIcon as FolderBoldIcon } from "@solar-icons/react/bold/folder";
+import { GraphUpIcon as GraphUpBoldIcon } from "@solar-icons/react/bold/graph-up";
 import { HelpIcon as HelpBoldIcon } from "@solar-icons/react/bold/help";
 import { Home2Icon as Home2BoldIcon } from "@solar-icons/react/bold/home-2";
 import { Logout2Icon as Logout2BoldIcon } from "@solar-icons/react/bold/logout-2";
@@ -18,7 +20,7 @@ import { WorkflowIcon as WorkflowBoldIcon } from "@solar-icons/react/bold/workfl
 import type { Icon } from "@solar-icons/react/lib/types";
 import { AddIcon } from "@solar-icons/react/outline/add";
 import { ChevronsUpDownIcon } from "@solar-icons/react/outline/chevrons-up-down";
-import { Link, useRouter, useRouterState } from "@tanstack/react-router";
+import { Link, useRouteContext, useRouter, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { NewProjectDialog } from "~/components/app/new-project-dialog";
@@ -135,6 +137,10 @@ function MainNav() {
 
 function FooterNav() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const billingEnabled = useRouteContext({
+    from: "/(app)",
+    select: (context) => context.billing.enabled,
+  });
 
   return (
     <SidebarGroup className="mt-auto">
@@ -150,6 +156,17 @@ function FooterNav() {
               <span>Connect</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
+          {billingEnabled && (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                isActive={pathname.startsWith("/usage")}
+                render={<Link to="/usage" />}
+              >
+                <GraphUpBoldIcon />
+                <span>Usage</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
           <SidebarMenuItem>
             <SidebarMenuButton
               isActive={pathname.startsWith("/settings")}
@@ -252,6 +269,10 @@ function AccountSwitcher({ user, accounts }: { user: AppSidebarUser; accounts: D
 
 function UserNav({ user, accounts }: { user: AppSidebarUser; accounts: DeviceAccounts | null }) {
   const router = useRouter();
+  const billingEnabled = useRouteContext({
+    from: "/(app)",
+    select: (context) => context.billing.enabled,
+  });
   const others = accounts?.others ?? [];
 
   async function signOutLastAccount() {
@@ -323,6 +344,12 @@ function UserNav({ user, accounts }: { user: AppSidebarUser; accounts: DeviceAcc
               <UserCircleBoldIcon />
               Account
             </DropdownMenuItem>
+            {billingEnabled && (
+              <DropdownMenuItem render={<Link to="/settings/billing" />}>
+                <CardBoldIcon />
+                Billing
+              </DropdownMenuItem>
+            )}
             <ThemeSwitcher />
             {accounts && <AccountSwitcher user={user} accounts={accounts} />}
             <DropdownMenuSeparator />

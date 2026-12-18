@@ -1,6 +1,7 @@
 import type { JsonValue } from "@repo/engine/graph";
 import { and, eq } from "drizzle-orm";
 
+import { checkRunAllowance, countBillableRun } from "~/lib/billing/limits";
 import { db } from "~/lib/db";
 import { run } from "~/lib/db/schema";
 import type { RunTrigger } from "~/lib/db/schema";
@@ -23,6 +24,7 @@ export type EnqueueInput = {
 };
 
 export async function enqueueRunWithId(id: string, input: EnqueueInput) {
+  const owner = input.parentRunId ? null : await checkRunAllowance(input.projectId);
   await db.insert(run).values({
     id,
     workflowId: input.workflowId,
@@ -34,6 +36,11 @@ export async function enqueueRunWithId(id: string, input: EnqueueInput) {
     input: input.input,
   });
   kickWorker();
+  if (owner) {
+    await countBillableRun(owner, id).catch((error: unknown) => {
+      console.error("Could not count a run toward the plan", error);
+    });
+  }
   return id;
 }
 

@@ -10,6 +10,7 @@ import {
 } from "drizzle-orm/sqlite-core";
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
+import { billingIntervals, planIds } from "../billing/plans";
 import { user } from "./auth-schema";
 
 export * from "./auth-schema";
@@ -245,6 +246,31 @@ export const userSettings = sqliteTable("user_settings", {
   mcpActivityLog: integer("mcp_activity_log", { mode: "boolean" }).default(true).notNull(),
   updatedAt: updatedAt(),
 });
+
+export const billingAccount = sqliteTable("billing_account", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  plan: text("plan", { enum: planIds }).default("free").notNull(),
+  interval: text("interval", { enum: billingIntervals }),
+  polarSubscriptionId: text("polar_subscription_id"),
+  subscriptionStatus: text("subscription_status"),
+  currentPeriodEnd: integer("current_period_end", { mode: "timestamp_ms" }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const billingUsage = sqliteTable(
+  "billing_usage",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    period: text("period").notNull(),
+    runs: integer("runs").default(0).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.period] })],
+);
 
 export const mcpActivityStatuses = ["success", "error"] as const;
 

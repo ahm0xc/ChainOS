@@ -1,6 +1,6 @@
 # ChainOS
 
-[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18246/badge)](https://www.bestpractices.dev/projects/18246) [![CI](https://github.com/ahm0xc/ChainOS/actions/workflows/ci.yml/badge.svg)](https://github.com/ahm0xc/ChainOS/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/ahm0xc/ChainOS)](https://github.com/ahm0xc/ChainOS/releases) [![License: AGPL v3](https://img.shields.io/badge/license-AGPL%20v3-blue)](LICENSE) [![Node.js 22+](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org) [![Docs](https://img.shields.io/badge/docs-docs.chainos.run-blue)](https://docs.chainos.run) [![Discord](https://img.shields.io/badge/chat-Discord-5865F2?logo=discord&logoColor=white)](https://discord.gg/UdydDa7Dm4)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18246/badge)](https://www.bestpractices.dev/projects/18246) [![CI](https://github.com/ahm0xc/ChainOS/actions/workflows/ci.yml/badge.svg)](https://github.com/ahm0xc/ChainOS/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/ahm0xc/ChainOS)](https://github.com/ahm0xc/ChainOS/releases) [![License: AGPL v3](https://img.shields.io/badge/license-AGPL%20v3-blue)](LICENSE) [![Node.js 24+](https://img.shields.io/badge/Node.js-24%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org) [![Docs](https://img.shields.io/badge/docs-docs.chainos.run-blue)](https://docs.chainos.run) [![Discord](https://img.shields.io/badge/chat-Discord-5865F2?logo=discord&logoColor=white)](https://discord.gg/UdydDa7Dm4)
 
 ChainOS is a lightweight, self-hosted workflow automation platform, an alternative to n8n. You connect triggers, logic and apps on a visual canvas, and ChainOS runs the workflow whenever it's started by hand, by a webhook or on a schedule.
 
@@ -30,7 +30,7 @@ docker compose up -d
 
 Open `http://localhost:5690` and create the first account. The database and the generated secrets live in the `chainos-data` volume. To upgrade, run `docker compose pull && docker compose up -d`.
 
-To run without Docker, for example on a Raspberry Pi, use the Linux installer. It needs Node.js 22 or newer and systemd:
+To run without Docker, for example on a Raspberry Pi, use the Linux installer. It needs Node.js 24 or newer and systemd:
 
 ```sh
 curl -fsSL https://chainos.run/install.sh | sudo sh
