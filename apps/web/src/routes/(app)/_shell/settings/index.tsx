@@ -128,7 +128,7 @@ function SettingsPage({ settings }: { settings?: Awaited<ReturnType<typeof getSe
       <Tray>
         <TrayHeader>
           <SettingsBoldIcon />
-          <TrayTitle>Run history</TrayTitle>
+          <TrayTitle>Workflow</TrayTitle>
           <TrayDescription>These apply to all your workflows, in every project.</TrayDescription>
         </TrayHeader>
         <TrayPanel>
