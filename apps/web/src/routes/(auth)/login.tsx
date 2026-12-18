@@ -1,5 +1,5 @@
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
-import { useTransition } from "react";
+import { useTransition, type FormEvent } from "react";
 
 import { AuthShell } from "~/components/auth/auth-shell";
 import { EmailOtpForm } from "~/components/auth/email-otp-form";
@@ -7,6 +7,7 @@ import { LastUsedBadge } from "~/components/auth/last-used-badge";
 import { Button } from "~/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
+import { PasswordInput } from "~/components/ui/password-input";
 import { Spinner } from "~/components/ui/spinner";
 import { toast } from "~/components/ui/toast";
 import { useLastLoginMethod } from "~/hooks/use-last-login-method";
@@ -25,7 +26,9 @@ function Login() {
   const [pending, startTransition] = useTransition();
   const lastMethod = useLastLoginMethod();
 
-  function signIn(formData: FormData) {
+  function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
     startTransition(async () => {
       const { data, error } = await authClient.signIn.email({
         email: String(formData.get("email")),
@@ -74,7 +77,7 @@ function Login() {
       {emailOtp ? (
         <EmailOtpForm mode="sign-in" lastUsed={lastMethod === "email-otp"} />
       ) : (
-        <form action={signIn}>
+        <form onSubmit={signIn}>
           <FieldGroup>
             <Field>
               <FieldLabel htmlFor="email">Email</FieldLabel>
@@ -82,10 +85,9 @@ function Login() {
             </Field>
             <Field>
               <FieldLabel htmlFor="password">Password</FieldLabel>
-              <Input
+              <PasswordInput
                 id="password"
                 name="password"
-                type="password"
                 autoComplete="current-password"
                 required
               />

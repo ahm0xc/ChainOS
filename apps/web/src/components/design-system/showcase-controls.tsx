@@ -40,6 +40,7 @@ import {
 import { Kbd, KbdGroup } from "~/components/ui/kbd";
 import { Label } from "~/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select";
+import { PasswordInput } from "~/components/ui/password-input";
 import { ProgressRing } from "~/components/ui/progress-ring";
 import { ScribbleNote } from "~/components/ui/scribble-note";
 import {
@@ -292,6 +293,10 @@ function ControlShowcases() {
             </InputGroupButton>
           </InputGroupAddon>
         </InputGroup>
+      </Showcase>
+
+      <Showcase title="Password input" align="stretch" className="justify-center">
+        <PasswordInput aria-label="Password" defaultValue="correct horse battery" />
       </Showcase>
 
       <Showcase title="Textarea" align="stretch" className="justify-center">

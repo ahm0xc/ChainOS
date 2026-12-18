@@ -1,11 +1,12 @@
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
-import { useTransition } from "react";
+import { useTransition, type FormEvent } from "react";
 
 import { AuthShell } from "~/components/auth/auth-shell";
 import { EmailOtpForm } from "~/components/auth/email-otp-form";
 import { Button } from "~/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
+import { PasswordInput } from "~/components/ui/password-input";
 import { Spinner } from "~/components/ui/spinner";
 import { toast } from "~/components/ui/toast";
 import { authClient, followOAuthRedirect } from "~/lib/auth/client";
@@ -21,7 +22,9 @@ function Signup() {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
-  function signUp(formData: FormData) {
+  function signUp(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
     startTransition(async () => {
       const { data, error } = await authClient.signUp.email({
         name: String(formData.get("name")),
@@ -62,7 +65,7 @@ function Signup() {
       {emailOtp ? (
         <EmailOtpForm mode="sign-up" />
       ) : (
-        <form action={signUp}>
+        <form onSubmit={signUp}>
           <FieldGroup>
             <Field>
               <FieldLabel htmlFor="name">Name</FieldLabel>
@@ -74,10 +77,9 @@ function Signup() {
             </Field>
             <Field>
               <FieldLabel htmlFor="password">Password</FieldLabel>
-              <Input
+              <PasswordInput
                 id="password"
                 name="password"
-                type="password"
                 autoComplete="new-password"
                 minLength={8}
                 required
