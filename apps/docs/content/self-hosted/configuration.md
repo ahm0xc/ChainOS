@@ -41,7 +41,18 @@ Changing `ENCRYPTION_KEY` makes every saved secret and plugin credential unreada
 
 With both set, the sign-in page shows **Continue with GitHub**. In the GitHub OAuth app, set the callback URL to your address followed by `/api/auth/callback/github`.
 
-Email and password sign-in always works.
+Without email codes, email and password sign-in also works.
+
+## Sign in with an email code
+
+| Variable         | What it does                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------ |
+| `RESEND_API_KEY` | The API key of your [Resend](https://resend.com) account.                                  |
+| `RESEND_FROM`    | The sender, on a domain you have verified in Resend, such as `ChainOS <auth@example.com>`. |
+
+With both set, the sign-in and sign-up pages ask for an email address and send a six-digit code to it. The code is valid for 5 minutes. Email and password sign-in is turned off, and the password section of the account settings is hidden. Changing the email in the account settings needs a code sent to the new address. A new address signs up the first time it enters a valid code. Leave both empty to keep email and password sign-in.
+
+If one of the two is missing, the code sign-in stays off and the password sign-in is used.
 
 ## Several accounts in one browser
 

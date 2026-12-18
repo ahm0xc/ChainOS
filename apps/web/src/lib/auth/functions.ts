@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { z } from "zod";
 
-import { auth, socialProviders } from "~/lib/auth";
+import { auth, signInMethods } from "~/lib/auth";
 import {
   canAddAccount,
   listDeviceAccounts,
@@ -21,7 +21,7 @@ export const getAppSession = createServerFn({ method: "GET" }).handler(async () 
   return { user: session.user, accounts: await listDeviceAccounts(headers, session.user.id) };
 });
 
-export const getSocialProviders = createServerFn({ method: "GET" }).handler(() => socialProviders);
+export const getSignInMethods = createServerFn({ method: "GET" }).handler(() => signInMethods);
 
 export const getCanAddAccount = createServerFn({ method: "GET" }).handler(() =>
   canAddAccount(getRequestHeaders()),

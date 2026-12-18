@@ -1,6 +1,6 @@
 import { and, eq, ne } from "drizzle-orm";
 
-import { auth, socialProviders } from "~/lib/auth";
+import { auth, passwordSignInEnabled, signInMethods, socialProviders } from "~/lib/auth";
 import { db } from "~/lib/db";
 import { account, session, user } from "~/lib/db/auth-schema";
 
@@ -38,7 +38,10 @@ export async function getAccount(headers: Headers) {
   return {
     name: current.user.name,
     email: current.user.email,
-    hasPassword: methods.some((method) => method.providerId === "credential" && method.password),
+    hasPassword:
+      passwordSignInEnabled &&
+      methods.some((method) => method.providerId === "credential" && method.password),
+    passwordSignIn: passwordSignInEnabled,
     github: {
       available: socialProviders.github,
       linked: methods.some((method) => method.providerId === "github"),
@@ -61,6 +64,9 @@ export async function updateName(headers: Headers, name: string) {
 
 export async function changeEmail(headers: Headers, input: ChangeEmailInput) {
   const current = await requireSession(headers);
+  if (signInMethods.emailOtp) {
+    throw new Error("Confirm the new address with the code we email to it.");
+  }
   if (input.email === current.user.email.toLowerCase()) return;
 
   const methods = await signInMethodsOf(current.user.id);
@@ -95,9 +101,9 @@ export async function setPassword(headers: Headers, newPassword: string) {
 export async function disconnectGithub(headers: Headers) {
   const current = await requireSession(headers);
   const methods = await signInMethodsOf(current.user.id);
-  const canStillSignIn = methods.some(
-    (method) => method.providerId === "credential" && method.password,
-  );
+  const canStillSignIn =
+    signInMethods.emailOtp ||
+    methods.some((method) => method.providerId === "credential" && method.password);
   if (!canStillSignIn) {
     throw new Error("Set a password first, or you would have no way to sign in.");
   }

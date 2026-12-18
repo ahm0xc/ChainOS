@@ -4,7 +4,7 @@ import { LockPasswordIcon as LockPasswordBoldIcon } from "@solar-icons/react/bol
 import { ShieldKeyholeIcon as ShieldKeyholeBoldIcon } from "@solar-icons/react/bold/shield-keyhole";
 import { UserCircleIcon as UserCircleBoldIcon } from "@solar-icons/react/bold/user-circle";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import type { FormEvent, ReactNode } from "react";
 
 import { ConfirmDialog } from "~/components/app/confirm-dialog";
@@ -216,6 +216,113 @@ function EmailCard({ account }: { account: Account }) {
   );
 }
 
+function EmailCodeCard({ account }: { account: Account }) {
+  const refresh = useAccountRefresh();
+  const [pending, startTransition] = useTransition();
+  const [newEmail, setNewEmail] = useState<string>();
+
+  function sendCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const email = String(new FormData(event.currentTarget).get("email")).trim().toLowerCase();
+    if (email === account.email.toLowerCase()) {
+      notifyError("That’s already your email", new Error("Enter a different address."));
+      return;
+    }
+    startTransition(async () => {
+      const { error } = await authClient.emailOtp.requestEmailChange({ newEmail: email });
+      if (error) {
+        notifyError("Couldn’t send your code", new Error(error.message));
+        return;
+      }
+      setNewEmail(email);
+    });
+  }
+
+  function confirm(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!newEmail) return;
+    const otp = String(new FormData(event.currentTarget).get("code")).trim();
+    startTransition(async () => {
+      const { error } = await authClient.emailOtp.changeEmail({ newEmail, otp });
+      if (error) {
+        notifyError("Couldn’t change your email", new Error(error.message));
+        return;
+      }
+      await refresh();
+      notifySuccess("Email changed", `Sign in with ${newEmail} from now on.`);
+    });
+  }
+
+  return (
+    <Tray>
+      <TrayHeader>
+        <LetterBoldIcon />
+        <TrayTitle>Email</TrayTitle>
+        <TrayDescription>The address you sign in with.</TrayDescription>
+      </TrayHeader>
+      <TrayPanel>
+        {newEmail ? (
+          <form key="code" onSubmit={confirm} className="flex flex-col">
+            <FieldRow
+              id="account-email-code"
+              label="Code"
+              help={`If ${newEmail} is free to use, we sent a six-digit code to it.`}
+            >
+              <Input
+                id="account-email-code"
+                name="code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                aria-describedby="account-email-code-help"
+                autoFocus
+                required
+              />
+            </FieldRow>
+            <TrayFooter>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={pending}
+                onClick={() => setNewEmail(undefined)}
+              >
+                Use a different email
+              </Button>
+              <Button type="submit" variant="secondary" disabled={pending}>
+                Confirm email
+              </Button>
+            </TrayFooter>
+          </form>
+        ) : (
+          <form key="email" onSubmit={sendCode} className="flex flex-col">
+            <FieldRow
+              id="account-email"
+              label="Email"
+              help="We email a code to the new address to confirm it."
+            >
+              <Input
+                id="account-email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                defaultValue={account.email}
+                aria-describedby="account-email-help"
+                required
+              />
+            </FieldRow>
+            <TrayFooter>
+              <Button type="submit" variant="secondary" disabled={pending}>
+                Send code
+              </Button>
+            </TrayFooter>
+          </form>
+        )}
+      </TrayPanel>
+    </Tray>
+  );
+}
+
 function PasswordCard({ account }: { account: Account }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -371,7 +478,7 @@ function SignInMethodsCard({ account }: { account: Account }) {
                 </Button>
               }
               title="Disconnect GitHub?"
-              description="You will no longer be able to sign in with GitHub. Your password keeps working."
+              description="You will no longer be able to sign in with GitHub. Your other sign-in method keeps working."
               confirmLabel="Disconnect"
               cancelLabel="Keep connected"
               onConfirm={disconnect}
@@ -478,8 +585,14 @@ function AccountSettings() {
     <PageBody className="max-w-[720px]">
       {error && <LinkErrorAlert code={error} />}
       <ProfileCard account={account} />
-      <EmailCard key={account.email} account={account} />
-      <PasswordCard key={String(account.hasPassword)} account={account} />
+      {account.passwordSignIn ? (
+        <EmailCard key={account.email} account={account} />
+      ) : (
+        <EmailCodeCard key={account.email} account={account} />
+      )}
+      {account.passwordSignIn && (
+        <PasswordCard key={String(account.hasPassword)} account={account} />
+      )}
       {(account.github.available || account.github.linked) && (
         <SignInMethodsCard account={account} />
       )}

@@ -3,7 +3,7 @@ import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { mcp } from "@better-auth/mcp";
 import { betterAuth } from "better-auth/minimal";
-import { jwt, lastLoginMethod, multiSession } from "better-auth/plugins";
+import { emailOTP, jwt, lastLoginMethod, multiSession } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 
 import { env } from "~/env";
@@ -11,6 +11,8 @@ import { db } from "~/lib/db";
 import * as schema from "~/lib/db/auth-schema";
 import { identityScopes, mcpScopes } from "~/lib/mcp/scopes";
 import { ensureDefaultProject } from "~/lib/projects/default-project";
+
+import { emailOtpEnabled, otpExpiresInSeconds, sendAuthCode } from "./email";
 
 const github =
   env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET
@@ -22,6 +24,10 @@ const github =
 
 export const socialProviders = { github: Boolean(github) };
 
+export const signInMethods = { github: Boolean(github), emailOtp: emailOtpEnabled };
+
+export const passwordSignInEnabled = !emailOtpEnabled;
+
 export const multiSessionLimit =
   env.MULTI_SESSION === "true" ? env.MULTI_SESSION_MAX_ACCOUNTS : undefined;
 
@@ -31,7 +37,7 @@ export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
   secret: env.BETTER_AUTH_SECRET,
   database: drizzleAdapter(db, { provider: "sqlite", schema }),
-  emailAndPassword: { enabled: true },
+  emailAndPassword: { enabled: passwordSignInEnabled },
   socialProviders: github ? { github } : {},
   disabledPaths: ["/token"],
   databaseHooks: {
@@ -45,6 +51,16 @@ export const auth = betterAuth({
   },
   plugins: [
     lastLoginMethod({ storeInDatabase: true }),
+    ...(emailOtpEnabled
+      ? [
+          emailOTP({
+            otpLength: 6,
+            expiresIn: otpExpiresInSeconds,
+            sendVerificationOTP: sendAuthCode,
+            changeEmail: { enabled: true },
+          }),
+        ]
+      : []),
     jwt({ disableSettingJwtHeader: true }),
     mcp({
       loginPage: "/login",

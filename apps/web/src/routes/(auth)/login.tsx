@@ -2,6 +2,7 @@ import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useTransition } from "react";
 
 import { AuthShell } from "~/components/auth/auth-shell";
+import { EmailOtpForm } from "~/components/auth/email-otp-form";
 import { LastUsedBadge } from "~/components/auth/last-used-badge";
 import { Button } from "~/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "~/components/ui/field";
@@ -10,15 +11,15 @@ import { Spinner } from "~/components/ui/spinner";
 import { toast } from "~/components/ui/toast";
 import { useLastLoginMethod } from "~/hooks/use-last-login-method";
 import { authClient, followOAuthRedirect } from "~/lib/auth/client";
-import { getSocialProviders } from "~/lib/auth/functions";
+import { getSignInMethods } from "~/lib/auth/functions";
 
 export const Route = createFileRoute("/(auth)/login")({
-  loader: () => getSocialProviders(),
+  loader: () => getSignInMethods(),
   component: Login,
 });
 
 function Login() {
-  const { github } = Route.useLoaderData();
+  const { github, emailOtp } = Route.useLoaderData();
   const { addAccount } = Route.useSearch();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -70,31 +71,35 @@ function Login() {
         </>
       }
     >
-      <form action={signIn}>
-        <FieldGroup>
-          <Field>
-            <FieldLabel htmlFor="email">Email</FieldLabel>
-            <Input id="email" name="email" type="email" autoComplete="email" required />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="password">Password</FieldLabel>
-            <Input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-            />
-          </Field>
-          <div className="relative">
-            {lastMethod === "email" && <LastUsedBadge />}
-            <Button type="submit" className="w-full" disabled={pending}>
-              {pending && <Spinner data-icon="inline-start" className="text-current" />}
-              {pending ? "Signing in" : "Sign in"}
-            </Button>
-          </div>
-        </FieldGroup>
-      </form>
+      {emailOtp ? (
+        <EmailOtpForm mode="sign-in" lastUsed={lastMethod === "email-otp"} />
+      ) : (
+        <form action={signIn}>
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="email">Email</FieldLabel>
+              <Input id="email" name="email" type="email" autoComplete="email" required />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="password">Password</FieldLabel>
+              <Input
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                required
+              />
+            </Field>
+            <div className="relative">
+              {lastMethod === "email" && <LastUsedBadge />}
+              <Button type="submit" className="w-full" disabled={pending}>
+                {pending && <Spinner data-icon="inline-start" className="text-current" />}
+                {pending ? "Signing in" : "Sign in"}
+              </Button>
+            </div>
+          </FieldGroup>
+        </form>
+      )}
     </AuthShell>
   );
 }
