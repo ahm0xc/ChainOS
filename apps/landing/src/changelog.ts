@@ -30,6 +30,28 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.16",
+    date: "2026-12-18",
+    title: "Email code sign-in",
+    summary:
+      "Self-hosted installs can now sign users in with a six-digit code sent by email. It turns on when you add a Resend API key and sender address.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "Sign in and sign up with a six-digit code emailed to the address, enabled by setting RESEND_API_KEY and RESEND_FROM.",
+          "Changing your account email in Account settings now requires a code sent to the new address.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "When email codes are enabled, password sign-in is turned off and the sign-in and sign-up pages use the code instead.",
+        ],
+      },
+    ],
+  },
+  {
     version: "0.1.15",
     date: "2026-12-18",
     title: "Google Calendar and Google Forms",
