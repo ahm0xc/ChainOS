@@ -30,6 +30,30 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.17",
+    date: "2026-12-18",
+    title: "Google sign-in",
+    summary:
+      "Self-hosted installs can now offer Continue with Google on the sign-in and sign-up pages. It turns on when you add a Google OAuth client id and secret.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "Continue with Google on the sign-in and sign-up pages, enabled by setting GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.",
+          "Account settings can connect or disconnect a Google account that uses the same email.",
+          "Import from in the plugin setup dialog reuses the OAuth client id and secret of a Google plugin already connected in the project. The secret never reaches the browser.",
+          "Go to shortcuts: press g then o, p, w, r, c or s to jump to Overview, Projects, Workflows, Runs, Connect or Settings.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "Disconnecting GitHub or Google is allowed when you still have another way to sign in, such as an email code, a password or the other provider.",
+        ],
+      },
+    ],
+  },
+  {
     version: "0.1.16",
     date: "2026-12-18",
     title: "Email code sign-in",
