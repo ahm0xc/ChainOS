@@ -30,6 +30,28 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.15",
+    date: "2026-12-18",
+    title: "Google Calendar and Google Forms",
+    summary:
+      "Two new Google plugins let workflows manage your calendar events and Google Forms. Storage values can now be edited in place, and self-hosted installs have guides for Render, Railway and ServerOS.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "A Google Calendar plugin with triggers for new and updated events, and nodes to list, create, update and delete events and check free and busy times.",
+          "A Google Forms plugin that creates and updates forms, reads responses with question titles, and starts a workflow when a response arrives or a form changes.",
+          "Storage values can be edited from the Storage tab, and new keys can be added there too.",
+          "Self-hosted install guides for Render, Railway and ServerOS, shown as cards on the installation page.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: ["Storage keys can be up to 200 characters long."],
+      },
+    ],
+  },
+  {
     version: "0.1.14",
     date: "2026-12-17",
     title: "Parallel workflow branches and account settings",
