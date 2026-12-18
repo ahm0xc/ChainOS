@@ -53,6 +53,7 @@ import {
 } from "~/components/ui/sidebar";
 import { toast } from "~/components/ui/toast";
 import { useCreateWorkflow } from "~/hooks/use-create-workflow";
+import { useGoToShortcuts } from "~/hooks/use-go-to-shortcuts";
 import { setTheme, useTheme } from "~/hooks/use-theme";
 import type { Theme } from "~/hooks/use-theme";
 import type { DeviceAccount, DeviceAccounts } from "~/lib/auth/accounts";
@@ -354,6 +355,7 @@ export function AppSidebar({
   const [workflowOpen, setWorkflowOpen] = useState(false);
   const [projectOpen, setProjectOpen] = useState(false);
   const { create } = useCreateWorkflow();
+  useGoToShortcuts();
   const currentProject = projects.find(
     (project) => pathname === `/p/${project.slug}` || pathname.startsWith(`/p/${project.slug}/`),
   );
