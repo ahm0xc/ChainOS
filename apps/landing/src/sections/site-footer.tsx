@@ -46,7 +46,12 @@ export function SiteFooter() {
         <div className="text-muted flex flex-wrap items-center gap-x-6 gap-y-3 py-6 text-[12px]/5 shadow-[0_-0.5px_0_var(--color-line)]">
           <p className="text-soft">&copy; 2026 ChainOS</p>
           <p className="max-sm:order-last max-sm:w-full">{footer.legal}</p>
-          <div className="ml-auto flex items-center gap-5">
+          <div className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-3">
+            {footer.legalLinks.map((item) => (
+              <AppLink key={item.label} href={item.href} className={link}>
+                {item.label}
+              </AppLink>
+            ))}
             <a href={links.github.href} className={`${link} inline-flex items-center gap-1.5`}>
               <GithubIcon size={15} />
               GitHub

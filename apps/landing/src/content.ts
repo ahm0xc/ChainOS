@@ -364,4 +364,8 @@ export const footer = {
     },
   ],
   legal: "Product names and logos are trademarks of their owners.",
+  legalLinks: [
+    { label: "Privacy", href: "/privacy" },
+    { label: "Terms", href: "/terms" },
+  ],
 };
