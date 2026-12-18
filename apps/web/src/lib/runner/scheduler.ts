@@ -65,7 +65,8 @@ export async function runDueSchedules(now = new Date()) {
   for (const row of due) {
     const { schedule } = row;
     const cronNext = nextRunAfter(schedule, now);
-    const nextRunAt = cronNext && clampScheduleTime(cronNext, now, row.plan);
+    const nextRunAt =
+      cronNext && clampScheduleTime(schedule, cronNext, schedule.nextRunAt, row.plan);
     if (
       !row.snapshotId ||
       !row.isActive ||
@@ -85,6 +86,8 @@ export async function runDueSchedules(now = new Date()) {
         and(
           eq(workflowSchedule.id, schedule.id),
           eq(workflowSchedule.nextRunAt, schedule.nextRunAt),
+          eq(workflowSchedule.cron, schedule.cron),
+          eq(workflowSchedule.timezone, schedule.timezone),
         ),
       )
       .returning({ id: workflowSchedule.id });

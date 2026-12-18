@@ -3,6 +3,7 @@ import type { Schedule } from "@repo/engine/schedule";
 import { and, eq, notInArray } from "drizzle-orm";
 
 import { clampScheduleTime } from "~/lib/billing/limits";
+import type { PlanId } from "~/lib/billing/plans";
 import { db } from "~/lib/db";
 import {
   billingAccount,
@@ -14,6 +15,8 @@ import {
 import { uuidv7 } from "~/lib/id";
 
 import { kickScheduler } from "./scheduler";
+
+const maxSyncAttempts = 5;
 
 async function publishedSchedulesOf(workflowId: string) {
   const [found] = await db
@@ -47,12 +50,48 @@ function isSame(a: Schedule, b: Schedule) {
   return a.cron === b.cron && a.timezone === b.timezone;
 }
 
+async function syncSchedule(
+  workflowId: string,
+  item: Schedule & { nodeId: string },
+  plan: PlanId | null,
+) {
+  for (let attempt = 0; attempt < maxSyncAttempts; attempt++) {
+    const [current] = await db
+      .select()
+      .from(workflowSchedule)
+      .where(
+        and(eq(workflowSchedule.workflowId, workflowId), eq(workflowSchedule.nodeId, item.nodeId)),
+      );
+    if (current && isSame(current, item)) return;
+    const [cronNext] = nextRunsOf(item, new Date(), 1);
+    if (!cronNext) return;
+    const nextRunAt = current?.lastRunAt
+      ? clampScheduleTime(item, cronNext, current.lastRunAt, plan)
+      : cronNext;
+    // Writing only over the row we read keeps a scheduler claim in between from being undone.
+    const written = current
+      ? await db
+          .update(workflowSchedule)
+          .set({ cron: item.cron, timezone: item.timezone, nextRunAt })
+          .where(
+            and(
+              eq(workflowSchedule.id, current.id),
+              eq(workflowSchedule.nextRunAt, current.nextRunAt),
+            ),
+          )
+          .returning({ id: workflowSchedule.id })
+      : await db
+          .insert(workflowSchedule)
+          .values({ id: uuidv7(), workflowId, ...item, nextRunAt })
+          .onConflictDoNothing()
+          .returning({ id: workflowSchedule.id });
+    if (written.length > 0) return;
+  }
+  throw new Error("The schedule kept changing while it was being saved. Try again.");
+}
+
 export async function syncSchedules(workflowId: string) {
   const { plan, schedules: wanted } = await publishedSchedulesOf(workflowId);
-  const existing = await db
-    .select()
-    .from(workflowSchedule)
-    .where(eq(workflowSchedule.workflowId, workflowId));
 
   await db.delete(workflowSchedule).where(
     wanted.length > 0
@@ -66,23 +105,7 @@ export async function syncSchedules(workflowId: string) {
       : eq(workflowSchedule.workflowId, workflowId),
   );
 
-  const now = new Date();
-  for (const item of wanted) {
-    const current = existing.find((row) => row.nodeId === item.nodeId);
-    if (current && isSame(current, item)) continue;
-    const [cronNext] = nextRunsOf(item, now, 1);
-    if (!cronNext) continue;
-    const nextRunAt = current?.lastRunAt
-      ? clampScheduleTime(cronNext, current.lastRunAt, plan)
-      : cronNext;
-    await db
-      .insert(workflowSchedule)
-      .values({ id: uuidv7(), workflowId, ...item, nextRunAt })
-      .onConflictDoUpdate({
-        target: [workflowSchedule.workflowId, workflowSchedule.nodeId],
-        set: { cron: item.cron, timezone: item.timezone, nextRunAt },
-      });
-  }
+  for (const item of wanted) await syncSchedule(workflowId, item, plan);
 
   kickScheduler();
 }

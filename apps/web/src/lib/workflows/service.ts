@@ -4,7 +4,7 @@ import { validateGraph } from "@repo/engine/validate";
 import { and, desc, eq, inArray, isNull, max, ne, sql } from "drizzle-orm";
 
 import { ownedProject, ownedProjectBySlug, ownedWorkflow } from "~/lib/access";
-import { assertCanActivateWorkflow } from "~/lib/billing/limits";
+import { activateWorkflow } from "~/lib/billing/limits";
 import { db } from "~/lib/db";
 import { installedPlugin, project, run, secret, workflow, workflowSnapshot } from "~/lib/db/schema";
 import type { RunStatus } from "~/lib/db/schema";
@@ -175,8 +175,11 @@ export async function setWorkflowActive(userId: string, workflowId: string, isAc
   if (isActive && !found.workflow.publishedSnapshotId) {
     throw new Error("Publish the workflow before turning it on.");
   }
-  if (isActive && !found.workflow.isActive) await assertCanActivateWorkflow(found.project.ownerId);
-  await db.update(workflow).set({ isActive }).where(eq(workflow.id, found.workflow.id));
+  if (isActive && !found.workflow.isActive) {
+    await activateWorkflow(found.project.ownerId, found.workflow.id);
+  } else {
+    await db.update(workflow).set({ isActive }).where(eq(workflow.id, found.workflow.id));
+  }
   await syncSchedules(found.workflow.id);
   try {
     await syncPluginWebhooks(found.workflow.id);

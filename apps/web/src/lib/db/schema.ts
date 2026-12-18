@@ -256,6 +256,7 @@ export const billingAccount = sqliteTable("billing_account", {
   polarSubscriptionId: text("polar_subscription_id"),
   subscriptionStatus: text("subscription_status"),
   currentPeriodEnd: integer("current_period_end", { mode: "timestamp_ms" }),
+  syncedAt: integer("synced_at", { mode: "timestamp_ms" }),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -270,6 +271,18 @@ export const billingUsage = sqliteTable(
     runs: integer("runs").default(0).notNull(),
   },
   (table) => [primaryKey({ columns: [table.userId, table.period] })],
+);
+
+export const billingUsageEvent = sqliteTable(
+  "billing_usage_event",
+  {
+    runId: text("run_id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (table) => [index("billing_usage_event_created_idx").on(table.createdAt)],
 );
 
 export const mcpActivityStatuses = ["success", "error"] as const;

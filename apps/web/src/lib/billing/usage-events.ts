@@ -1,85 +1,93 @@
-import type { models } from "@polar-sh/sdk/2026-10";
 import { ingestEvents } from "@polar-sh/sdk/2026-10/services/events";
+import { asc, inArray } from "drizzle-orm";
+
+import { db } from "~/lib/db";
+import { billingUsageEvent } from "~/lib/db/schema";
 
 import { usageEventName } from "./plans";
 import { polarClient } from "./polar";
 
-type PendingEvent = {
-  event: models.EventCreateExternalCustomer;
-  retried: boolean;
-};
-
 type UsageEventState = {
-  buffer: PendingEvent[];
   timer: ReturnType<typeof setTimeout> | null;
   flushing: boolean;
+  flushAgain: boolean;
+  failures: number;
 };
 
 const batchSize = 100;
 const flushDelayMs = 5_000;
-const maxBuffered = 10_000;
+const longestBackoffMs = 10 * 60 * 1000;
 
 const holder = globalThis as typeof globalThis & { __chainosUsageEvents?: UsageEventState };
 
 export const usageEventState: UsageEventState = (holder.__chainosUsageEvents ??= {
-  buffer: [],
   timer: null,
   flushing: false,
+  flushAgain: false,
+  failures: 0,
 });
 
-function trimBuffer() {
-  const excess = usageEventState.buffer.length - maxBuffered;
-  if (excess <= 0) return;
-  usageEventState.buffer.splice(0, excess);
-  console.warn(`Dropped ${excess} usage events because the buffer for Polar is full.`);
-}
-
-function armFlush() {
+function arm(delayMs: number) {
   if (usageEventState.timer) return;
-  usageEventState.timer = setTimeout(() => void flushUsageEvents(), flushDelayMs);
+  usageEventState.timer = setTimeout(() => void flushUsageEvents(), delayMs);
   usageEventState.timer.unref?.();
 }
 
-export function queueUsageEvent(userId: string, runId: string) {
+export function kickUsageEvents() {
   if (!polarClient) return;
-  usageEventState.buffer.push({
-    event: {
+  arm(flushDelayMs);
+}
+
+async function sendBatch() {
+  const client = polarClient;
+  if (!client) return false;
+  const pending = await db
+    .select()
+    .from(billingUsageEvent)
+    .orderBy(asc(billingUsageEvent.createdAt))
+    .limit(batchSize);
+  if (pending.length === 0) return false;
+  await ingestEvents(client)({
+    events: pending.map((row) => ({
       name: usageEventName,
-      external_customer_id: userId,
-      external_id: runId,
-      timestamp: new Date().toISOString(),
-    },
-    retried: false,
+      external_customer_id: row.userId,
+      external_id: row.runId,
+      timestamp: row.createdAt.toISOString(),
+    })),
   });
-  trimBuffer();
-  if (usageEventState.buffer.length >= batchSize) void flushUsageEvents();
-  else armFlush();
+  await db.delete(billingUsageEvent).where(
+    inArray(
+      billingUsageEvent.runId,
+      pending.map((row) => row.runId),
+    ),
+  );
+  return pending.length === batchSize;
 }
 
 export async function flushUsageEvents() {
   if (usageEventState.timer) clearTimeout(usageEventState.timer);
   usageEventState.timer = null;
-  if (!polarClient || usageEventState.flushing) return;
+  if (!polarClient) return;
+  if (usageEventState.flushing) {
+    usageEventState.flushAgain = true;
+    return;
+  }
   usageEventState.flushing = true;
   try {
-    while (usageEventState.buffer.length > 0) {
-      const batch = usageEventState.buffer.splice(0, batchSize);
-      try {
-        await ingestEvents(polarClient)({ events: batch.map((pending) => pending.event) });
-      } catch (error) {
-        const retry = batch.filter((pending) => !pending.retried);
-        const dropped = batch.length - retry.length;
-        console.error(
-          `Could not send ${batch.length} usage events to Polar.${dropped > 0 ? ` ${dropped} of them already failed once and were dropped.` : ""}`,
-          error,
-        );
-        usageEventState.buffer.unshift(...retry.map((pending) => ({ ...pending, retried: true })));
-        trimBuffer();
-        break;
-      }
-    }
+    do {
+      usageEventState.flushAgain = false;
+      while (await sendBatch());
+    } while (usageEventState.flushAgain);
+    usageEventState.failures = 0;
+  } catch (error) {
+    usageEventState.failures++;
+    const delayMs = Math.min(flushDelayMs * 2 ** usageEventState.failures, longestBackoffMs);
+    console.error(
+      `Could not send usage events to Polar. Trying again in ${Math.round(delayMs / 1000)} seconds.`,
+      error,
+    );
+    arm(delayMs);
   } finally {
     usageEventState.flushing = false;
   }
-  if (usageEventState.buffer.length > 0) armFlush();
 }

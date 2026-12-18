@@ -1,12 +1,13 @@
 import { errors } from "@polar-sh/sdk/2026-10";
-import type { models } from "@polar-sh/sdk/2026-10";
+import type { PolarCore, models } from "@polar-sh/sdk/2026-10";
 import {
   createCustomers,
+  getExternalCustomers,
   getStateExternalCustomers,
   listCustomers,
   updateCustomers,
 } from "@polar-sh/sdk/2026-10/services/customers";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, lt, or } from "drizzle-orm";
 
 import { db } from "~/lib/db";
 import { billingAccount, billingUsage } from "~/lib/db/schema";
@@ -50,46 +51,64 @@ export async function getMonthlyRuns(userId: string) {
   return usage?.runs ?? 0;
 }
 
-export async function recordRun(userId: string) {
-  await db
-    .insert(billingUsage)
-    .values({ userId, period: currentPeriod(), runs: 1 })
-    .onConflictDoUpdate({
-      target: [billingUsage.userId, billingUsage.period],
-      set: { runs: sql`${billingUsage.runs} + 1` },
-    });
-}
+type PolarUser = { id: string; email: string; name: string };
 
-export async function ensurePolarCustomer(user: { id: string; email: string; name: string }) {
-  if (!polarClient) return;
-  const existing = await listCustomers(polarClient)({ email: user.email });
+async function linkPolarCustomer(client: PolarCore, user: PolarUser) {
+  const existing = await listCustomers(client)({ email: user.email });
   const customer = existing.items.find((candidate) => candidate.type === "individual");
   if (customer?.external_id === user.id) return;
   if (customer) {
     if (customer.external_id) {
       throw new Error("This email is already linked to another billing customer.");
     }
-    await updateCustomers(polarClient)(customer.id, { external_id: user.id });
+    await updateCustomers(client)(customer.id, { external_id: user.id });
     return;
   }
-  await createCustomers(polarClient)({ email: user.email, name: user.name, external_id: user.id });
+  await createCustomers(client)({ email: user.email, name: user.name, external_id: user.id });
+}
+
+async function hasPolarCustomer(client: PolarCore, userId: string) {
+  try {
+    await getExternalCustomers(client)(userId);
+    return true;
+  } catch (error) {
+    if (error instanceof errors.ResourceNotFound) return false;
+    throw error;
+  }
+}
+
+export async function ensurePolarCustomer(user: PolarUser) {
+  const client = polarClient;
+  if (!client) return;
+  try {
+    await linkPolarCustomer(client, user);
+  } catch (error) {
+    if (await hasPolarCustomer(client, user.id)) return;
+    try {
+      await linkPolarCustomer(client, user);
+    } catch {
+      throw error;
+    }
+  }
 }
 
 export async function syncPlanFromPolar(userId: string) {
   if (!polarClient) return;
+  const fetchedAt = new Date();
   try {
     const state = await getStateExternalCustomers(polarClient)(userId);
-    await applyCustomerState(userId, state);
+    await applyCustomerState(userId, state, fetchedAt);
   } catch (error) {
     if (error instanceof errors.ResourceNotFound) return;
     throw error;
   }
 }
 
-export async function applyCustomerState(userId: string, state: CustomerState) {
+async function applyCustomerState(userId: string, state: CustomerState, fetchedAt: Date) {
   const match = state.active_subscriptions
     .map((subscription) => ({ subscription, product: planForProduct(subscription.product_id) }))
     .find((candidate) => candidate.product !== null);
+  const isOlder = or(isNull(billingAccount.syncedAt), lt(billingAccount.syncedAt, fetchedAt));
 
   if (!match?.product) {
     await db
@@ -100,8 +119,9 @@ export async function applyCustomerState(userId: string, state: CustomerState) {
         polarSubscriptionId: null,
         subscriptionStatus: null,
         currentPeriodEnd: null,
+        syncedAt: fetchedAt,
       })
-      .where(eq(billingAccount.userId, userId));
+      .where(and(eq(billingAccount.userId, userId), isOlder));
     return;
   }
 
@@ -111,13 +131,16 @@ export async function applyCustomerState(userId: string, state: CustomerState) {
     polarSubscriptionId: match.subscription.id,
     subscriptionStatus: match.subscription.status,
     currentPeriodEnd: new Date(match.subscription.current_period_end),
+    syncedAt: fetchedAt,
   };
 
+  // A state read later than this one may already be stored; the start time of each read orders them.
   await db
     .insert(billingAccount)
     .values({ userId, ...values })
     .onConflictDoUpdate({
       target: billingAccount.userId,
       set: { ...values, updatedAt: new Date() },
+      setWhere: isOlder,
     });
 }
