@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useTransition } from "react";
 
+import { AuthActionContext } from "~/components/auth/auth-form";
 import { LastUsedBadge } from "~/components/auth/last-used-badge";
 import { GithubIcon, GoogleIcon } from "~/components/ui/brand-icons";
 import { Button } from "~/components/ui/button";
@@ -30,7 +31,9 @@ function AuthShell({
   providers: Record<SocialProvider, boolean>;
   lastMethod?: string | null;
 }) {
+  const [pending, startTransition] = useTransition();
   const [pendingProvider, setPendingProvider] = useState<SocialProvider | null>(null);
+  const busy = pending || pendingProvider !== null;
   const enabled = socialButtons.filter(({ provider }) => providers[provider]);
 
   async function continueWith(provider: SocialProvider) {
@@ -53,7 +56,7 @@ function AuthShell({
             </p>
           </div>
         </div>
-        {children}
+        <AuthActionContext value={{ pending, busy, startTransition }}>{children}</AuthActionContext>
         {enabled.length > 0 && (
           <>
             <FieldSeparator>or</FieldSeparator>
@@ -64,7 +67,7 @@ function AuthShell({
                   <Button
                     variant="secondary"
                     className="w-full"
-                    disabled={pendingProvider !== null}
+                    disabled={busy}
                     onClick={() => continueWith(provider)}
                   >
                     {pendingProvider === provider ? (

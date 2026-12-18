@@ -1,13 +1,13 @@
 import { useRouter } from "@tanstack/react-router";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 
+import { AuthForm, AuthSubmitButton, useAuthAction } from "~/components/auth/auth-form";
 import { LastUsedBadge } from "~/components/auth/last-used-badge";
 import { Button } from "~/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "~/components/ui/input-otp";
-import { Spinner } from "~/components/ui/spinner";
 import { toast } from "~/components/ui/toast";
 import { authClient, followOAuthRedirect } from "~/lib/auth/client";
 
@@ -22,7 +22,7 @@ export function EmailOtpForm({
   lastUsed?: boolean;
 }) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
+  const { pending, busy, startTransition } = useAuthAction();
   const [step, setStep] = useState<"email" | "code">("email");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -62,7 +62,6 @@ export function EmailOtpForm({
   }
 
   function sendCode(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
     const form = new FormData(event.currentTarget);
     setName(String(form.get("name") ?? "").trim());
     requestCode(String(form.get("email")).trim());
@@ -91,7 +90,7 @@ export function EmailOtpForm({
 
   if (step === "email") {
     return (
-      <form onSubmit={sendCode}>
+      <AuthForm onSubmit={sendCode}>
         <FieldGroup>
           {mode === "sign-up" && (
             <Field>
@@ -105,20 +104,16 @@ export function EmailOtpForm({
           </Field>
           <div className="relative">
             {lastUsed && <LastUsedBadge />}
-            <Button type="submit" className="w-full" disabled={pending}>
-              {pending && <Spinner data-icon="inline-start" className="text-current" />}
-              {pending ? "Sending code" : "Send code"}
-            </Button>
+            <AuthSubmitButton pendingLabel="Sending code">Send code</AuthSubmitButton>
           </div>
         </FieldGroup>
-      </form>
+      </AuthForm>
     );
   }
 
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
+    <AuthForm
+      onSubmit={() => {
         if (code.length === codeLength) verify(code);
       }}
     >
@@ -144,17 +139,16 @@ export function EmailOtpForm({
           </InputOTP>
           <FieldDescription>Enter the code we sent to {email}.</FieldDescription>
         </Field>
-        <Button type="submit" className="w-full" disabled={pending || code.length !== codeLength}>
-          {pending && <Spinner data-icon="inline-start" className="text-current" />}
-          {pending ? "Signing in" : mode === "sign-up" ? "Create account" : "Sign in"}
-        </Button>
+        <AuthSubmitButton pendingLabel="Signing in" disabled={code.length !== codeLength}>
+          {mode === "sign-up" ? "Create account" : "Sign in"}
+        </AuthSubmitButton>
         <div className="flex items-center justify-between">
           <Button
             type="button"
             variant="ghost"
             size="sm"
             className="tabular-nums"
-            disabled={pending || secondsLeft > 0}
+            disabled={busy || secondsLeft > 0}
             onClick={() => requestCode(email)}
           >
             {secondsLeft > 0 ? `Send a new code in ${secondsLeft}s` : "Send a new code"}
@@ -163,7 +157,7 @@ export function EmailOtpForm({
             type="button"
             variant="ghost"
             size="sm"
-            disabled={pending}
+            disabled={busy}
             onClick={() => {
               setCode("");
               setStep("email");
@@ -173,6 +167,6 @@ export function EmailOtpForm({
           </Button>
         </div>
       </FieldGroup>
-    </form>
+    </AuthForm>
   );
 }
