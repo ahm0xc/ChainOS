@@ -30,6 +30,37 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.18",
+    date: "2026-12-19",
+    title: "Password visibility toggle",
+    summary:
+      "The sign-in and sign-up pages can show the password you type. The Linux installer now needs Node.js 24.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "A show or hide button on the password field of the sign-in and sign-up pages.",
+          "Three tables that hold plan and usage data for ChainOS Cloud. Self-hosted installs do not use them and have nothing to set up.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "The Linux installer requires Node.js 24 or newer. The Docker image already ships it.",
+          "The Run history card in Settings is now called Workflow.",
+        ],
+      },
+      {
+        label: "Fixed",
+        items: ["Continue with Google uses the official multicolor Google icon."],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has two database migrations. They only add new tables and one empty column, so your data is untouched. If you installed on Linux with the installer, upgrade Node.js to version 24 or newer first.",
+    },
+  },
+  {
     version: "0.1.17",
     date: "2026-12-18",
     title: "Google sign-in",
