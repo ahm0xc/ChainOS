@@ -52,7 +52,7 @@ Each workflow can have 100 runs queued. Past that, webhooks answer `429` and sch
 
 ## How long runs are kept
 
-Open **Settings** in the sidebar. The **Run history** card applies to all your workflows, in every project.
+Open **Settings** in the sidebar. The **Workflow** card applies to all your workflows, in every project.
 
 | Setting                    | Default | Range      |
 | -------------------------- | ------- | ---------- |
