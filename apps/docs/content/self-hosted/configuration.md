@@ -43,6 +43,15 @@ With both set, the sign-in page shows **Continue with GitHub**. In the GitHub OA
 
 Without email codes, email and password sign-in also works.
 
+## Sign in with Google
+
+| Variable               | What it does                            |
+| ---------------------- | --------------------------------------- |
+| `GOOGLE_CLIENT_ID`     | The client id of a Google OAuth client. |
+| `GOOGLE_CLIENT_SECRET` | Its client secret.                      |
+
+With both set, the sign-in and sign-up pages show **Continue with Google**, and the account settings let people connect a Google account that uses the same email. In the Google Cloud console, create an OAuth client of type **Web application** and add your address followed by `/api/auth/callback/google` as an authorized redirect URI. If either variable is missing, Google sign-in stays off.
+
 ## Sign in with an email code
 
 | Variable         | What it does                                                                               |

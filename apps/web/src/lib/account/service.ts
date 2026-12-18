@@ -4,7 +4,7 @@ import { auth, passwordSignInEnabled, signInMethods, socialProviders } from "~/l
 import { db } from "~/lib/db";
 import { account, session, user } from "~/lib/db/auth-schema";
 
-import type { ChangeEmailInput, ChangePasswordInput } from "./schemas";
+import type { ChangeEmailInput, ChangePasswordInput, SocialProvider } from "./schemas";
 
 async function requireSession(headers: Headers) {
   const current = await auth.api.getSession({ headers });
@@ -45,6 +45,10 @@ export async function getAccount(headers: Headers) {
     github: {
       available: socialProviders.github,
       linked: methods.some((method) => method.providerId === "github"),
+    },
+    google: {
+      available: socialProviders.google,
+      linked: methods.some((method) => method.providerId === "google"),
     },
     sessions: sessions
       .filter((entry) => entry.expiresAt.getTime() > now)
@@ -98,18 +102,26 @@ export async function setPassword(headers: Headers, newPassword: string) {
   await auth.api.setPassword({ headers, body: { newPassword } });
 }
 
-export async function disconnectGithub(headers: Headers) {
+export async function disconnectSocial(headers: Headers, provider: SocialProvider) {
   const current = await requireSession(headers);
   const methods = await signInMethodsOf(current.user.id);
   const canStillSignIn =
     signInMethods.emailOtp ||
-    methods.some((method) => method.providerId === "credential" && method.password);
+    methods.some((method) => method.providerId === "credential" && method.password) ||
+    methods.some(
+      (method) =>
+        method.providerId !== provider &&
+        method.providerId in socialProviders &&
+        socialProviders[method.providerId as SocialProvider],
+    );
   if (!canStillSignIn) {
-    throw new Error("Set a password first, or you would have no way to sign in.");
+    throw new Error(
+      "Set a password first, or connect another sign-in method, or you would have no way to sign in.",
+    );
   }
   await db
     .delete(account)
-    .where(and(eq(account.userId, current.user.id), eq(account.providerId, "github")));
+    .where(and(eq(account.userId, current.user.id), eq(account.providerId, provider)));
 }
 
 export async function revokeSession(headers: Headers, sessionId: string) {

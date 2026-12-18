@@ -19,7 +19,7 @@ export const Route = createFileRoute("/(auth)/login")({
 });
 
 function Login() {
-  const { github, emailOtp } = Route.useLoaderData();
+  const { emailOtp, github, google } = Route.useLoaderData();
   const { addAccount } = Route.useSearch();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -46,7 +46,7 @@ function Login() {
 
   return (
     <AuthShell
-      github={github}
+      providers={{ github, google }}
       lastMethod={lastMethod}
       title={addAccount ? "Add another account" : "Sign in to Chainos"}
       description={addAccount ? "The account you have open stays signed in." : "Welcome back."}

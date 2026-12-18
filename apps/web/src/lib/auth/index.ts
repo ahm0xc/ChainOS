@@ -22,9 +22,17 @@ const github =
       }
     : undefined;
 
-export const socialProviders = { github: Boolean(github) };
+const google =
+  env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
+    ? {
+        clientId: env.GOOGLE_CLIENT_ID,
+        clientSecret: env.GOOGLE_CLIENT_SECRET,
+      }
+    : undefined;
 
-export const signInMethods = { github: Boolean(github), emailOtp: emailOtpEnabled };
+export const socialProviders = { github: Boolean(github), google: Boolean(google) };
+
+export const signInMethods = { ...socialProviders, emailOtp: emailOtpEnabled };
 
 export const passwordSignInEnabled = !emailOtpEnabled;
 
@@ -38,7 +46,7 @@ export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
   database: drizzleAdapter(db, { provider: "sqlite", schema }),
   emailAndPassword: { enabled: passwordSignInEnabled },
-  socialProviders: github ? { github } : {},
+  socialProviders: { ...(github && { github }), ...(google && { google }) },
   disabledPaths: ["/token"],
   databaseHooks: {
     user: {

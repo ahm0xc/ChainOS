@@ -5,6 +5,7 @@ import {
   changeEmailInput,
   changePasswordInput,
   revokeSessionInput,
+  socialProviderInput,
   setPasswordInput,
   updateNameInput,
 } from "./schemas";
@@ -30,9 +31,9 @@ export const setPassword = createServerFn({ method: "POST" })
   .validator(setPasswordInput)
   .handler(({ data }) => service.setPassword(getRequestHeaders(), data.newPassword));
 
-export const disconnectGithub = createServerFn({ method: "POST" }).handler(() =>
-  service.disconnectGithub(getRequestHeaders()),
-);
+export const disconnectSocial = createServerFn({ method: "POST" })
+  .validator(socialProviderInput)
+  .handler(({ data }) => service.disconnectSocial(getRequestHeaders(), data.provider));
 
 export const revokeSession = createServerFn({ method: "POST" })
   .validator(revokeSessionInput)

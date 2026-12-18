@@ -17,7 +17,7 @@ export const Route = createFileRoute("/(auth)/signup")({
 });
 
 function Signup() {
-  const { github, emailOtp } = Route.useLoaderData();
+  const { emailOtp, github, google } = Route.useLoaderData();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
@@ -43,7 +43,7 @@ function Signup() {
 
   return (
     <AuthShell
-      github={github}
+      providers={{ github, google }}
       title="Create your Chainos account"
       description="It only takes a moment."
       footer={

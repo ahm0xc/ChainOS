@@ -13,7 +13,7 @@ import { PageBody } from "~/components/app/page";
 import { TimeAgo } from "~/components/app/time-ago";
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Badge } from "~/components/ui/badge";
-import { GithubIcon } from "~/components/ui/brand-icons";
+import { GithubIcon, GoogleIcon } from "~/components/ui/brand-icons";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
@@ -31,7 +31,7 @@ import { deviceLabelOf } from "~/lib/account/device";
 import {
   changeEmail,
   changePassword,
-  disconnectGithub,
+  disconnectSocial,
   getAccount,
   revokeOtherSessions,
   revokeSession,
@@ -39,6 +39,7 @@ import {
   updateName,
 } from "~/lib/account/functions";
 import { passwordLimits } from "~/lib/account/schemas";
+import type { SocialProvider } from "~/lib/account/schemas";
 import { authClient } from "~/lib/auth/client";
 
 type AccountSearch = { error?: string };
@@ -425,31 +426,82 @@ function PasswordCard({ account }: { account: Account }) {
   );
 }
 
-function SignInMethodsCard({ account }: { account: Account }) {
+const socialMethods = [
+  { provider: "github", label: "GitHub", Icon: GithubIcon },
+  { provider: "google", label: "Google", Icon: GoogleIcon },
+] as const;
+
+function SocialMethodRow({
+  provider,
+  label,
+  Icon,
+  state,
+}: {
+  provider: SocialProvider;
+  label: string;
+  Icon: typeof GithubIcon;
+  state: Account[SocialProvider];
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
   function connect() {
     startTransition(async () => {
       const { error } = await authClient.linkSocial({
-        provider: "github",
+        provider,
         callbackURL: "/settings/account",
         errorCallbackURL: "/settings/account",
       });
-      if (error) notifyError("Couldn’t connect GitHub", new Error(error.message));
+      if (error) notifyError(`Couldn’t connect ${label}`, new Error(error.message));
     });
   }
 
   async function disconnect() {
     try {
-      await disconnectGithub();
+      await disconnectSocial({ data: { provider } });
       await router.invalidate();
-      notifySuccess("GitHub disconnected");
+      notifySuccess(`${label} disconnected`);
     } catch (error) {
-      notifyError("Couldn’t disconnect GitHub", error);
+      notifyError(`Couldn’t disconnect ${label}`, error);
     }
   }
 
+  return (
+    <TrayRow className="flex-row items-center gap-3 py-3">
+      <Icon className="text-fg-secondary size-4 shrink-0" />
+      <div className="flex min-w-0 grow flex-col">
+        <span className="text-fg-primary text-[13px]/5 font-medium tracking-[-0.01em]">
+          {label}
+        </span>
+        <span className="text-fg-tertiary text-[12.5px]/[18px]">
+          {state.linked
+            ? `Connected. You can sign in with ${label}.`
+            : `Connect a ${label} account that uses the same email.`}
+        </span>
+      </div>
+      {state.linked ? (
+        <ConfirmDialog
+          trigger={
+            <Button variant="secondary" size="sm">
+              Disconnect
+            </Button>
+          }
+          title={`Disconnect ${label}?`}
+          description={`You will no longer be able to sign in with ${label}. Your other sign-in method keeps working.`}
+          confirmLabel="Disconnect"
+          cancelLabel="Keep connected"
+          onConfirm={disconnect}
+        />
+      ) : (
+        <Button variant="secondary" size="sm" disabled={pending} onClick={connect}>
+          Connect
+        </Button>
+      )}
+    </TrayRow>
+  );
+}
+
+function SignInMethodsCard({ account }: { account: Account }) {
   return (
     <Tray>
       <TrayHeader>
@@ -458,37 +510,11 @@ function SignInMethodsCard({ account }: { account: Account }) {
         <TrayDescription>Other ways to get into this account.</TrayDescription>
       </TrayHeader>
       <TrayPanel>
-        <TrayRow className="flex-row items-center gap-3 py-3">
-          <GithubIcon className="text-fg-secondary size-4 shrink-0" />
-          <div className="flex min-w-0 grow flex-col">
-            <span className="text-fg-primary text-[13px]/5 font-medium tracking-[-0.01em]">
-              GitHub
-            </span>
-            <span className="text-fg-tertiary text-[12.5px]/[18px]">
-              {account.github.linked
-                ? "Connected. You can sign in with GitHub."
-                : "Connect a GitHub account that uses the same email."}
-            </span>
-          </div>
-          {account.github.linked ? (
-            <ConfirmDialog
-              trigger={
-                <Button variant="secondary" size="sm">
-                  Disconnect
-                </Button>
-              }
-              title="Disconnect GitHub?"
-              description="You will no longer be able to sign in with GitHub. Your other sign-in method keeps working."
-              confirmLabel="Disconnect"
-              cancelLabel="Keep connected"
-              onConfirm={disconnect}
-            />
-          ) : (
-            <Button variant="secondary" size="sm" disabled={pending} onClick={connect}>
-              Connect
-            </Button>
-          )}
-        </TrayRow>
+        {socialMethods
+          .filter(({ provider }) => account[provider].available || account[provider].linked)
+          .map((method) => (
+            <SocialMethodRow key={method.provider} {...method} state={account[method.provider]} />
+          ))}
       </TrayPanel>
     </Tray>
   );
@@ -567,11 +593,11 @@ function SessionsCard({ account }: { account: Account }) {
 function LinkErrorAlert({ code }: { code: string }) {
   return (
     <Alert variant="destructive">
-      <AlertTitle>Couldn’t connect GitHub</AlertTitle>
+      <AlertTitle>Couldn’t connect your account</AlertTitle>
       <AlertDescription>
         {/email/i.test(code)
-          ? "That GitHub account uses a different email address than this account. Change your email here to match it, then connect again."
-          : "GitHub didn’t finish connecting. Try again in a moment."}
+          ? "That account uses a different email address than this account. Change your email here to match it, then connect again."
+          : "The sign-in provider didn’t finish connecting. Try again in a moment."}
       </AlertDescription>
     </Alert>
   );
@@ -593,9 +619,9 @@ function AccountSettings() {
       {account.passwordSignIn && (
         <PasswordCard key={String(account.hasPassword)} account={account} />
       )}
-      {(account.github.available || account.github.linked) && (
-        <SignInMethodsCard account={account} />
-      )}
+      {socialMethods.some(
+        ({ provider }) => account[provider].available || account[provider].linked,
+      ) && <SignInMethodsCard account={account} />}
       <SessionsCard account={account} />
     </PageBody>
   );

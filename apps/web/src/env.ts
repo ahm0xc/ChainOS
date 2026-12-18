@@ -11,6 +11,8 @@ export const env = createEnv({
     BETTER_AUTH_URL: z.url(),
     GITHUB_CLIENT_ID: z.string().optional(),
     GITHUB_CLIENT_SECRET: z.string().optional(),
+    GOOGLE_CLIENT_ID: z.string().optional(),
+    GOOGLE_CLIENT_SECRET: z.string().optional(),
     RESEND_API_KEY: z.string().optional(),
     RESEND_FROM: z.string().optional(),
     MULTI_SESSION: z.enum(["true", "false"]).default("false"),
