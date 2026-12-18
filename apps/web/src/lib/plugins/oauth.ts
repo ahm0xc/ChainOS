@@ -74,6 +74,32 @@ function base64url(bytes: Buffer) {
   return bytes.toString("base64url");
 }
 
+async function importedCredentials(
+  userId: string,
+  projectId: string,
+  plugin: string,
+  type: string,
+  sourceId: string,
+) {
+  const source = await findOwnedPlugin(userId, sourceId);
+  const sourceOAuth = installOf(source.plugin, source.type)?.oauth;
+  const targetOAuth = installOf(plugin, type)?.oauth;
+  const sameProvider =
+    sourceOAuth &&
+    targetOAuth &&
+    sourceOAuth.authorizeUrl === targetOAuth.authorizeUrl &&
+    sourceOAuth.tokenUrl === targetOAuth.tokenUrl;
+  if (source.projectId !== projectId || !sameProvider) {
+    throw new Error("That plugin's credentials can't be used here.");
+  }
+  const clientId = source.values.clientId?.trim() ?? "";
+  const clientSecret = source.values.clientSecret?.trim() ?? "";
+  if (!clientId || !clientSecret) {
+    throw new Error("That plugin has no client ID and client secret to import.");
+  }
+  return { clientId, clientSecret };
+}
+
 export async function beginPluginOAuth(userId: string, input: StartPluginOAuthInput) {
   let projectId: string;
   let installedPluginId: string | null = null;
@@ -95,7 +121,10 @@ export async function beginPluginOAuth(userId: string, input: StartPluginOAuthIn
     plugin = input.plugin;
     type = input.type;
     name = input.name;
-    values = startValuesOf(plugin, type, input.values);
+    const imported = input.importFrom
+      ? await importedCredentials(userId, projectId, plugin, type, input.importFrom)
+      : {};
+    values = startValuesOf(plugin, type, { ...input.values, ...imported });
     await assertPluginNameFree(projectId, name);
   }
   const oauth = installOf(plugin, type)?.oauth;
