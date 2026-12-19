@@ -75,6 +75,34 @@ export type ExecuteOptions = {
   onStep: (step: StepRecord) => void | Promise<void>;
 };
 
+export type NodeTestScope = {
+  trigger: JsonValue;
+  nodes: Record<string, JsonValue>;
+  loop: { item: JsonValue; index: number } | null;
+};
+
+export type NodeTestOptions = {
+  graph: WorkflowGraph;
+  nodeId: string;
+  scope: NodeTestScope;
+  secrets: Record<string, string>;
+  installedPlugins?: Record<string, InstalledPlugin>;
+  registry?: Registry;
+  host: EngineHost;
+  limits: EngineLimits;
+  signal?: AbortSignal;
+};
+
+export type NodeTestResult = {
+  status: "success" | "error" | "canceled";
+  input: JsonValue;
+  output: JsonValue;
+  handles: string[];
+  error: string | null;
+  startedAt: number;
+  finishedAt: number;
+};
+
 export type ExecuteError = { message: string; nodeId: string | null };
 
 export type ExecuteResult = {

@@ -38,14 +38,14 @@ function withoutFileData(value: JsonValue): JsonValue {
   );
 }
 
-function limitPayload(input: JsonValue, limitBytes: number): JsonValue {
+export function limitPayload(input: JsonValue, limitBytes: number): JsonValue {
   const value = withoutFileData(input);
   const serialized = JSON.stringify(value ?? null);
   if (serialized.length <= limitBytes) return value;
   return { truncated: true, preview: serialized.slice(0, limitBytes) };
 }
 
-async function projectSecrets(projectId: string) {
+export async function projectSecrets(projectId: string) {
   const rows = await db
     .select({ name: secret.name, valueEncrypted: secret.valueEncrypted })
     .from(secret)

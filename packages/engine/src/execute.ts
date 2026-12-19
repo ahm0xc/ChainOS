@@ -1,17 +1,8 @@
-import { z } from "zod";
-
-import { resolveDeep, resolveTemplate } from "./expressions.ts";
 import { defaultHandle } from "./graph.ts";
 import type { GraphEdge, GraphNode, JsonValue } from "./graph.ts";
-import { createPluginContext } from "./plugins/context.ts";
-import type { InstallValues, NodeResult } from "./plugins/contract.ts";
-import { coreConfigSchemas } from "./plugins/core/schemas.ts";
-import { installedPluginField, registry as builtInRegistry } from "./plugins/registry.ts";
-import type { RegisteredNode } from "./plugins/registry.ts";
-import { createRedactor } from "./redact.ts";
-import { createSandbox } from "./sandbox.ts";
-import type { Sandbox } from "./sandbox.ts";
-import { dayIn, isTimeZone } from "./schedule.ts";
+import { createNodeRunner, isCoreLoop, messageOf, todayOf } from "./node-runner.ts";
+import type { NodeResult } from "./plugins/contract.ts";
+import { registry as builtInRegistry } from "./plugins/registry.ts";
 import type { ExecuteOptions, ExecuteResult, StepRecord } from "./types.ts";
 import { hasCycle } from "./validate.ts";
 
@@ -28,24 +19,8 @@ function isNodeFailure(error: unknown): error is NodeFailure {
   return error instanceof Error && "isNodeFailure" in error;
 }
 
-function messageOf(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
-
 function failed(message: string, nodeId: string | null, output: JsonValue = null): ExecuteResult {
   return { status: "error", output, error: { message, nodeId } };
-}
-
-function todayOf(triggerType: string, payload: JsonValue) {
-  const record =
-    triggerType === "schedule_trigger" && payload && typeof payload === "object" ? payload : {};
-  const scheduledAt = "scheduledAt" in record ? record.scheduledAt : null;
-  const timezone = "timezone" in record ? record.timezone : null;
-  const time = typeof scheduledAt === "string" ? Date.parse(scheduledAt) : Number.NaN;
-  return dayIn(
-    Number.isNaN(time) ? new Date() : new Date(time),
-    typeof timezone === "string" && isTimeZone(timezone) ? timezone : "UTC",
-  );
 }
 
 function compareNodes(a: GraphNode, b: GraphNode) {
@@ -174,64 +149,25 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     return order;
   }
 
-  const scope: { nodes: Record<string, JsonValue> } = { nodes: {} };
-  const redactor = createRedactor([
-    ...Object.values(options.secrets),
-    ...Object.values(installedPlugins).flatMap((installed) => Object.values(installed.values)),
-  ]);
-  let sandbox: Sandbox | null = null;
-  let sandboxPromise = null as Promise<Sandbox> | null;
-  let activeLoopValue: JsonValue = null;
+  const runner = createNodeRunner({
+    registry,
+    triggerPayload: options.triggerPayload,
+    nodes: {},
+    secrets: options.secrets,
+    installedPlugins,
+    host,
+    limits,
+    signal,
+    today,
+  });
+  const { redactor } = runner;
   let lastOutput: JsonValue = null;
   let seq = 0;
   let recorded = 0;
   let emitQueue = Promise.resolve();
 
-  async function sandboxOf() {
-    if (sandbox) return sandbox;
-    if (!sandboxPromise) {
-      sandboxPromise = createSandbox({
-        memoryBytes: limits.sandboxMemoryBytes,
-        timeoutMs: limits.codeTimeoutMs,
-        today,
-      }).then((created) => {
-        created.setGlobal("trigger", options.triggerPayload);
-        created.setGlobal("secrets", options.secrets);
-        created.setGlobal("nodes", scope.nodes);
-        created.setGlobal("loop", null);
-        activeLoopValue = null;
-        sandbox = created;
-        return created;
-      });
-    }
-    return sandboxPromise;
-  }
-
-  function syncLoop(active: Sandbox, loopValue: JsonValue) {
-    if (loopValue === activeLoopValue) return;
-    active.setGlobal("loop", loopValue);
-    activeLoopValue = loopValue;
-  }
-
-  async function evaluate(expression: string, loopValue: JsonValue) {
-    const active = await sandboxOf();
-    syncLoop(active, loopValue);
-    try {
-      return active.evaluate(expression);
-    } catch (error) {
-      throw new Error(`{{ ${expression} }} failed: ${messageOf(error)}`);
-    }
-  }
-
-  async function runCode(code: string, loopValue: JsonValue) {
-    const active = await sandboxOf();
-    syncLoop(active, loopValue);
-    return active.runCode(code);
-  }
-
   function setNodeOutput(key: string, value: JsonValue) {
-    scope.nodes[key] = value;
-    sandbox?.setNodeOutput(key, value);
+    runner.setNodeOutput(key, value);
     lastOutput = value;
   }
 
@@ -250,90 +186,12 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     return run;
   }
 
-  function installedOf(node: GraphNode, definition: RegisteredNode): InstallValues | null {
-    const expected = definition.install;
-    if (!expected) return null;
-    const id = node.config[installedPluginField];
-    if (typeof id !== "string" || !id) {
-      throw new Error(`Choose a ${expected.label} plugin for ${node.key}.`);
-    }
-    const found = installedPlugins[id];
-    if (!found) {
-      throw new Error(
-        `${node.key} uses a ${expected.label} plugin that was deleted or is not available. Choose another one.`,
-      );
-    }
-    if (found.plugin !== expected.plugin.id || found.type !== expected.name) {
-      throw new Error(`${found.name} is not a ${expected.label} plugin. Choose another one.`);
-    }
-    return found.values;
-  }
-
-  async function configOf(
-    node: GraphNode,
-    definition: RegisteredNode,
-    evalExpression: (expression: string) => Promise<JsonValue>,
-  ) {
-    if (definition.templates === "raw") {
-      return { config: definition.config.parse(node.config), resolved: null };
-    }
-    const { [installedPluginField]: _installed, ...rest } = node.config;
-    const resolved = await resolveDeep(rest, evalExpression);
-    const parsed = definition.config.safeParse(resolved);
-    if (!parsed.success) {
-      throw new Error(`The settings are not valid. ${z.prettifyError(parsed.error)}`);
-    }
-    return { config: parsed.data, resolved };
-  }
-
-  async function runDefinition(
-    node: GraphNode,
-    definition: RegisteredNode,
-    loopValue: JsonValue,
-    setInput: (input: JsonValue) => void,
-  ): Promise<NodeResult> {
-    if (definition.isTrigger) {
-      setInput(null);
-      const continues = definition.trigger?.webhook?.continues?.(options.triggerPayload) ?? true;
-      return { output: options.triggerPayload, ...(continues ? {} : { handles: [] }) };
-    }
-    if (!definition.run) throw new Error(`${definition.label} cannot run on its own.`);
-    const evalExpression = (expression: string) => evaluate(expression, loopValue);
-    const runScript = (code: string) => runCode(code, loopValue);
-    const installed = installedOf(node, definition);
-    const { config, resolved } = await configOf(node, definition, evalExpression);
-    if (resolved !== null) setInput(resolved);
-    return definition.run({
-      ...createPluginContext({ plugin: definition.plugin, host, limits, signal }),
-      node,
-      config,
-      installed,
-      triggerPayload: options.triggerPayload,
-      evaluate: evalExpression,
-      runCode: runScript,
-      host,
-      setInput,
-    });
-  }
-
   async function runLoop(
     node: GraphNode,
     loopValue: JsonValue,
     setInput: (input: JsonValue) => void,
   ): Promise<NodeResult> {
-    const config = coreConfigSchemas.loop.parse(node.config);
-    const items = await resolveTemplate(config.items, (expression) =>
-      evaluate(expression, loopValue),
-    );
-    setInput({ items });
-    if (!Array.isArray(items)) {
-      throw new Error("Items must be a list, for example {{ nodes.http_1.body.items }}.");
-    }
-    if (items.length > limits.maxLoopIterations) {
-      throw new Error(
-        `The list has ${items.length} items. A loop can run at most ${limits.maxLoopIterations} times.`,
-      );
-    }
+    const items = await runner.loopItemsOf(node, loopValue, setInput);
     const body = bodyOf(node.id);
     const entries = new Set(eachTargets(node.id));
     const results: JsonValue[] = [];
@@ -360,14 +218,10 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
       input = value;
     };
     try {
-      const definition = registry.nodeOf(node.type);
-      if (!definition) {
-        throw new Error(`${node.key} is a ${node.type} node, which is not available in this app.`);
-      }
-      const result =
-        node.type === "loop" && definition.plugin.isCore
-          ? await runLoop(node, loopValue, setInput)
-          : await runDefinition(node, definition, loopValue, setInput);
+      const definition = runner.definitionOf(node);
+      const result = isCoreLoop(node, definition)
+        ? await runLoop(node, loopValue, setInput)
+        : await runner.runDefinition(node, definition, loopValue, setInput);
       setNodeOutput(node.key, result.output);
       await emit({
         nodeId: node.id,
@@ -407,7 +261,7 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
 
   function runNode(node: GraphNode, loopValue: JsonValue) {
     const definition = registry.nodeOf(node.type);
-    if (definition && node.type === "loop" && definition.plugin.isCore) {
+    if (definition && isCoreLoop(node, definition)) {
       return executeNode(node, loopValue);
     }
     return semaphore.run(() => executeNode(node, loopValue));
@@ -530,9 +384,6 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     return failed(redactor.text(messageOf(resolved)), null, lastOutput);
   } finally {
     disposeSignal();
-    await sandboxPromise?.then(
-      (created) => created.dispose(),
-      () => undefined,
-    );
+    await runner.dispose();
   }
 }

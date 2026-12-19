@@ -26,6 +26,7 @@ import { githubPlugin } from "./github/index.ts";
 import { gmailPlugin } from "./gmail/index.ts";
 import { notionPlugin } from "./notion/index.ts";
 import { openrouterPlugin } from "./openrouter/index.ts";
+import { exampleOfShape } from "./output.ts";
 import type { OutputShape } from "./output.ts";
 import { revenuecatPlugin } from "./revenuecat/index.ts";
 import { sheetsPlugin } from "./sheets/index.ts";
@@ -69,6 +70,7 @@ export type RegisteredNode = {
   } | null;
   outputs: (config: Record<string, JsonValue>) => OutputHandle[];
   outputShape: (config: Record<string, JsonValue>) => OutputShape | null;
+  sampleOutput: (config: Record<string, JsonValue>) => JsonValue;
   validate: (config: Record<string, JsonValue>) => string | null;
   run: ActionDefinition["run"] | null;
 };
@@ -108,10 +110,26 @@ function registerNode(
     : definition.fields;
   const outputs = definition.outputs;
   const output = definition.output;
+  const sample = definition.sample;
   const trigger =
     isTrigger && "kind" in definition
       ? { kind: definition.kind, webhook: definition.kind === "webhook" ? definition : null }
       : null;
+  function shapeOf(config: Record<string, JsonValue>) {
+    if (!output) return null;
+    if (typeof output !== "function") return output;
+    const parsed = definition.config.safeParse(config);
+    return parsed.success ? output(parsed.data) : output(definition.config.parse({}));
+  }
+  function sampleOf(config: Record<string, JsonValue>): JsonValue {
+    if (sample === undefined) {
+      const shape = shapeOf(config);
+      return shape ? exampleOfShape(shape) : null;
+    }
+    if (typeof sample !== "function") return sample;
+    const parsed = definition.config.safeParse(config);
+    return parsed.success ? sample(parsed.data) : sample(definition.config.parse({}));
+  }
   return {
     type,
     name,
@@ -134,12 +152,8 @@ function registerNode(
       const parsed = definition.config.safeParse(config);
       return parsed.success ? outputs(parsed.data) : outputs(definition.config.parse({}));
     },
-    outputShape: (config) => {
-      if (!output) return null;
-      if (typeof output !== "function") return output;
-      const parsed = definition.config.safeParse(config);
-      return parsed.success ? output(parsed.data) : output(definition.config.parse({}));
-    },
+    outputShape: shapeOf,
+    sampleOutput: sampleOf,
     validate: (config) => definition.validate?.(config) ?? null,
     run: "run" in definition ? definition.run : null,
   };
@@ -196,6 +210,10 @@ export function createRegistry(plugins: readonly AnyPlugin[]) {
     return nodeOf(type)?.outputs(config) ?? [{ id: defaultHandle, label: null }];
   }
 
+  function sampleOutputOf(type: string, config: Record<string, JsonValue>): JsonValue {
+    return nodeOf(type)?.sampleOutput(config) ?? null;
+  }
+
   function installOf(pluginId: string, name: string) {
     return installs.find((item) => item.plugin.id === pluginId && item.name === name) ?? null;
   }
@@ -229,6 +247,7 @@ export function createRegistry(plugins: readonly AnyPlugin[]) {
     isTriggerType,
     defaultConfigOf,
     outputHandlesOf,
+    sampleOutputOf,
     installOf,
     triggerNodesOf,
     webhookNodesOf,
@@ -266,6 +285,7 @@ export const {
   isTriggerType,
   defaultConfigOf,
   outputHandlesOf,
+  sampleOutputOf,
   installOf,
   triggerNodesOf,
   webhookNodesOf,

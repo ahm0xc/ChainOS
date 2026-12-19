@@ -20,6 +20,7 @@ const instructions = [
   "Plugins such as Discord add nodes. A project can use a plugin’s nodes only after the plugin is installed in it: see list_plugins and install_plugin.",
   "To build a workflow: read list_node_types for the project, then create_workflow or edit_workflow, then run_workflow in draft mode to test it, then publish_workflow and set_workflow_active.",
   "Changes are saved as a draft; nothing goes live until it is published and turned on. That includes schedules: a Schedule Trigger fires only on the published version of an active workflow.",
+  "To check one node, test it with test_node before running the whole workflow. To fix a failed run, call test_node with from run and that runId to reproduce the failure with the same data, change config until it works, then save the fix with edit_workflow.",
 ].join("\n");
 
 export async function buildServer(authInfo: AuthInfo | undefined) {
@@ -93,7 +94,7 @@ export async function buildServer(authInfo: AuthInfo | undefined) {
               "1. Call list_node_types for the project to learn the nodes it can use and the {{ expression }} syntax. If the goal needs a service whose nodes are missing, check list_plugins and install the plugin with install_plugin, asking me for its credentials.",
               "2. Check list_secrets for credentials; ask me for any that are missing and save them with set_secret. Never put a credential in a node config.",
               "3. Create the workflow with create_workflow, passing the nodes as operations.",
-              "4. Test it with run_workflow in draft mode and read each step. Fix problems with edit_workflow and run again.",
+              "4. Test single nodes with test_node as you go, then the whole workflow with run_workflow in draft mode, and read each step. Fix problems with edit_workflow, reproducing a failed step with test_node from run, and run again.",
               "5. When it works, tell me what it does and ask before calling publish_workflow and set_workflow_active.",
             ].join("\n"),
           },

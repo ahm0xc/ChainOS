@@ -51,6 +51,7 @@ import {
   watchOutput,
   watchesOutput,
 } from "./outputs.ts";
+import { formsSamples } from "./samples.ts";
 import { formOf, questionMapOf, responseOf, watchOf } from "./shape.ts";
 import type { FormQuestionInfo } from "./shape.ts";
 
@@ -362,6 +363,7 @@ export const formsPlugin = definePlugin({
           "{ messageId, publishTime, subscription, formId, eventType, watchId, attributes, data, payload }. Google Forms notifications only carry IDs, so add a List Responses node after this trigger to fetch the submitted answers. Watches expire after 7 days; schedule a Renew Watch workflow to keep them alive.",
       },
       output: formEventOutput,
+      sample: formsSamples.form_event,
       config: z.object({
         formId: z.json().default(""),
         eventType: z.enum(triggerEventTypes).default("RESPONSES"),
@@ -511,6 +513,7 @@ export const formsPlugin = definePlugin({
           "{ id, title, documentTitle, description, responderUrl, editUrl, linkedSheetId, revisionId, isQuiz, emailCollectionType, isPublished, isAcceptingResponses, items, questions, form }.",
       },
       output: formOutput,
+      sample: formsSamples.form,
       config: z.object({ formId: z.json().default("") }),
       fields: [formField],
       validate: requireForm,
@@ -530,6 +533,7 @@ export const formsPlugin = definePlugin({
           "The created form in the same shape as Get Form. Set Publish immediately to Yes if you want responderUrl to accept submissions right away.",
       },
       output: formOutput,
+      sample: formsSamples.form,
       config: z.object({
         title: z.json().default(""),
         documentTitle: z.json().default(""),
@@ -661,6 +665,7 @@ export const formsPlugin = definePlugin({
         result: "The updated form in the same shape as Get Form.",
       },
       output: formOutput,
+      sample: formsSamples.form,
       config: z.object({
         formId: z.json().default(""),
         title: z.json().default(""),
@@ -801,6 +806,7 @@ export const formsPlugin = definePlugin({
         result: "{ formId, isPublished, isAcceptingResponses }.",
       },
       output: publishSettingsOutput,
+      sample: formsSamples.publish_settings,
       config: z.object({
         formId: z.json().default(""),
         isPublished: z.enum(["yes", "no"]).default("yes"),
@@ -881,6 +887,7 @@ export const formsPlugin = definePlugin({
         result: "The updated form in the same shape as Get Form.",
       },
       output: formOutput,
+      sample: formsSamples.form,
       config: z.object({
         formId: z.json().default(""),
         questionType: z.enum(questionTypes).default("short_text"),
@@ -1130,6 +1137,7 @@ export const formsPlugin = definePlugin({
       install: "account",
       docs: { result: "The updated form in the same shape as Get Form." },
       output: formOutput,
+      sample: formsSamples.form,
       config: z.object({
         formId: z.json().default(""),
         itemType: z.enum(itemTypes).default("text"),
@@ -1271,6 +1279,7 @@ export const formsPlugin = definePlugin({
       install: "account",
       docs: { result: "The updated form in the same shape as Get Form." },
       output: formOutput,
+      sample: formsSamples.form,
       config: z.object({
         formId: z.json().default(""),
         by: z.enum(["index", "itemId"]).default("itemId"),
@@ -1393,6 +1402,7 @@ export const formsPlugin = definePlugin({
       install: "account",
       docs: { result: "{ formId, fromIndex, toIndex, form }." },
       output: movedItemOutput,
+      sample: formsSamples.move_item,
       config: z.object({
         formId: z.json().default(""),
         by: z.enum(["index", "itemId"]).default("index"),
@@ -1484,6 +1494,7 @@ export const formsPlugin = definePlugin({
         result: "{ formId, index, deleted }.",
       },
       output: deletedItemOutput,
+      sample: formsSamples.delete_item,
       config: z.object({
         formId: z.json().default(""),
         by: z.enum(["index", "itemId"]).default("index"),
@@ -1629,6 +1640,7 @@ export const formsPlugin = definePlugin({
           "{ id, formId, createTime, submittedAt, respondentEmail, totalScore, answers, byTitle, byQuestionId, raw }. File upload answers give Drive fileIds; use the Google Drive plugin to download them.",
       },
       output: responseOutput,
+      sample: formsSamples.response,
       config: z.object({
         formId: z.json().default(""),
         responseId: z.json().default(""),
@@ -1676,6 +1688,7 @@ export const formsPlugin = definePlugin({
           "{ count, hasMore, items }. Each item has the same shape as Get Response (without raw). File upload answers give Drive fileIds; use the Google Drive plugin to download them.",
       },
       output: responsesOutput,
+      sample: formsSamples.responses,
       config: z.object({
         formId: z.json().default(""),
         since: z.json().default(""),
@@ -1763,6 +1776,7 @@ export const formsPlugin = definePlugin({
         result: "{ id, formId, topicName, eventType, createTime, expireTime, state, errorType }.",
       },
       output: watchOutput,
+      sample: formsSamples.watch,
       config: z.object({
         formId: z.json().default(""),
         topicName: z.json().default(""),
@@ -1834,6 +1848,7 @@ export const formsPlugin = definePlugin({
         result: "{ count, items }. Each item has the same shape as Create Watch.",
       },
       output: watchesOutput,
+      sample: formsSamples.watches,
       config: z.object({ formId: z.json().default("") }),
       fields: [formField],
       validate: requireForm,
@@ -1861,6 +1876,7 @@ export const formsPlugin = definePlugin({
         result: "The renewed watch in the same shape as Create Watch.",
       },
       output: watchOutput,
+      sample: formsSamples.watch,
       config: z.object({
         formId: z.json().default(""),
         watchId: z.json().default(""),
@@ -1905,6 +1921,7 @@ export const formsPlugin = definePlugin({
         result: "{ formId, watchId, deleted }.",
       },
       output: deletedWatchOutput,
+      sample: formsSamples.deleted_watch,
       config: z.object({
         formId: z.json().default(""),
         watchId: z.json().default(""),

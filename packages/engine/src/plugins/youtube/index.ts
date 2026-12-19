@@ -38,6 +38,7 @@ import {
   thumbnailOutput,
   videoOutput,
 } from "./outputs.ts";
+import { youtubeSamples } from "./samples.ts";
 import {
   bestThumbnailOf,
   channelOf,
@@ -216,6 +217,7 @@ function searchAction(auth: YouTubeAuth) {
         "{ results, count, hasMore }. Each result is { type, id, url, title, description, channelId, channelTitle, publishedAt, thumbnail }, where type is video, channel or playlist and id is the ID of that item. Each search uses 100 of the 10,000 quota units a Google Cloud project gets per day, so prefer List Channel Videos for the newest uploads of one channel.",
     },
     output: searchOutput,
+    sample: youtubeSamples.search,
     config: z.object({
       query: z.json().default(""),
       type: z.enum(searchTypes).default("video"),
@@ -305,6 +307,7 @@ function getVideoAction(auth: YouTubeAuth) {
     keyPrefix: "youtube_video",
     docs: { result: videoDocs },
     output: videoOutput,
+    sample: youtubeSamples.video,
     config: z.object({ videoId: z.json().default("") }),
     fields: [videoIdField],
     validate: (config) => (isBlank(config.videoId) ? "Enter a video." : null),
@@ -328,6 +331,7 @@ function getChannelAction(auth: YouTubeAuth) {
         "{ id, url, title, description, handle, country, publishedAt, thumbnail, subscriberCount, viewCount, videoCount, uploadsPlaylistId } of the channel. subscriberCount is null when the channel hides it.",
     },
     output: channelOutput,
+    sample: youtubeSamples.channel,
     config: z.object({ channel: z.json().default("") }),
     fields: [channelField(auth, "your own channel")],
     validate: (config) =>
@@ -351,6 +355,7 @@ function listChannelVideosAction(auth: YouTubeAuth) {
       result: `{ videos, count, hasMore, channelId }, newest first. ${playlistVideoDocs} Uses 2 quota units, against 100 for Search.`,
     },
     output: channelVideosOutput,
+    sample: youtubeSamples.channelVideos,
     config: z.object({ channel: z.json().default(""), maxResults: z.json().default("10") }),
     fields: [channelField(auth, "your own channel"), maxResultsField(maxListResults)],
     validate: (config) =>
@@ -381,6 +386,7 @@ function listPlaylistVideosAction(auth: YouTubeAuth) {
     keyPrefix: "youtube_playlist",
     docs: { result: `{ videos, count, hasMore }, in playlist order. ${playlistVideoDocs}` },
     output: playlistVideosOutput,
+    sample: youtubeSamples.playlistVideos,
     config: z.object({ playlistId: z.json().default(""), maxResults: z.json().default("10") }),
     fields: [
       {
@@ -429,6 +435,7 @@ function listCommentsAction(auth: YouTubeAuth) {
       result: `{ comments, count, hasMore }. Each comment is ${commentDocs} plus videoId, replyCount and replies, a list of up to five replies in the same form.`,
     },
     output: commentsOutput,
+    sample: youtubeSamples.comments,
     config: z.object({
       videoId: z.json().default(""),
       order: z.enum(commentOrders).default("time"),
@@ -556,6 +563,7 @@ export const youtubePlugin = definePlugin({
         result: `${videoDocs} Fields you leave empty keep their current value. Uses 52 quota units.`,
       },
       output: videoOutput,
+      sample: youtubeSamples.video,
       config: z.object({
         videoId: z.json().default(""),
         title: z.json().default(""),
@@ -664,6 +672,7 @@ export const youtubePlugin = definePlugin({
           "{ videoId, thumbnail, thumbnails }, where thumbnail is the link of the largest size and thumbnails has a link for each size YouTube made. The image must be a JPEG or PNG file of up to 2 MB, and the channel must be verified to use custom thumbnails.",
       },
       output: thumbnailOutput,
+      sample: youtubeSamples.thumbnail,
       config: z.object({ videoId: z.json().default(""), image: z.json().default("") }),
       fields: [
         videoIdField,
@@ -714,6 +723,7 @@ export const youtubePlugin = definePlugin({
       install: "account",
       docs: { result: "{ videoId, rating }, where rating is like, dislike or none." },
       output: ratingOutput,
+      sample: youtubeSamples.rating,
       config: z.object({
         videoId: z.json().default(""),
         rating: z.enum(ratings).default("like"),
@@ -754,6 +764,7 @@ export const youtubePlugin = definePlugin({
         result: `${commentDocs} of the new comment, plus videoId, replyCount and replies. Uses 50 quota units.`,
       },
       output: threadOutput,
+      sample: youtubeSamples.postedComment,
       config: z.object({ videoId: z.json().default(""), text: z.json().default("") }),
       fields: [videoIdField, commentTextField],
       validate: (config) => {
@@ -793,6 +804,7 @@ export const youtubePlugin = definePlugin({
         result: `${commentDocs} of the reply. A reply to a reply is added to the same thread. Uses 50 quota units.`,
       },
       output: commentOutput,
+      sample: youtubeSamples.reply,
       config: z.object({ commentId: z.json().default(""), text: z.json().default("") }),
       fields: [commentIdField, { ...commentTextField, label: "Reply" }],
       validate: (config) => {
@@ -831,6 +843,7 @@ export const youtubePlugin = definePlugin({
           "{ commentId, status }, where status is published, heldForReview or rejected. Only works on comments on the videos of your own channel. A rejected comment is hidden from everyone and cannot be published again.",
       },
       output: moderationOutput,
+      sample: youtubeSamples.moderation,
       config: z.object({
         commentId: z.json().default(""),
         status: z.enum(moderationStatuses).default("published"),

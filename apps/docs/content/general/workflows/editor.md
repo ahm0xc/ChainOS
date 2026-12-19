@@ -32,6 +32,27 @@ Renaming a key rewrites the expressions in other nodes that use it.
 
 The panel also shows **Available data**: the trigger, the nodes that run before this one, the project's secrets and the date helpers. Click an entry to copy its expression.
 
+## Test a single node
+
+To try one node without running the whole workflow, click it and choose **Test node** in its settings panel. Triggers cannot be tested this way.
+
+The test window has three columns:
+
+| Column       | What it shows                                                                                                                                      |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Input**    | The data the node reads: `trigger`, `nodes` (the outputs of earlier nodes by key) and `loop`. You can edit it before testing.                      |
+| **Settings** | The node's settings. Changes here are changes to the workflow, the same as in the settings panel.                                                  |
+| **Output**   | The result: **Succeeded**, **Failed** or **Canceled**, how long it took, the branch taken, the output and the settings with expressions filled in. |
+
+The input starts as an empty template with a place for each earlier node. Fill it in by hand, or choose **Import from**:
+
+- **Example data** fills it with example outputs of the earlier nodes. Check them before you test, since they are not real values.
+- **A run** fills it with what the earlier nodes produced in a past run. Pick the run from the list of finished runs.
+
+Choose **Test node**, or press Ctrl+Enter (⌘+Enter on a Mac). The draft is saved first, and the test uses the settings as they are at that moment.
+
+The node runs for real: HTTP requests are sent, messages go out and storage is written. Tests are free, do not count as runs and do not appear in the run history.
+
 ## The top bar
 
 | Control           | What it does                                                                                |

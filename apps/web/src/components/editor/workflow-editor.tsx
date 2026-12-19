@@ -41,6 +41,8 @@ import {
 import type { FlowEdge, FlowNode } from "./graph-model";
 import { NodePanel } from "./node-panel";
 import type { NodePanelActions } from "./node-panel";
+import type { NodeSettingsActions } from "./node-settings";
+import { NodeTestDialog } from "./node-test-dialog";
 import { nodeStatusesOf, stepsOfNode } from "./run-state";
 import { tidyLayout } from "./tidy-layout";
 import { TriggerPanel, TriggerPlaceholder } from "./trigger-picker";
@@ -83,6 +85,7 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
     kind: "node" | "trigger";
     from?: AddNodeSource;
   } | null>(null);
+  const [testNodeId, setTestNodeId] = useState<string | null>(null);
   const [savedSamples, setSavedSamples] = useState<Record<string, NodeSample>>({});
   const listenAttempt = useRef(0);
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -127,6 +130,7 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
   const selected = nodes.filter((node) => node.selected);
   const selectedNode = selected.length === 1 ? selected[0] : undefined;
   const selectedNodeId = selectedNode?.id;
+  const testedNode = testNodeId ? nodes.find((node) => node.id === testNodeId) : undefined;
   const hasManualTrigger = nodes.some((node) => node.data.nodeType === "manual_trigger");
   const triggerOptions: TriggerOption[] = triggerNodesOf(nodes).flatMap((node) =>
     isTriggerType(node.data.nodeType)
@@ -378,17 +382,22 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
     }
   }
 
-  const panelActions: NodePanelActions = {
+  const settingsActions: NodeSettingsActions = {
     onConfigChange: changeConfig,
     onKeyChange: (nodeId, key) => setNodes((existing) => renameNodeKey(existing, nodeId, key)),
     onErrorModeChange: (nodeId, onError) => patchNode(nodeId, { onError }),
+    onListen: (nodeId) => void listen(nodeId),
+    onCancelListen: cancelListen,
+  };
+
+  const panelActions: NodePanelActions = {
+    ...settingsActions,
     onDelete: (nodeId) => void flow.deleteElements({ nodes: [{ id: nodeId }] }),
     onClose: () =>
       setNodes((existing) =>
         existing.map((node) => (node.selected ? { ...node, selected: false } : node)),
       ),
-    onListen: (nodeId) => void listen(nodeId),
-    onCancelListen: cancelListen,
+    onTest: setTestNodeId,
   };
 
   return (
@@ -511,6 +520,23 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
           </>
         ) : null}
       </ResizablePanelGroup>
+      {testedNode ? (
+        <NodeTestDialog
+          key={testedNode.id}
+          workflowId={workflow.id}
+          node={testedNode}
+          nodes={nodes}
+          edges={edges}
+          readOnly={locked}
+          secretNames={workflow.secretNames}
+          workflows={workflow.workflows}
+          installedPlugins={workflow.installedPlugins}
+          samples={samples}
+          actions={settingsActions}
+          onSave={autosave.flush}
+          onClose={() => setTestNodeId(null)}
+        />
+      ) : null}
     </div>
   );
 }

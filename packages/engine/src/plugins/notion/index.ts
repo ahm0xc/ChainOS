@@ -39,6 +39,7 @@ import {
 } from "./outputs.ts";
 import { propertiesOf, schemaOf, titleNameOf } from "./properties.ts";
 import type { PropertyPair, Schema } from "./properties.ts";
+import { notionSamples } from "./samples.ts";
 import {
   shapeMarkdown,
   shapeUser,
@@ -642,6 +643,7 @@ export const notionPlugin = definePlugin({
         result: `{ event, id, timestamp, entityId, entityType, workspaceId, workspaceName, subscriptionId, authors, attemptNumber, data, payload }. event is the Notion event type, such as page.created, page.properties_updated or comment.created. entityId is the page, database, data source or comment the event is about, and entityType says which. data holds details such as data.parent and data.updated_properties. Notion events say what changed, not the new values, so use Get Database Page or Get Page as Markdown to read them. payload is the full Notion payload. The first request, when Notion verifies the subscription, has event set to ${verificationEvent} and verificationToken set to the token; that run stops after this trigger. Notion can send an event twice, so use id to skip repeats.`,
       },
       output: eventOutput,
+      sample: notionSamples.event,
       config: z.object({
         events: z.enum(eventPresets).default("all"),
         customEvents: z.json().default(""),
@@ -721,6 +723,7 @@ export const notionPlugin = definePlugin({
           "{ count, items }. items are the blocks that were added, as the Notion API returns them, with id and type. Notion takes up to 100 blocks per request, so longer content is sent in several requests in order. Nested list items go up to two levels deep.",
       },
       output: appendedBlocksOutput,
+      sample: notionSamples.append_blocks,
       config: z.object({
         block: z.json().default(""),
         contentType: z.enum(appendContentTypes).default("markdown"),
@@ -776,6 +779,7 @@ export const notionPlugin = definePlugin({
       install: "token",
       docs: { result: `${listDocs} ${blockDocs}` },
       output: blocksOutputShape,
+      sample: notionSamples.get_blocks,
       config: z.object({
         block: z.json().default(""),
         nested: z.enum(choices).default("no"),
@@ -818,6 +822,7 @@ export const notionPlugin = definePlugin({
       install: "token",
       docs: { result: markdownDocs },
       output: markdownOutput,
+      sample: notionSamples.get_block_markdown,
       config: z.object({
         block: z.json().default(""),
         includeTranscript: z.enum(choices).default("no"),
@@ -856,6 +861,7 @@ export const notionPlugin = definePlugin({
       install: "token",
       docs: { result: simpleDataSourceDocs },
       output: dataSourceOutputShape,
+      sample: notionSamples.get_data_source,
       config: z.object({
         dataSource: z.json().default(""),
         output: z.enum(outputModes).default("simple"),
@@ -876,6 +882,7 @@ export const notionPlugin = definePlugin({
         result: `${listDocs} Each item is a data source as returned by Get Data Source. A database with several data sources appears once for each.`,
       },
       output: dataSourcesOutputShape,
+      sample: notionSamples.search_data_sources,
       config: z.object({
         query: z.json().default(""),
         order: z.enum(searchOrders).default("relevance"),
@@ -918,6 +925,7 @@ export const notionPlugin = definePlugin({
           "When Output is Simplified: id, name, url, icon, isInline, parent, createdTime, lastEditedTime, inTrash and dataSources [{ id, name }]. Use Get Data Source for the properties. With Everything Notion returns, the database object as the Notion API returns it.",
       },
       output: databaseOutputShape,
+      sample: notionSamples.get_database,
       config: z.object({
         database: z.json().default(""),
         output: z.enum(outputModes).default("simple"),
@@ -942,6 +950,7 @@ export const notionPlugin = definePlugin({
       install: "token",
       docs: { result: `The new page. ${simplePageDocs}` },
       output: pageOutputShape,
+      sample: notionSamples.create_database_page,
       config: z.object({
         dataSource: z.json().default(""),
         title: z.json().default(""),
@@ -987,6 +996,7 @@ export const notionPlugin = definePlugin({
         result: `${simplePageDocs} With Download files, files holds the downloaded files by property name.`,
       },
       output: pageOutputShape,
+      sample: notionSamples.get_database_page,
       config: z.object({
         page: z.json().default(""),
         downloadFiles: z.enum(choices).default("no"),
@@ -1019,6 +1029,7 @@ export const notionPlugin = definePlugin({
         result: `${listDocs} Each item is a page as returned by Get Database Page.`,
       },
       output: pagesOutputShape,
+      sample: notionSamples.find_database_pages,
       config: z.object({
         dataSource: z.json().default(""),
         filterMode: z.enum(filterModes).default("none"),
@@ -1141,6 +1152,7 @@ export const notionPlugin = definePlugin({
         result: `The page after the change. ${simplePageDocs} Properties left out stay as they are.`,
       },
       output: pageOutputShape,
+      sample: notionSamples.update_database_page,
       config: z.object({
         page: z.json().default(""),
         ...propertiesConfig,
@@ -1197,6 +1209,7 @@ export const notionPlugin = definePlugin({
       install: "token",
       docs: { result: `The new page. ${simplePageDocs}` },
       output: pageOutputShape,
+      sample: notionSamples.create_page,
       config: z.object({
         page: z.json().default(""),
         title: z.json().default(""),
@@ -1240,6 +1253,7 @@ export const notionPlugin = definePlugin({
       install: "token",
       docs: { result: `The page, now with inTrash set to true. ${simplePageDocs}` },
       output: pageOutputShape,
+      sample: notionSamples.archive_page,
       config: z.object({
         page: z.json().default(""),
         output: z.enum(outputModes).default("simple"),
@@ -1268,6 +1282,7 @@ export const notionPlugin = definePlugin({
       install: "token",
       docs: { result: `${listDocs} Each item is a page as returned by Get Database Page.` },
       output: pagesOutputShape,
+      sample: notionSamples.search_pages,
       config: z.object({
         query: z.json().default(""),
         order: z.enum(searchOrders).default("relevance"),
@@ -1307,6 +1322,7 @@ export const notionPlugin = definePlugin({
       install: "token",
       docs: { result: markdownDocs },
       output: markdownOutput,
+      sample: notionSamples.get_page_markdown,
       config: z.object({
         page: z.json().default(""),
         includeTranscript: z.enum(choices).default("no"),
@@ -1347,6 +1363,7 @@ export const notionPlugin = definePlugin({
         result: `${markdownDocs} When Notion applies a large change in the background it returns { status, statusUrl } instead.`,
       },
       output: updatedMarkdownOutput,
+      sample: notionSamples.update_page_markdown,
       config: z.object({
         page: z.json().default(""),
         mode: z.enum(markdownModes).default("replace"),
@@ -1463,6 +1480,7 @@ export const notionPlugin = definePlugin({
           "{ id, type, name, avatarUrl, email, workspaceName }. type is person or bot. email is null unless the integration can read email addresses.",
       },
       output: userOutputShape,
+      sample: notionSamples.get_user,
       config: z.object({ user: z.json().default("") }),
       fields: [
         {
@@ -1493,6 +1511,7 @@ export const notionPlugin = definePlugin({
         result: `${listDocs} Each item is a user as returned by Get User. Guests are left out.`,
       },
       output: usersOutput,
+      sample: notionSamples.get_users,
       config: z.object({ limit: limitConfig }),
       fields: [limitField],
       run: async ({ config, installed, http, signal }) => {
