@@ -93,3 +93,7 @@ export function nodeViewOf(type: string): NodeView {
     definition,
   };
 }
+
+export function isTestable(view: NodeView) {
+  return view.definition !== null && !view.isTrigger;
+}

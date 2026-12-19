@@ -2,9 +2,12 @@ import { jsonSchema } from "@repo/engine/graph";
 import { isTriggerType } from "@repo/engine/registry";
 import { z } from "zod";
 
+import { ownedWorkflow } from "~/lib/access";
 import { runStatuses } from "~/lib/db/schema";
 import { resolveProject, truncateJson } from "~/lib/mcp/context";
 import { defineTool } from "~/lib/mcp/define-tool";
+import * as nodeTest from "~/lib/runs/node-test";
+import type { NodeTestScopeResult } from "~/lib/runs/node-test-scope";
 import * as runs from "~/lib/runs/service";
 import { getWorkflow } from "~/lib/workflows/service";
 
@@ -21,6 +24,43 @@ const maxChars = z
   .describe(
     "Longest step input or output to return, in characters. Longer values come back cut, with their size.",
   );
+
+const nodeRef = z.string().min(1).describe("Node id or key in the workflow draft.");
+
+const testFrom = z
+  .enum(["mock", "run"])
+  .default("mock")
+  .describe(
+    "mock uses example values for the trigger and earlier nodes. run uses what they really produced in a past run.",
+  );
+
+const testRunId = z
+  .string()
+  .min(1)
+  .optional()
+  .describe("With from run, the run to take values from. Defaults to the newest finished run.");
+
+async function draftNodeOf(userId: string, workflowId: string, ref: string) {
+  const found = await ownedWorkflow(userId, workflowId);
+  const node = found.workflow.draftGraph.nodes.find((item) => item.id === ref || item.key === ref);
+  if (!node)
+    throw new Error(
+      `The node ${ref} is not in the workflow draft. Use get_workflow to see the nodes.`,
+    );
+  return node;
+}
+
+function truncatedScope(scope: NodeTestScopeResult["scope"], limit: number) {
+  return {
+    trigger: truncateJson(scope.trigger, limit),
+    nodes: Object.fromEntries(
+      Object.entries(scope.nodes).map(([key, value]) => [key, truncateJson(value, limit)]),
+    ),
+    loop: scope.loop
+      ? { item: truncateJson(scope.loop.item, limit), index: scope.loop.index }
+      : null,
+  };
+}
 
 async function runReport(userId: string, id: string, limit: number) {
   const found = await runs.getRun(userId, id);
@@ -168,6 +208,94 @@ export const runTools = [
     run: async (context, args) => {
       await runs.stopRun(context.userId, args.runId);
       return { canceled: true, runId: args.runId };
+    },
+  }),
+  defineTool({
+    name: "get_node_test_input",
+    title: "Get a node's test input",
+    description: [
+      "Build the data one node would read when it runs: trigger, nodes.<key> (the outputs of earlier nodes) and loop ({ item, index } inside a Loop each branch, else null).",
+      "from mock gives example values. from run takes what the trigger and earlier nodes produced in a past run, which is the way to reproduce a failure.",
+      "Warnings say which values are examples, cut or hidden. Edit the result and pass parts of it to test_node as trigger, nodes or loop.",
+    ].join(" "),
+    scope: "chainos:read",
+    input: z.object({ workflowId, node: nodeRef, from: testFrom, runId: testRunId, maxChars }),
+    annotations: readOnly,
+    run: async (context, args) => {
+      const node = await draftNodeOf(context.userId, args.workflowId, args.node);
+      const built = await nodeTest.getNodeTestScope(context.userId, {
+        workflowId: args.workflowId,
+        nodeId: node.id,
+        from: args.from,
+        runId: args.runId,
+      });
+      return {
+        node: node.key,
+        scope: truncatedScope(built.scope, args.maxChars),
+        warnings: built.warnings,
+      };
+    },
+  }),
+  defineTool({
+    name: "test_node",
+    title: "Test one node",
+    description: [
+      "Run only this node of the workflow draft and return its input, output and the outputs it continued on.",
+      "It runs for real: HTTP calls, messages and storage writes really happen. It does not create a run and is free; it does not count toward usage.",
+      "The node reads the same data as get_node_test_input builds (from mock or from a past run). trigger and loop replace those values, nodes replaces the outputs of the nodes it names, and config changes settings for this test only, key by key, without saving them.",
+      "Use it to check a node before running the whole workflow, and with from run to reproduce and fix a failure.",
+    ].join(" "),
+    scope: "chainos:run",
+    input: z.object({
+      workflowId,
+      node: nodeRef,
+      from: testFrom,
+      runId: testRunId,
+      trigger: jsonSchema.optional().describe("Replaces the trigger value."),
+      nodes: z
+        .record(z.string(), jsonSchema)
+        .optional()
+        .describe("Outputs of earlier nodes by node key, each replacing the built value."),
+      loop: z
+        .object({ item: jsonSchema, index: z.number().int().min(0) })
+        .nullable()
+        .optional()
+        .describe("Replaces the current loop pass."),
+      config: z
+        .record(z.string(), jsonSchema)
+        .optional()
+        .describe("Settings to use for this test only, merged over the node's saved settings."),
+      maxChars,
+    }),
+    annotations: additive,
+    run: async (context, args) => {
+      const node = await draftNodeOf(context.userId, args.workflowId, args.node);
+      const built = await nodeTest.getNodeTestScope(context.userId, {
+        workflowId: args.workflowId,
+        nodeId: node.id,
+        from: args.from,
+        runId: args.runId,
+      });
+      const result = await nodeTest.testNode(context.userId, {
+        workflowId: args.workflowId,
+        nodeId: node.id,
+        scope: {
+          trigger: args.trigger === undefined ? built.scope.trigger : args.trigger,
+          nodes: { ...built.scope.nodes, ...args.nodes },
+          loop: args.loop === undefined ? built.scope.loop : args.loop,
+        },
+        config: args.config ? { ...node.config, ...args.config } : undefined,
+      });
+      return {
+        node: node.key,
+        status: result.status,
+        error: result.error,
+        handles: result.handles,
+        durationMs: result.durationMs,
+        input: truncateJson(result.input, args.maxChars),
+        output: truncateJson(result.output, args.maxChars),
+        warnings: built.warnings,
+      };
     },
   }),
 ];

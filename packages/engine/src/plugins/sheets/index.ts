@@ -17,6 +17,7 @@ import {
   updateOutput,
   upsertOutput,
 } from "./outputs.ts";
+import { sheetsSamples } from "./samples.ts";
 import {
   a1RowRangeOf,
   columnIndexOf,
@@ -259,6 +260,7 @@ export const sheetsPlugin = definePlugin({
       install: "account",
       docs: { result: `{ rows, count }. ${rowDocs}` },
       output: getRowsOutput,
+      sample: sheetsSamples.get_rows,
       config: z.object({
         ...spreadsheetFields,
         ...headerRowSchema,
@@ -353,6 +355,7 @@ export const sheetsPlugin = definePlugin({
       install: "account",
       docs: { result: `{ rows, count } of the rows added. ${rowDocs}` },
       output: appendOutput,
+      sample: sheetsSamples.append_row,
       config: z.object(rowFields),
       fields: [
         spreadsheetField,
@@ -380,6 +383,7 @@ export const sheetsPlugin = definePlugin({
         result: `{ rows, count, unmatched }. rows are the updated rows with their new values, and unmatched counts the given rows that found no row to update. ${rowDocs}`,
       },
       output: updateOutput,
+      sample: sheetsSamples.update_row,
       config: z.object({
         ...rowFields,
         matchBy: z.enum(["column", "rowNumber"]).default("column"),
@@ -428,6 +432,7 @@ export const sheetsPlugin = definePlugin({
         result: `{ rows, count, updated, appended }. rows holds the updated rows, then the added ones, and updated and appended count each. ${rowDocs}`,
       },
       output: upsertOutput,
+      sample: sheetsSamples.append_or_update_row,
       config: z.object({ ...rowFields, matchColumn: z.json().default("") }),
       fields: [
         spreadsheetField,
@@ -480,6 +485,7 @@ export const sheetsPlugin = definePlugin({
           "{ spreadsheetId, sheet, clearedRange }. Only values are cleared; formatting stays.",
       },
       output: clearOutput,
+      sample: sheetsSamples.clear,
       config: z.object({
         ...spreadsheetFields,
         ...headerRowSchema,
@@ -587,6 +593,7 @@ export const sheetsPlugin = definePlugin({
           "{ spreadsheetId, sheet, dimension, start, count }. The rows or columns are removed for good; use the spreadsheet's version history to get them back.",
       },
       output: deleteOutput,
+      sample: sheetsSamples.delete_rows_or_columns,
       config: z.object({
         ...spreadsheetFields,
         dimension: z.enum(["rows", "columns"]).default("rows"),
@@ -671,6 +678,7 @@ export const sheetsPlugin = definePlugin({
       install: "account",
       docs: { result: "{ spreadsheetId, sheetId, title, index, url } of the new tab." },
       output: sheetOutput,
+      sample: sheetsSamples.create_sheet,
       config: z.object({
         spreadsheetId: z.json().default(""),
         title: z.json().default(""),
@@ -752,6 +760,7 @@ export const sheetsPlugin = definePlugin({
           "{ spreadsheetId, title, url, sheets } where each sheet is { sheetId, title, index }.",
       },
       output: spreadsheetOutput,
+      sample: sheetsSamples.create_spreadsheet,
       config: z.object({ title: z.json().default(""), sheets: z.json().default("") }),
       fields: [
         {

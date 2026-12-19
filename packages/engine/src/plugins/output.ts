@@ -71,6 +71,22 @@ function exampleOf(value: string | number | boolean): JsonValue {
   return `${value.slice(0, maxExampleLength)}…`;
 }
 
+export function exampleOfShape(shape: OutputShape): JsonValue {
+  if (shape.example !== undefined) return shape.example;
+  if (shape.type === "string") return "";
+  if (shape.type === "number") return 0;
+  if (shape.type === "boolean") return false;
+  if (shape.type === "object") {
+    return Object.fromEntries(
+      Object.entries(shape.fields ?? {}).map(([key, field]) => [key, exampleOfShape(field)]),
+    );
+  }
+  if (shape.type === "list") {
+    return shape.items && shape.items.type !== "unknown" ? [exampleOfShape(shape.items)] : [];
+  }
+  return null;
+}
+
 export function shapeOfValue(value: JsonValue | undefined, depth = 0): OutputShape {
   if (value === undefined) return { type: "unknown" };
   if (value === null) return { type: "null", nullable: true };

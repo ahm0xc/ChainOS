@@ -2,12 +2,15 @@ import { createServerFn } from "@tanstack/react-start";
 
 import { requireUser } from "~/lib/auth/session";
 
+import * as nodeTest from "./node-test";
 import {
   listenForTestWebhookInput,
   listRunsInput,
   nodeSamplesInput,
+  nodeTestScopeInput,
   runIdInput,
   startRunInput,
+  testNodeInput,
 } from "./schemas";
 import * as service from "./service";
 
@@ -51,4 +54,18 @@ export const listenForTestWebhook = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const user = await requireUser();
     return service.listenForTestWebhook(user.id, data.workflowId, data.nodeId);
+  });
+
+export const getNodeTestScope = createServerFn({ method: "GET" })
+  .validator(nodeTestScopeInput)
+  .handler(async ({ data }) => {
+    const user = await requireUser();
+    return nodeTest.getNodeTestScope(user.id, data);
+  });
+
+export const testNode = createServerFn({ method: "POST" })
+  .validator(testNodeInput)
+  .handler(async ({ data }) => {
+    const user = await requireUser();
+    return nodeTest.testNode(user.id, data);
   });

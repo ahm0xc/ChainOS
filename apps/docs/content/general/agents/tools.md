@@ -39,15 +39,19 @@ Where a tool takes a `project`, it accepts the project's id or its slug.
 
 ## Runs
 
-| Tool           | Permission | What it does                                                          |
-| -------------- | ---------- | --------------------------------------------------------------------- |
-| `run_workflow` | `run`      | Starts a run of the draft or the published version, and waits for it. |
-| `list_runs`    | `read`     | Lists runs, newest first, by project, workflow or status.             |
-| `get_run`      | `read`     | Reads a run with every step.                                          |
-| `wait_for_run` | `read`     | Waits for a run to finish, for up to 120 seconds.                     |
-| `cancel_run`   | `run`      | Stops a queued or running run.                                        |
+| Tool                  | Permission | What it does                                                                     |
+| --------------------- | ---------- | -------------------------------------------------------------------------------- |
+| `run_workflow`        | `run`      | Starts a run of the draft or the published version, and waits for it.            |
+| `list_runs`           | `read`     | Lists runs, newest first, by project, workflow or status.                        |
+| `get_run`             | `read`     | Reads a run with every step.                                                     |
+| `wait_for_run`        | `read`     | Waits for a run to finish, for up to 120 seconds.                                |
+| `cancel_run`          | `run`      | Stops a queued or running run.                                                   |
+| `get_node_test_input` | `read`     | Builds the data one node would read, from example values or from a past run.     |
+| `test_node`           | `run`      | Runs one node of the draft on its own, with example, past or given input values. |
 
 `run_workflow` runs the draft unless told otherwise, and waits 30 seconds by default. A run started this way is shown as started by **AI agent**.
+
+`test_node` runs the node for real, so its HTTP calls, messages and storage writes really happen. It does not create a run and does not count toward your usage.
 
 ## Secrets and storage
 

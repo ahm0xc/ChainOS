@@ -2,6 +2,7 @@ import {
   acceptCompletion,
   closeBrackets,
   closeBracketsKeymap,
+  closeCompletion,
   completionKeymap,
 } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
@@ -238,6 +239,9 @@ function CodeInput({
   React.useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
+    // Inside a dialog, tooltips must stay in the dialog: a click on one outside it would close the dialog.
+    const tooltipParent =
+      host.closest<HTMLElement>('[role="dialog"], [role="alertdialog"]') ?? document.body;
     const view = new EditorView({
       parent: host,
       state: EditorState.create({
@@ -245,9 +249,11 @@ function CodeInput({
           history(),
           closeBrackets(),
           indentUnit.of("  "),
-          tooltips({ parent: document.body, position: "fixed" }),
+          tooltips({ parent: tooltipParent, position: "fixed" }),
           slots.layout.of([]),
           keymap.of([
+            // Escape closes an open suggestion list without reaching a dialog around the field.
+            { key: "Escape", run: closeCompletion, stopPropagation: true },
             ...closeBracketsKeymap,
             ...completionKeymap,
             ...lintKeymap,

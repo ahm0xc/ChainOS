@@ -124,6 +124,7 @@ type NodeBase<TConfig extends ConfigSchema> = {
   templates?: "resolve" | "raw";
   docs?: NodeDocs;
   output?: OutputShape | ((config: z.output<TConfig>) => OutputShape);
+  sample?: JsonValue | ((config: z.output<TConfig>) => JsonValue);
   outputs?: (config: z.output<TConfig>) => OutputHandle[];
   validate?: (config: Record<string, JsonValue>) => string | null;
 };

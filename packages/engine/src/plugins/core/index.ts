@@ -5,6 +5,7 @@ import { sleep } from "../../sleep.ts";
 import { corePluginId, definePlugin } from "../contract.ts";
 import { coreOutputs } from "./outputs.ts";
 import { done, matches, resolveJsonText, resolvePairs, resolveText, truthy } from "./resolve.ts";
+import { coreSamples } from "./samples.ts";
 import { coreConfigSchemas, hourSteps, httpMethods, minuteSteps, options } from "./schemas.ts";
 
 const weekdays = [
@@ -58,6 +59,7 @@ export const corePlugin = definePlugin({
       },
       config: coreConfigSchemas.webhook_trigger,
       output: coreOutputs.webhook_trigger,
+      sample: coreSamples.webhook_trigger,
       fields: [
         {
           kind: "select",
@@ -176,6 +178,7 @@ export const corePlugin = definePlugin({
       },
       config: coreConfigSchemas.schedule_trigger,
       output: coreOutputs.schedule_trigger,
+      sample: coreSamples.schedule_trigger,
       validate: (config) => {
         try {
           scheduleOf(config);
@@ -264,6 +267,7 @@ export const corePlugin = definePlugin({
       },
       config: coreConfigSchemas.http_request,
       output: coreOutputs.http_request,
+      sample: coreSamples.http_request,
       fields: [
         {
           kind: "select",
@@ -468,6 +472,7 @@ export const corePlugin = definePlugin({
       },
       config: coreConfigSchemas.if,
       output: coreOutputs.if,
+      sample: coreSamples.if,
       fields: [
         {
           kind: "text",

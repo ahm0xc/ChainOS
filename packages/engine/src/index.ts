@@ -3,6 +3,7 @@ export * from "./types.ts";
 export * from "./plugins/index.ts";
 export * from "./plugins/registry.ts";
 export { executeWorkflow } from "./execute.ts";
+export { runSingleNode } from "./run-single-node.ts";
 export {
   createPluginContext,
   createPluginFiles,
