@@ -8,7 +8,14 @@ import { SidebarInset, SidebarProvider } from "~/components/ui/sidebar";
 import { listProjects } from "~/lib/projects/functions";
 import { getWorkflow } from "~/lib/workflows/functions";
 
+type EditorSearch = { connectedInstall?: string; oauthError?: string };
+
 export const Route = createFileRoute("/(app)/p/$projectSlug/$workflowId/")({
+  validateSearch: (search: Record<string, unknown>): EditorSearch => ({
+    connectedInstall:
+      typeof search.connectedInstall === "string" ? search.connectedInstall : undefined,
+    oauthError: typeof search.oauthError === "string" ? search.oauthError : undefined,
+  }),
   loader: async ({ params }) => {
     const [workflow, projects] = await Promise.all([
       getWorkflow({ data: { workflowId: params.workflowId } }),
@@ -43,10 +50,16 @@ function EditorShell({
 
 function WorkflowEditorRoute() {
   const { workflow, projects } = Route.useLoaderData();
+  const search = Route.useSearch();
 
   return (
     <EditorShell projects={projects}>
-      <WorkflowEditor key={`${workflow.id}:${workflow.draftRevision}`} workflow={workflow} />
+      <WorkflowEditor
+        key={`${workflow.id}:${workflow.draftRevision}`}
+        workflow={workflow}
+        connectedInstall={search.connectedInstall}
+        oauthError={search.oauthError}
+      />
     </EditorShell>
   );
 }

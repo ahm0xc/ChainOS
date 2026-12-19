@@ -36,10 +36,12 @@ export const startPluginOAuthInput = z.union([
     values: valuesSchema.optional(),
     importFrom: z.string().optional(),
     customScopes: customScopesSchema,
+    returnTo: z.string().max(2048).optional(),
   }),
   z.object({
     installedPluginId: z.string(),
     customScopes: customScopesSchema,
+    returnTo: z.string().max(2048).optional(),
   }),
 ]);
 

@@ -52,6 +52,13 @@ function freeNameOf(label: string, takenNames: string[]) {
   return `${label} ${count}`;
 }
 
+export type InstalledPluginResult = {
+  id: string;
+  plugin: string;
+  type: string;
+  name: string;
+};
+
 export function InstallPluginDialog({
   projectId,
   plugin,
@@ -60,6 +67,9 @@ export function InstallPluginDialog({
   redirectUri,
   open,
   onOpenChange,
+  initialType,
+  onInstalled,
+  returnTo,
 }: {
   projectId: string;
   plugin: RegisteredPlugin;
@@ -68,10 +78,15 @@ export function InstallPluginDialog({
   redirectUri: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  initialType?: string;
+  onInstalled?: (installed: InstalledPluginResult) => void;
+  returnTo?: string;
 }) {
   const router = useRouter();
   const choices = installs.filter((item) => item.plugin.id === plugin.id);
-  const [choice, setChoice] = useState(choices[0]?.name ?? "");
+  const [choice, setChoice] = useState(
+    choices.find((item) => item.name === initialType)?.name ?? choices[0]?.name ?? "",
+  );
   const [importSourceId, setImportSourceId] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const selected = choices.find((item) => item.name === choice) ?? choices[0];
@@ -146,6 +161,7 @@ export function InstallPluginDialog({
               ...(importSource ? { importFrom: importSource.id } : {}),
               ...(importSource && Object.keys(values).length === 0 ? {} : { values }),
               customScopes: customScopesOf(form),
+              ...(returnTo ? { returnTo } : {}),
             },
           });
           window.location.assign(url);
@@ -157,10 +173,11 @@ export function InstallPluginDialog({
     }
     startTransition(async () => {
       try {
-        await createPlugin({
+        const created = await createPlugin({
           data: { projectId, plugin: plugin.id, type: selected.name, name, values },
         });
         onOpenChange(false);
+        onInstalled?.({ id: created.id, plugin: plugin.id, type: selected.name, name });
         await router.invalidate();
         notifySuccess(
           `Added ${name}`,

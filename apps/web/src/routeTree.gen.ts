@@ -30,15 +30,20 @@ import { Route as appShellWorkflowsRouteImport } from './routes/(app)/_shell/wor
 import { Route as appPaywallIndexRouteImport } from './routes/(app)/paywall/index'
 import { Route as appPaywallSuccessRouteImport } from './routes/(app)/paywall/success'
 import { Route as publicFTokenRouteImport } from './routes/(public)/f/$token'
+import { Route as publicTTokenRouteImport } from './routes/(public)/t/$token'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCronTickRouteImport } from './routes/api/cron/tick'
 import { Route as ApiHooksTokenRouteImport } from './routes/api/hooks/$token'
+import { Route as ApiTemplatesIndexRouteImport } from './routes/api/templates/index'
+import { Route as ApiTemplatesTokenRouteImport } from './routes/api/templates/$token'
 import { Route as ApiUpdatesCheckRouteImport } from './routes/api/updates/check'
 import { Route as appShellPProjectSlugRouteRouteImport } from './routes/(app)/_shell/p/$projectSlug/route'
 import { Route as appShellSettingsIndexRouteImport } from './routes/(app)/_shell/settings/index'
 import { Route as appShellSettingsAccountRouteImport } from './routes/(app)/_shell/settings/account'
 import { Route as appShellSettingsBillingRouteImport } from './routes/(app)/_shell/settings/billing'
 import { Route as appShellSettingsTrashRouteImport } from './routes/(app)/_shell/settings/trash'
+import { Route as appShellTemplatesIndexRouteImport } from './routes/(app)/_shell/templates/index'
+import { Route as appShellTemplatesTemplateIdRouteImport } from './routes/(app)/_shell/templates/$templateId'
 import { Route as publicFTestTokenRouteImport } from './routes/(public)/f/test/$token'
 import { Route as ApiHooksTestTokenRouteImport } from './routes/api/hooks/test/$token'
 import { Route as ApiPluginsOauthCallbackRouteImport } from './routes/api/plugins/oauth/callback'
@@ -49,6 +54,7 @@ import { Route as appShellPProjectSlugRunsRouteImport } from './routes/(app)/_sh
 import { Route as appShellPProjectSlugSecretsRouteImport } from './routes/(app)/_shell/p/$projectSlug/secrets'
 import { Route as appShellPProjectSlugSettingsRouteImport } from './routes/(app)/_shell/p/$projectSlug/settings'
 import { Route as appShellPProjectSlugStorageRouteImport } from './routes/(app)/_shell/p/$projectSlug/storage'
+import { Route as appShellTemplatesBrowseTokenRouteImport } from './routes/(app)/_shell/templates/browse.$token'
 import { Route as appPProjectSlugWorkflowIdIndexRouteImport } from './routes/(app)/p/$projectSlug/$workflowId/index'
 import { Route as appPProjectSlugWorkflowIdRunsRunIdRouteImport } from './routes/(app)/p/$projectSlug/$workflowId/runs/$runId'
 
@@ -153,6 +159,11 @@ const publicFTokenRoute = publicFTokenRouteImport.update({
   path: '/f/$token',
   getParentRoute: () => publicRouteRoute,
 } as any)
+const publicTTokenRoute = publicTTokenRouteImport.update({
+  id: '/t/$token',
+  path: '/t/$token',
+  getParentRoute: () => publicRouteRoute,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -166,6 +177,16 @@ const ApiCronTickRoute = ApiCronTickRouteImport.update({
 const ApiHooksTokenRoute = ApiHooksTokenRouteImport.update({
   id: '/api/hooks/$token',
   path: '/api/hooks/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTemplatesIndexRoute = ApiTemplatesIndexRouteImport.update({
+  id: '/api/templates/',
+  path: '/api/templates/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTemplatesTokenRoute = ApiTemplatesTokenRouteImport.update({
+  id: '/api/templates/$token',
+  path: '/api/templates/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiUpdatesCheckRoute = ApiUpdatesCheckRouteImport.update({
@@ -199,6 +220,17 @@ const appShellSettingsTrashRoute = appShellSettingsTrashRouteImport.update({
   path: '/trash',
   getParentRoute: () => appShellSettingsRouteRoute,
 } as any)
+const appShellTemplatesIndexRoute = appShellTemplatesIndexRouteImport.update({
+  id: '/templates/',
+  path: '/templates/',
+  getParentRoute: () => appShellRoute,
+} as any)
+const appShellTemplatesTemplateIdRoute =
+  appShellTemplatesTemplateIdRouteImport.update({
+    id: '/templates/$templateId',
+    path: '/templates/$templateId',
+    getParentRoute: () => appShellRoute,
+  } as any)
 const publicFTestTokenRoute = publicFTestTokenRouteImport.update({
   id: '/f/test/$token',
   path: '/f/test/$token',
@@ -255,6 +287,12 @@ const appShellPProjectSlugStorageRoute =
     path: '/storage',
     getParentRoute: () => appShellPProjectSlugRouteRoute,
   } as any)
+const appShellTemplatesBrowseTokenRoute =
+  appShellTemplatesBrowseTokenRouteImport.update({
+    id: '/templates/browse/$token',
+    path: '/templates/browse/$token',
+    getParentRoute: () => appShellRoute,
+  } as any)
 const appPProjectSlugWorkflowIdIndexRoute =
   appPProjectSlugWorkflowIdIndexRouteImport.update({
     id: '/p/$projectSlug/$workflowId/',
@@ -285,25 +323,31 @@ export interface FileRoutesByFullPath {
   '/workflows': typeof appShellWorkflowsRoute
   '/paywall/success': typeof appPaywallSuccessRoute
   '/f/$token': typeof publicFTokenRoute
+  '/t/$token': typeof publicTTokenRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/tick': typeof ApiCronTickRoute
   '/api/hooks/$token': typeof ApiHooksTokenRoute
+  '/api/templates/$token': typeof ApiTemplatesTokenRoute
   '/api/updates/check': typeof ApiUpdatesCheckRoute
   '/paywall/': typeof appPaywallIndexRoute
+  '/api/templates/': typeof ApiTemplatesIndexRoute
   '/p/$projectSlug': typeof appShellPProjectSlugRouteRouteWithChildren
   '/settings/account': typeof appShellSettingsAccountRoute
   '/settings/billing': typeof appShellSettingsBillingRoute
   '/settings/trash': typeof appShellSettingsTrashRoute
+  '/templates/$templateId': typeof appShellTemplatesTemplateIdRoute
   '/f/test/$token': typeof publicFTestTokenRoute
   '/api/hooks/test/$token': typeof ApiHooksTestTokenRoute
   '/api/plugins/oauth/callback': typeof ApiPluginsOauthCallbackRoute
   '/api/runs/$runId/events': typeof ApiRunsRunIdEventsRoute
   '/settings/': typeof appShellSettingsIndexRoute
+  '/templates/': typeof appShellTemplatesIndexRoute
   '/p/$projectSlug/plugins': typeof appShellPProjectSlugPluginsRoute
   '/p/$projectSlug/runs': typeof appShellPProjectSlugRunsRoute
   '/p/$projectSlug/secrets': typeof appShellPProjectSlugSecretsRoute
   '/p/$projectSlug/settings': typeof appShellPProjectSlugSettingsRoute
   '/p/$projectSlug/storage': typeof appShellPProjectSlugStorageRoute
+  '/templates/browse/$token': typeof appShellTemplatesBrowseTokenRoute
   '/p/$projectSlug/': typeof appShellPProjectSlugIndexRoute
   '/p/$projectSlug/$workflowId/': typeof appPProjectSlugWorkflowIdIndexRoute
   '/p/$projectSlug/$workflowId/runs/$runId': typeof appPProjectSlugWorkflowIdRunsRunIdRoute
@@ -324,24 +368,30 @@ export interface FileRoutesByTo {
   '/workflows': typeof appShellWorkflowsRoute
   '/paywall/success': typeof appPaywallSuccessRoute
   '/f/$token': typeof publicFTokenRoute
+  '/t/$token': typeof publicTTokenRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/tick': typeof ApiCronTickRoute
   '/api/hooks/$token': typeof ApiHooksTokenRoute
+  '/api/templates/$token': typeof ApiTemplatesTokenRoute
   '/api/updates/check': typeof ApiUpdatesCheckRoute
   '/paywall': typeof appPaywallIndexRoute
+  '/api/templates': typeof ApiTemplatesIndexRoute
   '/settings/account': typeof appShellSettingsAccountRoute
   '/settings/billing': typeof appShellSettingsBillingRoute
   '/settings/trash': typeof appShellSettingsTrashRoute
+  '/templates/$templateId': typeof appShellTemplatesTemplateIdRoute
   '/f/test/$token': typeof publicFTestTokenRoute
   '/api/hooks/test/$token': typeof ApiHooksTestTokenRoute
   '/api/plugins/oauth/callback': typeof ApiPluginsOauthCallbackRoute
   '/api/runs/$runId/events': typeof ApiRunsRunIdEventsRoute
   '/settings': typeof appShellSettingsIndexRoute
+  '/templates': typeof appShellTemplatesIndexRoute
   '/p/$projectSlug/plugins': typeof appShellPProjectSlugPluginsRoute
   '/p/$projectSlug/runs': typeof appShellPProjectSlugRunsRoute
   '/p/$projectSlug/secrets': typeof appShellPProjectSlugSecretsRoute
   '/p/$projectSlug/settings': typeof appShellPProjectSlugSettingsRoute
   '/p/$projectSlug/storage': typeof appShellPProjectSlugStorageRoute
+  '/templates/browse/$token': typeof appShellTemplatesBrowseTokenRoute
   '/p/$projectSlug': typeof appShellPProjectSlugIndexRoute
   '/p/$projectSlug/$workflowId': typeof appPProjectSlugWorkflowIdIndexRoute
   '/p/$projectSlug/$workflowId/runs/$runId': typeof appPProjectSlugWorkflowIdRunsRunIdRoute
@@ -367,26 +417,32 @@ export interface FileRoutesById {
   '/(app)/_shell/workflows': typeof appShellWorkflowsRoute
   '/(app)/paywall/success': typeof appPaywallSuccessRoute
   '/(public)/f/$token': typeof publicFTokenRoute
+  '/(public)/t/$token': typeof publicTTokenRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/tick': typeof ApiCronTickRoute
   '/api/hooks/$token': typeof ApiHooksTokenRoute
+  '/api/templates/$token': typeof ApiTemplatesTokenRoute
   '/api/updates/check': typeof ApiUpdatesCheckRoute
   '/(app)/_shell/': typeof appShellIndexRoute
   '/(app)/paywall/': typeof appPaywallIndexRoute
+  '/api/templates/': typeof ApiTemplatesIndexRoute
   '/(app)/_shell/p/$projectSlug': typeof appShellPProjectSlugRouteRouteWithChildren
   '/(app)/_shell/settings/account': typeof appShellSettingsAccountRoute
   '/(app)/_shell/settings/billing': typeof appShellSettingsBillingRoute
   '/(app)/_shell/settings/trash': typeof appShellSettingsTrashRoute
+  '/(app)/_shell/templates/$templateId': typeof appShellTemplatesTemplateIdRoute
   '/(public)/f/test/$token': typeof publicFTestTokenRoute
   '/api/hooks/test/$token': typeof ApiHooksTestTokenRoute
   '/api/plugins/oauth/callback': typeof ApiPluginsOauthCallbackRoute
   '/api/runs/$runId/events': typeof ApiRunsRunIdEventsRoute
   '/(app)/_shell/settings/': typeof appShellSettingsIndexRoute
+  '/(app)/_shell/templates/': typeof appShellTemplatesIndexRoute
   '/(app)/_shell/p/$projectSlug/plugins': typeof appShellPProjectSlugPluginsRoute
   '/(app)/_shell/p/$projectSlug/runs': typeof appShellPProjectSlugRunsRoute
   '/(app)/_shell/p/$projectSlug/secrets': typeof appShellPProjectSlugSecretsRoute
   '/(app)/_shell/p/$projectSlug/settings': typeof appShellPProjectSlugSettingsRoute
   '/(app)/_shell/p/$projectSlug/storage': typeof appShellPProjectSlugStorageRoute
+  '/(app)/_shell/templates/browse/$token': typeof appShellTemplatesBrowseTokenRoute
   '/(app)/_shell/p/$projectSlug/': typeof appShellPProjectSlugIndexRoute
   '/(app)/p/$projectSlug/$workflowId/': typeof appPProjectSlugWorkflowIdIndexRoute
   '/(app)/p/$projectSlug/$workflowId/runs/$runId': typeof appPProjectSlugWorkflowIdRunsRunIdRoute
@@ -410,25 +466,31 @@ export interface FileRouteTypes {
     | '/workflows'
     | '/paywall/success'
     | '/f/$token'
+    | '/t/$token'
     | '/api/auth/$'
     | '/api/cron/tick'
     | '/api/hooks/$token'
+    | '/api/templates/$token'
     | '/api/updates/check'
     | '/paywall/'
+    | '/api/templates/'
     | '/p/$projectSlug'
     | '/settings/account'
     | '/settings/billing'
     | '/settings/trash'
+    | '/templates/$templateId'
     | '/f/test/$token'
     | '/api/hooks/test/$token'
     | '/api/plugins/oauth/callback'
     | '/api/runs/$runId/events'
     | '/settings/'
+    | '/templates/'
     | '/p/$projectSlug/plugins'
     | '/p/$projectSlug/runs'
     | '/p/$projectSlug/secrets'
     | '/p/$projectSlug/settings'
     | '/p/$projectSlug/storage'
+    | '/templates/browse/$token'
     | '/p/$projectSlug/'
     | '/p/$projectSlug/$workflowId/'
     | '/p/$projectSlug/$workflowId/runs/$runId'
@@ -449,24 +511,30 @@ export interface FileRouteTypes {
     | '/workflows'
     | '/paywall/success'
     | '/f/$token'
+    | '/t/$token'
     | '/api/auth/$'
     | '/api/cron/tick'
     | '/api/hooks/$token'
+    | '/api/templates/$token'
     | '/api/updates/check'
     | '/paywall'
+    | '/api/templates'
     | '/settings/account'
     | '/settings/billing'
     | '/settings/trash'
+    | '/templates/$templateId'
     | '/f/test/$token'
     | '/api/hooks/test/$token'
     | '/api/plugins/oauth/callback'
     | '/api/runs/$runId/events'
     | '/settings'
+    | '/templates'
     | '/p/$projectSlug/plugins'
     | '/p/$projectSlug/runs'
     | '/p/$projectSlug/secrets'
     | '/p/$projectSlug/settings'
     | '/p/$projectSlug/storage'
+    | '/templates/browse/$token'
     | '/p/$projectSlug'
     | '/p/$projectSlug/$workflowId'
     | '/p/$projectSlug/$workflowId/runs/$runId'
@@ -491,26 +559,32 @@ export interface FileRouteTypes {
     | '/(app)/_shell/workflows'
     | '/(app)/paywall/success'
     | '/(public)/f/$token'
+    | '/(public)/t/$token'
     | '/api/auth/$'
     | '/api/cron/tick'
     | '/api/hooks/$token'
+    | '/api/templates/$token'
     | '/api/updates/check'
     | '/(app)/_shell/'
     | '/(app)/paywall/'
+    | '/api/templates/'
     | '/(app)/_shell/p/$projectSlug'
     | '/(app)/_shell/settings/account'
     | '/(app)/_shell/settings/billing'
     | '/(app)/_shell/settings/trash'
+    | '/(app)/_shell/templates/$templateId'
     | '/(public)/f/test/$token'
     | '/api/hooks/test/$token'
     | '/api/plugins/oauth/callback'
     | '/api/runs/$runId/events'
     | '/(app)/_shell/settings/'
+    | '/(app)/_shell/templates/'
     | '/(app)/_shell/p/$projectSlug/plugins'
     | '/(app)/_shell/p/$projectSlug/runs'
     | '/(app)/_shell/p/$projectSlug/secrets'
     | '/(app)/_shell/p/$projectSlug/settings'
     | '/(app)/_shell/p/$projectSlug/storage'
+    | '/(app)/_shell/templates/browse/$token'
     | '/(app)/_shell/p/$projectSlug/'
     | '/(app)/p/$projectSlug/$workflowId/'
     | '/(app)/p/$projectSlug/$workflowId/runs/$runId'
@@ -526,7 +600,9 @@ export interface RootRouteChildren {
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiCronTickRoute: typeof ApiCronTickRoute
   ApiHooksTokenRoute: typeof ApiHooksTokenRoute
+  ApiTemplatesTokenRoute: typeof ApiTemplatesTokenRoute
   ApiUpdatesCheckRoute: typeof ApiUpdatesCheckRoute
+  ApiTemplatesIndexRoute: typeof ApiTemplatesIndexRoute
   ApiHooksTestTokenRoute: typeof ApiHooksTestTokenRoute
   ApiPluginsOauthCallbackRoute: typeof ApiPluginsOauthCallbackRoute
   ApiRunsRunIdEventsRoute: typeof ApiRunsRunIdEventsRoute
@@ -681,6 +757,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof publicFTokenRouteImport
       parentRoute: typeof publicRouteRoute
     }
+    '/(public)/t/$token': {
+      id: '/(public)/t/$token'
+      path: '/t/$token'
+      fullPath: '/t/$token'
+      preLoaderRoute: typeof publicTTokenRouteImport
+      parentRoute: typeof publicRouteRoute
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -700,6 +783,20 @@ declare module '@tanstack/react-router' {
       path: '/api/hooks/$token'
       fullPath: '/api/hooks/$token'
       preLoaderRoute: typeof ApiHooksTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/templates/': {
+      id: '/api/templates/'
+      path: '/api/templates'
+      fullPath: '/api/templates/'
+      preLoaderRoute: typeof ApiTemplatesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/templates/$token': {
+      id: '/api/templates/$token'
+      path: '/api/templates/$token'
+      fullPath: '/api/templates/$token'
+      preLoaderRoute: typeof ApiTemplatesTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/updates/check': {
@@ -743,6 +840,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings/trash'
       preLoaderRoute: typeof appShellSettingsTrashRouteImport
       parentRoute: typeof appShellSettingsRouteRoute
+    }
+    '/(app)/_shell/templates/': {
+      id: '/(app)/_shell/templates/'
+      path: '/templates'
+      fullPath: '/templates/'
+      preLoaderRoute: typeof appShellTemplatesIndexRouteImport
+      parentRoute: typeof appShellRoute
+    }
+    '/(app)/_shell/templates/$templateId': {
+      id: '/(app)/_shell/templates/$templateId'
+      path: '/templates/$templateId'
+      fullPath: '/templates/$templateId'
+      preLoaderRoute: typeof appShellTemplatesTemplateIdRouteImport
+      parentRoute: typeof appShellRoute
     }
     '/(public)/f/test/$token': {
       id: '/(public)/f/test/$token'
@@ -814,6 +925,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof appShellPProjectSlugStorageRouteImport
       parentRoute: typeof appShellPProjectSlugRouteRoute
     }
+    '/(app)/_shell/templates/browse/$token': {
+      id: '/(app)/_shell/templates/browse/$token'
+      path: '/templates/browse/$token'
+      fullPath: '/templates/browse/$token'
+      preLoaderRoute: typeof appShellTemplatesBrowseTokenRouteImport
+      parentRoute: typeof appShellRoute
+    }
     '/(app)/p/$projectSlug/$workflowId/': {
       id: '/(app)/p/$projectSlug/$workflowId/'
       path: '/p/$projectSlug/$workflowId'
@@ -883,6 +1001,9 @@ interface appShellRouteChildren {
   appShellWorkflowsRoute: typeof appShellWorkflowsRoute
   appShellIndexRoute: typeof appShellIndexRoute
   appShellPProjectSlugRouteRoute: typeof appShellPProjectSlugRouteRouteWithChildren
+  appShellTemplatesTemplateIdRoute: typeof appShellTemplatesTemplateIdRoute
+  appShellTemplatesIndexRoute: typeof appShellTemplatesIndexRoute
+  appShellTemplatesBrowseTokenRoute: typeof appShellTemplatesBrowseTokenRoute
 }
 
 const appShellRouteChildren: appShellRouteChildren = {
@@ -894,6 +1015,9 @@ const appShellRouteChildren: appShellRouteChildren = {
   appShellWorkflowsRoute: appShellWorkflowsRoute,
   appShellIndexRoute: appShellIndexRoute,
   appShellPProjectSlugRouteRoute: appShellPProjectSlugRouteRouteWithChildren,
+  appShellTemplatesTemplateIdRoute: appShellTemplatesTemplateIdRoute,
+  appShellTemplatesIndexRoute: appShellTemplatesIndexRoute,
+  appShellTemplatesBrowseTokenRoute: appShellTemplatesBrowseTokenRoute,
 }
 
 const appShellRouteWithChildren = appShellRoute._addFileChildren(
@@ -939,6 +1063,7 @@ interface publicRouteRouteChildren {
   publicDesignSystemRoute: typeof publicDesignSystemRoute
   publicWelcomeRoute: typeof publicWelcomeRoute
   publicFTokenRoute: typeof publicFTokenRoute
+  publicTTokenRoute: typeof publicTTokenRoute
   publicFTestTokenRoute: typeof publicFTestTokenRoute
 }
 
@@ -946,6 +1071,7 @@ const publicRouteRouteChildren: publicRouteRouteChildren = {
   publicDesignSystemRoute: publicDesignSystemRoute,
   publicWelcomeRoute: publicWelcomeRoute,
   publicFTokenRoute: publicFTokenRoute,
+  publicTTokenRoute: publicTTokenRoute,
   publicFTestTokenRoute: publicFTestTokenRoute,
 }
 
@@ -963,7 +1089,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiCronTickRoute: ApiCronTickRoute,
   ApiHooksTokenRoute: ApiHooksTokenRoute,
+  ApiTemplatesTokenRoute: ApiTemplatesTokenRoute,
   ApiUpdatesCheckRoute: ApiUpdatesCheckRoute,
+  ApiTemplatesIndexRoute: ApiTemplatesIndexRoute,
   ApiHooksTestTokenRoute: ApiHooksTestTokenRoute,
   ApiPluginsOauthCallbackRoute: ApiPluginsOauthCallbackRoute,
   ApiRunsRunIdEventsRoute: ApiRunsRunIdEventsRoute,

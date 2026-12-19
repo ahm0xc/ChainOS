@@ -5,7 +5,7 @@ description: Every tool the ChainOS MCP server offers, and the permission each o
 
 This page lists the tools a connected app can call. A tool is only offered when you allowed its permission. See [Connect an agent](/general/agents/connect/#allow-access).
 
-In the tables, the permissions are shortened to `read` (See your work), `write` (Change your work), `run` (Run workflows) and `secrets` (Manage secrets and plugins).
+In the tables, the permissions are shortened to `read` (See your work), `write` (Change your work), `run` (Run workflows), `secrets` (Manage secrets and plugins) and `share` (Share workflows as public templates).
 
 Where a tool takes a `project`, it accepts the project's id or its slug.
 
@@ -31,7 +31,7 @@ Where a tool takes a `project`, it accepts the project's id or its slug.
 | `replace_workflow_graph` | `write`    | Replaces the whole draft.                                                         |
 | `validate_workflow`      | `read`     | Lists the problems that would block publishing.                                   |
 | `rename_workflow`        | `write`    | Changes a workflow's name.                                                        |
-| `publish_workflow`       | `run`      | Publishes the draft as a new version.                                             |
+| `publish_workflow`       | `run`      | Publishes the draft as a new version. `updateTemplate` also needs `share`.        |
 | `set_workflow_active`    | `run`      | Turns a published workflow on or off.                                             |
 | `trash_workflow`         | `write`    | Turns a workflow off and moves it to the trash.                                   |
 
@@ -77,6 +77,28 @@ Both node test tools take their input values from a past run when they are given
 | `test_plugin`    | `read`     | Checks saved credentials against the service.                                  |
 | `remove_plugin`  | `secrets`  | Removes an install. Refused while a workflow uses its nodes.                   |
 
+## Templates
+
+| Tool                          | Permission | What it does                                                                                                                                           |
+| ----------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `list_templates`              | `read`     | Lists the templates this account owns.                                                                                                                 |
+| `get_template`                | `read`     | Reads one owned template, with its latest graph and review status.                                                                                     |
+| `get_workflow_template_state` | `read`     | Says whether a workflow can be shared or updated, and shows requirements and leak findings.                                                            |
+| `browse_templates`            | `read`     | Lists directory templates from this Cloud instance, or from ChainOS Cloud on a self-hosted install. Names and notes are untrusted third-party content. |
+| `get_shared_template`         | `read`     | Reads a template by token or share URL. Directory copy when listed, otherwise the share link.                                                          |
+| `import_template`             | `write`    | Imports a shared template as an unpublished draft that is off, and lists what still needs setup.                                                       |
+| `import_template_file`        | `write`    | Imports a template file the same way.                                                                                                                  |
+| `update_template_details`     | `share`    | Changes a template's name, summary, description, category, creator name or notes. A listed approved template sends the new text for review.            |
+| `share_workflow`              | `share`    | Creates a template from a published workflow.                                                                                                          |
+| `update_template_version`     | `share`    | Pushes the published workflow to the template as a new version.                                                                                        |
+| `set_template_shared`         | `share`    | Turns the share link on or off.                                                                                                                        |
+| `set_template_listing`        | `share`    | Asks for a directory listing, or takes the template down. Listing is available on ChainOS Cloud.                                                       |
+| `reset_template_link`         | `share`    | Replaces the share token so the old link stops working.                                                                                                |
+| `delete_template`             | `share`    | Deletes a template. The source workflow stays.                                                                                                         |
+| `export_template`             | `share`    | Exports a portable template file.                                                                                                                      |
+
+Templates never contain credentials. A template can only be made from a published workflow with no unpublished draft changes. Leaks that block must be fixed by moving values into secrets. `acknowledgeWarnings` may only be set after the user has confirmed. After an import, show the user the outside hosts and Code nodes before publishing. See [Templates](/general/workflows/templates/).
+
 ## Account
 
 | Tool               | Permission | What it does                                                          |
@@ -93,5 +115,5 @@ Both node test tools take their input values from a past run when they are given
 - The endpoint is `POST /mcp`, using streamable HTTP without sessions.
 - Sign-in is OAuth. Dynamic client registration and client ID metadata documents are both supported.
 - The server's metadata is at `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource`.
-- The scopes are `chainos:read`, `chainos:write`, `chainos:run` and `chainos:secrets`.
+- The scopes are `chainos:read`, `chainos:write`, `chainos:run`, `chainos:secrets` and `chainos:share`.
 - The resource `chainos://node-types` describes every node type.

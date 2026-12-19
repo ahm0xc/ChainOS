@@ -139,7 +139,11 @@ export async function renameWorkflow(userId: string, workflowId: string, name: s
   return { name };
 }
 
-export async function publishWorkflow(userId: string, workflowId: string) {
+export async function publishWorkflow(
+  userId: string,
+  workflowId: string,
+  options?: { updateTemplate?: boolean; acknowledgeWarnings?: boolean },
+) {
   const found = await ownedWorkflow(userId, workflowId);
   const graph = found.workflow.draftGraph;
   const [issue] = validateGraph(graph);
@@ -162,11 +166,29 @@ export async function publishWorkflow(userId: string, workflowId: string) {
   await syncSchedules(found.workflow.id);
   await syncPluginWebhooks(found.workflow.id);
   await pruneTriggers(found.workflow.id, graph);
+
+  let templateVersion: number | null = null;
+  let templateError: string | undefined;
+  if (options?.updateTemplate) {
+    try {
+      const { addTemplateVersionAfterPublish } = await import("~/lib/templates/service");
+      templateVersion = await addTemplateVersionAfterPublish(
+        userId,
+        found.workflow.id,
+        options.acknowledgeWarnings,
+      );
+    } catch (error) {
+      templateError = error instanceof Error ? error.message : "Could not update the template.";
+    }
+  }
+
   return {
     snapshotId: snapshot.id,
     version,
     hash: snapshot.hash,
     triggers: await listTriggers(found.workflow.id),
+    templateVersion,
+    ...(templateError ? { templateError } : {}),
   };
 }
 

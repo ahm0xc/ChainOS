@@ -37,6 +37,7 @@ const sidebar: { label: string; groups: Group[] }[] = [
           "general/workflows/triggers",
           "general/workflows/expressions",
           "general/workflows/publishing",
+          "general/workflows/templates",
           "general/workflows/runs",
           "general/workflows/errors",
         ],

@@ -38,6 +38,7 @@ export const env = createEnv({
     SCHEDULER: z.enum(["internal", "external"]).default("internal"),
     CRON_SECRET: z.string().min(16).optional(),
     UPDATE_CHECK: z.enum(["true", "false"]).default("true"),
+    TEMPLATE_DIRECTORY_URL: z.string().optional(),
     INTERNAL_POLAR_ACCESS_TOKEN: z.string().optional(),
     INTERNAL_POLAR_WEBHOOK_SECRET: z.string().optional(),
     INTERNAL_POLAR_SERVER: z.enum(["sandbox", "production"]).default("production"),
