@@ -40,13 +40,15 @@ export type AnnotationColor = (typeof annotationColors)[number];
 
 export const noteTextMax = 4000;
 export const sectionTitleMax = 80;
+export const annotationSizeMax = 20_000;
+export const annotationsMax = 100;
 
 const annotationFrame = {
   id: z.string().min(1).max(64),
   position: z.object({ x: z.number(), y: z.number() }),
   size: z.object({
-    width: z.number().min(40).max(20_000),
-    height: z.number().min(40).max(20_000),
+    width: z.number().min(40).max(annotationSizeMax),
+    height: z.number().min(40).max(annotationSizeMax),
   }),
   color: z.enum(annotationColors).default("gray"),
 };
@@ -71,7 +73,7 @@ export const graphAnnotationSchema = z.discriminatedUnion("kind", [
 export const workflowGraphSchema = z.object({
   nodes: z.array(graphNodeSchema).max(200),
   edges: z.array(graphEdgeSchema).max(600),
-  annotations: z.array(graphAnnotationSchema).max(100).optional(),
+  annotations: z.array(graphAnnotationSchema).max(annotationsMax).optional(),
 });
 
 export type GraphNode = z.infer<typeof graphNodeSchema>;

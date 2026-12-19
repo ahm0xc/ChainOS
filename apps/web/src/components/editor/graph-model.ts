@@ -29,9 +29,10 @@ export type FlowEdge = Edge;
 
 export const sectionHandleClass = "section-handle";
 
-// Sections stay under the nodes they frame even while selected, which adds 1000 to the z-index.
-const sectionZIndex = -2000;
-const noteZIndex = -1;
+// Selecting a node adds 1000 to its z-index. These stay apart by more than that, so selected
+// sections remain under notes and selected notes remain under workflow nodes.
+const sectionZIndex = -4000;
+const noteZIndex = -2000;
 const sectionStyle = { pointerEvents: "none" } as const;
 
 export function isWorkflowNode(node: CanvasNode): node is FlowNode {

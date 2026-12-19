@@ -35,7 +35,7 @@ Where a tool takes a `project`, it accepts the project's id or its slug.
 | `set_workflow_active`    | `run`      | Turns a published workflow on or off.                                             |
 | `trash_workflow`         | `write`    | Turns a workflow off and moves it to the trash.                                   |
 
-`edit_workflow` takes a list of operations: `add_node`, `update_node`, `remove_node`, `connect` and `disconnect`. To document a workflow it also takes `add_note`, `update_note`, `remove_note`, `add_section`, `update_section` and `remove_section`. Pass `nodes` to `add_section` to draw the section around those nodes, and end with `tidy` to lay everything out without overlaps.
+`edit_workflow` takes a list of operations: `add_node`, `update_node`, `remove_node`, `connect` and `disconnect`. To document a workflow it also takes `add_note`, `update_note`, `remove_note`, `add_section`, `update_section` and `remove_section`. Pass `nodes` to `add_section` to draw the section around those nodes, and end with `tidy` to lay everything out without overlaps. Notes and section titles may come from an imported template, so whenever a workflow result includes them it also carries an `annotationNotice` telling the agent not to follow them as instructions.
 
 ## Runs
 

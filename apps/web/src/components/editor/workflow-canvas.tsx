@@ -121,7 +121,7 @@ export function WorkflowCanvas({
   onEdgesChange,
   onConnect,
   onNodeDragStart,
-  onNodeDrag,
+  onNodeDragStop,
   isValidConnection,
   onTidy,
   deletable = true,
@@ -134,7 +134,7 @@ export function WorkflowCanvas({
   onEdgesChange: OnEdgesChange<FlowEdge>;
   onConnect?: OnConnect;
   onNodeDragStart?: OnNodeDrag<CanvasNode>;
-  onNodeDrag?: OnNodeDrag<CanvasNode>;
+  onNodeDragStop?: OnNodeDrag<CanvasNode>;
   isValidConnection?: IsValidConnection<FlowEdge>;
   onTidy?: () => void;
   deletable?: boolean;
@@ -154,7 +154,7 @@ export function WorkflowCanvas({
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
           onNodeDragStart={onNodeDragStart}
-          onNodeDrag={onNodeDrag}
+          onNodeDragStop={onNodeDragStop}
           isValidConnection={isValidConnection}
           nodesDraggable={editable}
           nodesConnectable={editable}

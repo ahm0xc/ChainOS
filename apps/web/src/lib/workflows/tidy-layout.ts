@@ -1,4 +1,4 @@
-import { boundsOf, isInside, sectionPadding } from "./annotations";
+import { boundsOf, isEnclosed, isInside, sectionPadding } from "./annotations";
 import type { Rect } from "./annotations";
 
 export type Box = Rect & { id: string };
@@ -32,20 +32,54 @@ function componentsOf(boxes: Box[], links: Link[]) {
   return [...groups.values()];
 }
 
-function layersOf(boxes: Box[], links: Link[]) {
-  const incoming = new Map(boxes.map((box) => [box.id, 0]));
-  for (const link of links) incoming.set(link.target, incoming.get(link.target)! + 1);
-  const depth = new Map(boxes.map((box) => [box.id, 0]));
-  const queue = boxes.filter((box) => incoming.get(box.id) === 0).map((box) => box.id);
-  while (queue.length > 0) {
-    const id = queue.shift()!;
-    for (const link of links) {
+function runOrder(ids: string[], links: Link[]) {
+  const priority = new Map(ids.map((id, index) => [id, index]));
+  const next = new Map(ids.map((id) => [id, [] as string[]]));
+  for (const link of links) {
+    if (priority.has(link.target)) next.get(link.source)?.push(link.target);
+  }
+  for (const targets of next.values()) {
+    targets.sort((a, b) => priority.get(a)! - priority.get(b)!);
+  }
+  const visited = new Set<string>();
+  const finished: string[] = [];
+  const visit = (id: string) => {
+    if (visited.has(id)) return;
+    visited.add(id);
+    for (const target of next.get(id)!) visit(target);
+    finished.push(id);
+  };
+  for (const id of ids) visit(id);
+  return finished.reverse();
+}
+
+type Rank = (id: string) => number;
+
+function depthsOf(boxes: Box[], links: Link[], rank: Rank) {
+  const sorted = [...boxes].sort((a, b) => rank(a.id) - rank(b.id) || byPosition(a, b));
+  const order = runOrder(
+    sorted.map((box) => box.id),
+    links,
+  );
+  const index = new Map(order.map((id, position) => [id, position]));
+  const forward = links.filter(
+    (link) =>
+      index.has(link.source) &&
+      index.has(link.target) &&
+      index.get(link.source)! < index.get(link.target)!,
+  );
+  const depth = new Map(order.map((id) => [id, 0]));
+  for (const id of order) {
+    for (const link of forward) {
       if (link.source !== id) continue;
       depth.set(link.target, Math.max(depth.get(link.target)!, depth.get(id)! + 1));
-      incoming.set(link.target, incoming.get(link.target)! - 1);
-      if (incoming.get(link.target) === 0) queue.push(link.target);
     }
   }
+  return depth;
+}
+
+function layersOf(boxes: Box[], links: Link[], rank: Rank) {
+  const depth = depthsOf(boxes, links, rank);
   const layers: Box[][] = [];
   for (const box of boxes) {
     const index = depth.get(box.id)!;
@@ -73,7 +107,7 @@ function orderLayers(layers: Box[][], links: Link[]) {
   });
 }
 
-function layered(boxes: Box[], allLinks: Link[]) {
+function layered(boxes: Box[], allLinks: Link[], rank: Rank) {
   const positions = new Map<string, Point>();
   const ids = new Set(boxes.map((box) => box.id));
   const links = allLinks.filter((link) => ids.has(link.source) && ids.has(link.target));
@@ -81,7 +115,7 @@ function layered(boxes: Box[], allLinks: Link[]) {
   let width = 0;
 
   for (const component of componentsOf(boxes, links)) {
-    const layers = orderLayers(layersOf(component, links), links);
+    const layers = orderLayers(layersOf(component, links, rank), links);
     const heights = layers.map(
       (layer) => layer.reduce((sum, box) => sum + box.height, 0) + siblingGap * (layer.length - 1),
     );
@@ -121,10 +155,24 @@ function nearest(to: Rect, candidates: Box[]) {
   return best;
 }
 
+const areaOf = (rect: Rect) => rect.width * rect.height;
+
 function smallestAround(box: Box, sections: Box[]) {
   return sections
     .filter((section) => section.id !== box.id && isInside(box, section))
-    .sort((a, b) => a.width * a.height - b.width * b.height)[0];
+    .sort((a, b) => areaOf(a) - areaOf(b))[0];
+}
+
+function parentSection(section: Box, sections: Box[]) {
+  const index = sections.indexOf(section);
+  return sections
+    .filter(
+      (other, otherIndex) =>
+        other !== section &&
+        isEnclosed(section, other) &&
+        (areaOf(other) > areaOf(section) || otherIndex < index),
+    )
+    .sort((a, b) => areaOf(a) - areaOf(b))[0];
 }
 
 type Slot = { box: Box; above: Box[]; below: Box[]; offset: number };
@@ -173,8 +221,10 @@ export type TidyResult = {
   sections: Map<string, Rect>;
 };
 
-// Each section is laid out on its own, then sections and loose nodes are laid out as blocks, so
-// frames never overlap. A note stays above or below the node or section it was closest to.
+// Sections form a tree by full containment. Each section is laid out from its direct nodes and
+// child sections as blocks, and its frame wraps that layout, so sibling frames never overlap and
+// nested sections stay nested. Empty sections keep their size. A note stays above or below the
+// node or section it was closest to, and notes in an empty section keep their place in its frame.
 export function tidyLayout(input: {
   nodes: Box[];
   links: Link[];
@@ -183,82 +233,114 @@ export function tidyLayout(input: {
 }): TidyResult {
   const result: TidyResult = { nodes: new Map(), notes: new Map(), sections: new Map() };
   const { nodes, links, sections, notes } = input;
-  if (nodes.length === 0) return result;
 
-  const sectionOfNode = new Map(nodes.map((node) => [node.id, smallestAround(node, sections)?.id]));
-  const membersOf = (sectionId: string | undefined) =>
-    nodes.filter((node) => sectionOfNode.get(node.id) === sectionId);
+  const nodeSet = new Set(nodes);
+  const parentOfNode = new Map(nodes.map((node) => [node.id, smallestAround(node, sections)?.id]));
+  const parentOfSection = new Map(
+    sections.map((section) => [section.id, parentSection(section, sections)?.id]),
+  );
+  const childNodes = (container: string | undefined) =>
+    nodes.filter((node) => parentOfNode.get(node.id) === container);
+  const childSections = (container: string | undefined) =>
+    sections.filter((section) => parentOfSection.get(section.id) === container);
+  const blockId = (section: string) => `section:${section}`;
+  const nodesWithin = (section: Box): Box[] => [
+    ...childNodes(section.id),
+    ...childSections(section.id).flatMap(nodesWithin),
+  ];
 
   const notesOnNode = new Map<string, Box[]>();
   const notesOnSection = new Map<string, Box[]>();
+  const notesFixedIn = new Map<string, Box[]>();
   const attach = (into: Map<string, Box[]>, id: string, note: Box) =>
     into.set(id, [...(into.get(id) ?? []), note]);
   for (const note of notes) {
-    const inside = smallestAround(note, sections);
-    if (inside) {
-      const anchor = nearest(note, membersOf(inside.id));
-      if (anchor) attach(notesOnNode, anchor.id, note);
-      continue;
+    const container = smallestAround(note, sections);
+    const owners = new Map<Box, Box>();
+    for (const node of childNodes(container?.id)) owners.set(node, node);
+    for (const section of childSections(container?.id)) {
+      const inner = nodesWithin(section);
+      for (const rect of inner.length > 0 ? inner : [section]) owners.set(rect, section);
     }
-    const anchor = nearest(note, nodes);
-    if (!anchor) continue;
-    const section = sectionOfNode.get(anchor.id);
-    if (section) attach(notesOnSection, section, note);
-    else attach(notesOnNode, anchor.id, note);
+    const closest = nearest(note, [...owners.keys()]);
+    const anchor = closest && owners.get(closest);
+    if (anchor) attach(nodeSet.has(anchor) ? notesOnNode : notesOnSection, anchor.id, note);
+    else if (container) attach(notesFixedIn, container.id, note);
+    else result.notes.set(note.id, { x: note.x, y: note.y });
+  }
+
+  const nodeDepth = depthsOf(nodes, links, () => 0);
+  const rankOfBlock = new Map<string, number>();
+  for (const node of nodes) {
+    const depth = nodeDepth.get(node.id)!;
+    rankOfBlock.set(node.id, depth);
+    let section = parentOfNode.get(node.id);
+    while (section !== undefined) {
+      const id = blockId(section);
+      rankOfBlock.set(id, Math.min(rankOfBlock.get(id) ?? depth, depth));
+      section = parentOfSection.get(section);
+    }
+  }
+  const rank: Rank = (id) => rankOfBlock.get(id) ?? Number.MAX_SAFE_INTEGER;
+
+  function blockIn(container: string | undefined, nodeId: string) {
+    let section = parentOfNode.get(nodeId);
+    if (section === container) return nodeId;
+    while (section !== undefined) {
+      const parent = parentOfSection.get(section);
+      if (parent === container) return blockId(section);
+      section = parent;
+    }
+    return undefined;
+  }
+
+  function linksIn(container: string | undefined) {
+    const seen = new Set<string>();
+    return links.flatMap((link) => {
+      const source = blockIn(container, link.source);
+      const target = blockIn(container, link.target);
+      const key = `${source}>${target}`;
+      if (!source || !target || source === target || seen.has(key)) return [];
+      seen.add(key);
+      return [{ source, target }];
+    });
   }
 
   const nodeSlots = new Map(
     nodes.map((node) => [node.id, slotOf(node, notesOnNode.get(node.id) ?? [])]),
   );
-  const slotBoxes = (members: Box[]) => members.map((node) => nodeSlots.get(node.id)!.box);
-
-  const blockOf = new Map<string, string>();
-  const blocks: Box[] = [];
   const insides = new Map<string, ReturnType<typeof layered>>();
+  const frameSizes = new Map<string, { width: number; height: number }>();
   const sectionSlots = new Map<string, Slot>();
-  for (const section of sections) {
-    const members = membersOf(section.id);
-    if (members.length === 0) continue;
-    const inside = layered(slotBoxes(members), links);
+
+  function blocksOf(container: string | undefined): Box[] {
+    return [
+      ...childNodes(container).map((node) => nodeSlots.get(node.id)!.box),
+      ...childSections(container).map((section) => sectionSlotOf(section).box),
+    ];
+  }
+
+  function sectionSlotOf(section: Box) {
+    const known = sectionSlots.get(section.id);
+    if (known) return known;
+    const blocks = blocksOf(section.id);
+    let size = { width: section.width, height: section.height };
+    if (blocks.length > 0) {
+      const inside = layered(blocks, linksIn(section.id), rank);
+      insides.set(section.id, inside);
+      size = {
+        width: Math.round(inside.width + sectionPadding.side * 2),
+        height: Math.round(inside.height + sectionPadding.top + sectionPadding.bottom),
+      };
+    }
+    frameSizes.set(section.id, size);
     const slot = slotOf(
-      {
-        id: `section:${section.id}`,
-        x: section.x,
-        y: section.y,
-        width: inside.width + sectionPadding.side * 2,
-        height: inside.height + sectionPadding.top + sectionPadding.bottom,
-      },
+      { id: blockId(section.id), x: section.x, y: section.y, ...size },
       notesOnSection.get(section.id) ?? [],
     );
-    insides.set(section.id, inside);
     sectionSlots.set(section.id, slot);
-    blocks.push(slot.box);
-    for (const node of members) blockOf.set(node.id, slot.box.id);
+    return slot;
   }
-  for (const node of membersOf(undefined)) {
-    blocks.push(nodeSlots.get(node.id)!.box);
-    blockOf.set(node.id, node.id);
-  }
-
-  const seen = new Set<string>();
-  const blockLinks = links.flatMap((link) => {
-    const source = blockOf.get(link.source);
-    const target = blockOf.get(link.target);
-    const key = `${source}>${target}`;
-    if (!source || !target || source === target || seen.has(key)) return [];
-    seen.add(key);
-    return [{ source, target }];
-  });
-
-  const outer = layered(blocks, blockLinks);
-  const origin = {
-    x: Math.min(...nodes.map((node) => node.x)),
-    y: Math.min(...nodes.map((node) => node.y)),
-  };
-  const at = (id: string) => {
-    const position = outer.positions.get(id)!;
-    return { x: origin.x + position.x, y: origin.y + position.y };
-  };
 
   function placeNode(node: Box, slotPosition: Point) {
     const slot = nodeSlots.get(node.id)!;
@@ -267,45 +349,40 @@ export function tidyLayout(input: {
     placeNotes(slot, { ...position, width: node.width, height: node.height }, result.notes);
   }
 
-  for (const node of membersOf(undefined)) placeNode(node, at(node.id));
-
-  for (const section of sections) {
-    const slot = sectionSlots.get(section.id);
-    const inside = insides.get(section.id);
-    if (!slot || !inside) continue;
-    const position = at(slot.box.id);
-    const frame = rounded({
-      x: position.x,
-      y: position.y + slot.offset,
-      width: Math.round(inside.width + sectionPadding.side * 2),
-      height: Math.round(inside.height + sectionPadding.top + sectionPadding.bottom),
-    });
-    result.sections.set(section.id, frame);
-    placeNotes(slot, frame, result.notes);
-    for (const node of membersOf(section.id)) {
-      const local = inside.positions.get(node.id)!;
-      placeNode(node, {
-        x: frame.x + sectionPadding.side + local.x,
-        y: frame.y + sectionPadding.top + local.y,
+  function place(container: string | undefined, layout: ReturnType<typeof layered>, base: Point) {
+    const at = (id: string) => {
+      const position = layout.positions.get(id)!;
+      return { x: base.x + position.x, y: base.y + position.y };
+    };
+    for (const node of childNodes(container)) placeNode(node, at(node.id));
+    for (const section of childSections(container)) {
+      const slot = sectionSlots.get(section.id)!;
+      const position = at(slot.box.id);
+      const frame = rounded({
+        x: position.x,
+        y: position.y + slot.offset,
+        ...frameSizes.get(section.id)!,
       });
+      result.sections.set(section.id, frame);
+      placeNotes(slot, frame, result.notes);
+      const inside = insides.get(section.id);
+      if (inside) {
+        place(section.id, inside, {
+          x: frame.x + sectionPadding.side,
+          y: frame.y + sectionPadding.top,
+        });
+      }
+      for (const note of notesFixedIn.get(section.id) ?? []) {
+        result.notes.set(note.id, {
+          x: frame.x + note.x - section.x,
+          y: frame.y + note.y - section.y,
+        });
+      }
     }
   }
 
-  for (const section of sections) {
-    if (result.sections.has(section.id)) continue;
-    const inner = sections.flatMap((other) => {
-      const moved = result.sections.get(other.id);
-      return moved && other.id !== section.id && isInside(other, section) ? [moved] : [];
-    });
-    const bounds = boundsOf(inner);
-    if (!bounds) continue;
-    result.sections.set(section.id, {
-      x: bounds.x - sectionPadding.side,
-      y: bounds.y - sectionPadding.top,
-      width: bounds.width + sectionPadding.side * 2,
-      height: bounds.height + sectionPadding.top + sectionPadding.bottom,
-    });
-  }
+  const origin = boundsOf(nodes) ?? boundsOf(sections) ?? { x: 0, y: 0 };
+  place(undefined, layered(blocksOf(undefined), linksIn(undefined), rank), origin);
 
   for (const [id, position] of result.notes) result.notes.set(id, rounded(position));
   return result;
