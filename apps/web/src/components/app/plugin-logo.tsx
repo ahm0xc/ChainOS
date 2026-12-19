@@ -12,6 +12,7 @@ const logos: Record<string, Logo> = {
   clerk: { src: "/plugin-icons/clerk.svg" },
   discord: { src: "/plugin-icons/discord.svg" },
   drive: { src: "/plugin-icons/drive.svg" },
+  elevenlabs: { src: "/plugin-icons/elevenlabs.svg", tinted: true },
   forms: { src: "/plugin-icons/forms.svg" },
   github: { src: "/plugin-icons/github.svg", tinted: true },
   gmail: { src: "/plugin-icons/gmail.svg" },
