@@ -30,6 +30,36 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.19",
+    date: "2026-12-19",
+    title: "Workflow templates and node testing",
+    summary:
+      "Share a published workflow as a template that others can import, and test a single node without running the whole workflow.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "Workflow templates. Share a published workflow with a link, a template file or the public directory. Templates never include credentials, secret values or run history.",
+          "Import a template from a share link, the directory or a file. It arrives as an unpublished draft that is off, with empty slots for the plugins and secrets it needs.",
+          "A leak check before a template is saved. A value that matches a saved secret blocks the save, and a pasted token or a webhook URL shows a warning.",
+          "A Browse page that reads the public template directory from ChainOS Cloud. Set TEMPLATE_DIRECTORY_URL to empty to turn it off.",
+          "A Test node button in the node settings panel. Run one node on its own with example data, the output of a past run, or input you type.",
+          "Agent tools to share and manage templates, and to test a single node. Sharing needs the new Share workflows as public templates permission, which is off unless you allow it.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "Test results for loop nodes explain what ran, and warnings from a test are shown with the result.",
+        ],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has one database migration. It only adds two new tables for templates, so your data is untouched. Connected agents keep the permissions they have and do not get the new sharing permission unless you allow it.",
+    },
+  },
+  {
     version: "0.1.18",
     date: "2026-12-19",
     title: "Password visibility toggle",
