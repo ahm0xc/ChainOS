@@ -5,7 +5,7 @@ import { dash, sentinel } from "@better-auth/infra";
 import { mcp } from "@better-auth/mcp";
 import { checkout, polar, portal, webhooks } from "@polar-sh/better-auth";
 import { betterAuth } from "better-auth/minimal";
-import { emailOTP, jwt, lastLoginMethod, multiSession } from "better-auth/plugins";
+import { admin, emailOTP, jwt, lastLoginMethod, multiSession } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 
 import { env } from "~/env";
@@ -77,6 +77,7 @@ const billingPlugins =
 
 const infraPlugins = env.BETTER_AUTH_API_KEY
   ? [
+      admin(),
       dash({ apiKey: env.BETTER_AUTH_API_KEY }),
       sentinel({
         apiKey: env.BETTER_AUTH_API_KEY,
