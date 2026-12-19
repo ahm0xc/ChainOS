@@ -2,6 +2,23 @@ import type { JsonValue } from "./graph.ts";
 
 const placeholder = "[secret]";
 
+function nestedValuesOf(value: string): string[] {
+  if (!value.trimStart().startsWith("{")) return [];
+  try {
+    const parsed = JSON.parse(value) as JsonValue;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return [];
+    return Object.values(parsed).flatMap((item) =>
+      typeof item === "string" || typeof item === "number" ? [String(item)] : [],
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function sensitiveValuesOf(values: string[]) {
+  return values.flatMap((value) => [value, ...nestedValuesOf(value)]);
+}
+
 export function createRedactor(sensitive: string[]) {
   const values = [...new Set(sensitive)]
     .filter((value) => value.length >= 4)

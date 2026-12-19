@@ -22,7 +22,9 @@ export type ChatConfig = {
   jsonSchema: JsonValue;
 };
 
-function responseFormatOf(config: ChatConfig): JsonRecord | null {
+export function responseFormatOf(
+  config: Pick<ChatConfig, "outputFormat" | "jsonSchema">,
+): JsonRecord | null {
   if (config.outputFormat === "json_object") return { type: "json_object" };
   if (config.outputFormat !== "json_schema") return null;
   if (isBlank(config.jsonSchema)) throw new Error("Enter a JSON schema for the answer.");
@@ -70,7 +72,7 @@ export async function chatBodyOf(
   };
 }
 
-function contentOf(content: JsonValue | undefined) {
+export function contentOf(content: JsonValue | undefined) {
   if (typeof content === "string") return content;
   if (!Array.isArray(content)) return "";
   return content
@@ -78,7 +80,7 @@ function contentOf(content: JsonValue | undefined) {
     .join("");
 }
 
-function answerOf(text: string, format: ChatConfig["outputFormat"]): JsonValue {
+export function answerOf(text: string, format: ChatConfig["outputFormat"]): JsonValue {
   if (format === "text") return null;
   const unfenced = text
     .trim()

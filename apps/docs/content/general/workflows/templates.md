@@ -17,6 +17,8 @@ The share link works while sharing is on. Reset the link to make the old one sto
 
 A template includes the workflow graph with its [notes and sections](/general/workflows/editor/#notes-and-sections), the names of secrets the graph reads, the plugin slots it needs, the outside hosts it calls, and how many Code nodes it has.
 
+Outside hosts are read from the links written in node settings. An address saved in a plugin install, such as the base URL of an [OpenAI Compatible](/general/plugins/openai-compatible/) install, is not part of the template, so it is not listed.
+
 Notes and sections are the best place to explain a template: add a note saying what the workflow does and what to set up, and group its parts into sections. They show in the template preview and arrive with the workflow on import.
 
 It does not include:

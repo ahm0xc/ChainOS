@@ -204,7 +204,7 @@ Files are sent in parts of 5 MB, so a large file needs about 10 MB of memory whi
 
 By default a workflow cannot call `localhost`, private address ranges such as `192.168.x.x` and `10.x.x.x`, or names that end in `.internal`. This stops a workflow, or someone who can trigger one, from reaching services that were never meant to be public.
 
-Set it to `true` when your workflows need to call services on your own network, such as a home server.
+Set it to `true` when your workflows need to call services on your own network, such as a home server, or a model running in Ollama or LM Studio for the [OpenAI Compatible](/general/plugins/openai-compatible/) plugin.
 
 ## Scheduler
 

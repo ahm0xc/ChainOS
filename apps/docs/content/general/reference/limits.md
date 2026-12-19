@@ -82,8 +82,9 @@ A file travels between nodes as a value that holds its name, type and size. How 
 
 `BINARY_DATA_MAX_MB` changes the largest size. See [Configuration](/self-hosted/configuration/#files).
 
-- Google Drive's **Download File**, OpenRouter's **Generate Image** and the ElevenLabs nodes that make audio produce files.
-- Google Drive's **Create File** and **Update File Content**, OpenRouter's attachments, the ElevenLabs **Speech to Text**, **Voice Changer** and **Voice Isolator**, and YouTube's **Set Thumbnail** accept them.
+- Google Drive's **Download File**, OpenRouter's **Generate Image**, OpenAI Compatible's **Generate Image** and **Generate Speech**, and the ElevenLabs nodes that make audio produce files.
+- Google Drive's **Create File** and **Update File Content**, OpenRouter's attachments, OpenAI Compatible's **Chat Completion** images and **Transcribe Audio**, the ElevenLabs **Speech to Text**, **Voice Changer** and **Voice Isolator**, and YouTube's **Set Thumbnail** accept them.
 - A file can only be used during the run that made it. Its content is deleted when the run ends and is not kept in run history. A step records only the name, type and size.
 - In the `default` mode the value also holds the content, as `base64`. In the other two modes it holds an `id` instead, so an expression such as `{{ nodes.drive_download_1.file.base64 }}` is empty there.
 - A file read as text, the files attached to one OpenRouter request, and the audio sent to ElevenLabs can be at most 5 MB in every mode.
+- OpenAI Compatible sends files inside a request of at most 5 MB in every mode. **Transcribe Audio** takes an audio file of up to about 4.9 MB, and the images attached to one **Chat Completion** can total about 3.7 MB.

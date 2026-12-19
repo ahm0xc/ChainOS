@@ -57,7 +57,7 @@ function shapeOfSchema(schema: JsonValue | undefined, depth = 0): OutputShape {
   );
 }
 
-function answerOutput(config: Pick<ChatConfig, "outputFormat" | "jsonSchema">): OutputShape {
+export function answerOutput(config: Pick<ChatConfig, "outputFormat" | "jsonSchema">): OutputShape {
   if (config.outputFormat === "text") {
     return out.nullable(out.unknown("The parsed answer. Empty unless Output is set to JSON."));
   }
