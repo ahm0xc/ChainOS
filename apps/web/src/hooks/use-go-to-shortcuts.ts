@@ -1,6 +1,8 @@
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 
+import { isTyping } from "~/lib/is-typing";
+
 const SEQUENCE_TIMEOUT_MS = 1000;
 
 const destinations = {
@@ -11,14 +13,6 @@ const destinations = {
   c: "/connect",
   s: "/settings",
 } as const;
-
-function isTyping(target: EventTarget | null) {
-  if (!(target instanceof HTMLElement)) return false;
-  return (
-    target.isContentEditable ||
-    target.closest("input, textarea, select, [contenteditable], [role='textbox']") !== null
-  );
-}
 
 export function useGoToShortcuts() {
   const router = useRouter();

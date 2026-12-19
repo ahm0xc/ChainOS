@@ -1,5 +1,5 @@
 import { defaultHandle } from "@repo/engine/graph";
-import type { JsonValue, NodeType } from "@repo/engine/graph";
+import type { JsonValue, NodeType, WorkflowGraph } from "@repo/engine/graph";
 import { installedPluginField, isTriggerType, nodeOf } from "@repo/engine/registry";
 import { AddIcon } from "@solar-icons/react/outline/add";
 import { useNavigate } from "@tanstack/react-router";
@@ -18,6 +18,7 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "~/componen
 import { toast } from "~/components/ui/toast";
 import { useAutosave } from "~/hooks/use-autosave";
 import { useRunStream } from "~/hooks/use-run-stream";
+import { useWorkflowHistory } from "~/hooks/use-workflow-history";
 import { samplesOf } from "~/lib/expressions/samples";
 import type { NodeSample } from "~/lib/expressions/samples";
 import { getNodeSamples, listenForTestWebhook, startRun, stopRun } from "~/lib/runs/functions";
@@ -234,6 +235,31 @@ function Editor({
       : [],
   );
   const locked = autosave.status === "conflict";
+
+  function restoreGraph(json: string) {
+    const graph = JSON.parse(json) as WorkflowGraph;
+    setNodes((existing) => {
+      const current = new Map(existing.map((node) => [node.id, node]));
+      return toFlowNodes(graph).map((node) => {
+        const kept = current.get(node.id);
+        return kept ? { ...node, selected: kept.selected, measured: kept.measured } : node;
+      });
+    });
+    setEdges((existing) => {
+      const current = new Map(existing.map((edge) => [edge.id, edge]));
+      return toFlowEdges(graph).map((edge) => ({
+        ...edge,
+        selected: current.get(edge.id)?.selected,
+      }));
+    });
+  }
+
+  useWorkflowHistory({
+    graphJson,
+    dragging: nodes.some((node) => node.dragging),
+    disabled: locked,
+    onRestore: restoreGraph,
+  });
 
   useEffect(() => {
     if (selectedNodeId) setPicker(null);
