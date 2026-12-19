@@ -5,13 +5,29 @@ import type { NodeResult } from "./plugins/contract.ts";
 import { registry as builtInRegistry } from "./plugins/registry.ts";
 import type { NodeTestOptions, NodeTestResult } from "./types.ts";
 
+const loopItemsWarning =
+  "The output is the list of items the loop goes through. The nodes inside the loop did not run. In a real run the loop's output is the list of what each pass returned.";
+
+function untilAborted<T>(work: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+  if (!signal) return work;
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    work.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
+    if (signal.aborted) return onAbort();
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 export async function runSingleNode(options: NodeTestOptions): Promise<NodeTestResult> {
   const { graph, scope, signal } = options;
   const registry = options.registry ?? builtInRegistry;
   const startedAt = Date.now();
 
-  function finish(result: Omit<NodeTestResult, "startedAt" | "finishedAt">): NodeTestResult {
-    return { ...result, startedAt, finishedAt: Date.now() };
+  function finish(
+    result: Omit<NodeTestResult, "startedAt" | "finishedAt" | "warnings">,
+    warnings: string[] = [],
+  ): NodeTestResult {
+    return { ...result, warnings, startedAt, finishedAt: Date.now() };
   }
 
   const node = graph.nodes.find((candidate) => candidate.id === options.nodeId);
@@ -56,17 +72,26 @@ export async function runSingleNode(options: NodeTestOptions): Promise<NodeTestR
   try {
     if (signal?.aborted) return canceled();
     const definition = runner.definitionOf(node);
-    const result: NodeResult = isCoreLoop(node, definition)
-      ? { output: await runner.loopItemsOf(node, scope.loop, setInput), handles: ["done"] }
-      : await runner.runDefinition(node, definition, scope.loop, setInput);
+    const loop = isCoreLoop(node, definition);
+    const result: NodeResult = await untilAborted(
+      loop
+        ? runner
+            .loopItemsOf(node, scope.loop, setInput)
+            .then((items) => ({ output: items, handles: ["done"] }))
+        : runner.runDefinition(node, definition, scope.loop, setInput),
+      signal,
+    );
     if (signal?.aborted) return canceled();
-    return finish({
-      status: "success",
-      input: redactor.json(input),
-      output: redactor.json(result.output),
-      handles: result.handles ?? [defaultHandle],
-      error: null,
-    });
+    return finish(
+      {
+        status: "success",
+        input: redactor.json(input),
+        output: redactor.json(result.output),
+        handles: result.handles ?? [defaultHandle],
+        error: null,
+      },
+      loop ? [loopItemsWarning] : [],
+    );
   } catch (error) {
     if (signal?.aborted) return canceled();
     return finish({

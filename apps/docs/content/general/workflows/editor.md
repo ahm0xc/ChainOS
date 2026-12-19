@@ -51,6 +51,8 @@ The input starts as an empty template with a place for each earlier node. Fill i
 
 Choose **Test node**, or press Ctrl+Enter (⌘+Enter on a Mac). The draft is saved first, and the test uses the settings as they are at that moment.
 
+Testing a Loop node shows the list of items it would go through. The nodes inside the loop do not run, so in a real run its output, the list of what each pass returned, can look different.
+
 The node runs for real: HTTP requests are sent, messages go out and storage is written. Tests are free, do not count as runs and do not appear in the run history.
 
 ## The top bar

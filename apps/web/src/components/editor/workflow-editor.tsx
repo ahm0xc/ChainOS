@@ -441,6 +441,7 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
               onEdgesChange={onEdgesChange}
               onConnect={connect}
               onTidy={tidy}
+              deletable={testedNode === undefined}
               isValidConnection={(connection) =>
                 isConnectionAllowed(connection, flow.getNodes(), flow.getEdges())
               }

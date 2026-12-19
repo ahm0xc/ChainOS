@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
+import { z } from "zod";
+
 import type { GraphNode, JsonValue, NodeType, WorkflowGraph } from "./graph.ts";
+import { definePlugin } from "./plugins/contract.ts";
+import { corePlugin } from "./plugins/core/index.ts";
+import { createRegistry } from "./plugins/registry.ts";
 import { runSingleNode } from "./run-single-node.ts";
 import { defaultLimits } from "./types.ts";
 import type { EngineHost, NodeTestScope } from "./types.ts";
@@ -131,6 +136,13 @@ describe("runSingleNode", () => {
       output: [1, 2, 3],
       handles: ["done"],
     });
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0]).toContain("nodes inside the loop did not run");
+  });
+
+  test("other nodes report no warnings", async () => {
+    const result = await runNode([node("js", "code", { code: "return 1" })], "js");
+    expect(result.warnings).toEqual([]);
   });
 
   test("a loop node over something that is not a list fails like a real run", async () => {
@@ -194,6 +206,55 @@ describe("runSingleNode", () => {
       { signal: controller.signal },
     );
     expect(result.status).toBe("canceled");
+  });
+
+  test("an abort ends the test even when the node ignores the signal", async () => {
+    let finishNode: () => void = () => undefined;
+    const stallPlugin = definePlugin({
+      id: "stall",
+      name: "Stall",
+      description: "A plugin used only by this test.",
+      icon: "Flask",
+      hosts: [],
+      installs: {},
+      actions: {
+        wait: {
+          label: "Wait",
+          description: "Wait until the test lets it go, ignoring the abort signal.",
+          keyPrefix: "wait",
+          config: z.object({}),
+          fields: [],
+          run: () =>
+            new Promise((_resolve, reject) => {
+              finishNode = () => reject(new Error("finished late"));
+            }),
+        },
+      },
+    });
+    const rejections: unknown[] = [];
+    const onRejection = (reason: unknown) => rejections.push(reason);
+    process.on("unhandledRejection", onRejection);
+    try {
+      const controller = new AbortController();
+      const pending = runSingleNode({
+        graph: { nodes: [node("slow", "stall.wait")], edges: [] },
+        nodeId: "slow",
+        scope: { trigger: null, nodes: {}, loop: null },
+        secrets: {},
+        registry: createRegistry([corePlugin, stallPlugin]),
+        host,
+        limits: defaultLimits,
+        signal: controller.signal,
+      });
+      setTimeout(() => controller.abort(), 10);
+      const result = await pending;
+      expect(result.status).toBe("canceled");
+      finishNode();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(rejections).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onRejection);
+    }
   });
 
   test("date helpers use today's day", async () => {

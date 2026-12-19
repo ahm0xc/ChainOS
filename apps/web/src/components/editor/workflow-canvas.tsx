@@ -115,6 +115,7 @@ export function WorkflowCanvas({
   onConnect,
   isValidConnection,
   onTidy,
+  deletable = true,
   children,
 }: {
   nodes: FlowNode[];
@@ -125,6 +126,7 @@ export function WorkflowCanvas({
   onConnect?: OnConnect;
   isValidConnection?: IsValidConnection<FlowEdge>;
   onTidy?: () => void;
+  deletable?: boolean;
   children?: ReactNode;
 }) {
   const editable = !context.readOnly;
@@ -145,7 +147,7 @@ export function WorkflowCanvas({
           nodesConnectable={editable}
           edgesFocusable={editable}
           edgesReconnectable={false}
-          deleteKeyCode={editable ? deleteKeys : null}
+          deleteKeyCode={editable && deletable ? deleteKeys : null}
           multiSelectionKeyCode={editable ? "Shift" : null}
           selectionKeyCode={null}
           minZoom={0.25}
