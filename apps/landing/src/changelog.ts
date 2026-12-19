@@ -30,6 +30,40 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.23",
+    date: "2026-12-20",
+    title: "Resumable Wait nodes",
+    summary:
+      "A Wait node can now pause a run for days until a set time, a webhook call or a form submission, and there are two new plugins: ElevenLabs and OpenAI Compatible.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "Resumable Wait nodes. Pause a run after a time interval, at a set time, on a webhook call or on a form submission. A run that waits longer than 60 seconds is saved and frees its slot, so it survives a restart.",
+          "Resume addresses. Every run has run.resumeUrl and run.resumeFormUrl, so a node can send the address in an email or a message before the Wait.",
+          "Waiting runs in the run view. A waiting run shows as Waiting and can be resumed early or stopped. Agents get a resume_run tool, and wait_for_run now returns when a run pauses.",
+          "MAX_WAIT_DAYS and MAX_WAITING_RUNS_PER_WORKFLOW settings for self-hosted instances. They default to 365 days and 1000 runs.",
+          "An ElevenLabs plugin with text to speech, speech to text, sound effects, voice changer, voice isolator, music and dialogue nodes, plus nodes to list voices and models and to read your subscription.",
+          "An OpenAI Compatible plugin for any service that speaks the OpenAI API, such as Ollama or LM Studio. It has chat, image, embedding, transcription, speech, models and custom request nodes.",
+          "A create-template skill that guides an agent through building, testing and sharing a workflow template over MCP.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "The Wait node is no longer limited to 5 minutes. It pauses for as long as the server allows, 365 days by default.",
+          "The time limit of a run counts only the time it is working, not the time it waits.",
+          "A workflow started by Run Workflow can wait too. The workflow that called it waits with it and gets the result when it ends.",
+          "OpenAI Compatible only sends requests to the address you set, so your key is never forwarded after a redirect to another site. Extra header values are hidden in run history and plugin test errors.",
+        ],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has one database migration. It adds a table for paused runs, two optional columns on runs and two indexes, so your data is untouched. Nothing to do when you upgrade.",
+    },
+  },
+  {
     version: "0.1.22",
     date: "2026-12-19",
     title: "Template review for admins",
