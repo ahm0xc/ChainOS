@@ -30,6 +30,41 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.21",
+    date: "2026-12-19",
+    title: "Notes and sections in the workflow editor",
+    summary:
+      "Annotate your workflows with notes and group steps into sections right on the canvas.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "Notes and sections in the workflow editor. Add a note to explain a step, or draw a section around related steps and move them together. Sections can be nested.",
+          "Agents can add and edit notes and sections through edit_workflow. Note text is flagged as untrusted so agents do not follow instructions hidden in it.",
+          "Notes and sections are kept in templates and workflow versions, and are checked for leaked secrets when you share a template.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "Tidy layout now keeps notes and sections in place, preserves run order and keeps empty sections sized.",
+          "Notes and sections have a limit on count and size.",
+        ],
+      },
+      {
+        label: "Fixed",
+        items: [
+          "Dragging or nudging a section with the keyboard now moves its steps only once.",
+          "Selected notes and sections now layer correctly above other items.",
+        ],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has no database migration. Nothing to do when you upgrade.",
+    },
+  },
+  {
     version: "0.1.20",
     date: "2026-12-19",
     title: "Undo and redo in the workflow editor",
