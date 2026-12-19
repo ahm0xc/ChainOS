@@ -145,7 +145,7 @@ A file is kept only while its run is in progress. It is deleted when the run end
 
 When ChainOS starts, it tries the folder or the bucket. If that fails, the log says why, and nodes that handle files fail with the same reason until it is fixed. Check the log after you change these settings.
 
-Two things stay at 5 MB in every mode: a file read as text, and the files attached to one OpenRouter request.
+Three things stay at 5 MB in every mode: a file read as text, the files attached to one OpenRouter request, and the audio sent to ElevenLabs.
 
 ### In memory
 

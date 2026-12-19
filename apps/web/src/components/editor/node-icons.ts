@@ -14,6 +14,7 @@ import { GlobeIcon as GlobeBoldIcon } from "@solar-icons/react/bold/globe";
 import { HourglassIcon as HourglassBoldIcon } from "@solar-icons/react/bold/hourglass";
 import { LetterIcon as LetterBoldIcon } from "@solar-icons/react/bold/letter";
 import { LinkRoundIcon as LinkRoundBoldIcon } from "@solar-icons/react/bold/link-round";
+import { MicrophoneIcon as MicrophoneBoldIcon } from "@solar-icons/react/bold/microphone";
 import { PuzzleIcon as PuzzleBoldIcon } from "@solar-icons/react/bold/puzzle";
 import { RepeatIcon as RepeatBoldIcon } from "@solar-icons/react/bold/repeat";
 import { SendSquareIcon as SendSquareBoldIcon } from "@solar-icons/react/bold/send-square";
@@ -55,6 +56,7 @@ const icons: Record<string, NodeIcon> = {
   GoogleFormsLogo: GoogleFormsIcon,
   GoogleSheetsLogo: GoogleSheetsIcon,
   Hourglass: HourglassBoldIcon,
+  Microphone: MicrophoneBoldIcon,
   NotionLogo: NotionIcon,
   PaperPlaneTilt: SendSquareBoldIcon,
   Repeat: RepeatBoldIcon,

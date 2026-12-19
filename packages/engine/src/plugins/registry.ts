@@ -21,6 +21,7 @@ import { corePluginId } from "./contract.ts";
 import { corePlugin } from "./core/index.ts";
 import { discordPlugin } from "./discord/index.ts";
 import { drivePlugin } from "./drive/index.ts";
+import { elevenlabsPlugin } from "./elevenlabs/index.ts";
 import { formsPlugin } from "./forms/index.ts";
 import { githubPlugin } from "./github/index.ts";
 import { gmailPlugin } from "./gmail/index.ts";
@@ -277,6 +278,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   sheetsPlugin,
   calendarPlugin,
   openrouterPlugin,
+  elevenlabsPlugin,
   revenuecatPlugin,
   clerkPlugin,
   githubPlugin,
