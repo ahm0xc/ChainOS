@@ -14,6 +14,7 @@ import {
   missingPluginIssues,
 } from "~/lib/mcp/graph-edit";
 import { expressionGuide, nodeTypeGuide } from "~/lib/mcp/node-guide";
+import { annotationNoticeOf } from "~/lib/mcp/untrusted";
 import { installedPluginOptionsOf } from "~/lib/plugins/service";
 import { liveSchedulesOf } from "~/lib/runner/schedules";
 import { nodesInSection, sectionsOf } from "~/lib/workflows/annotations";
@@ -95,6 +96,7 @@ async function workflowView(userId: string, id: string) {
         }
       : null,
     graph: found.draftGraph,
+    ...annotationNoticeOf(found.draftGraph),
     issues: issuesOf(found.draftGraph),
     webhooks: webhookUrls(found.triggers),
     schedules: draftSchedulesOf(found.draftGraph),
@@ -230,6 +232,7 @@ export const workflowTools = [
         changes: edit.changes,
         issues: issuesOf(parsed),
         ...outline(parsed),
+        ...annotationNoticeOf(current.draftGraph, parsed),
         webhooks: webhookUrls(saved.triggers),
         schedules: draftSchedulesOf(parsed),
       };
@@ -260,7 +263,12 @@ export const workflowTools = [
         args.revision,
         args.graph,
       );
-      return { revision: saved.revision, issues: issuesOf(parsed), ...outline(parsed) };
+      return {
+        revision: saved.revision,
+        issues: issuesOf(parsed),
+        ...outline(parsed),
+        ...annotationNoticeOf(parsed),
+      };
     },
   }),
   defineTool({

@@ -1,4 +1,9 @@
-import { annotationColors, noteTextMax, sectionTitleMax } from "@repo/engine/graph";
+import {
+  annotationColors,
+  annotationSizeMax,
+  noteTextMax,
+  sectionTitleMax,
+} from "@repo/engine/graph";
 import type { AnnotationColor } from "@repo/engine/graph";
 import { TrashBinTrashIcon } from "@solar-icons/react/outline/trash-bin-trash";
 import { NodeResizer, NodeToolbar, Position, useReactFlow } from "@xyflow/react";
@@ -112,6 +117,8 @@ function AnnotationResizer({ selected }: { selected: boolean }) {
       isVisible={selected && !canvas.readOnly}
       minWidth={annotationMinSize.width}
       minHeight={annotationMinSize.height}
+      maxWidth={annotationSizeMax}
+      maxHeight={annotationSizeMax}
     />
   );
 }

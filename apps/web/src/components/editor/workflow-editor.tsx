@@ -1,4 +1,4 @@
-import { defaultHandle } from "@repo/engine/graph";
+import { annotationSizeMax, annotationsMax, defaultHandle } from "@repo/engine/graph";
 import type { JsonValue, NodeType, WorkflowGraph } from "@repo/engine/graph";
 import { installedPluginField, isTriggerType, nodeOf } from "@repo/engine/registry";
 import { AddIcon } from "@solar-icons/react/outline/add";
@@ -6,7 +6,7 @@ import { NotesIcon } from "@solar-icons/react/outline/notes";
 import { SelectionIcon } from "@solar-icons/react/outline/selection";
 import { useNavigate } from "@tanstack/react-router";
 import { Panel, ReactFlowProvider, useEdgesState, useReactFlow } from "@xyflow/react";
-import type { Connection } from "@xyflow/react";
+import type { Connection, OnNodesChange, PositionChange, XYPosition } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -21,7 +21,8 @@ import type { NodeSample } from "~/lib/expressions/samples";
 import { getNodeSamples, listenForTestWebhook, startRun, stopRun } from "~/lib/runs/functions";
 import { isFinished } from "~/lib/runs/types";
 import { templateStateOf, updateTemplateVersion } from "~/lib/templates/functions";
-import { isInside, sectionRectAround, sectionSize } from "~/lib/workflows/annotations";
+import { isEnclosed, isInside, sectionRectAround, sectionSize } from "~/lib/workflows/annotations";
+import type { Rect } from "~/lib/workflows/annotations";
 import {
   getWorkflow,
   publishWorkflow,
@@ -143,8 +144,8 @@ function Editor({
   const listenAttempt = useRef(0);
   const canvasRef = useRef<HTMLDivElement>(null);
   const sectionDrag = useRef<{
-    origin: { x: number; y: number };
-    members: Map<string, { x: number; y: number }>;
+    origins: Map<string, XYPosition>;
+    members: Map<string, XYPosition>;
   } | null>(null);
 
   const graphJson = JSON.stringify(toGraph(nodes, edges, annotations));
@@ -412,20 +413,36 @@ function Editor({
     );
   }
 
+  function hasRoomForAnnotation() {
+    if (annotations.length < annotationsMax) return true;
+    toast.add({
+      title: "Too many notes and sections",
+      description: `A workflow can have up to ${annotationsMax} notes and sections.`,
+    });
+    return false;
+  }
+
   function addNote() {
-    if (locked) return;
+    if (locked || !hasRoomForAnnotation()) return;
     const note = createNoteNode(viewCenter() ?? { x: 0, y: 0 });
     setNodes(deselected);
     setAnnotations((existing) => [...deselected(existing), note]);
   }
 
   function addSection() {
-    if (locked) return;
+    if (locked || !hasRoomForAnnotation()) return;
     const around = sectionRectAround(
       workflowNodes()
         .filter((node) => node.selected)
         .map(rectOfNode),
     );
+    if (around && Math.max(around.width, around.height) > annotationSizeMax) {
+      toast.add({
+        title: "The section would be too large",
+        description: "Select nodes that are closer together to frame them in a section.",
+      });
+      return;
+    }
     const center = viewCenter() ?? { x: 0, y: 0 };
     const section = createSectionNode(
       around ?? {
@@ -448,34 +465,75 @@ function Editor({
     );
   }
 
-  function startNodeDrag(_event: unknown, node: CanvasNode, dragged: CanvasNode[]) {
+  function isMemberOf(item: CanvasNode, frame: Rect) {
+    const rect = rectOfNode(item);
+    return isWorkflowNode(item) ? isInside(rect, frame) : isEnclosed(rect, frame);
+  }
+
+  function startNodeDrag(_event: unknown, _node: CanvasNode, dragged: CanvasNode[]) {
     const frames = dragged.filter((item) => item.type === "section").map(rectOfNode);
     if (frames.length === 0) {
       sectionDrag.current = null;
       return;
     }
-    const moving = new Set(dragged.map((item) => item.id));
-    const members = new Map<string, { x: number; y: number }>();
+    const origins = new Map(dragged.map((item) => [item.id, item.position]));
+    const members = new Map<string, XYPosition>();
     for (const item of flow.getNodes()) {
-      if (moving.has(item.id)) continue;
-      const rect = rectOfNode(item);
-      if (frames.some((frame) => isInside(rect, frame))) members.set(item.id, item.position);
+      if (origins.has(item.id)) continue;
+      if (frames.some((frame) => isMemberOf(item, frame))) members.set(item.id, item.position);
     }
-    sectionDrag.current = { origin: node.position, members };
+    sectionDrag.current = { origins, members };
   }
 
-  function moveSectionMembers(_event: unknown, node: CanvasNode) {
-    const active = sectionDrag.current;
-    if (!active || active.members.size === 0) return;
-    const dx = node.position.x - active.origin.x;
-    const dy = node.position.y - active.origin.y;
-    const move = <T extends CanvasNode>(item: T): T => {
-      const start = active.members.get(item.id);
-      return start ? { ...item, position: { x: start.x + dx, y: start.y + dy } } : item;
-    };
-    setNodes((existing) => existing.map(move));
-    setAnnotations((existing) => existing.map(move));
+  function draggedMemberMoves(
+    drag: NonNullable<typeof sectionDrag.current>,
+    moves: PositionChange[],
+  ): PositionChange[] | null {
+    const move = moves.find((change) => drag.origins.has(change.id));
+    const origin = move && drag.origins.get(move.id);
+    if (!move?.position || !origin) return null;
+    if (!move.dragging) sectionDrag.current = null;
+    const dx = move.position.x - origin.x;
+    const dy = move.position.y - origin.y;
+    return Array.from(drag.members, ([id, start]) => ({
+      id,
+      type: "position",
+      position: { x: start.x + dx, y: start.y + dy },
+    }));
   }
+
+  function nudgedMemberMoves(moves: PositionChange[]): PositionChange[] {
+    const current = flow.getNodes();
+    const byId = new Map(current.map((item) => [item.id, item]));
+    const shifts = moves.flatMap((change) => {
+      const section = byId.get(change.id);
+      if (change.dragging || !change.position || section?.type !== "section") return [];
+      const dx = change.position.x - section.position.x;
+      const dy = change.position.y - section.position.y;
+      return dx === 0 && dy === 0 ? [] : [{ frame: rectOfNode(section), dx, dy }];
+    });
+    if (shifts.length === 0) return [];
+    const moving = new Set(moves.map((change) => change.id));
+    return current.flatMap((item): PositionChange[] => {
+      if (moving.has(item.id)) return [];
+      const shift = shifts.find(({ frame }) => isMemberOf(item, frame));
+      if (!shift) return [];
+      const position = { x: item.position.x + shift.dx, y: item.position.y + shift.dy };
+      return [{ id: item.id, type: "position", position }];
+    });
+  }
+
+  // Pointer drags place members relative to where the drag began, so the final drag change
+  // cannot move them twice. Arrow keys report dragging: false and shift members by the frame's
+  // offset. Resizing from a top or left handle reports no dragging flag and must not carry members.
+  const changeCanvasNodes: OnNodesChange<CanvasNode> = (changes) => {
+    const moves = changes.getByType("position").filter((change) => change.dragging !== undefined);
+    if (moves.length > 0) {
+      const drag = sectionDrag.current;
+      changes.add((drag && draggedMemberMoves(drag, moves)) ?? nudgedMemberMoves(moves));
+    }
+    onCanvasNodesChange(changes);
+  };
 
   function connect(connection: Connection) {
     if (!isConnectionAllowed(connection, workflowNodes(), flow.getEdges())) return;
@@ -727,11 +785,13 @@ function Editor({
                 onPickNode: (from) => setPicker({ kind: "node", from }),
                 onAnnotationChange: changeAnnotation,
               }}
-              onNodesChange={onCanvasNodesChange}
+              onNodesChange={changeCanvasNodes}
               onEdgesChange={onEdgesChange}
               onConnect={connect}
               onNodeDragStart={startNodeDrag}
-              onNodeDrag={moveSectionMembers}
+              onNodeDragStop={() => {
+                sectionDrag.current = null;
+              }}
               onTidy={tidy}
               deletable={testedNode === undefined}
               isValidConnection={(connection) =>

@@ -69,6 +69,15 @@ export function isInside(rect: Rect, frame: Rect) {
   return x >= frame.x && x <= frame.x + frame.width && y >= frame.y && y <= frame.y + frame.height;
 }
 
+export function isEnclosed(rect: Rect, frame: Rect) {
+  return (
+    rect.x >= frame.x &&
+    rect.y >= frame.y &&
+    rect.x + rect.width <= frame.x + frame.width &&
+    rect.y + rect.height <= frame.y + frame.height
+  );
+}
+
 export function overlaps(a: Rect, b: Rect) {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 }
