@@ -106,6 +106,52 @@ describe("runNodeTestScope", () => {
     expect(warnings.some((text) => text.includes("last item"))).toBe(true);
   });
 
+  test("uses the pass a loop stopped on when a node inside it failed", () => {
+    const items = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"];
+    const { scope, warnings } = runNodeTestScope(graph, "set_1", {
+      input: {},
+      steps: [
+        step("http_1", 1, { body: { items } }),
+        step("set_1", 3, { pass: 1 }),
+        step("set_1", 4, { pass: 2 }),
+        step("set_1", 5, null, { status: "error" }),
+      ],
+    });
+    expect(scope.loop).toEqual({ item: "c", index: 2 });
+    expect(scope.nodes.http_1).toEqual({ body: { items } });
+    expect(warnings.some((text) => text.includes("stopped on pass 3"))).toBe(true);
+    expect(warnings.some((text) => text.includes("last item"))).toBe(false);
+  });
+
+  test("counts only the passes after the last finished run of a nested loop", () => {
+    const { scope, warnings } = runNodeTestScope(graph, "set_1", {
+      input: {},
+      steps: [
+        step("http_1", 1, { body: { items: ["a", "b", "c"] } }),
+        step("loop_1", 2, [1, 2], { input: { items: ["x", "y"] } }),
+        step("set_1", 3, {}),
+        step("set_1", 4, {}),
+        step("set_1", 6, {}),
+        step("set_1", 7, {}),
+      ],
+    });
+    expect(scope.loop).toEqual({ item: "b", index: 1 });
+    expect(warnings.some((text) => text.includes("stopped on pass 2"))).toBe(true);
+  });
+
+  test("keeps the pass within the items", () => {
+    const { scope } = runNodeTestScope(graph, "set_1", {
+      input: {},
+      steps: [
+        step("http_1", 1, { body: { items: ["a", "b"] } }),
+        step("set_1", 3, {}),
+        step("set_1", 4, {}),
+        step("set_1", 5, {}),
+      ],
+    });
+    expect(scope.loop).toEqual({ item: "b", index: 1 });
+  });
+
   test("falls back to an example loop item when the loop did not record its items", () => {
     const { scope, warnings } = runNodeTestScope(graph, "set_1", {
       input: {},

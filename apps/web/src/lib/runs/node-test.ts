@@ -26,6 +26,7 @@ export type TestNodeResult = {
   output: JsonValue;
   handles: string[];
   error: string | null;
+  warnings: string[];
   durationMs: number;
 };
 
@@ -154,6 +155,7 @@ export async function testNode(userId: string, input: TestNodeInput): Promise<Te
       error: timedOut
         ? `The test took longer than ${minutes} ${minutes === 1 ? "minute" : "minutes"} and was stopped.`
         : result.error,
+      warnings: result.warnings,
       durationMs: result.finishedAt - result.startedAt,
     };
   } finally {

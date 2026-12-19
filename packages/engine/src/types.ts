@@ -99,6 +99,7 @@ export type NodeTestResult = {
   output: JsonValue;
   handles: string[];
   error: string | null;
+  warnings: string[];
   startedAt: number;
   finishedAt: number;
 };

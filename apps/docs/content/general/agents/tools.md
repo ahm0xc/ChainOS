@@ -53,6 +53,8 @@ Where a tool takes a `project`, it accepts the project's id or its slug.
 
 `test_node` runs the node for real, so its HTTP calls, messages and storage writes really happen. It does not create a run and does not count toward your usage.
 
+Both node test tools take their input values from a past run when they are given a run id, and from example values otherwise. `test_node` can also try other settings for one test without saving them, but only with the `write` permission as well. With `run` alone it tests the node's saved settings.
+
 ## Secrets and storage
 
 | Tool                 | Permission | What it does                          |

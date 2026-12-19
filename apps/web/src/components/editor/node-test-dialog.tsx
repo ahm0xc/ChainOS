@@ -50,6 +50,8 @@ type LoadState = { status: "loading" } | { status: "ready" } | { status: "error"
 type TestNodeResult = Awaited<ReturnType<typeof testNode>>;
 type TestResult = { value: TestNodeResult; signature: string; config: Record<string, JsonValue> };
 
+const unsavedMessage = "The workflow couldn’t be saved, so this node can’t be tested yet.";
+
 const resultBadges = {
   success: { variant: "success", label: "Succeeded" },
   error: { variant: "destructive", label: "Failed" },
@@ -95,6 +97,26 @@ function ColumnHeader({ title, children }: { title: string; children?: ReactNode
       <h3 className="text-fg-primary text-[13px]/5 font-medium tracking-[-0.01em]">{title}</h3>
       {children}
     </div>
+  );
+}
+
+function Warnings({ warnings }: { warnings: string[] }) {
+  if (warnings.length === 0) return null;
+  return (
+    <Alert className="py-2.5">
+      <DangerCircleIcon />
+      <AlertDescription className="text-[12.5px]/[18px]">
+        {warnings.length === 1 ? (
+          warnings[0]
+        ) : (
+          <ul className="flex list-disc flex-col gap-1 ps-4">
+            {warnings.map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+        )}
+      </AlertDescription>
+    </Alert>
   );
 }
 
@@ -219,6 +241,7 @@ function OutputColumn({
         </p>
       ) : null}
       {value.error ? <ErrorBlock message={value.error} /> : null}
+      <Warnings warnings={value.warnings} />
       <JsonBlock title="Output" value={value.output} />
       <JsonBlock title="Input" value={value.input} />
     </div>
@@ -281,7 +304,7 @@ export function NodeTestDialog({
     setLoad({ status: "loading" });
     try {
       if (!(await onSaveRef.current())) {
-        throw new Error("The workflow couldn’t be saved, so this node can’t be tested yet.");
+        throw new Error(unsavedMessage);
       }
       const found = await getNodeTestScope({
         data: { workflowId, nodeId, from, runId: runId ?? undefined },
@@ -318,7 +341,10 @@ export function NodeTestDialog({
     const config = node.data.config;
     const testedSignature = signature;
     try {
-      if (!(await onSave())) return;
+      if (!(await onSave())) {
+        notifyError("Couldn’t test the node", new Error(unsavedMessage));
+        return;
+      }
       const value = await testNode({
         data: { workflowId, nodeId, scope: parsed.scope, config },
       });
@@ -385,22 +411,7 @@ export function NodeTestDialog({
                     </AlertAction>
                   </Alert>
                 ) : null}
-                {load.status === "ready" && warnings.length > 0 ? (
-                  <Alert className="py-2.5">
-                    <DangerCircleIcon />
-                    <AlertDescription className="text-[12.5px]/[18px]">
-                      {warnings.length === 1 ? (
-                        warnings[0]
-                      ) : (
-                        <ul className="flex list-disc flex-col gap-1 ps-4">
-                          {warnings.map((warning) => (
-                            <li key={warning}>{warning}</li>
-                          ))}
-                        </ul>
-                      )}
-                    </AlertDescription>
-                  </Alert>
-                ) : null}
+                {load.status === "ready" ? <Warnings warnings={warnings} /> : null}
                 <CodeInput
                   variant="code"
                   className="min-h-64 flex-1 basis-0 [&_.cm-editor]:max-h-none"

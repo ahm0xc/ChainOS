@@ -55,13 +55,80 @@ function valueAtPath(expression: string, roots: Record<string, JsonValue>) {
   return current;
 }
 
-function mockLoopOf(loop: GraphNode, roots: Record<string, JsonValue>): NodeTestScope["loop"] {
+function loopItemsFrom(loop: GraphNode, roots: Record<string, JsonValue>) {
   const parts = typeof loop.config.items === "string" ? parseTemplate(loop.config.items) : [];
   const [only] = parts;
   const resolved =
     parts.length === 1 && only?.kind === "expression" ? valueAtPath(only.value, roots) : undefined;
-  const items = Array.isArray(resolved) ? resolved : sampleOutputOf(loop.type, loop.config);
-  return { item: Array.isArray(items) ? (items[0] ?? null) : null, index: 0 };
+  if (Array.isArray(resolved)) return { items: resolved, real: true };
+  const sample = sampleOutputOf(loop.type, loop.config);
+  return { items: Array.isArray(sample) ? sample : [], real: false };
+}
+
+function passAt(items: JsonValue[], index: number): NonNullable<NodeTestScope["loop"]> {
+  const clamped = Math.max(0, Math.min(index, items.length - 1));
+  return { item: items[clamped] ?? null, index: clamped };
+}
+
+function mockLoopOf(loop: GraphNode, roots: Record<string, JsonValue>): NodeTestScope["loop"] {
+  return passAt(loopItemsFrom(loop, roots).items, 0);
+}
+
+function recordedItemsOf(step: RecordedStep | undefined) {
+  if (step?.status !== "success") return undefined;
+  const input = step.input;
+  const items =
+    typeof input === "object" && input !== null && !Array.isArray(input) ? input.items : undefined;
+  return Array.isArray(items) ? items : undefined;
+}
+
+// Each pass runs every entry node of the loop body once and records a step for
+// it, so the entry node with the most steps after the loop's own step tells how
+// many passes ran. A loop step is only recorded when the loop ends, so when the
+// run failed or was canceled mid-loop the stopped pass is the last one counted.
+function recordedLoopOf(
+  graph: WorkflowGraph,
+  loop: GraphNode,
+  steps: RecordedStep[],
+  roots: Record<string, JsonValue>,
+): { loop: NodeTestScope["loop"]; warning: string } {
+  const loopStep = steps.filter((step) => step.nodeId === loop.id).at(-1);
+  const entries = new Set(
+    graph.edges
+      .filter((edge) => edge.source === loop.id && edge.sourceHandle === "each")
+      .map((edge) => edge.target),
+  );
+  const counts = new Map<string, number>();
+  for (const step of steps) {
+    if (!entries.has(step.nodeId) || (loopStep && step.seq <= loopStep.seq)) continue;
+    counts.set(step.nodeId, (counts.get(step.nodeId) ?? 0) + 1);
+  }
+  const passes = Math.max(0, ...counts.values());
+
+  const finishedItems = recordedItemsOf(loopStep);
+  if (finishedItems && finishedItems.length > 0 && passes <= finishedItems.length) {
+    return {
+      loop: passAt(finishedItems, finishedItems.length - 1),
+      warning: `The loop ${loop.key} went through all its items in that run, so loop.item is its last item, the pass the nodes inside it recorded last.`,
+    };
+  }
+
+  const stoppedPasses = finishedItems ? passes - finishedItems.length : passes;
+  const { items, real } = loopItemsFrom(loop, roots);
+  const pass = passAt(items, stoppedPasses - 1);
+  if (!real) {
+    return {
+      loop: pass,
+      warning: `The items of the loop ${loop.key} were not found in that run, so loop.item is an example value.`,
+    };
+  }
+  return {
+    loop: pass,
+    warning:
+      stoppedPasses > 0
+        ? `The loop ${loop.key} stopped on pass ${pass.index + 1} in that run, so loop.item is the item of that pass.`
+        : `The nodes inside the loop ${loop.key} did not run in that run, so loop.item is its first item.`,
+  };
 }
 
 function isCut(value: JsonValue) {
@@ -95,10 +162,9 @@ export function runNodeTestScope(
 ): NodeTestScopeResult {
   const placement = placementOf(graph, nodeId);
   const warnings: string[] = [];
+  const steps = [...recorded.steps].sort((a, b) => a.seq - b.seq);
   const lastSuccess = new Map<string, RecordedStep>();
-  const lastAny = new Map<string, RecordedStep>();
-  for (const step of [...recorded.steps].sort((a, b) => a.seq - b.seq)) {
-    lastAny.set(step.nodeId, step);
+  for (const step of steps) {
     if (step.status === "success") lastSuccess.set(step.nodeId, step);
   }
 
@@ -119,22 +185,9 @@ export function runNodeTestScope(
 
   let loop: NodeTestScope["loop"] = null;
   if (placement.loop) {
-    const recordedInput = lastAny.get(placement.loop.id)?.input;
-    const items =
-      typeof recordedInput === "object" && recordedInput !== null && !Array.isArray(recordedInput)
-        ? recordedInput.items
-        : undefined;
-    if (Array.isArray(items) && items.length > 0) {
-      loop = { item: items.at(-1) ?? null, index: items.length - 1 };
-      warnings.push(
-        `loop.item is the last item of the loop ${placement.loop.key}, because the nodes inside it recorded their last pass.`,
-      );
-    } else {
-      loop = mockLoopOf(placement.loop, { trigger, nodes });
-      warnings.push(
-        `The items of the loop ${placement.loop.key} were not found in that run, so loop.item is an example value.`,
-      );
-    }
+    const built = recordedLoopOf(graph, placement.loop, steps, { trigger, nodes });
+    loop = built.loop;
+    warnings.push(built.warning);
   }
 
   if (missing.length > 0) {
