@@ -9,6 +9,7 @@ import {
   signOutCurrentAccount,
   switchAccount,
 } from "~/lib/auth/accounts";
+import { isAdminUser } from "~/lib/auth/session";
 import { billingEnabled } from "~/lib/billing/config";
 import { getBillingAccount } from "~/lib/billing/service";
 
@@ -27,6 +28,7 @@ export const getAppSession = createServerFn({ method: "GET" }).handler(async () 
   return {
     user: session.user,
     accounts,
+    isAdmin: isAdminUser(session.user),
     billing: { enabled: billingEnabled, chosen: !billingEnabled || billing !== null },
   };
 });

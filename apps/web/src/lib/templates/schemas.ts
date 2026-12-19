@@ -97,6 +97,17 @@ export const setTemplateListingInput = z.object({
   wantsListing: z.boolean(),
 });
 
+export const templateVersionIdInput = z.object({ versionId: z.string() });
+
+export const decideTemplateReviewInput = z.discriminatedUnion("decision", [
+  z.object({ versionId: z.string(), decision: z.literal("approved") }),
+  z.object({
+    versionId: z.string(),
+    decision: z.literal("rejected"),
+    note: z.string().trim().min(1).max(1000),
+  }),
+]);
+
 export const listDirectoryInput = z.object({
   category: templateCategorySchema.optional(),
   query: z.string().trim().max(160).optional(),
@@ -122,6 +133,7 @@ export type UpdateTemplateDetailsInput = Omit<
   z.infer<typeof updateTemplateDetailsInput>,
   "templateId"
 >;
+export type DecideTemplateReviewInput = z.infer<typeof decideTemplateReviewInput>;
 export type ListDirectoryInput = z.infer<typeof listDirectoryInput>;
 export type ImportTemplateInput = z.infer<typeof importTemplateInput>;
 export type ImportTemplatePayloadInput = z.infer<typeof importTemplatePayloadInput>;

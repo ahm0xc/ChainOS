@@ -75,6 +75,8 @@ const billingPlugins =
       ]
     : [];
 
+export const adminPluginEnabled = Boolean(env.BETTER_AUTH_API_KEY);
+
 const infraPlugins = env.BETTER_AUTH_API_KEY
   ? [
       admin(),

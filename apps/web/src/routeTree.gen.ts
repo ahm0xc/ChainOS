@@ -38,6 +38,8 @@ import { Route as ApiTemplatesIndexRouteImport } from './routes/api/templates/in
 import { Route as ApiTemplatesTokenRouteImport } from './routes/api/templates/$token'
 import { Route as ApiUpdatesCheckRouteImport } from './routes/api/updates/check'
 import { Route as appShellPProjectSlugRouteRouteImport } from './routes/(app)/_shell/p/$projectSlug/route'
+import { Route as appShellReviewTemplatesIndexRouteImport } from './routes/(app)/_shell/review-templates/index'
+import { Route as appShellReviewTemplatesVersionIdRouteImport } from './routes/(app)/_shell/review-templates/$versionId'
 import { Route as appShellSettingsIndexRouteImport } from './routes/(app)/_shell/settings/index'
 import { Route as appShellSettingsAccountRouteImport } from './routes/(app)/_shell/settings/account'
 import { Route as appShellSettingsBillingRouteImport } from './routes/(app)/_shell/settings/billing'
@@ -200,6 +202,18 @@ const appShellPProjectSlugRouteRoute =
     path: '/p/$projectSlug',
     getParentRoute: () => appShellRoute,
   } as any)
+const appShellReviewTemplatesIndexRoute =
+  appShellReviewTemplatesIndexRouteImport.update({
+    id: '/review-templates/',
+    path: '/review-templates/',
+    getParentRoute: () => appShellRoute,
+  } as any)
+const appShellReviewTemplatesVersionIdRoute =
+  appShellReviewTemplatesVersionIdRouteImport.update({
+    id: '/review-templates/$versionId',
+    path: '/review-templates/$versionId',
+    getParentRoute: () => appShellRoute,
+  } as any)
 const appShellSettingsIndexRoute = appShellSettingsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -332,6 +346,7 @@ export interface FileRoutesByFullPath {
   '/paywall/': typeof appPaywallIndexRoute
   '/api/templates/': typeof ApiTemplatesIndexRoute
   '/p/$projectSlug': typeof appShellPProjectSlugRouteRouteWithChildren
+  '/review-templates/$versionId': typeof appShellReviewTemplatesVersionIdRoute
   '/settings/account': typeof appShellSettingsAccountRoute
   '/settings/billing': typeof appShellSettingsBillingRoute
   '/settings/trash': typeof appShellSettingsTrashRoute
@@ -340,6 +355,7 @@ export interface FileRoutesByFullPath {
   '/api/hooks/test/$token': typeof ApiHooksTestTokenRoute
   '/api/plugins/oauth/callback': typeof ApiPluginsOauthCallbackRoute
   '/api/runs/$runId/events': typeof ApiRunsRunIdEventsRoute
+  '/review-templates/': typeof appShellReviewTemplatesIndexRoute
   '/settings/': typeof appShellSettingsIndexRoute
   '/templates/': typeof appShellTemplatesIndexRoute
   '/p/$projectSlug/plugins': typeof appShellPProjectSlugPluginsRoute
@@ -376,6 +392,7 @@ export interface FileRoutesByTo {
   '/api/updates/check': typeof ApiUpdatesCheckRoute
   '/paywall': typeof appPaywallIndexRoute
   '/api/templates': typeof ApiTemplatesIndexRoute
+  '/review-templates/$versionId': typeof appShellReviewTemplatesVersionIdRoute
   '/settings/account': typeof appShellSettingsAccountRoute
   '/settings/billing': typeof appShellSettingsBillingRoute
   '/settings/trash': typeof appShellSettingsTrashRoute
@@ -384,6 +401,7 @@ export interface FileRoutesByTo {
   '/api/hooks/test/$token': typeof ApiHooksTestTokenRoute
   '/api/plugins/oauth/callback': typeof ApiPluginsOauthCallbackRoute
   '/api/runs/$runId/events': typeof ApiRunsRunIdEventsRoute
+  '/review-templates': typeof appShellReviewTemplatesIndexRoute
   '/settings': typeof appShellSettingsIndexRoute
   '/templates': typeof appShellTemplatesIndexRoute
   '/p/$projectSlug/plugins': typeof appShellPProjectSlugPluginsRoute
@@ -427,6 +445,7 @@ export interface FileRoutesById {
   '/(app)/paywall/': typeof appPaywallIndexRoute
   '/api/templates/': typeof ApiTemplatesIndexRoute
   '/(app)/_shell/p/$projectSlug': typeof appShellPProjectSlugRouteRouteWithChildren
+  '/(app)/_shell/review-templates/$versionId': typeof appShellReviewTemplatesVersionIdRoute
   '/(app)/_shell/settings/account': typeof appShellSettingsAccountRoute
   '/(app)/_shell/settings/billing': typeof appShellSettingsBillingRoute
   '/(app)/_shell/settings/trash': typeof appShellSettingsTrashRoute
@@ -435,6 +454,7 @@ export interface FileRoutesById {
   '/api/hooks/test/$token': typeof ApiHooksTestTokenRoute
   '/api/plugins/oauth/callback': typeof ApiPluginsOauthCallbackRoute
   '/api/runs/$runId/events': typeof ApiRunsRunIdEventsRoute
+  '/(app)/_shell/review-templates/': typeof appShellReviewTemplatesIndexRoute
   '/(app)/_shell/settings/': typeof appShellSettingsIndexRoute
   '/(app)/_shell/templates/': typeof appShellTemplatesIndexRoute
   '/(app)/_shell/p/$projectSlug/plugins': typeof appShellPProjectSlugPluginsRoute
@@ -475,6 +495,7 @@ export interface FileRouteTypes {
     | '/paywall/'
     | '/api/templates/'
     | '/p/$projectSlug'
+    | '/review-templates/$versionId'
     | '/settings/account'
     | '/settings/billing'
     | '/settings/trash'
@@ -483,6 +504,7 @@ export interface FileRouteTypes {
     | '/api/hooks/test/$token'
     | '/api/plugins/oauth/callback'
     | '/api/runs/$runId/events'
+    | '/review-templates/'
     | '/settings/'
     | '/templates/'
     | '/p/$projectSlug/plugins'
@@ -519,6 +541,7 @@ export interface FileRouteTypes {
     | '/api/updates/check'
     | '/paywall'
     | '/api/templates'
+    | '/review-templates/$versionId'
     | '/settings/account'
     | '/settings/billing'
     | '/settings/trash'
@@ -527,6 +550,7 @@ export interface FileRouteTypes {
     | '/api/hooks/test/$token'
     | '/api/plugins/oauth/callback'
     | '/api/runs/$runId/events'
+    | '/review-templates'
     | '/settings'
     | '/templates'
     | '/p/$projectSlug/plugins'
@@ -569,6 +593,7 @@ export interface FileRouteTypes {
     | '/(app)/paywall/'
     | '/api/templates/'
     | '/(app)/_shell/p/$projectSlug'
+    | '/(app)/_shell/review-templates/$versionId'
     | '/(app)/_shell/settings/account'
     | '/(app)/_shell/settings/billing'
     | '/(app)/_shell/settings/trash'
@@ -577,6 +602,7 @@ export interface FileRouteTypes {
     | '/api/hooks/test/$token'
     | '/api/plugins/oauth/callback'
     | '/api/runs/$runId/events'
+    | '/(app)/_shell/review-templates/'
     | '/(app)/_shell/settings/'
     | '/(app)/_shell/templates/'
     | '/(app)/_shell/p/$projectSlug/plugins'
@@ -813,6 +839,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof appShellPProjectSlugRouteRouteImport
       parentRoute: typeof appShellRoute
     }
+    '/(app)/_shell/review-templates/': {
+      id: '/(app)/_shell/review-templates/'
+      path: '/review-templates'
+      fullPath: '/review-templates/'
+      preLoaderRoute: typeof appShellReviewTemplatesIndexRouteImport
+      parentRoute: typeof appShellRoute
+    }
+    '/(app)/_shell/review-templates/$versionId': {
+      id: '/(app)/_shell/review-templates/$versionId'
+      path: '/review-templates/$versionId'
+      fullPath: '/review-templates/$versionId'
+      preLoaderRoute: typeof appShellReviewTemplatesVersionIdRouteImport
+      parentRoute: typeof appShellRoute
+    }
     '/(app)/_shell/settings/': {
       id: '/(app)/_shell/settings/'
       path: '/'
@@ -1001,7 +1041,9 @@ interface appShellRouteChildren {
   appShellWorkflowsRoute: typeof appShellWorkflowsRoute
   appShellIndexRoute: typeof appShellIndexRoute
   appShellPProjectSlugRouteRoute: typeof appShellPProjectSlugRouteRouteWithChildren
+  appShellReviewTemplatesVersionIdRoute: typeof appShellReviewTemplatesVersionIdRoute
   appShellTemplatesTemplateIdRoute: typeof appShellTemplatesTemplateIdRoute
+  appShellReviewTemplatesIndexRoute: typeof appShellReviewTemplatesIndexRoute
   appShellTemplatesIndexRoute: typeof appShellTemplatesIndexRoute
   appShellTemplatesBrowseTokenRoute: typeof appShellTemplatesBrowseTokenRoute
 }
@@ -1015,7 +1057,9 @@ const appShellRouteChildren: appShellRouteChildren = {
   appShellWorkflowsRoute: appShellWorkflowsRoute,
   appShellIndexRoute: appShellIndexRoute,
   appShellPProjectSlugRouteRoute: appShellPProjectSlugRouteRouteWithChildren,
+  appShellReviewTemplatesVersionIdRoute: appShellReviewTemplatesVersionIdRoute,
   appShellTemplatesTemplateIdRoute: appShellTemplatesTemplateIdRoute,
+  appShellReviewTemplatesIndexRoute: appShellReviewTemplatesIndexRoute,
   appShellTemplatesIndexRoute: appShellTemplatesIndexRoute,
   appShellTemplatesBrowseTokenRoute: appShellTemplatesBrowseTokenRoute,
 }
