@@ -10,4 +10,5 @@ export {
   createPluginHttp,
   isHostAllowed,
 } from "./plugins/context.ts";
+export { createRedactor, sensitiveValuesOf } from "./redact.ts";
 export { validateGraph } from "./validate.ts";

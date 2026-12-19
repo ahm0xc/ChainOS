@@ -7,7 +7,7 @@ import type { GraphEdge, GraphNode, JsonValue, WorkflowGraph } from "../graph.ts
 import { defaultLimits } from "../types.ts";
 import type { EngineHost, StepRecord } from "../types.ts";
 import { validateGraph } from "../validate.ts";
-import { createPluginHttp } from "./context.ts";
+import { createPluginHttp, isHostAllowed } from "./context.ts";
 import { definePlugin } from "./contract.ts";
 import type { InstalledPlugin } from "./contract.ts";
 import { corePlugin } from "./core/index.ts";
@@ -213,6 +213,21 @@ describe("plugins", () => {
     expect(recorded).toContain("[secret]");
   });
 
+  test("string values inside a JSON object plugin value are redacted one by one", async () => {
+    const withHeaders: InstalledPlugin = {
+      ...installed,
+      values: { ...installed.values, headers: '{ "X-Gateway-Key": "gk_abc123", "X-N": "ab" }' },
+    };
+    const { result, steps } = await run(
+      sendGraph({ plugin: "conn_1", text: "echo gk_abc123 ab", url: `${base}/send` }),
+      { conn_1: withHeaders },
+    );
+    expect(result.status).toBe("success");
+    const recorded = JSON.stringify(steps);
+    expect(recorded).not.toContain("gk_abc123");
+    expect(recorded).toContain("echo [secret] ab");
+  });
+
   test("plugin storage keys are prefixed with the plugin id", async () => {
     const { result, store } = await run({
       nodes: [
@@ -279,6 +294,76 @@ describe("plugin http limits", () => {
       overrides: { maxTimeoutMs: 600_000 },
     });
     await expect(http.request({ url })).rejects.toThrow("larger than 5 MB");
+  });
+});
+
+describe("plugin hosts", () => {
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: (request) => {
+      const path = new URL(request.url).pathname;
+      if (path === "/away") return Response.redirect("http://localhost:1/elsewhere", 302);
+      if (path === "/here") return Response.redirect(`${new URL(request.url).origin}/end`, 302);
+      if (path === "/port") return Response.redirect("http://127.0.0.1:1/end", 302);
+      if (path === "/scheme") {
+        return Response.redirect(`https://${new URL(request.url).host}/end`, 302);
+      }
+      return Response.json({ path, auth: request.headers.get("authorization") });
+    },
+  });
+  const url = `http://127.0.0.1:${server.port}`;
+
+  afterAll(() => {
+    void server.stop(true);
+  });
+
+  test("a * entry allows any host and other rules stay exact", () => {
+    expect(isHostAllowed("api.groq.com", ["*"])).toBe(true);
+    expect(isHostAllowed("localhost", ["*"])).toBe(true);
+    expect(isHostAllowed("api.groq.com", ["groq.com"])).toBe(false);
+    expect(isHostAllowed("api.groq.com", ["*.groq.com"])).toBe(true);
+  });
+
+  test("a * plugin still cannot reach private addresses unless they are allowed", async () => {
+    const blocked = createPluginHttp({ pluginName: "Open", hosts: ["*"], limits: defaultLimits });
+    await expect(blocked.request({ url: `${url}/models` })).rejects.toThrow();
+    const allowed = createPluginHttp({
+      pluginName: "Open",
+      hosts: ["*"],
+      limits: { ...defaultLimits, allowPrivateNetwork: true },
+    });
+    const response = await allowed.request({ url: `${url}/models` });
+    expect(response.body).toEqual({ path: "/models", auth: null });
+  });
+
+  test("a same-origin request refuses a redirect to another host", async () => {
+    const http = createPluginHttp({
+      pluginName: "Open",
+      hosts: ["*"],
+      limits: { ...defaultLimits, allowPrivateNetwork: true },
+    });
+    const headers = { Authorization: "Bearer secret" };
+    await expect(http.request({ url: `${url}/away`, headers, sameOrigin: true })).rejects.toThrow(
+      "was redirected to localhost:1, which Open does not follow",
+    );
+    const response = await http.request({ url: `${url}/here`, headers, sameOrigin: true });
+    expect(response.body).toEqual({ path: "/end", auth: "Bearer secret" });
+  });
+
+  test("a same-origin request refuses a redirect to another port or scheme", async () => {
+    const http = createPluginHttp({
+      pluginName: "Open",
+      hosts: ["*"],
+      limits: { ...defaultLimits, allowPrivateNetwork: true },
+    });
+    const headers = { Authorization: "Bearer secret" };
+    await expect(http.request({ url: `${url}/port`, headers, sameOrigin: true })).rejects.toThrow(
+      "was redirected to 127.0.0.1:1, which Open does not follow",
+    );
+    await expect(http.request({ url: `${url}/scheme`, headers, sameOrigin: true })).rejects.toThrow(
+      "which Open does not follow",
+    );
   });
 });
 

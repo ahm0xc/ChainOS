@@ -69,6 +69,7 @@ export type PluginHttpRequest = {
   timeoutMs?: number;
   retries?: number;
   failOnErrorStatus?: boolean;
+  sameOrigin?: boolean;
 };
 
 export type HttpFileResponse = HttpResponseOutput & { file: FileValue | null };

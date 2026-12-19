@@ -3,24 +3,25 @@ title: Plugins
 description: Add nodes for outside services by saving their credentials once.
 ---
 
-A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has fourteen:
+A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has fifteen:
 
-| Plugin                                               | What it does                                                               |
-| ---------------------------------------------------- | -------------------------------------------------------------------------- |
-| [Clerk](/general/plugins/clerk/)                     | Manage users, organizations and invitations, and react to sign-ups.        |
-| [Discord](/general/plugins/discord/)                 | Send messages to channels and members.                                     |
-| [ElevenLabs](/general/plugins/elevenlabs/)           | Turn text into speech, transcribe audio, and make sound effects and music. |
-| [GitHub](/general/plugins/github/)                   | Work with issues, pull requests, files, releases and Actions.              |
-| [Gmail](/general/plugins/gmail/)                     | Send, read, search and organize email.                                     |
-| [Google Calendar](/general/plugins/google-calendar/) | Search and manage events, calendars, RSVPs and availability.               |
-| [Google Drive](/general/plugins/google-drive/)       | Search, read, upload, organize and share files.                            |
-| [Google Forms](/general/plugins/google-forms/)       | Create and update forms, read responses, and react to changes.             |
-| [Google Sheets](/general/plugins/google-sheets/)     | Read, add, update and clear rows in spreadsheets.                          |
-| [Notion](/general/plugins/notion/)                   | Update pages and databases, add blocks, and react to changes.              |
-| [OpenRouter](/general/plugins/openrouter/)           | Run language, vision, image and embedding models.                          |
-| [RevenueCat](/general/plugins/revenuecat/)           | Look up customers and subscriptions, and react to purchases.               |
-| [Typeform](/general/plugins/typeform/)               | React to form responses, and read and manage forms and responses.          |
-| [YouTube](/general/plugins/youtube/)                 | Search YouTube and manage the videos and comments of your channel.         |
+| Plugin                                                   | What it does                                                               |
+| -------------------------------------------------------- | -------------------------------------------------------------------------- |
+| [Clerk](/general/plugins/clerk/)                         | Manage users, organizations and invitations, and react to sign-ups.        |
+| [Discord](/general/plugins/discord/)                     | Send messages to channels and members.                                     |
+| [ElevenLabs](/general/plugins/elevenlabs/)               | Turn text into speech, transcribe audio, and make sound effects and music. |
+| [GitHub](/general/plugins/github/)                       | Work with issues, pull requests, files, releases and Actions.              |
+| [Gmail](/general/plugins/gmail/)                         | Send, read, search and organize email.                                     |
+| [Google Calendar](/general/plugins/google-calendar/)     | Search and manage events, calendars, RSVPs and availability.               |
+| [Google Drive](/general/plugins/google-drive/)           | Search, read, upload, organize and share files.                            |
+| [Google Forms](/general/plugins/google-forms/)           | Create and update forms, read responses, and react to changes.             |
+| [Google Sheets](/general/plugins/google-sheets/)         | Read, add, update and clear rows in spreadsheets.                          |
+| [Notion](/general/plugins/notion/)                       | Update pages and databases, add blocks, and react to changes.              |
+| [OpenAI Compatible](/general/plugins/openai-compatible/) | Call any server that speaks the OpenAI API, such as Ollama or Groq.        |
+| [OpenRouter](/general/plugins/openrouter/)               | Run language, vision, image and embedding models.                          |
+| [RevenueCat](/general/plugins/revenuecat/)               | Look up customers and subscriptions, and react to purchases.               |
+| [Typeform](/general/plugins/typeform/)                   | React to form responses, and read and manage forms and responses.          |
+| [YouTube](/general/plugins/youtube/)                     | Search YouTube and manage the videos and comments of your channel.         |
 
 ## Install a plugin
 
@@ -78,7 +79,7 @@ Saved values are never shown again, and they cannot be edited. To change a token
 
 Credentials are encrypted in the database the same way as [secrets](/general/projects/secrets/#how-secrets-are-stored), and they are hidden in run history.
 
-Each plugin can only call the addresses of its own service.
+Each plugin can only call the addresses of its own service. OpenAI Compatible calls the base URL saved in its install instead, and downloads generated images from the links that server returns.
 
 ## Files
 

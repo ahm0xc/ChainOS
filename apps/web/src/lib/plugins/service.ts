@@ -1,4 +1,4 @@
-import { createPluginHttp } from "@repo/engine";
+import { createPluginHttp, createRedactor, sensitiveValuesOf } from "@repo/engine";
 import type { InstallValues, InstalledPlugin } from "@repo/engine";
 import type { WorkflowGraph } from "@repo/engine/graph";
 import { installOf, installedPluginField, nodeOf } from "@repo/engine/registry";
@@ -255,10 +255,8 @@ export async function testPlugin(userId: string, input: TestPluginInput) {
     return { ok: true, message: message || "The plugin works." };
   } catch (error) {
     const raw = error instanceof Error ? error.message : String(error);
-    const redacted = Object.values(values)
-      .filter((value) => value.length >= 4)
-      .reduce((text, value) => text.split(value).join("[secret]"), raw);
-    return { ok: false, message: redacted };
+    const redactor = createRedactor(sensitiveValuesOf(Object.values(values)));
+    return { ok: false, message: redactor.text(raw) };
   }
 }
 
