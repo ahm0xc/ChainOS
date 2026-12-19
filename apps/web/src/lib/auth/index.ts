@@ -1,7 +1,7 @@
 import { cimd } from "@better-auth/cimd";
 import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
-import { dash } from "@better-auth/infra";
+import { dash, sentinel } from "@better-auth/infra";
 import { mcp } from "@better-auth/mcp";
 import { checkout, polar, portal, webhooks } from "@polar-sh/better-auth";
 import { betterAuth } from "better-auth/minimal";
@@ -75,7 +75,25 @@ const billingPlugins =
       ]
     : [];
 
-const infraPlugins = env.BETTER_AUTH_API_KEY ? [dash({ apiKey: env.BETTER_AUTH_API_KEY })] : [];
+const infraPlugins = env.BETTER_AUTH_API_KEY
+  ? [
+      dash({ apiKey: env.BETTER_AUTH_API_KEY }),
+      sentinel({
+        apiKey: env.BETTER_AUTH_API_KEY,
+        security: {
+          credentialStuffing: { enabled: true, action: "challenge" },
+          velocity: { enabled: true, action: "challenge" },
+          botBlocking: { action: "challenge" },
+          suspiciousIpBlocking: { action: "challenge" },
+          impossibleTravel: { enabled: true, action: "log" },
+          compromisedPassword: { enabled: true, action: "log" },
+          emailValidation: { enabled: true, strictness: "medium", action: "log" },
+          // Normalizing would rewrite the address on sign-in, so accounts already stored with dots or a plus tag could no longer be found.
+          emailNormalization: { enabled: false },
+        },
+      }),
+    ]
+  : [];
 
 export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
