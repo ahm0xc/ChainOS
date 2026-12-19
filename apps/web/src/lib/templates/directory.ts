@@ -70,7 +70,7 @@ async function fetchDirectory(base: string, path: string, init?: RequestInit) {
     headers: {
       Accept: "application/json",
       "User-Agent": "chainos-template-directory",
-      ...(init?.headers ?? {}),
+      ...init?.headers,
     },
     signal: AbortSignal.timeout(directoryTimeoutMs),
     redirect: "error",
