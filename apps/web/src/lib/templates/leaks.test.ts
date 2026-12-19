@@ -21,6 +21,36 @@ function graphWith(config: WorkflowGraph["nodes"][number]["config"]): WorkflowGr
 }
 
 describe("findLeaks", () => {
+  test("flags secret values written into notes and section titles", () => {
+    const leaks = findLeaks(
+      {
+        ...graphWith({ url: "https://example.com" }),
+        annotations: [
+          {
+            id: "a1",
+            kind: "note",
+            position: { x: 0, y: 0 },
+            size: { width: 240, height: 160 },
+            color: "amber",
+            text: "Use super-secret-value here",
+          },
+          {
+            id: "a2",
+            kind: "section",
+            position: { x: 0, y: 0 },
+            size: { width: 480, height: 280 },
+            color: "gray",
+            title: "Authentication",
+          },
+        ],
+      },
+      ["super-secret-value"],
+    );
+    expect(leaks).toEqual([
+      expect.objectContaining({ nodeId: "a1", path: "text", kind: "secret-value" }),
+    ]);
+  });
+
   test("flags known secret values of 8 or more characters", () => {
     const leaks = findLeaks(
       graphWith({ url: "https://example.com", body: "prefix-super-secret-value" }),

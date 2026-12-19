@@ -34,13 +34,51 @@ export const graphEdgeSchema = z.object({
   target: z.string().min(1).max(64),
 });
 
+export const annotationColors = ["gray", "amber", "green", "blue", "purple", "red"] as const;
+
+export type AnnotationColor = (typeof annotationColors)[number];
+
+export const noteTextMax = 4000;
+export const sectionTitleMax = 80;
+
+const annotationFrame = {
+  id: z.string().min(1).max(64),
+  position: z.object({ x: z.number(), y: z.number() }),
+  size: z.object({
+    width: z.number().min(40).max(20_000),
+    height: z.number().min(40).max(20_000),
+  }),
+  color: z.enum(annotationColors).default("gray"),
+};
+
+export const graphNoteSchema = z.object({
+  ...annotationFrame,
+  kind: z.literal("note"),
+  text: z.string().max(noteTextMax),
+});
+
+export const graphSectionSchema = z.object({
+  ...annotationFrame,
+  kind: z.literal("section"),
+  title: z.string().max(sectionTitleMax),
+});
+
+export const graphAnnotationSchema = z.discriminatedUnion("kind", [
+  graphNoteSchema,
+  graphSectionSchema,
+]);
+
 export const workflowGraphSchema = z.object({
   nodes: z.array(graphNodeSchema).max(200),
   edges: z.array(graphEdgeSchema).max(600),
+  annotations: z.array(graphAnnotationSchema).max(100).optional(),
 });
 
 export type GraphNode = z.infer<typeof graphNodeSchema>;
 export type GraphEdge = z.infer<typeof graphEdgeSchema>;
+export type GraphNote = z.infer<typeof graphNoteSchema>;
+export type GraphSection = z.infer<typeof graphSectionSchema>;
+export type GraphAnnotation = z.infer<typeof graphAnnotationSchema>;
 export type WorkflowGraph = z.infer<typeof workflowGraphSchema>;
 
 export const emptyGraph: WorkflowGraph = { nodes: [], edges: [] };
@@ -94,7 +132,18 @@ export function canonicalGraphJson(graph: WorkflowGraph) {
       sourceHandle: edge.sourceHandle,
       target: edge.target,
     }));
-  return JSON.stringify({ nodes, edges });
+  const annotations = [...(graph.annotations ?? [])]
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((annotation) => ({
+      id: annotation.id,
+      kind: annotation.kind,
+      position: { x: annotation.position.x, y: annotation.position.y },
+      size: { width: annotation.size.width, height: annotation.size.height },
+      color: annotation.color,
+      ...(annotation.kind === "note" ? { text: annotation.text } : { title: annotation.title }),
+    }));
+  // Annotations are left out when there are none so graphs saved before they existed keep their hash.
+  return JSON.stringify(annotations.length > 0 ? { nodes, edges, annotations } : { nodes, edges });
 }
 
 function sortKeysDeep(value: JsonValue): JsonValue {

@@ -11,19 +11,26 @@ import {
   useNodesInitialized,
   useReactFlow,
 } from "@xyflow/react";
-import type { IsValidConnection, OnConnect, OnEdgesChange, OnNodesChange } from "@xyflow/react";
+import type {
+  IsValidConnection,
+  OnConnect,
+  OnEdgesChange,
+  OnNodeDrag,
+  OnNodesChange,
+} from "@xyflow/react";
 import { useEffect, useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 
 import { Button } from "~/components/ui/button";
 import { ButtonGroup } from "~/components/ui/button-group";
 
+import { NoteNode, SectionNode } from "./annotation-nodes";
 import { CanvasContext } from "./canvas-context";
 import type { CanvasContextValue } from "./canvas-context";
-import type { FlowEdge, FlowNode } from "./graph-model";
+import type { CanvasNode, FlowEdge } from "./graph-model";
 import { WorkflowNode } from "./workflow-node";
 
-const nodeTypes = { workflow: WorkflowNode };
+const nodeTypes = { workflow: WorkflowNode, note: NoteNode, section: SectionNode };
 const deleteKeys = ["Backspace", "Delete"];
 const fitViewOptions = { padding: "56px", maxZoom: 1 } as const;
 
@@ -113,17 +120,21 @@ export function WorkflowCanvas({
   onNodesChange,
   onEdgesChange,
   onConnect,
+  onNodeDragStart,
+  onNodeDrag,
   isValidConnection,
   onTidy,
   deletable = true,
   children,
 }: {
-  nodes: FlowNode[];
+  nodes: CanvasNode[];
   edges: FlowEdge[];
   context: CanvasContextValue;
-  onNodesChange: OnNodesChange<FlowNode>;
+  onNodesChange: OnNodesChange<CanvasNode>;
   onEdgesChange: OnEdgesChange<FlowEdge>;
   onConnect?: OnConnect;
+  onNodeDragStart?: OnNodeDrag<CanvasNode>;
+  onNodeDrag?: OnNodeDrag<CanvasNode>;
   isValidConnection?: IsValidConnection<FlowEdge>;
   onTidy?: () => void;
   deletable?: boolean;
@@ -142,6 +153,8 @@ export function WorkflowCanvas({
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
+          onNodeDragStart={onNodeDragStart}
+          onNodeDrag={onNodeDrag}
           isValidConnection={isValidConnection}
           nodesDraggable={editable}
           nodesConnectable={editable}
@@ -158,7 +171,13 @@ export function WorkflowCanvas({
         >
           <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
           <FitView follow={context.readOnly} target={wrapper} />
-          <ZoomControls onTidy={editable && nodes.length > 1 ? onTidy : undefined} />
+          <ZoomControls
+            onTidy={
+              editable && nodes.filter((node) => node.type === "workflow").length > 1
+                ? onTidy
+                : undefined
+            }
+          />
           {children}
         </ReactFlow>
       </div>

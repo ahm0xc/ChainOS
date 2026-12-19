@@ -16,6 +16,7 @@ import {
 import { expressionGuide, nodeTypeGuide } from "~/lib/mcp/node-guide";
 import { installedPluginOptionsOf } from "~/lib/plugins/service";
 import { liveSchedulesOf } from "~/lib/runner/schedules";
+import { nodesInSection, sectionsOf } from "~/lib/workflows/annotations";
 import { workflowNameSchema } from "~/lib/workflows/schemas";
 import * as workflows from "~/lib/workflows/service";
 
@@ -62,6 +63,14 @@ function outline(graph: WorkflowGraph) {
   const keyOf = new Map(graph.nodes.map((node) => [node.id, node.key]));
   return {
     nodes: graph.nodes.map((node) => ({ id: node.id, key: node.key, type: node.type })),
+    sections: sectionsOf(graph).map((section) => ({
+      id: section.id,
+      title: section.title,
+      nodes: nodesInSection(graph, section).map((node) => node.key),
+    })),
+    notes: (graph.annotations ?? []).flatMap((annotation) =>
+      annotation.kind === "note" ? [{ id: annotation.id, text: annotation.text }] : [],
+    ),
     connections: graph.edges.map((edge) => ({
       from: keyOf.get(edge.source) ?? edge.source,
       output: edge.sourceHandle,
@@ -157,7 +166,7 @@ export const workflowTools = [
     name: "get_workflow",
     title: "Get a workflow",
     description:
-      "Get a workflow draft: its graph (nodes with config, and connections), revision, published version, validation issues, webhook URLs, schedules, the secret names it can use and the installed plugins its nodes can pick. schedules previews the next runs of the draft; liveSchedules lists the schedules that are actually armed, which exist only while the workflow is published and on.",
+      "Get a workflow draft: its graph (nodes with config, connections, and annotations, which are the sticky notes and sections people see on the canvas), revision, published version, validation issues, webhook URLs, schedules, the secret names it can use and the installed plugins its nodes can pick. schedules previews the next runs of the draft; liveSchedules lists the schedules that are actually armed, which exist only while the workflow is published and on.",
     scope: "chainos:read",
     input: z.object({ workflowId }),
     annotations: readOnly,
@@ -195,8 +204,9 @@ export const workflowTools = [
     name: "edit_workflow",
     title: "Edit a workflow",
     description: [
-      "Change a workflow draft with a list of operations: add_node, update_node, remove_node, connect, disconnect.",
+      "Change a workflow draft with a list of operations: add_node, update_node, remove_node, connect, disconnect, and for documentation add_note, update_note, remove_note, add_section, update_section, remove_section, and tidy.",
       "Refer to nodes by id or key. New nodes get a key and position automatically; use after to connect and place a node after another one.",
+      "Notes and sections never run and do not change what the workflow does. A note is Markdown text on the canvas; a section is a titled frame around the nodes of one part of the workflow, such as Authentication or Emailing. Add the nodes first, then add_section with nodes listing them so the frame fits, then finish with a tidy operation: it lays the nodes out again in run order, gives every section its own space so frames do not overlap, and keeps each note beside the node or section it was next to. A node belongs to a section when it sits inside its frame. In a workflow of more than a few nodes, and in any workflow meant to become a template, add a note saying what the workflow does and group its parts into sections.",
       "Pass the revision from get_workflow to avoid overwriting someone else's change. The draft is saved; publish it with publish_workflow.",
     ].join(" "),
     scope: "chainos:write",
@@ -229,7 +239,7 @@ export const workflowTools = [
     name: "replace_workflow_graph",
     title: "Replace a workflow graph",
     description:
-      "Overwrite the whole draft graph. Prefer edit_workflow; use this only to rewrite a workflow from scratch. Requires the current revision.",
+      "Overwrite the whole draft graph, including its notes and sections: annotations left out of the new graph are removed. Prefer edit_workflow; use this only to rewrite a workflow from scratch. Requires the current revision.",
     scope: "chainos:write",
     input: z.object({
       workflowId,

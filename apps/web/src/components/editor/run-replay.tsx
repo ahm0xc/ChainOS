@@ -4,7 +4,7 @@ import { StopIcon as StopBoldIcon } from "@solar-icons/react/bold/stop";
 import { ArrowLeftIcon } from "@solar-icons/react/outline/arrow-left";
 import { PenIcon } from "@solar-icons/react/outline/pen";
 import { Link } from "@tanstack/react-router";
-import { ReactFlowProvider, useEdgesState, useNodesState } from "@xyflow/react";
+import { ReactFlowProvider, useEdgesState } from "@xyflow/react";
 import { useState } from "react";
 
 import { NodeGlyph } from "~/components/app/plugin-logo";
@@ -23,11 +23,12 @@ import { stopRun } from "~/lib/runs/functions";
 import { isFinished } from "~/lib/runs/types";
 import type { StepView } from "~/lib/runs/types";
 
-import { toFlowEdges, toFlowNodes } from "./graph-model";
+import { toFlowEdges } from "./graph-model";
 import type { FlowEdge, FlowNode } from "./graph-model";
 import { nodeViewOf } from "./node-icons";
 import { nodeStatusesOf, stepsOfNode } from "./run-state";
 import { ErrorBlock, JsonBlock, StepDetails } from "./step-details";
+import { useCanvasNodes } from "./use-canvas-nodes";
 import { WorkflowCanvas } from "./workflow-canvas";
 
 export type ReplayRun = Awaited<ReturnType<typeof getRun>>;
@@ -94,7 +95,7 @@ function StepRow({
 }
 
 function Replay({ data }: { data: ReplayRun }) {
-  const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(toFlowNodes(data.graph));
+  const { nodes, setNodes, canvasNodes, onCanvasNodesChange } = useCanvasNodes(data.graph);
   const [edges, , onEdgesChange] = useEdgesState<FlowEdge>(toFlowEdges(data.graph));
   const [pickedStepId, setPickedStepId] = useState<string | null>(null);
   const stream = useRunStream(data.run.id, {
@@ -198,7 +199,7 @@ function Replay({ data }: { data: ReplayRun }) {
         <ResizablePanel id="canvas" minSize={320}>
           <div className="relative size-full">
             <WorkflowCanvas
-              nodes={nodes}
+              nodes={canvasNodes}
               edges={edges}
               context={{
                 readOnly: true,
@@ -206,7 +207,7 @@ function Replay({ data }: { data: ReplayRun }) {
                 statuses,
                 onPickNode: () => {},
               }}
-              onNodesChange={onNodesChange}
+              onNodesChange={onCanvasNodesChange}
               onEdgesChange={onEdgesChange}
             />
           </div>

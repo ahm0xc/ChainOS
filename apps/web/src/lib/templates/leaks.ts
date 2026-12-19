@@ -205,6 +205,19 @@ export function findLeaks(graph: WorkflowGraph, knownSecretValues: string[]) {
     });
   }
 
+  for (const annotation of graph.annotations ?? []) {
+    const isNote = annotation.kind === "note";
+    scanText(
+      isNote ? annotation.text : annotation.title,
+      isNote ? "text" : "title",
+      null,
+      isNote ? "A sticky note" : "A section title",
+      secrets,
+      leaks,
+      annotation.id,
+    );
+  }
+
   return leaks;
 }
 

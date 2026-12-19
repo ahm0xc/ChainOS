@@ -1,17 +1,18 @@
 import type { WorkflowGraph } from "@repo/engine/graph";
-import { ReactFlowProvider, useEdgesState, useNodesState } from "@xyflow/react";
+import { ReactFlowProvider, useEdgesState } from "@xyflow/react";
 
-import { toFlowEdges, toFlowNodes } from "~/components/editor/graph-model";
-import type { FlowEdge, FlowNode } from "~/components/editor/graph-model";
+import { toFlowEdges } from "~/components/editor/graph-model";
+import type { FlowEdge } from "~/components/editor/graph-model";
+import { useCanvasNodes } from "~/components/editor/use-canvas-nodes";
 import { WorkflowCanvas } from "~/components/editor/workflow-canvas";
 
 function Canvas({ graph }: { graph: WorkflowGraph }) {
-  const [nodes, , onNodesChange] = useNodesState<FlowNode>(toFlowNodes(graph));
+  const { canvasNodes, onCanvasNodesChange } = useCanvasNodes(graph);
   const [edges, , onEdgesChange] = useEdgesState<FlowEdge>(toFlowEdges(graph));
 
   return (
     <WorkflowCanvas
-      nodes={nodes}
+      nodes={canvasNodes}
       edges={edges}
       context={{
         readOnly: true,
@@ -19,7 +20,7 @@ function Canvas({ graph }: { graph: WorkflowGraph }) {
         statuses: new Map(),
         onPickNode: () => {},
       }}
-      onNodesChange={onNodesChange}
+      onNodesChange={onCanvasNodesChange}
       onEdgesChange={onEdgesChange}
       deletable={false}
     />
