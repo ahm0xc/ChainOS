@@ -26,7 +26,7 @@ const host: EngineHost = {
     delete: async () => undefined,
     increment: async (_key, by) => by,
   },
-  runWorkflow: async () => null,
+  runWorkflow: async () => ({ output: null }),
   respond: () => undefined,
 };
 

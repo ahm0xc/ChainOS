@@ -1,6 +1,6 @@
 import { nodeKeyPattern } from "@repo/engine/graph";
 import type { JsonValue } from "@repo/engine/graph";
-import { isTriggerType } from "@repo/engine/registry";
+import { isTriggerType, shownConfigOf } from "@repo/engine/registry";
 import { DangerCircleIcon } from "@solar-icons/react/outline/danger-circle";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -111,6 +111,8 @@ function availablePathsOf(
       .map((other) => `nodes.${other.data.key}`),
     ...(before.some((other) => other.data.nodeType === "loop") ? ["loop.item", "loop.index"] : []),
     ...secretNames.map((name) => `secrets.${name}`),
+    "run.resumeUrl",
+    "run.resumeFormUrl",
     "today()",
     "daysAgo(1)",
   ];
@@ -149,9 +151,8 @@ export function NodeSettings({
 }) {
   const view = nodeViewOf(node.data.nodeType);
   const { definition } = view;
-  const fields = (definition?.fields ?? []).filter((spec) =>
-    isFieldVisible(spec, node.data.config),
-  );
+  const config = shownConfigOf(node.data.nodeType, node.data.config);
+  const fields = (definition?.fields ?? []).filter((spec) => isFieldVisible(spec, config));
   const scope = view.isTrigger
     ? null
     : lazyScope({
@@ -210,7 +211,7 @@ export function NodeSettings({
           key={spec.name}
           spec={spec}
           nodeId={idPrefix}
-          config={node.data.config}
+          config={config}
           workflows={workflows}
           installedPlugins={installedPlugins}
           disabled={readOnly}

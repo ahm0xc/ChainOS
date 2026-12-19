@@ -7,16 +7,18 @@ description: Every limit in one place, and which ones you can change.
 
 These are environment variables. See [Configuration](/self-hosted/configuration/#limits).
 
-| Limit                        | Default           | Variable                       |
-| ---------------------------- | ----------------- | ------------------------------ |
-| Runs in progress at once     | 3                 | `MAX_CONCURRENT_RUNS`          |
-| Queued runs for one workflow | 100               | `MAX_QUEUED_RUNS_PER_WORKFLOW` |
-| Length of a run              | 15 minutes        | `RUN_TIMEOUT_MINUTES`          |
-| Length of a Code node        | 10 seconds        | `CODE_TIMEOUT_SECONDS`         |
-| Memory for code in a run     | 32 MB             | `SANDBOX_MEMORY_MB`            |
-| Passes of a Loop             | 1000              | `MAX_LOOP_ITERATIONS`          |
-| Webhook request body         | 1024 KB           | `WEBHOOK_BODY_LIMIT_KB`        |
-| Size of a file between nodes | [By mode](#files) | `BINARY_DATA_MAX_MB`           |
+| Limit                         | Default           | Variable                        |
+| ----------------------------- | ----------------- | ------------------------------- |
+| Runs in progress at once      | 3                 | `MAX_CONCURRENT_RUNS`           |
+| Queued runs for one workflow  | 100               | `MAX_QUEUED_RUNS_PER_WORKFLOW`  |
+| Waiting runs for one workflow | 1000              | `MAX_WAITING_RUNS_PER_WORKFLOW` |
+| Longest pause at a Wait node  | 365 days          | `MAX_WAIT_DAYS`                 |
+| Length of a run               | 15 minutes        | `RUN_TIMEOUT_MINUTES`           |
+| Length of a Code node         | 10 seconds        | `CODE_TIMEOUT_SECONDS`          |
+| Memory for code in a run      | 32 MB             | `SANDBOX_MEMORY_MB`             |
+| Passes of a Loop              | 1000              | `MAX_LOOP_ITERATIONS`           |
+| Webhook request body          | 1024 KB           | `WEBHOOK_BODY_LIMIT_KB`         |
+| Size of a file between nodes  | [By mode](#files) | `BINARY_DATA_MAX_MB`            |
 
 ## Limits you can change in Settings
 

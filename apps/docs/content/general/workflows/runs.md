@@ -19,6 +19,7 @@ Each row shows the status, the workflow, what started the run, when it started a
 | ------------- | -------------------------------------- |
 | **Queued**    | Waiting for a free slot.               |
 | **Running**   | In progress.                           |
+| **Waiting**   | Paused at a Wait node.                 |
 | **Succeeded** | Every node that ran finished.          |
 | **Failed**    | A node failed, or the run hit a limit. |
 | **Canceled**  | Someone stopped it.                    |
@@ -35,7 +36,9 @@ Open a run to see it on a read-only copy of the canvas. The view updates live wh
 - Select a step to see its input and its output.
 - With nothing selected, the panel shows the trigger input and, for a failed run, the error.
 
-**Stop** cancels a run that is queued or running. **Open in editor** takes you to the workflow.
+A waiting run shows what it is waiting for, with the address to call or the form to open. **Resume now** carries on without waiting.
+
+**Stop** cancels a run that is queued, running or waiting. **Open in editor** takes you to the workflow.
 
 ## What is recorded
 

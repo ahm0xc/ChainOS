@@ -15,6 +15,7 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "~/componen
 import { toast } from "~/components/ui/toast";
 import { useAutosave } from "~/hooks/use-autosave";
 import { useRunStream } from "~/hooks/use-run-stream";
+import { useRunWait } from "~/hooks/use-run-wait";
 import { useWorkflowHistory } from "~/hooks/use-workflow-history";
 import { samplesOf } from "~/lib/expressions/samples";
 import type { NodeSample } from "~/lib/expressions/samples";
@@ -221,12 +222,15 @@ function Editor({
   }, [connectedInstall, oauthError, workflowId]);
 
   const stream = useRunStream(runId);
+  const wait = useRunWait(runId, stream.run?.status);
   const samples = useMemo(
     () => ({ ...savedSamples, ...samplesOf(stream.steps) }),
     [savedSamples, stream.steps],
   );
-  const statuses = nodeStatusesOf(stream.steps, stream.runningNodeIds);
-  const runInProgress = runId !== null && (stream.run === null || !isFinished(stream.run.status));
+  const statuses = nodeStatusesOf(stream.steps, stream.runningNodeIds, wait?.nodeId);
+  const runInProgress =
+    runId !== null &&
+    (stream.run === null || !(isFinished(stream.run.status) || stream.run.status === "waiting"));
   const selected = nodes.filter((node) => node.selected);
   const selectedNode = selected.length === 1 ? selected[0] : undefined;
   const selectedNodeId = selectedNode?.id;

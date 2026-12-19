@@ -70,6 +70,7 @@ async function runReport(userId: string, id: string, limit: number) {
   const keyOf = new Map(found.graph.nodes.map((node) => [node.id, node.key]));
   return {
     run: found.run,
+    waitingFor: await runs.getRunWait(userId, id),
     workflowName: found.workflowName,
     projectSlug: found.projectSlug,
     version: found.version,
@@ -92,6 +93,7 @@ export const runTools = [
     title: "Run a workflow",
     description: [
       "Start a run and, by default, wait for it to finish and return each step result.",
+      "A run that reaches a long Wait node comes back with status waiting and waitingFor, which says what resumes it.",
       "mode draft runs the current draft (good for testing changes); mode published runs the published version.",
       "The trigger defaults to the Manual Trigger, or the only trigger. For a Webhook Trigger, input becomes the request body. A Schedule Trigger runs at once, with { scheduledAt, firedAt, cron, timezone } as the trigger unless input is given.",
     ].join(" "),
@@ -188,7 +190,7 @@ export const runTools = [
     name: "wait_for_run",
     title: "Wait for a run",
     description:
-      "Wait up to the given seconds for a queued or running run to finish, then return it.",
+      "Wait up to the given seconds for a queued or running run to finish or to pause at a Wait node, then return it.",
     scope: "chainos:read",
     input: z.object({
       runId,
@@ -202,9 +204,22 @@ export const runTools = [
     },
   }),
   defineTool({
+    name: "resume_run",
+    title: "Resume a waiting run",
+    description:
+      "Resume a run that is paused at a Wait node now, without waiting for its time, webhook call or form. The Wait node reports resumedBy manual.",
+    scope: "chainos:run",
+    input: z.object({ runId }),
+    annotations: idempotent,
+    run: async (context, args) => {
+      await runs.resumeRunNow(context.userId, args.runId);
+      return { resumed: true, runId: args.runId };
+    },
+  }),
+  defineTool({
     name: "cancel_run",
     title: "Cancel a run",
-    description: "Stop a queued or running run.",
+    description: "Stop a queued, running or waiting run.",
     scope: "chainos:run",
     input: z.object({ runId }),
     annotations: idempotent,

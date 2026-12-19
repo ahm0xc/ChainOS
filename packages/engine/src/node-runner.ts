@@ -3,7 +3,12 @@ import { z } from "zod";
 import { resolveDeep, resolveTemplate } from "./expressions.ts";
 import type { GraphNode, JsonValue } from "./graph.ts";
 import { createPluginContext } from "./plugins/context.ts";
-import type { InstallValues, InstalledPlugin, NodeResult } from "./plugins/contract.ts";
+import type {
+  InstallValues,
+  InstalledPlugin,
+  NodeContext,
+  NodeResult,
+} from "./plugins/contract.ts";
 import { coreConfigSchemas } from "./plugins/core/schemas.ts";
 import { installedPluginField } from "./plugins/registry.ts";
 import type { RegisteredNode, Registry } from "./plugins/registry.ts";
@@ -11,7 +16,7 @@ import { createRedactor } from "./redact.ts";
 import { createSandbox } from "./sandbox.ts";
 import type { Sandbox } from "./sandbox.ts";
 import { dayIn, isTimeZone } from "./schedule.ts";
-import type { EngineHost, EngineLimits } from "./types.ts";
+import type { EngineHost, EngineLimits, RunInfo } from "./types.ts";
 
 export type NodeRunnerOptions = {
   registry: Registry;
@@ -23,7 +28,10 @@ export type NodeRunnerOptions = {
   limits: EngineLimits;
   signal?: AbortSignal;
   today: string;
+  run?: RunInfo | null;
 };
+
+export type NodePause = Pick<NodeContext<unknown>, "resumed" | "suspend">;
 
 export function messageOf(error: unknown) {
   return error instanceof Error ? error.message : String(error);
@@ -68,6 +76,7 @@ export function createNodeRunner(options: NodeRunnerOptions) {
         created.setGlobal("secrets", options.secrets);
         created.setGlobal("nodes", nodes);
         created.setGlobal("loop", null);
+        created.setGlobal("run", options.run ?? null);
         activeLoopValue = null;
         sandbox = created;
         return created;
@@ -136,9 +145,9 @@ export function createNodeRunner(options: NodeRunnerOptions) {
     evalExpression: (expression: string) => Promise<JsonValue>,
   ) {
     if (definition.templates === "raw") {
-      return { config: definition.config.parse(node.config), resolved: null };
+      return { config: definition.config.parse(definition.upgrade(node.config)), resolved: null };
     }
-    const { [installedPluginField]: _installed, ...rest } = node.config;
+    const { [installedPluginField]: _installed, ...rest } = definition.upgrade(node.config);
     const resolved = await resolveDeep(rest, evalExpression);
     const parsed = definition.config.safeParse(resolved);
     if (!parsed.success) {
@@ -152,6 +161,7 @@ export function createNodeRunner(options: NodeRunnerOptions) {
     definition: RegisteredNode,
     loopValue: JsonValue,
     setInput: (input: JsonValue) => void,
+    pause?: NodePause,
   ): Promise<NodeResult> {
     if (definition.isTrigger) {
       setInput(null);
@@ -174,6 +184,14 @@ export function createNodeRunner(options: NodeRunnerOptions) {
       runCode: runScript,
       host,
       setInput,
+      resumed: pause?.resumed ?? null,
+      suspend:
+        pause?.suspend ??
+        (() => {
+          throw new Error(
+            `${definition.label} would pause the run here, which a node test cannot do. Run the workflow to try it.`,
+          );
+        }),
     });
   }
 

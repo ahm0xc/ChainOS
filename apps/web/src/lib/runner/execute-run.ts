@@ -19,7 +19,20 @@ import { finishHeldRequest } from "./held-requests";
 import { createHost } from "./host";
 import type { RunContext } from "./host";
 import { engineLimits } from "./limits";
+import { cancelRun } from "./queue";
+import { kickScheduler } from "./scheduler";
 import { runnerState } from "./state";
+import {
+  deleteCheckpoint,
+  deliverOutcome,
+  encryptOutcome,
+  loadResume,
+  rootOf,
+  runInfoOf,
+  saveWait,
+  wakeParent,
+} from "./waits";
+import type { ChildOutcome } from "./waits";
 
 type RunRow = typeof run.$inferSelect;
 
@@ -63,20 +76,47 @@ export async function projectSecrets(projectId: string) {
   return secrets;
 }
 
-async function finish(row: RunRow, status: RunStatus, error: RunError | null) {
+async function finish(
+  row: RunRow,
+  status: RunStatus,
+  error: RunError | null,
+  outcome?: ChildOutcome,
+) {
   const [saved] = await db
     .update(run)
-    .set({ status, error, finishedAt: new Date() })
+    .set({
+      status,
+      error,
+      finishedAt: new Date(),
+      ...(outcome ? { outcomeEncrypted: encryptOutcome(outcome) } : {}),
+    })
     .where(eq(run.id, row.id))
     .returning();
   if (saved) publishRunEvent(row.id, { type: "finished", run: toRunView(saved) });
   finishHeldRequest(row.id, status);
 }
 
-export async function executeRun(
-  row: RunRow,
-  parent?: RunContext,
-): Promise<{ output: JsonValue; error: string | null }> {
+export type RunOutcome = {
+  output: JsonValue;
+  error: string | null;
+  waiting?: boolean;
+  stopRequested?: boolean;
+};
+
+export async function executeRun(row: RunRow, parent?: RunContext): Promise<RunOutcome> {
+  const outcome = await executeSegment(row, parent);
+  // A stop that arrived while the pause was being saved would otherwise be lost.
+  if (outcome.stopRequested) await cancelRun(row.id);
+  // A run resumed from a pause has no caller in memory, so the run that called it is woken through the database.
+  if (!parent && !outcome.waiting) {
+    await wakeParent(row).catch((error: unknown) => {
+      console.error(`Could not resume the run that called run ${row.id}`, error);
+    });
+  }
+  return outcome;
+}
+
+async function executeSegment(row: RunRow, parent?: RunContext): Promise<RunOutcome> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(timeoutReason), env.RUN_TIMEOUT_MINUTES * 60_000);
   const onParentAbort = () => controller.abort(parent?.signal.reason);
@@ -84,14 +124,22 @@ export async function executeRun(
   parent?.signal.addEventListener("abort", onParentAbort, { once: true });
   runnerState.active.set(row.id, controller);
 
-  const context: RunContext = {
-    row,
-    rootRunId: parent?.rootRunId ?? row.id,
-    depth: (parent?.depth ?? -1) + 1,
-    signal: controller.signal,
-  };
+  let rootRunId = parent?.rootRunId ?? row.id;
+  let waiting = false;
+  // A called workflow that ends after a pause has no caller in memory, so its result is kept for the caller to pick up.
+  const kept = (outcome: ChildOutcome) => (!parent && row.parentRunId ? outcome : undefined);
 
   try {
+    const origin = parent ? null : await rootOf(row);
+    rootRunId = origin?.rootRunId ?? rootRunId;
+    const context: RunContext = {
+      row,
+      rootRunId,
+      depth: origin?.depth ?? (parent?.depth ?? -1) + 1,
+      signal: controller.signal,
+    };
+    const resume = (await loadResume(row.id)) ?? undefined;
+
     const [source] = await db
       .select({ graph: workflowSnapshot.graph, ownerId: project.ownerId })
       .from(workflowSnapshot)
@@ -112,6 +160,8 @@ export async function executeRun(
       triggerPayload: row.input ?? null,
       secrets,
       installedPlugins,
+      run: runInfoOf(row.id),
+      resume,
       host: createHost(context, executeRun),
       limits: engineLimits(),
       signal: controller.signal,
@@ -137,28 +187,59 @@ export async function executeRun(
       },
     });
 
+    if (result.status === "waiting") {
+      const paused = await saveWait(row, result.journal, result.wait);
+      if ("error" in paused) {
+        await deleteCheckpoint(row.id);
+        const outcome = { output: result.output, error: paused.error };
+        await finish(
+          row,
+          "error",
+          { message: paused.error, nodeId: result.wait.nodeId },
+          kept(outcome),
+        );
+        return outcome;
+      }
+      waiting = true;
+      kickScheduler();
+      if (result.wait.request.kind === "workflow") {
+        await deliverOutcome(row.id, result.wait.request.runId);
+      }
+      return {
+        output: result.output,
+        error: null,
+        waiting: true,
+        stopRequested: controller.signal.aborted,
+      };
+    }
+    if (resume) await deleteCheckpoint(row.id);
+
     if (result.status === "canceled" && controller.signal.reason === timeoutReason) {
       const minutes = env.RUN_TIMEOUT_MINUTES;
       const message = `The run took longer than ${minutes} ${minutes === 1 ? "minute" : "minutes"} and was stopped.`;
-      await finish(row, "error", { message, nodeId: null });
-      return { output: result.output, error: message };
+      const outcome = { output: result.output, error: message };
+      await finish(row, "error", { message, nodeId: null }, kept(outcome));
+      return outcome;
     }
-    await finish(row, result.status, result.error);
-    return {
+    const outcome = {
       output: result.output,
       error:
         result.status === "success" ? null : (result.error?.message ?? "The run was canceled."),
     };
+    await finish(row, result.status, result.error, kept(outcome));
+    return outcome;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    await finish(row, "error", { message, nodeId: null }).catch(() => undefined);
-    return { output: null, error: message };
+    const outcome = { output: null, error: message };
+    await finish(row, "error", { message, nodeId: null }, kept(outcome)).catch(() => undefined);
+    await deleteCheckpoint(row.id).catch(() => undefined);
+    return outcome;
   } finally {
     clearTimeout(timer);
     parent?.signal.removeEventListener("abort", onParentAbort);
     runnerState.active.delete(row.id);
     clearRunningNodes(row.id);
-    if (!parent) {
+    if (rootRunId === row.id && !waiting) {
       await deleteRunFiles({ projectId: row.projectId, runId: row.id }).catch((error: unknown) => {
         console.error(`Could not delete the files of run ${row.id}`, error);
       });

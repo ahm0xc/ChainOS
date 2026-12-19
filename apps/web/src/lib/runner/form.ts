@@ -87,7 +87,7 @@ function safeRedirectUrl(value: string) {
   }
 }
 
-function fieldsOf(config: { fields: FormField[] }): FormField[] {
+export function fieldsOf(config: { fields: FormField[] }): FormField[] {
   return config.fields
     .map((field) => ({ ...field, name: field.name.trim() }))
     .filter((field) => field.name.length > 0 && !reservedFieldNames.has(field.name));
@@ -162,7 +162,7 @@ function missingError(field: FormField) {
   return `${field.label.trim() || field.name} is required.`;
 }
 
-function valuesPayload(
+export function valuesPayload(
   fields: FormField[],
   values: Record<string, unknown>,
   fieldErrors: Record<string, string>,

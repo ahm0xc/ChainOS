@@ -13,6 +13,7 @@ export function toRunView(row: typeof run.$inferSelect): RunView {
     createdAt: row.createdAt.getTime(),
     startedAt: row.startedAt?.getTime() ?? null,
     finishedAt: row.finishedAt?.getTime() ?? null,
+    waitUntil: row.waitUntil?.getTime() ?? null,
   };
 }
 

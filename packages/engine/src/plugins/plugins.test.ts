@@ -141,7 +141,7 @@ function createHost() {
         return next;
       },
     },
-    runWorkflow: async () => null,
+    runWorkflow: async () => ({ output: null }),
     respond: () => {},
   };
   return { host, store };

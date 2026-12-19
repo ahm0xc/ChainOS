@@ -133,6 +133,7 @@ export async function getUsageDetails(userId: string): Promise<UsageDetails> {
   const statuses: Record<RunStatus, number> = {
     queued: 0,
     running: 0,
+    waiting: 0,
     success: 0,
     error: 0,
     canceled: 0,

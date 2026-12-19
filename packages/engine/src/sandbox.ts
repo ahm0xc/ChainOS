@@ -8,7 +8,7 @@ import type { QuickJSContext, QuickJSHandle } from "quickjs-emscripten-core";
 
 import type { JsonValue } from "./graph.ts";
 
-export type SandboxScopeName = "trigger" | "nodes" | "secrets" | "loop";
+export type SandboxScopeName = "trigger" | "nodes" | "secrets" | "loop" | "run";
 
 export type Sandbox = {
   setGlobal: (name: SandboxScopeName, value: JsonValue) => void;

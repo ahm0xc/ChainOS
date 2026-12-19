@@ -108,7 +108,10 @@ export const coreOutputs = {
     matched: out.string("The ID of the case that matched, or default.", "default"),
   }),
   loop: out.list(out.unknown(), "One result per item, after the loop has finished."),
-  wait: out.object({ waitedSeconds: out.number("How many seconds the node waited.", 5) }),
+  wait: out.object({
+    resumedBy: out.string("What ended the wait: time, webhook, form, timeout or manual.", "time"),
+    waitedSeconds: out.number("How many seconds the node waited.", 5),
+  }),
   respond_webhook: out.object({ status: out.number("The status code that was sent.", 200) }),
   run_workflow: out.unknown("The output of the workflow that was called."),
   storage: (config: ConfigOf<"storage">) => {

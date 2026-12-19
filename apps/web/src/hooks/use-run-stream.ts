@@ -41,6 +41,13 @@ function applyEvent(stream: RunStream, event: RunEvent): RunStream {
     if (last && event.step.seq < last.seq) steps.sort((a, b) => a.seq - b.seq);
     return { ...stream, steps };
   }
+  if (event.type === "status") {
+    return {
+      ...stream,
+      run: event.run,
+      runningNodeIds: event.run.status === "waiting" ? [] : stream.runningNodeIds,
+    };
+  }
   return { ...stream, run: event.run, runningNodeIds: [] };
 }
 

@@ -49,6 +49,20 @@ export const stopRun = createServerFn({ method: "POST" })
     await service.stopRun(user.id, data.runId);
   });
 
+export const getRunWait = createServerFn({ method: "GET" })
+  .validator(runIdInput)
+  .handler(async ({ data }) => {
+    const user = await requireUser();
+    return service.getRunWait(user.id, data.runId);
+  });
+
+export const resumeRun = createServerFn({ method: "POST" })
+  .validator(runIdInput)
+  .handler(async ({ data }) => {
+    const user = await requireUser();
+    await service.resumeRunNow(user.id, data.runId);
+  });
+
 export const listenForTestWebhook = createServerFn({ method: "POST" })
   .validator(listenForTestWebhookInput)
   .handler(async ({ data }) => {

@@ -1,3 +1,4 @@
+import type { WaitRequest } from "@repo/engine";
 import type { JsonValue, WorkflowGraph } from "@repo/engine/graph";
 import { sql } from "drizzle-orm";
 import {
@@ -39,7 +40,14 @@ export type TriggerActivation = {
 };
 
 export const runTriggers = ["manual", "webhook", "schedule", "workflow", "mcp", "form"] as const;
-export const runStatuses = ["queued", "running", "success", "error", "canceled"] as const;
+export const runStatuses = [
+  "queued",
+  "running",
+  "waiting",
+  "success",
+  "error",
+  "canceled",
+] as const;
 export const stepStatuses = ["success", "error"] as const;
 
 export type RunTrigger = (typeof runTriggers)[number];
@@ -164,6 +172,8 @@ export const run = sqliteTable(
     createdAt: createdAt(),
     startedAt: integer("started_at", { mode: "timestamp_ms" }),
     finishedAt: integer("finished_at", { mode: "timestamp_ms" }),
+    waitUntil: integer("wait_until", { mode: "timestamp_ms" }),
+    outcomeEncrypted: text("outcome_encrypted"),
   },
   (table) => [
     index("run_workflow_idx").on(table.workflowId, table.id),
@@ -171,8 +181,23 @@ export const run = sqliteTable(
     index("run_unfinished_idx")
       .on(table.status, table.id)
       .where(sql`${table.status} in ('queued', 'running')`),
+    index("run_waiting_idx")
+      .on(table.waitUntil)
+      .where(sql`${table.status} = 'waiting'`),
+    index("run_parent_idx").on(table.parentRunId),
   ],
 );
+
+export const runCheckpoint = sqliteTable("run_checkpoint", {
+  runId: text("run_id")
+    .primaryKey()
+    .references(() => run.id, { onDelete: "cascade" }),
+  nodeId: text("node_id").notNull(),
+  wait: text("wait", { mode: "json" }).$type<WaitRequest>().notNull(),
+  stateEncrypted: text("state_encrypted").notNull(),
+  payload: text("payload", { mode: "json" }).$type<JsonValue>(),
+  createdAt: createdAt(),
+});
 
 export const runStep = sqliteTable(
   "run_step",

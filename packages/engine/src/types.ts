@@ -22,6 +22,47 @@ export type WebhookResponse = {
   body: JsonValue;
 };
 
+export type WorkflowCallResult = { output: JsonValue } | { waitingRunId: string };
+
+export type WaitForm = {
+  title: string;
+  description: string;
+  fields: JsonValue;
+  completionTitle: string;
+  completionMessage: string;
+};
+
+export type WaitRequest =
+  | { kind: "time"; until: number }
+  | { kind: "webhook"; until: number; method: string }
+  | { kind: "form"; until: number; form: WaitForm }
+  | { kind: "workflow"; until: null; runId: string };
+
+export type WaitKind = WaitRequest["kind"];
+
+export type JournalEntry = { output: JsonValue; handles: string[] };
+
+export type PendingWait = {
+  nodeId: string;
+  key: string;
+  seq: number;
+  startedAt: number;
+  request: WaitRequest;
+  state: JsonValue;
+};
+
+export type RunJournal = {
+  entries: Record<string, JournalEntry>;
+  loops: Record<string, { items: JsonValue[]; startedAt: number; seq: number }>;
+  parked: Record<string, PendingWait>;
+  recorded: number;
+  seq: number;
+};
+
+export type ResumeInput = { journal: RunJournal; wait: PendingWait; payload: JsonValue };
+
+export type RunInfo = { id: string; resumeUrl: string; resumeFormUrl: string };
+
 export type EngineHost = {
   storage: {
     get: (key: string) => Promise<JsonValue>;
@@ -30,7 +71,11 @@ export type EngineHost = {
     increment: (key: string, by: number) => Promise<number>;
   };
   files?: FileStore;
-  runWorkflow: (workflowId: string, input: JsonValue, signal?: AbortSignal) => Promise<JsonValue>;
+  runWorkflow: (
+    workflowId: string,
+    input: JsonValue,
+    signal?: AbortSignal,
+  ) => Promise<WorkflowCallResult>;
   respond: (response: WebhookResponse) => void;
 };
 
@@ -38,6 +83,7 @@ export type EngineLimits = {
   sandboxMemoryBytes: number;
   codeTimeoutMs: number;
   maxLoopIterations: number;
+  inlineWaitMs: number;
   maxWaitMs: number;
   maxRecordedSteps: number;
   maxConcurrentNodes: number;
@@ -51,7 +97,8 @@ export const defaultLimits: EngineLimits = {
   sandboxMemoryBytes: 32 * 1024 * 1024,
   codeTimeoutMs: 10_000,
   maxLoopIterations: 1000,
-  maxWaitMs: 5 * 60_000,
+  inlineWaitMs: 60_000,
+  maxWaitMs: 365 * 24 * 60 * 60_000,
   maxRecordedSteps: 500,
   maxConcurrentNodes: 10,
   maxHttpResponseBytes: 5 * 1024 * 1024,
@@ -67,6 +114,8 @@ export type ExecuteOptions = {
   secrets: Record<string, string>;
   installedPlugins?: Record<string, InstalledPlugin>;
   registry?: Registry;
+  run?: RunInfo;
+  resume?: ResumeInput;
   host: EngineHost;
   limits: EngineLimits;
   signal?: AbortSignal;
@@ -91,6 +140,7 @@ export type NodeTestOptions = {
   host: EngineHost;
   limits: EngineLimits;
   signal?: AbortSignal;
+  run?: RunInfo;
 };
 
 export type NodeTestResult = {
@@ -106,8 +156,16 @@ export type NodeTestResult = {
 
 export type ExecuteError = { message: string; nodeId: string | null };
 
-export type ExecuteResult = {
-  status: "success" | "error" | "canceled";
-  output: JsonValue;
-  error: ExecuteError | null;
-};
+export type ExecuteResult =
+  | {
+      status: "success" | "error" | "canceled";
+      output: JsonValue;
+      error: ExecuteError | null;
+    }
+  | {
+      status: "waiting";
+      output: JsonValue;
+      error: null;
+      journal: RunJournal;
+      wait: PendingWait;
+    };

@@ -1,4 +1,11 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  createHmac,
+  randomBytes,
+  timingSafeEqual,
+} from "node:crypto";
 
 import { env } from "~/env";
 
@@ -23,4 +30,20 @@ export function decryptSecret(payload: string) {
 
 export function sha256(value: string) {
   return createHash("sha256").update(value).digest("hex");
+}
+
+const signingKey = createHash("sha256")
+  .update(`chainos-links:${env.ENCRYPTION_KEY ?? env.BETTER_AUTH_SECRET}`)
+  .digest();
+
+export function signValue(value: string) {
+  return `${value}.${createHmac("sha256", signingKey).update(value).digest("base64url")}`;
+}
+
+export function readSignedValue(signed: string) {
+  const value = signed.slice(0, Math.max(signed.lastIndexOf("."), 0));
+  if (!value) return null;
+  const expected = Buffer.from(signValue(value));
+  const given = Buffer.from(signed);
+  return expected.length === given.length && timingSafeEqual(expected, given) ? value : null;
 }

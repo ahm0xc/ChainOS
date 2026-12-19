@@ -105,15 +105,17 @@ With `AUTO_MIGRATE=false`, a new version does not change the database by itself,
 
 ## Limits
 
-| Variable                       | Default | Range       | What it limits                                        |
-| ------------------------------ | ------- | ----------- | ----------------------------------------------------- |
-| `MAX_CONCURRENT_RUNS`          | `3`     | 1 to 32     | Runs in progress at once. The rest wait in the queue. |
-| `MAX_QUEUED_RUNS_PER_WORKFLOW` | `100`   | 1 to 10000  | Queued runs for one workflow.                         |
-| `RUN_TIMEOUT_MINUTES`          | `15`    | 1 to 120    | How long one run may take.                            |
-| `CODE_TIMEOUT_SECONDS`         | `10`    | 1 to 120    | How long one Code node or expression may take.        |
-| `SANDBOX_MEMORY_MB`            | `32`    | 16 to 512   | Memory for the code sandbox of one run.               |
-| `MAX_LOOP_ITERATIONS`          | `1000`  | 1 to 100000 | Passes of one Loop node.                              |
-| `WEBHOOK_BODY_LIMIT_KB`        | `1024`  | 1 to 10240  | The size of a webhook request body.                   |
+| Variable                        | Default | Range       | What it limits                                        |
+| ------------------------------- | ------- | ----------- | ----------------------------------------------------- |
+| `MAX_CONCURRENT_RUNS`           | `3`     | 1 to 32     | Runs in progress at once. The rest wait in the queue. |
+| `MAX_QUEUED_RUNS_PER_WORKFLOW`  | `100`   | 1 to 10000  | Queued runs for one workflow.                         |
+| `MAX_WAITING_RUNS_PER_WORKFLOW` | `1000`  | 1 to 100000 | Runs of one workflow paused at a Wait node.           |
+| `MAX_WAIT_DAYS`                 | `365`   | 1 to 3650   | The longest one Wait node may pause a run.            |
+| `RUN_TIMEOUT_MINUTES`           | `15`    | 1 to 120    | How long one run may take.                            |
+| `CODE_TIMEOUT_SECONDS`          | `10`    | 1 to 120    | How long one Code node or expression may take.        |
+| `SANDBOX_MEMORY_MB`             | `32`    | 16 to 512   | Memory for the code sandbox of one run.               |
+| `MAX_LOOP_ITERATIONS`           | `1000`  | 1 to 100000 | Passes of one Loop node.                              |
+| `WEBHOOK_BODY_LIMIT_KB`         | `1024`  | 1 to 10240  | The size of a webhook request body.                   |
 
 Memory use grows with `MAX_CONCURRENT_RUNS` times `SANDBOX_MEMORY_MB`. Lower the first to 1 on a board with 512 MB of memory.
 

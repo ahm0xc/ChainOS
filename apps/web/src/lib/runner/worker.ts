@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, notInArray, sql } from "drizzle-orm";
 
 import { env } from "~/env";
 import { billingEnabled, totalConcurrentRuns } from "~/lib/billing/config";
@@ -7,23 +7,34 @@ import { kickUsageEvents } from "~/lib/billing/usage-events";
 import { checkBinaryData } from "~/lib/binary-data/run-files";
 import { db } from "~/lib/db";
 import { applyMigrations } from "~/lib/db/migrate";
-import { run } from "~/lib/db/schema";
+import { run, runCheckpoint } from "~/lib/db/schema";
+import { toRunView } from "~/lib/runs/views";
 import { startTemplateReviewSweep } from "~/lib/templates/review-sweep";
 
+import { publishRunEvent } from "./events";
 import { executeRun } from "./execute-run";
 import { startMaintenance } from "./maintenance";
 import { kickScheduler } from "./scheduler";
 import { runnerState } from "./state";
+import { wakeParent } from "./waits";
 
 async function recover() {
-  await db
+  const message = "The server restarted while this run was in progress.";
+  const interrupted = await db
     .update(run)
-    .set({
-      status: "error",
-      error: { message: "The server restarted while this run was in progress.", nodeId: null },
-      finishedAt: new Date(),
-    })
-    .where(eq(run.status, "running"));
+    .set({ status: "error", error: { message, nodeId: null }, finishedAt: new Date() })
+    .where(eq(run.status, "running"))
+    .returning();
+  await db.delete(runCheckpoint).where(
+    notInArray(
+      runCheckpoint.runId,
+      db
+        .select({ id: run.id })
+        .from(run)
+        .where(sql`${run.status} in ('queued', 'waiting')`),
+    ),
+  );
+  for (const row of interrupted) await wakeParent(row);
 }
 
 const oldestQueued = sql`(select id from run where status = 'queued' order by id limit 1)`;
@@ -51,7 +62,7 @@ const oldestQueuedWithRoom = sql`(
 async function claim() {
   const [claimed] = await db
     .update(run)
-    .set({ status: "running", startedAt: new Date() })
+    .set({ status: "running", startedAt: sql`coalesce(${run.startedAt}, ${Date.now()})` })
     .where(
       and(
         eq(run.status, "queued"),
@@ -78,6 +89,7 @@ async function pump() {
         const claimed = await claim();
         if (!claimed) break;
         runnerState.running++;
+        publishRunEvent(claimed.id, { type: "status", run: toRunView(claimed) });
         void executeRun(claimed).finally(() => {
           runnerState.running--;
           kickWorker();
