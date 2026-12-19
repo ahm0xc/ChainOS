@@ -79,6 +79,16 @@ An account that was already signed in when you turned this on joins the list the
 
 The second setting has no effect while `MULTI_SESSION` is `false`. Turning the feature off again keeps everyone signed in to the account they have open. The other accounts in a browser can no longer be reached from the menu, and their sessions end when they expire.
 
+## Better Auth Infrastructure
+
+| Variable              | What it does                                                                              |
+| --------------------- | ----------------------------------------------------------------------------------------- |
+| `BETTER_AUTH_API_KEY` | An API key from the [Better Auth dashboard](https://better-auth.com/dashboard). Optional. |
+
+With the key set, ChainOS connects to [Better Auth Infrastructure](https://better-auth.com/docs/infrastructure/getting-started). You can then see and manage users and sessions, and read sign-in activity and audit logs, from the Better Auth dashboard. Sign-in events are sent to Better Auth, and the dashboard can reach the user and session data of your instance.
+
+Leave it empty to keep this off. ChainOS then sends nothing to Better Auth, and the APIs the dashboard uses are not served.
+
 ## Database
 
 | Variable              | Default                          | What it does                                             |

@@ -19,6 +19,7 @@
     "@base-ui/react": "^1.9.0",
     "@better-auth/cimd": "^1.7.30",
     "@better-auth/drizzle-adapter": "^1.7.30",
+    "@better-auth/infra": "^0.4.36",
     "@better-auth/mcp": "^1.7.30",
     "@better-auth/oauth-provider": "^1.7.30",
     "@codemirror/autocomplete": "^6.20.4",

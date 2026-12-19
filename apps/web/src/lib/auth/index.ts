@@ -1,6 +1,7 @@
 import { cimd } from "@better-auth/cimd";
 import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
+import { dash } from "@better-auth/infra";
 import { mcp } from "@better-auth/mcp";
 import { checkout, polar, portal, webhooks } from "@polar-sh/better-auth";
 import { betterAuth } from "better-auth/minimal";
@@ -74,6 +75,8 @@ const billingPlugins =
       ]
     : [];
 
+const infraPlugins = env.BETTER_AUTH_API_KEY ? [dash({ apiKey: env.BETTER_AUTH_API_KEY })] : [];
+
 export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
   secret: env.BETTER_AUTH_SECRET,
@@ -116,6 +119,7 @@ export const auth = betterAuth({
     cimd({ fetchClientMetadataResource, metadataProfile: "mcp-2026-07-28" }),
     ...(multiSessionLimit ? [multiSession({ maximumSessions: multiSessionLimit })] : []),
     ...billingPlugins,
+    ...infraPlugins,
     tanstackStartCookies(),
   ],
 });
