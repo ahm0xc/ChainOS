@@ -1,11 +1,13 @@
 import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 
-import { requireUser } from "~/lib/auth/session";
+import { requireAdmin, requireUser } from "~/lib/auth/session";
 
 import * as directory from "./directory";
+import * as review from "./review";
 import {
   createTemplateInput,
+  decideTemplateReviewInput,
   importTemplateInput,
   importTemplatePayloadInput,
   listDirectoryInput,
@@ -14,6 +16,7 @@ import {
   templateIdInput,
   previewTemplateTextLeaksInput,
   templateTokenInput,
+  templateVersionIdInput,
   updateTemplateDetailsInput,
   updateTemplateVersionInput,
   workflowIdInput,
@@ -138,4 +141,23 @@ export const importTemplatePayload = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const user = await requireUser();
     return service.importTemplatePayload(user.id, data);
+  });
+
+export const listTemplateReviews = createServerFn({ method: "GET" }).handler(async () => {
+  await requireAdmin();
+  return review.listTemplateReviews();
+});
+
+export const getTemplateReview = createServerFn({ method: "GET" })
+  .validator(templateVersionIdInput)
+  .handler(async ({ data }) => {
+    await requireAdmin();
+    return review.getTemplateReview(data.versionId);
+  });
+
+export const decideTemplateReview = createServerFn({ method: "POST" })
+  .validator(decideTemplateReviewInput)
+  .handler(async ({ data }) => {
+    await requireAdmin();
+    return review.decideTemplateReview(data);
   });

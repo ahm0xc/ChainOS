@@ -1,5 +1,6 @@
 import { Book2Icon as Book2BoldIcon } from "@solar-icons/react/bold/book-2";
 import { CardIcon as CardBoldIcon } from "@solar-icons/react/bold/card";
+import { ClipboardCheckIcon as ClipboardCheckBoldIcon } from "@solar-icons/react/bold/clipboard-check";
 import { FolderIcon as FolderBoldIcon } from "@solar-icons/react/bold/folder";
 import { GraphUpIcon as GraphUpBoldIcon } from "@solar-icons/react/bold/graph-up";
 import { HelpIcon as HelpBoldIcon } from "@solar-icons/react/bold/help";
@@ -65,7 +66,7 @@ import { signOutAccount, switchToAccount } from "~/lib/auth/functions";
 
 type NavItem = {
   title: string;
-  to: "/" | "/projects" | "/workflows" | "/templates" | "/runs";
+  to: "/" | "/projects" | "/workflows" | "/templates" | "/runs" | "/review-templates";
   icon: Icon;
   exact?: boolean;
 };
@@ -76,6 +77,10 @@ const navItems: NavItem[] = [
   { title: "Workflows", to: "/workflows", icon: WorkflowBoldIcon },
   { title: "Templates", to: "/templates", icon: Widget2BoldIcon },
   { title: "Runs", to: "/runs", icon: PlayBoldIcon },
+];
+
+const adminNavItems: NavItem[] = [
+  { title: "Review templates", to: "/review-templates", icon: ClipboardCheckBoldIcon },
 ];
 
 const themeOptions: {
@@ -115,12 +120,14 @@ function initialsOf(name: string) {
 
 function MainNav() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const isAdmin = useRouteContext({ from: "/(app)", select: (context) => context.isAdmin });
+  const items = isAdmin ? [...navItems, ...adminNavItems] : navItems;
 
   return (
     <SidebarGroup>
       <SidebarGroupContent>
         <SidebarMenu>
-          {navItems.map((item) => {
+          {items.map((item) => {
             const isActive = item.exact ? pathname === item.to : pathname.startsWith(item.to);
             return (
               <SidebarMenuItem key={item.to}>
