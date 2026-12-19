@@ -1,4 +1,4 @@
-import { FolderWithFilesIcon } from "@solar-icons/react/outline/folder-with-files";
+import { FolderIcon } from "@solar-icons/react/outline/folder";
 import { MenuDotsIcon } from "@solar-icons/react/outline/menu-dots";
 import { SquareArrowRightUpIcon } from "@solar-icons/react/outline/square-arrow-right-up";
 import { TrashBinTrashIcon } from "@solar-icons/react/outline/trash-bin-trash";
@@ -210,7 +210,7 @@ export function WorkflowsTable({
                   </DropdownMenuItem>
                   <DropdownMenuSub>
                     <DropdownMenuSubTrigger disabled={projects.length < 2}>
-                      <FolderWithFilesIcon />
+                      <FolderIcon />
                       Move to project
                     </DropdownMenuSubTrigger>
                     <DropdownMenuSubContent className="w-48">

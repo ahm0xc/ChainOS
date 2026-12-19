@@ -1,13 +1,13 @@
 import { BoxIcon as BoxBoldIcon } from "@solar-icons/react/bold/box";
 import { ClockCircleIcon as ClockCircleBoldIcon } from "@solar-icons/react/bold/clock-circle";
 import { DangerTriangleIcon as DangerTriangleBoldIcon } from "@solar-icons/react/bold/danger-triangle";
+import { FolderIcon as FolderBoldIcon } from "@solar-icons/react/bold/folder";
 import { GraphUpIcon as GraphUpBoldIcon } from "@solar-icons/react/bold/graph-up";
 import { HomeIcon as HomeBoldIcon } from "@solar-icons/react/bold/home";
 import { InfoCircleIcon as InfoCircleBoldIcon } from "@solar-icons/react/bold/info-circle";
 import { QuestionCircleIcon as QuestionCircleBoldIcon } from "@solar-icons/react/bold/question-circle";
 import { ServerIcon as ServerBoldIcon } from "@solar-icons/react/bold/server";
 import { SettingsIcon as SettingsBoldIcon } from "@solar-icons/react/bold/settings";
-import { WidgetIcon as WidgetBoldIcon } from "@solar-icons/react/bold/widget";
 import { AddIcon } from "@solar-icons/react/outline/add";
 import { ChevronsUpDownIcon } from "@solar-icons/react/outline/chevrons-up-down";
 import { DatabaseIcon } from "@solar-icons/react/outline/database";
@@ -214,7 +214,7 @@ Imported workflows arrive as **drafts**. Check the [hosts](https://chainos.run) 
         <Tabs defaultValue="all">
           <TabsList variant="line">
             <TabsTrigger value="all">
-              <WidgetBoldIcon />
+              <FolderBoldIcon />
               All projects
             </TabsTrigger>
             <TabsTrigger value="production">
@@ -543,7 +543,7 @@ Imported workflows arrive as **drafts**. Check the [hosts](https://chainos.run) 
                     </SidebarMenuItem>
                     <SidebarMenuItem>
                       <SidebarMenuButton>
-                        <WidgetBoldIcon />
+                        <FolderBoldIcon />
                         <span>Projects</span>
                       </SidebarMenuButton>
                     </SidebarMenuItem>

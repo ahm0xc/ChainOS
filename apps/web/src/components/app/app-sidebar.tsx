@@ -15,7 +15,6 @@ import { StarsIcon as StarsBoldIcon } from "@solar-icons/react/bold/stars";
 import { SunIcon as SunBoldIcon } from "@solar-icons/react/bold/sun";
 import { UserCircleIcon as UserCircleBoldIcon } from "@solar-icons/react/bold/user-circle";
 import { UsersGroupRoundedIcon as UsersGroupRoundedBoldIcon } from "@solar-icons/react/bold/users-group-rounded";
-import { WidgetIcon as WidgetBoldIcon } from "@solar-icons/react/bold/widget";
 import { Widget2Icon as Widget2BoldIcon } from "@solar-icons/react/bold/widget-2";
 import { WorkflowIcon as WorkflowBoldIcon } from "@solar-icons/react/bold/workflow";
 import type { Icon } from "@solar-icons/react/lib/types";
@@ -73,7 +72,7 @@ type NavItem = {
 
 const navItems: NavItem[] = [
   { title: "Overview", to: "/", icon: Home2BoldIcon, exact: true },
-  { title: "Projects", to: "/projects", icon: WidgetBoldIcon },
+  { title: "Projects", to: "/projects", icon: FolderBoldIcon },
   { title: "Workflows", to: "/workflows", icon: WorkflowBoldIcon },
   { title: "Templates", to: "/templates", icon: Widget2BoldIcon },
   { title: "Runs", to: "/runs", icon: PlayBoldIcon },
