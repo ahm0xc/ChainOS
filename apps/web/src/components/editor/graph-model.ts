@@ -1,8 +1,17 @@
 import { defaultHandle, renameKeyReferences } from "@repo/engine/graph";
-import type { JsonValue, NodeType, WorkflowGraph } from "@repo/engine/graph";
+import type {
+  AnnotationColor,
+  GraphAnnotation,
+  JsonValue,
+  NodeType,
+  WorkflowGraph,
+} from "@repo/engine/graph";
 import { defaultConfigOf, isTriggerType, nodeOf } from "@repo/engine/registry";
 import { hasCycle } from "@repo/engine/validate";
 import type { Connection, Edge, Node } from "@xyflow/react";
+
+import { nodeHeight, nodeWidth, noteSize, sectionSize } from "~/lib/workflows/annotations";
+import type { Rect } from "~/lib/workflows/annotations";
 
 export type FlowNodeData = {
   nodeType: NodeType;
@@ -12,7 +21,108 @@ export type FlowNodeData = {
 };
 
 export type FlowNode = Node<FlowNodeData, "workflow">;
+export type NoteFlowNode = Node<{ text: string; color: AnnotationColor }, "note">;
+export type SectionFlowNode = Node<{ title: string; color: AnnotationColor }, "section">;
+export type AnnotationNode = NoteFlowNode | SectionFlowNode;
+export type CanvasNode = FlowNode | AnnotationNode;
 export type FlowEdge = Edge;
+
+export const sectionHandleClass = "section-handle";
+
+// Sections stay under the nodes they frame even while selected, which adds 1000 to the z-index.
+const sectionZIndex = -2000;
+const noteZIndex = -1;
+const sectionStyle = { pointerEvents: "none" } as const;
+
+export function isWorkflowNode(node: CanvasNode): node is FlowNode {
+  return node.type === "workflow";
+}
+
+export function rectOfNode(node: CanvasNode): Rect {
+  const fallback =
+    node.type === "note" ? noteSize : node.type === "section" ? sectionSize : undefined;
+  return {
+    x: node.position.x,
+    y: node.position.y,
+    width: node.width ?? node.measured?.width ?? fallback?.width ?? nodeWidth,
+    height: node.height ?? node.measured?.height ?? fallback?.height ?? nodeHeight,
+  };
+}
+
+function annotationNodeOf(annotation: GraphAnnotation): AnnotationNode {
+  const frame = {
+    id: annotation.id,
+    position: { x: annotation.position.x, y: annotation.position.y },
+    width: annotation.size.width,
+    height: annotation.size.height,
+  };
+  if (annotation.kind === "note") {
+    return {
+      ...frame,
+      type: "note",
+      zIndex: noteZIndex,
+      data: { text: annotation.text, color: annotation.color },
+    };
+  }
+  return {
+    ...frame,
+    type: "section",
+    zIndex: sectionZIndex,
+    dragHandle: `.${sectionHandleClass}`,
+    style: sectionStyle,
+    data: { title: annotation.title, color: annotation.color },
+  };
+}
+
+export function toAnnotationNodes(graph: WorkflowGraph): AnnotationNode[] {
+  return (graph.annotations ?? []).map(annotationNodeOf);
+}
+
+function toAnnotations(nodes: AnnotationNode[]): GraphAnnotation[] {
+  return nodes.map((node) => {
+    const rect = rectOfNode(node);
+    const frame = {
+      id: node.id,
+      position: { x: Math.round(rect.x), y: Math.round(rect.y) },
+      size: { width: Math.round(rect.width), height: Math.round(rect.height) },
+      color: node.data.color,
+    };
+    return node.type === "note"
+      ? { ...frame, kind: "note", text: node.data.text }
+      : { ...frame, kind: "section", title: node.data.title };
+  });
+}
+
+export function createNoteNode(center: { x: number; y: number }): NoteFlowNode {
+  return {
+    ...(annotationNodeOf({
+      id: shortId(),
+      kind: "note",
+      position: {
+        x: Math.round(center.x - noteSize.width / 2),
+        y: Math.round(center.y - noteSize.height / 2),
+      },
+      size: noteSize,
+      color: "amber",
+      text: "",
+    }) as NoteFlowNode),
+    selected: true,
+  };
+}
+
+export function createSectionNode(rect: Rect): SectionFlowNode {
+  return {
+    ...(annotationNodeOf({
+      id: shortId(),
+      kind: "section",
+      position: { x: rect.x, y: rect.y },
+      size: { width: rect.width, height: rect.height },
+      color: "gray",
+      title: "",
+    }) as SectionFlowNode),
+    selected: true,
+  };
+}
 
 const idAlphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
 
@@ -48,8 +158,13 @@ export function toFlowEdges(graph: WorkflowGraph): FlowEdge[] {
   }));
 }
 
-export function toGraph(nodes: FlowNode[], edges: FlowEdge[]): WorkflowGraph {
+export function toGraph(
+  nodes: FlowNode[],
+  edges: FlowEdge[],
+  annotations: AnnotationNode[] = [],
+): WorkflowGraph {
   return {
+    ...(annotations.length > 0 ? { annotations: toAnnotations(annotations) } : {}),
     nodes: nodes.map((node) => ({
       id: node.id,
       type: node.data.nodeType,

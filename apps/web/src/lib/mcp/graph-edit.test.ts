@@ -107,3 +107,88 @@ describe("applyOperations", () => {
     expect(missingPluginIssues(graph, bot)).toEqual([]);
   });
 });
+
+describe("notes and sections", () => {
+  const built = applyOperations(empty, [
+    { op: "add_node", type: "manual_trigger" },
+    { op: "add_node", type: "http_request", after: { node: "manual_1" } },
+    { op: "add_node", type: "set", after: { node: "http_1" } },
+  ]).graph;
+
+  test("a section is drawn around the nodes it names", () => {
+    const { graph } = applyOperations(built, [
+      { op: "add_section", title: "Fetching", nodes: ["manual_1", "http_1"] },
+    ]);
+    const section = graph.annotations?.[0];
+    expect(section).toMatchObject({ kind: "section", title: "Fetching", color: "gray" });
+    const [first, second, third] = graph.nodes;
+    expect(section!.position.x).toBeLessThan(first!.position.x);
+    expect(section!.position.y).toBeLessThan(first!.position.y);
+    expect(section!.position.x + section!.size.width).toBeGreaterThan(second!.position.x + 224);
+    expect(section!.position.x + section!.size.width).toBeLessThan(third!.position.x);
+  });
+
+  test("a section is found by title, refitted and removed without touching nodes", () => {
+    const added = applyOperations(built, [
+      { op: "add_section", title: "Fetching", nodes: ["manual_1"] },
+    ]).graph;
+    const width = added.annotations![0]!.size.width;
+    const refit = applyOperations(added, [
+      { op: "update_section", section: "Fetching", color: "blue", nodes: ["manual_1", "set_1"] },
+    ]).graph;
+    expect(refit.annotations![0]).toMatchObject({ color: "blue" });
+    expect(refit.annotations![0]!.size.width).toBeGreaterThan(width);
+    const removed = applyOperations(refit, [{ op: "remove_section", section: "Fetching" }]).graph;
+    expect(removed.annotations).toEqual([]);
+    expect(removed.nodes).toHaveLength(3);
+  });
+
+  test("a note is placed above the node it is near and can be edited by id", () => {
+    const added = applyOperations(built, [
+      { op: "add_note", text: "Calls the API.", near: "http_1" },
+    ]).graph;
+    const note = added.annotations![0]!;
+    const http = added.nodes[1]!;
+    expect(note).toMatchObject({ kind: "note", text: "Calls the API.", color: "amber" });
+    expect(note.position.x).toBe(http.position.x);
+    expect(note.position.y + note.size.height).toBeLessThan(http.position.y);
+    const updated = applyOperations(added, [
+      { op: "update_note", note: note.id, text: "Changed." },
+    ]).graph;
+    expect(updated.annotations![0]).toMatchObject({ id: note.id, text: "Changed." });
+    expect(
+      applyOperations(updated, [{ op: "remove_note", note: note.id }]).graph.annotations,
+    ).toEqual([]);
+  });
+
+  test("unknown notes and ambiguous section titles are rejected", () => {
+    expect(() => applyOperations(built, [{ op: "remove_note", note: "missing" }])).toThrow(
+      "There is no note with the id missing.",
+    );
+    const twice = applyOperations(built, [
+      { op: "add_section", title: "Same" },
+      { op: "add_section", title: "Same" },
+    ]).graph;
+    expect(() => applyOperations(twice, [{ op: "remove_section", section: "Same" }])).toThrow(
+      "More than one section is titled Same.",
+    );
+  });
+});
+
+describe("tidy", () => {
+  test("separates sections an agent drew around nodes on neighbouring rows", () => {
+    const { graph } = applyOperations(empty, [
+      { op: "add_node", type: "manual_trigger" },
+      { op: "add_node", type: "if", after: { node: "manual_1" } },
+      { op: "add_node", type: "set", after: { node: "if_1", handle: "true" } },
+      { op: "add_node", type: "wait", after: { node: "if_1", handle: "false" } },
+      { op: "add_section", title: "Yes", nodes: ["set_1"] },
+      { op: "add_section", title: "No", nodes: ["wait_1"] },
+      { op: "tidy" },
+    ]);
+    const [yes, no] = graph.annotations!;
+    const bottom = Math.min(yes!.position.y + yes!.size.height, no!.position.y + no!.size.height);
+    const top = Math.max(yes!.position.y, no!.position.y);
+    expect(bottom).toBeLessThanOrEqual(top);
+  });
+});

@@ -2,18 +2,15 @@ import { defaultHandle } from "@repo/engine/graph";
 import type { JsonValue, NodeType, WorkflowGraph } from "@repo/engine/graph";
 import { installedPluginField, isTriggerType, nodeOf } from "@repo/engine/registry";
 import { AddIcon } from "@solar-icons/react/outline/add";
+import { NotesIcon } from "@solar-icons/react/outline/notes";
+import { SelectionIcon } from "@solar-icons/react/outline/selection";
 import { useNavigate } from "@tanstack/react-router";
-import {
-  Panel,
-  ReactFlowProvider,
-  useEdgesState,
-  useNodesState,
-  useReactFlow,
-} from "@xyflow/react";
+import { Panel, ReactFlowProvider, useEdgesState, useReactFlow } from "@xyflow/react";
 import type { Connection } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "~/components/ui/button";
+import { ButtonGroup } from "~/components/ui/button-group";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "~/components/ui/resizable";
 import { toast } from "~/components/ui/toast";
 import { useAutosave } from "~/hooks/use-autosave";
@@ -24,29 +21,36 @@ import type { NodeSample } from "~/lib/expressions/samples";
 import { getNodeSamples, listenForTestWebhook, startRun, stopRun } from "~/lib/runs/functions";
 import { isFinished } from "~/lib/runs/types";
 import { templateStateOf, updateTemplateVersion } from "~/lib/templates/functions";
+import { isInside, sectionRectAround, sectionSize } from "~/lib/workflows/annotations";
 import {
   getWorkflow,
   publishWorkflow,
   renameWorkflow,
   setWorkflowActive,
 } from "~/lib/workflows/functions";
+import { tidyLayout } from "~/lib/workflows/tidy-layout";
 
 import { AddNodePanel } from "./add-node-panel";
-import type { AddNodeSource } from "./canvas-context";
+import type { AddNodeSource, AnnotationPatch } from "./canvas-context";
 import { ConnectPluginDialog } from "./connect-plugin-dialog";
 import { EditorTopBar } from "./editor-top-bar";
 import type { TriggerOption } from "./editor-top-bar";
 import {
   createFlowNode,
+  createNoteNode,
+  createSectionNode,
   edgeIdOf,
   isConnectionAllowed,
+  isWorkflowNode,
+  rectOfNode,
   renameNodeKey,
+  toAnnotationNodes,
   toFlowEdges,
   toFlowNodes,
   toGraph,
   triggerNodesOf,
 } from "./graph-model";
-import type { FlowEdge, FlowNode } from "./graph-model";
+import type { AnnotationNode, CanvasNode, FlowEdge, FlowNode } from "./graph-model";
 import { NodePanel } from "./node-panel";
 import type { NodePanelActions } from "./node-panel";
 import type { NodeSettingsActions } from "./node-settings";
@@ -54,8 +58,8 @@ import { NodeTestDialog } from "./node-test-dialog";
 import { nodeStatusesOf, stepsOfNode } from "./run-state";
 import { TemplateUpdateWarningDialog } from "./share-template";
 import type { TemplateState } from "./share-template";
-import { tidyLayout } from "./tidy-layout";
 import { TriggerPanel, TriggerPlaceholder } from "./trigger-picker";
+import { useCanvasNodes } from "./use-canvas-nodes";
 import { WorkflowCanvas } from "./workflow-canvas";
 
 export type EditorWorkflow = Awaited<ReturnType<typeof getWorkflow>>;
@@ -72,6 +76,10 @@ function messageOf(error: unknown) {
 
 function report(title: string, error: unknown) {
   toast.add({ type: "error", title, description: messageOf(error) });
+}
+
+function deselected<T extends CanvasNode>(items: T[]): T[] {
+  return items.map((item) => (item.selected ? { ...item, selected: false } : item));
 }
 
 type ConnectPluginTarget = {
@@ -105,11 +113,10 @@ function Editor({
   connectedInstall?: string;
   oauthError?: string;
 }) {
-  const flow = useReactFlow<FlowNode, FlowEdge>();
+  const flow = useReactFlow<CanvasNode, FlowEdge>();
   const navigate = useNavigate();
-  const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(
-    toFlowNodes(workflow.draftGraph),
-  );
+  const { nodes, setNodes, annotations, setAnnotations, canvasNodes, onCanvasNodesChange } =
+    useCanvasNodes(workflow.draftGraph);
   const [edges, setEdges, onEdgesChange] = useEdgesState<FlowEdge>(
     toFlowEdges(workflow.draftGraph),
   );
@@ -135,8 +142,12 @@ function Editor({
   const [updatingTemplate, setUpdatingTemplate] = useState(false);
   const listenAttempt = useRef(0);
   const canvasRef = useRef<HTMLDivElement>(null);
+  const sectionDrag = useRef<{
+    origin: { x: number; y: number };
+    members: Map<string, { x: number; y: number }>;
+  } | null>(null);
 
-  const graphJson = JSON.stringify(toGraph(nodes, edges));
+  const graphJson = JSON.stringify(toGraph(nodes, edges, annotations));
   const [initialJson] = useState(graphJson);
   const autosave = useAutosave({
     workflowId: workflow.id,
@@ -252,11 +263,22 @@ function Editor({
         selected: current.get(edge.id)?.selected,
       }));
     });
+    setAnnotations((existing) => {
+      const current = new Map(existing.map((annotation) => [annotation.id, annotation]));
+      return toAnnotationNodes(graph).map((annotation) => {
+        const kept = current.get(annotation.id);
+        return kept
+          ? { ...annotation, selected: kept.selected, measured: kept.measured }
+          : annotation;
+      });
+    });
   }
 
   useWorkflowHistory({
     graphJson,
-    dragging: nodes.some((node) => node.dragging),
+    dragging:
+      nodes.some((node) => node.dragging) ||
+      annotations.some((annotation) => annotation.dragging || annotation.resizing),
     disabled: locked,
     onRestore: restoreGraph,
   });
@@ -267,13 +289,22 @@ function Editor({
   const hasUnpublishedChanges =
     published === null || published.hash !== savedDraftHash || autosave.status !== "saved";
 
-  function freeSpotInView(current: FlowNode[]) {
+  function workflowNodes() {
+    return flow.getNodes().filter(isWorkflowNode);
+  }
+
+  function viewCenter() {
     const bounds = canvasRef.current?.getBoundingClientRect();
-    if (!bounds) return { x: 0, y: 0 };
-    const center = flow.screenToFlowPosition({
+    if (!bounds) return null;
+    return flow.screenToFlowPosition({
       x: bounds.left + bounds.width / 2,
       y: bounds.top + bounds.height / 2,
     });
+  }
+
+  function freeSpotInView(current: FlowNode[]) {
+    const center = viewCenter();
+    if (!center) return { x: 0, y: 0 };
     const origin = { x: center.x - newNodeWidth / 2, y: center.y - newNodeHeight / 2 };
     const isFree = (x: number, y: number) =>
       current.every((node) => {
@@ -309,7 +340,7 @@ function Editor({
   }
 
   function positionFor(from: AddNodeSource | undefined) {
-    const current = flow.getNodes();
+    const current = workflowNodes();
     const source = from ? current.find((node) => node.id === from.nodeId) : undefined;
     if (source) {
       const siblings = flow.getEdges().filter((edge) => edge.source === source.id).length;
@@ -323,7 +354,7 @@ function Editor({
 
   function addNode(type: NodeType, from?: AddNodeSource) {
     if (locked) return;
-    const current = flow.getNodes();
+    const current = workflowNodes();
     if (type === "manual_trigger" && current.some((node) => node.data.nodeType === type)) {
       toast.add({
         title: "One Manual Trigger is enough",
@@ -333,10 +364,8 @@ function Editor({
     }
     setPicker(null);
     const node = createFlowNode(type, positionFor(from), current);
-    setNodes((existing) => [
-      ...existing.map((item) => (item.selected ? { ...item, selected: false } : item)),
-      node,
-    ]);
+    setAnnotations(deselected);
+    setNodes((existing) => [...deselected(existing), node]);
     if (from) {
       setEdges((existing) => [
         ...existing,
@@ -352,17 +381,104 @@ function Editor({
 
   function tidy() {
     if (locked) return;
-    const layout = tidyLayout(flow.getNodes(), flow.getEdges());
+    const all = flow.getNodes();
+    const boxOf = (node: CanvasNode) => ({ id: node.id, ...rectOfNode(node) });
+    const layout = tidyLayout({
+      nodes: all.filter(isWorkflowNode).map(boxOf),
+      links: flow.getEdges(),
+      sections: all.filter((node) => node.type === "section").map(boxOf),
+      notes: all.filter((node) => node.type === "note").map(boxOf),
+    });
     setNodes((existing) =>
       existing.map((node) => {
-        const position = layout.get(node.id);
+        const position = layout.nodes.get(node.id);
         return position ? { ...node, position } : node;
+      }),
+    );
+    setAnnotations((existing) =>
+      existing.map((annotation) => {
+        const frame = layout.sections.get(annotation.id);
+        if (frame) {
+          return {
+            ...annotation,
+            position: { x: frame.x, y: frame.y },
+            width: frame.width,
+            height: frame.height,
+          };
+        }
+        const position = layout.notes.get(annotation.id);
+        return position ? { ...annotation, position } : annotation;
       }),
     );
   }
 
+  function addNote() {
+    if (locked) return;
+    const note = createNoteNode(viewCenter() ?? { x: 0, y: 0 });
+    setNodes(deselected);
+    setAnnotations((existing) => [...deselected(existing), note]);
+  }
+
+  function addSection() {
+    if (locked) return;
+    const around = sectionRectAround(
+      workflowNodes()
+        .filter((node) => node.selected)
+        .map(rectOfNode),
+    );
+    const center = viewCenter() ?? { x: 0, y: 0 };
+    const section = createSectionNode(
+      around ?? {
+        x: Math.round(center.x - sectionSize.width / 2),
+        y: Math.round(center.y - sectionSize.height / 2),
+        ...sectionSize,
+      },
+    );
+    setNodes(deselected);
+    setAnnotations((existing) => [...deselected(existing), section]);
+  }
+
+  function changeAnnotation(id: string, patch: AnnotationPatch) {
+    setAnnotations((existing) =>
+      existing.map((annotation) =>
+        annotation.id === id
+          ? ({ ...annotation, data: { ...annotation.data, ...patch } } as AnnotationNode)
+          : annotation,
+      ),
+    );
+  }
+
+  function startNodeDrag(_event: unknown, node: CanvasNode, dragged: CanvasNode[]) {
+    const frames = dragged.filter((item) => item.type === "section").map(rectOfNode);
+    if (frames.length === 0) {
+      sectionDrag.current = null;
+      return;
+    }
+    const moving = new Set(dragged.map((item) => item.id));
+    const members = new Map<string, { x: number; y: number }>();
+    for (const item of flow.getNodes()) {
+      if (moving.has(item.id)) continue;
+      const rect = rectOfNode(item);
+      if (frames.some((frame) => isInside(rect, frame))) members.set(item.id, item.position);
+    }
+    sectionDrag.current = { origin: node.position, members };
+  }
+
+  function moveSectionMembers(_event: unknown, node: CanvasNode) {
+    const active = sectionDrag.current;
+    if (!active || active.members.size === 0) return;
+    const dx = node.position.x - active.origin.x;
+    const dy = node.position.y - active.origin.y;
+    const move = <T extends CanvasNode>(item: T): T => {
+      const start = active.members.get(item.id);
+      return start ? { ...item, position: { x: start.x + dx, y: start.y + dy } } : item;
+    };
+    setNodes((existing) => existing.map(move));
+    setAnnotations((existing) => existing.map(move));
+  }
+
   function connect(connection: Connection) {
-    if (!isConnectionAllowed(connection, flow.getNodes(), flow.getEdges())) return;
+    if (!isConnectionAllowed(connection, workflowNodes(), flow.getEdges())) return;
     const sourceHandle = connection.sourceHandle ?? defaultHandle;
     setEdges((existing) => [
       ...existing,
@@ -566,10 +682,7 @@ function Editor({
   const panelActions: NodePanelActions = {
     ...settingsActions,
     onDelete: (nodeId) => void flow.deleteElements({ nodes: [{ id: nodeId }] }),
-    onClose: () =>
-      setNodes((existing) =>
-        existing.map((node) => (node.selected ? { ...node, selected: false } : node)),
-      ),
+    onClose: () => setNodes(deselected),
     onTest: setTestNodeId,
   };
 
@@ -605,31 +718,46 @@ function Editor({
         <ResizablePanel id="canvas" minSize={320}>
           <div ref={canvasRef} className="relative size-full">
             <WorkflowCanvas
-              nodes={nodes}
+              nodes={canvasNodes}
               edges={edges}
               context={{
                 readOnly: locked,
                 dimIdle: false,
                 statuses,
                 onPickNode: (from) => setPicker({ kind: "node", from }),
+                onAnnotationChange: changeAnnotation,
               }}
-              onNodesChange={onNodesChange}
+              onNodesChange={onCanvasNodesChange}
               onEdgesChange={onEdgesChange}
               onConnect={connect}
+              onNodeDragStart={startNodeDrag}
+              onNodeDrag={moveSectionMembers}
               onTidy={tidy}
               deletable={testedNode === undefined}
               isValidConnection={(connection) =>
-                isConnectionAllowed(connection, flow.getNodes(), flow.getEdges())
+                isConnectionAllowed(connection, workflowNodes(), flow.getEdges())
               }
             >
-              {nodes.length > 0 && !locked ? (
-                <Panel position="top-left">
-                  <Button variant="secondary" onClick={() => setPicker({ kind: "node" })}>
-                    <AddIcon data-icon="inline-start" />
-                    Add node
-                  </Button>
+              {locked ? null : (
+                <Panel position="top-left" className="flex gap-2">
+                  {nodes.length > 0 ? (
+                    <Button variant="secondary" onClick={() => setPicker({ kind: "node" })}>
+                      <AddIcon data-icon="inline-start" />
+                      Add node
+                    </Button>
+                  ) : null}
+                  <ButtonGroup>
+                    <Button variant="outline" onClick={addNote}>
+                      <NotesIcon data-icon="inline-start" />
+                      Note
+                    </Button>
+                    <Button variant="outline" onClick={addSection}>
+                      <SelectionIcon data-icon="inline-start" />
+                      Section
+                    </Button>
+                  </ButtonGroup>
                 </Panel>
-              ) : null}
+              )}
             </WorkflowCanvas>
             {nodes.length === 0 ? (
               <TriggerPlaceholder disabled={locked} onOpen={() => setPicker({ kind: "trigger" })} />

@@ -19,6 +19,21 @@ Inside a project, **New workflow** skips the dialog. It creates "Untitled workfl
 
 A workflow can have several triggers, but only one Manual Trigger.
 
+## Notes and sections
+
+Notes and sections explain a workflow to the people who open it. They never run, and they do not change what the workflow does.
+
+- **Note** adds a sticky note. Double-click it to write. Markdown works, so you can use headings, lists and links. Click away, or press Ctrl+Enter (⌘+Enter on a Mac), to finish.
+- **Section** adds a titled frame for one part of the workflow, such as "Authentication" or "Emailing". Select the nodes first and the frame is drawn around them. Double-click the title to rename it.
+
+Both buttons are at the top left of the canvas. Select a note or section to change its colour, resize it from its edges, or delete it. Deleting a section keeps the nodes inside it.
+
+A node belongs to a section when it sits inside the frame. Drag a section by its title and everything inside moves with it. Drag a node out of the frame to take it out of the section.
+
+**Tidy up nodes**, at the bottom left, keeps sections and notes in mind: each section gets its own space so frames do not overlap, and a note stays above or below the node or section it was next to.
+
+Notes and sections are saved with the workflow, are part of each published version, and travel with [templates](/general/workflows/templates/).
+
 ## Node settings
 
 Select a node to open its settings panel. Every node that is not a trigger has two fields in common:

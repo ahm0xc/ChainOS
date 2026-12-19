@@ -15,7 +15,9 @@ The share link works while sharing is on. Reset the link to make the old one sto
 
 ## What is included
 
-A template includes the workflow graph, the names of secrets the graph reads, the plugin slots it needs, the outside hosts it calls, and how many Code nodes it has.
+A template includes the workflow graph with its [notes and sections](/general/workflows/editor/#notes-and-sections), the names of secrets the graph reads, the plugin slots it needs, the outside hosts it calls, and how many Code nodes it has.
+
+Notes and sections are the best place to explain a template: add a note saying what the workflow does and what to set up, and group its parts into sections. They show in the template preview and arrive with the workflow on import.
 
 It does not include:
 
@@ -28,7 +30,7 @@ After import, those installs are empty until someone picks them in the project.
 
 ## Leak check
 
-Before a template is saved, ChainOS looks through the published graph and the public text for leftover credentials. That text is the name, summary, description, creator name and requirement notes.
+Before a template is saved, ChainOS looks through the published graph, including its notes and section titles, and the public text for leftover credentials. That text is the name, summary, description, creator name and requirement notes.
 
 A value that matches a secret or plugin credential in the project blocks the save. Move that value into a [secret](/general/projects/secrets/) and read it with an expression, then publish and try again.
 
