@@ -77,6 +77,7 @@ const sidebar: { label: string; groups: Group[] }[] = [
           "general/plugins/notion",
           "general/plugins/openrouter",
           "general/plugins/revenuecat",
+          "general/plugins/slack",
           "general/plugins/typeform",
           "general/plugins/youtube",
         ],

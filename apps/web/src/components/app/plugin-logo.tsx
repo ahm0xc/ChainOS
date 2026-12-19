@@ -19,6 +19,7 @@ const logos: Record<string, Logo> = {
   openrouter: { src: "/plugin-icons/openrouter.svg", tinted: true },
   revenuecat: { src: "/plugin-icons/revenuecat.svg" },
   sheets: { src: "/plugin-icons/sheets.svg" },
+  slack: { src: "/plugin-icons/slack.svg" },
   typeform: { src: "/plugin-icons/typeform.svg", tinted: true },
   youtube: { src: "/plugin-icons/youtube.svg" },
 };
