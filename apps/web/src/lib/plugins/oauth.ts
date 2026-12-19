@@ -12,6 +12,7 @@ import { auth } from "~/lib/auth";
 import { decryptSecret, encryptSecret } from "~/lib/crypto";
 import { db } from "~/lib/db";
 import { project } from "~/lib/db/schema";
+import { sameOriginReturnPath, withReturnQuery } from "~/lib/return-path";
 import { engineLimits } from "~/lib/runner/limits";
 
 import type { StartPluginOAuthInput } from "./schemas";
@@ -35,6 +36,7 @@ type Pending = {
   scopes: string[];
   verifier: string;
   expiresAt: number;
+  returnTo: string | null;
 };
 
 const cookieName = "chainos_plugin_oauth";
@@ -148,6 +150,7 @@ export async function beginPluginOAuth(userId: string, input: StartPluginOAuthIn
     scopes,
     verifier,
     expiresAt: Date.now() + pendingLifetimeSeconds * 1000,
+    returnTo: sameOriginReturnPath(input.returnTo),
   };
   setCookie(cookieName, encryptSecret(JSON.stringify(pending)), {
     httpOnly: true,
@@ -264,8 +267,13 @@ export async function finishPluginOAuth(request: Request) {
   if (!pending) {
     return redirect("/?oauthError=The+connection+expired.+Start+again+from+Plugins.");
   }
-  const page = await pluginsPageOf(pending.projectId);
-  const fail = (message: string) => redirect(`${page}?oauthError=${encodeURIComponent(message)}`);
+  const fallback = await pluginsPageOf(pending.projectId);
+  const page = sameOriginReturnPath(pending.returnTo) ?? fallback;
+  const fail = (message: string) =>
+    redirect(
+      withReturnQuery(page, { oauthError: message }) ??
+        `${fallback}?oauthError=${encodeURIComponent(message)}`,
+    );
 
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session || session.user.id !== pending.userId) {
@@ -286,7 +294,7 @@ export async function finishPluginOAuth(request: Request) {
     const values = await exchangeCode(pending, code);
     if (pending.installedPluginId) await findOwnedPlugin(pending.userId, pending.installedPluginId);
     else await ownedProject(pending.userId, pending.projectId);
-    await saveConnectedPlugin({
+    const saved = await saveConnectedPlugin({
       projectId: pending.projectId,
       installedPluginId: pending.installedPluginId,
       plugin: pending.plugin,
@@ -294,7 +302,13 @@ export async function finishPluginOAuth(request: Request) {
       name: pending.name,
       values,
     });
-    return redirect(`${page}?connected=${encodeURIComponent(pending.name)}`);
+    const successQuery: Record<string, string> = pending.returnTo
+      ? { connectedInstall: saved.id }
+      : { connected: pending.name };
+    return redirect(
+      withReturnQuery(page, successQuery) ??
+        `${fallback}?connected=${encodeURIComponent(pending.name)}`,
+    );
   } catch (error) {
     return fail(messageOf(error));
   }

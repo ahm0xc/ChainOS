@@ -74,12 +74,13 @@ Add a remote MCP server with the URL above. The app opens ChainOS in your browse
 
 Signing in opens a ChainOS page that asks what the app may do. Untick anything you do not want to allow, then choose **Allow**.
 
-| Permission                     | What it allows                                                                                     |
-| ------------------------------ | -------------------------------------------------------------------------------------------------- |
-| **See your work**              | Read projects, workflows, runs, settings, stored data, installed plugins and the names of secrets. |
-| **Change your work**           | Create and edit projects and workflows, stored data and settings, and move things to the trash.    |
-| **Run workflows**              | Start and stop runs, publish workflows and turn them on or off.                                    |
-| **Manage secrets and plugins** | Add, replace and delete secrets, and install, change and remove plugins.                           |
+| Permission                              | What it allows                                                                                                                                  |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| **See your work**                       | Read projects, workflows, runs, settings, stored data, installed plugins and the names of secrets.                                              |
+| **Change your work**                    | Create and edit projects and workflows, stored data and settings, and move things to the trash.                                                 |
+| **Run workflows**                       | Start and stop runs, publish workflows and turn them on or off.                                                                                 |
+| **Manage secrets and plugins**          | Add, replace and delete secrets, and install, change and remove plugins.                                                                        |
+| **Share workflows as public templates** | Create templates, update them and their public details, change sharing and listing, export files and delete templates. Off unless you allow it. |
 
 **See your work** is always included. An app only gets the tools of the permissions you allow.
 

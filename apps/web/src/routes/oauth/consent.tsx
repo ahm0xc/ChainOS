@@ -49,7 +49,9 @@ function Consent() {
   const [pending, startTransition] = useTransition();
   const mcpRequested = requested.filter(isMcpScope);
   const otherRequested = requested.filter((scope) => !isMcpScope(scope));
-  const chosen = useRef(new Set<McpScope>(mcpRequested));
+  const chosen = useRef(
+    new Set<McpScope>(mcpRequested.filter((scope) => scope !== "chainos:share")),
+  );
   const appName = client?.name || "An app";
 
   function decide(accept: boolean) {
@@ -109,7 +111,7 @@ function Consent() {
               <TrayRow key={scope} className="flex-row items-start gap-3">
                 <Checkbox
                   id={`scope-${scope}`}
-                  defaultChecked
+                  defaultChecked={scope !== "chainos:share"}
                   disabled={required}
                   className="mt-0.5"
                   onCheckedChange={(checked) => {

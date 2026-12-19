@@ -279,16 +279,38 @@ export const workflowTools = [
     name: "publish_workflow",
     title: "Publish a workflow",
     description:
-      "Publish the current draft as a new version. Webhooks, schedules and other workflows use the published version once the workflow is on. A changed schedule takes effect only after publishing.",
+      "Publish the current draft as a new version. Webhooks, schedules and other workflows use the published version once the workflow is on. A changed schedule takes effect only after publishing. Set updateTemplate to push the published graph to this workflow's template; that needs the chainos:share permission. Templates never contain credentials. A template can only be made from a published workflow with no unpublished draft changes. Leaks that block must be fixed by moving values into secrets. Set acknowledgeWarnings only after the user has confirmed.",
     scope: "chainos:run",
-    input: z.object({ workflowId }),
+    input: z.object({
+      workflowId,
+      updateTemplate: z
+        .boolean()
+        .optional()
+        .describe(
+          "Push the published graph to this workflow's template. Needs the chainos:share permission.",
+        ),
+      acknowledgeWarnings: z
+        .boolean()
+        .optional()
+        .describe("Set only after the user has confirmed leak warnings."),
+    }),
     annotations: idempotent,
     run: async (context, args) => {
-      const published = await workflows.publishWorkflow(context.userId, args.workflowId);
+      if (args.updateTemplate && !context.scopes.has("chainos:share")) {
+        throw new Error(
+          "Updating a template needs permission to share workflows as public templates (the chainos:share scope).",
+        );
+      }
+      const published = await workflows.publishWorkflow(context.userId, args.workflowId, {
+        updateTemplate: args.updateTemplate,
+        acknowledgeWarnings: args.acknowledgeWarnings,
+      });
       return {
         version: published.version,
         webhooks: webhookUrls(published.triggers),
         liveSchedules: await liveSchedulesOf(args.workflowId),
+        templateVersion: published.templateVersion,
+        ...(published.templateError ? { templateError: published.templateError } : {}),
       };
     },
   }),

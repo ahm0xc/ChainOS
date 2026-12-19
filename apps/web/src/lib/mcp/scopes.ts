@@ -3,6 +3,7 @@ export const mcpScopes = [
   "chainos:write",
   "chainos:run",
   "chainos:secrets",
+  "chainos:share",
 ] as const;
 
 export type McpScope = (typeof mcpScopes)[number];
@@ -28,6 +29,11 @@ export const mcpScopeDetails: Record<McpScope, { title: string; description: str
     title: "Manage secrets and plugins",
     description:
       "Add, replace and delete secrets, and install, change and remove plugins. Saved values can never be read back.",
+  },
+  "chainos:share": {
+    title: "Share workflows as public templates",
+    description:
+      "Create templates from published workflows, update them and their public details, turn sharing and directory listing on or off, reset share links, export template files and delete templates.",
   },
 };
 

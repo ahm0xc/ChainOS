@@ -8,6 +8,7 @@ import { checkBinaryData } from "~/lib/binary-data/run-files";
 import { db } from "~/lib/db";
 import { applyMigrations } from "~/lib/db/migrate";
 import { run } from "~/lib/db/schema";
+import { startTemplateReviewSweep } from "~/lib/templates/review-sweep";
 
 import { executeRun } from "./execute-run";
 import { startMaintenance } from "./maintenance";
@@ -98,6 +99,7 @@ export function startRunner() {
   void runnerState.ready.then(() => {
     void checkBinaryData();
     startMaintenance();
+    startTemplateReviewSweep();
     kickScheduler();
     kickUsageEvents();
   });

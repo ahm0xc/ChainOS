@@ -73,6 +73,7 @@ import {
   ItemTitle,
 } from "~/components/ui/item";
 import { Label } from "~/components/ui/label";
+import { Markdown } from "~/components/ui/markdown";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "~/components/ui/resizable";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { Separator } from "~/components/ui/separator";
@@ -181,6 +182,18 @@ const activity = [
 function SurfaceShowcases() {
   return (
     <>
+      <Showcase title="Markdown" span={2} align="stretch">
+        <Markdown>
+          {`## Share a workflow
+
+Imported workflows arrive as **drafts**. Check the [hosts](https://chainos.run) and code before adding keys.
+
+- Plugins the workflow needs
+- Secrets such as \`SLACK_TOKEN\`
+
+![Architecture diagram](https://chainos.run/og.png)`}
+        </Markdown>
+      </Showcase>
       <Showcase title="Tabs" align="stretch" className="justify-center gap-6">
         <Tabs defaultValue="okta">
           <TabsList>

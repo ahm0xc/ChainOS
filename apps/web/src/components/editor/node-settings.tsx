@@ -32,6 +32,7 @@ export type NodeSettingsActions = {
   onErrorModeChange: (nodeId: string, mode: "stop" | "continue") => void;
   onListen: (nodeId: string) => void;
   onCancelListen: () => void;
+  onConnectPlugin: (nodeId: string, plugin: string, install: string, label: string) => void;
 };
 
 function keyIssueOf(key: string, node: FlowNode, nodes: FlowNode[]) {
@@ -215,6 +216,9 @@ export function NodeSettings({
           disabled={readOnly}
           scope={scope}
           onChange={(name, value) => actions.onConfigChange(node.id, name, value)}
+          onConnectPlugin={(plugin, install, label) =>
+            actions.onConnectPlugin(node.id, plugin, install, label)
+          }
         />
       ))}
       {node.data.nodeType === "schedule_trigger" ? (

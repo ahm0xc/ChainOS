@@ -1,0 +1,860 @@
+import { workflowGraphSchema } from "@repo/engine/graph";
+import type { WorkflowGraph } from "@repo/engine/graph";
+import { notFound } from "@tanstack/react-router";
+import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
+
+import { ownedProject, ownedWorkflow } from "~/lib/access";
+import { billingEnabled } from "~/lib/billing/config";
+import { decryptSecret } from "~/lib/crypto";
+import { db } from "~/lib/db";
+import {
+  installedPlugin,
+  project,
+  secret,
+  template,
+  templateVersion,
+  user,
+  workflow,
+  workflowSnapshot,
+} from "~/lib/db/schema";
+import type { TemplateReviewStatus } from "~/lib/db/schema";
+import { randomToken, uuidv7 } from "~/lib/id";
+import { installedPluginOptionsOf } from "~/lib/plugins/service";
+import { graphHash } from "~/lib/runner/snapshots";
+import { createWorkflow } from "~/lib/workflows/service";
+
+import { assertSupportedTemplate, missingNodeTypesOf } from "./compatibility";
+import { publicCreatorName } from "./creator-name";
+import { findLeaks, findTextLeaks } from "./leaks";
+import type { TemplateLeak, TemplateTextFields } from "./leaks";
+import { templatePayloadOf } from "./payload";
+import {
+  fromTemplateGraph,
+  notesForRequirements,
+  prepareImportedTemplate,
+  toTemplateGraph,
+} from "./sanitize";
+import type { TemplateRequirementNotes, TemplateRequirements } from "./sanitize";
+import type {
+  CreateTemplateInput,
+  ImportTemplateInput,
+  ImportTemplatePayloadInput,
+  ListDirectoryInput,
+  UpdateTemplateDetailsInput,
+} from "./schemas";
+
+const emptyNotes: TemplateRequirementNotes = { plugins: {}, secrets: {} };
+
+export const listingOnSelfHostedMessage =
+  "Listing in the directory is done from ChainOS Cloud. Download the template file, import it into a Cloud account and submit it there.";
+
+function publishFirst() {
+  return new Error("Publish this workflow first. Templates are made from the published version.");
+}
+
+async function ownedTemplate(userId: string, templateId: string) {
+  const [found] = await db
+    .select()
+    .from(template)
+    .where(and(eq(template.id, templateId), eq(template.ownerId, userId)));
+  if (!found) throw notFound();
+  return found;
+}
+
+async function versionsOf(templateId: string) {
+  return db
+    .select()
+    .from(templateVersion)
+    .where(eq(templateVersion.templateId, templateId))
+    .orderBy(desc(templateVersion.version));
+}
+
+function latestOf<T extends { version: number }>(rows: T[]) {
+  return rows[0] ?? null;
+}
+
+function latestApprovedOf<T extends { version: number; reviewStatus: TemplateReviewStatus }>(
+  rows: T[],
+) {
+  return rows.find((row) => row.reviewStatus === "approved") ?? null;
+}
+
+async function publishedSnapshotOf(workflowId: string, snapshotId: string | null) {
+  if (!snapshotId) return null;
+  const [published] = await db
+    .select({
+      hash: workflowSnapshot.hash,
+      graph: workflowSnapshot.graph,
+    })
+    .from(workflowSnapshot)
+    .where(and(eq(workflowSnapshot.id, snapshotId), eq(workflowSnapshot.workflowId, workflowId)));
+  return published ?? null;
+}
+
+function draftMatchesPublished(draft: WorkflowGraph, publishedHash: string) {
+  return graphHash(draft) === publishedHash;
+}
+
+async function knownSecretValuesOf(projectId: string) {
+  const secrets = await db
+    .select({ valueEncrypted: secret.valueEncrypted })
+    .from(secret)
+    .where(eq(secret.projectId, projectId));
+  const plugins = await db
+    .select({ valuesEncrypted: installedPlugin.valuesEncrypted })
+    .from(installedPlugin)
+    .where(eq(installedPlugin.projectId, projectId));
+  const values: string[] = [];
+  for (const row of secrets) {
+    try {
+      values.push(decryptSecret(row.valueEncrypted));
+    } catch {
+      continue;
+    }
+  }
+  for (const row of plugins) {
+    try {
+      const parsed = JSON.parse(decryptSecret(row.valuesEncrypted)) as Record<string, unknown>;
+      for (const value of Object.values(parsed)) {
+        if (typeof value === "string") values.push(value);
+      }
+    } catch {
+      continue;
+    }
+  }
+  return values;
+}
+
+function assertNoBlockingLeaks(leaks: TemplateLeak[], acknowledgeWarnings?: boolean) {
+  const secretLeak = leaks.find((leak) => leak.kind === "secret-value");
+  if (secretLeak) {
+    throw new Error(
+      `${secretLeak.nodeKey} still contains a secret value. Remove it before saving this template.`,
+    );
+  }
+  const warning = leaks.find((leak) => leak.kind === "token-pattern");
+  if (warning && !acknowledgeWarnings) {
+    throw new Error(`${warning.message} Remove it, or confirm you want to continue.`);
+  }
+}
+
+function textLeaksOf(fields: TemplateTextFields, knownSecretValues: string[]) {
+  return findTextLeaks(fields, knownSecretValues);
+}
+
+async function knownSecretValuesForTemplate(row: typeof template.$inferSelect) {
+  if (!row.workflowId) return [];
+  const [found] = await db
+    .select({ projectId: workflow.projectId })
+    .from(workflow)
+    .where(eq(workflow.id, row.workflowId));
+  if (!found) return [];
+  return knownSecretValuesOf(found.projectId);
+}
+
+function detailsOf(version: typeof templateVersion.$inferSelect) {
+  return {
+    name: version.name,
+    summary: version.summary,
+    description: version.description,
+    category: version.category,
+    creatorName: version.creatorName,
+    requirementNotes: version.requirementNotes,
+  };
+}
+
+function detailsAwaitingReviewOf(
+  wantsListing: boolean,
+  latest: typeof templateVersion.$inferSelect | null,
+  approved: typeof templateVersion.$inferSelect | null,
+) {
+  return Boolean(wantsListing && latest?.reviewStatus === "pending" && approved);
+}
+
+async function sanitisedPublishedOf(userId: string, workflowId: string) {
+  const found = await ownedWorkflow(userId, workflowId);
+  const published = await publishedSnapshotOf(
+    found.workflow.id,
+    found.workflow.publishedSnapshotId,
+  );
+  if (!published) throw publishFirst();
+  if (!draftMatchesPublished(found.workflow.draftGraph, published.hash)) throw publishFirst();
+  const installs = await installedPluginOptionsOf(found.project.id);
+  const sanitised = toTemplateGraph(published.graph, installs);
+  const leaks = findLeaks(published.graph, await knownSecretValuesOf(found.project.id));
+  return { found, published, sanitised, leaks };
+}
+
+async function ownerNameOf(userId: string) {
+  const [owner] = await db
+    .select({ name: user.name, email: user.email })
+    .from(user)
+    .where(eq(user.id, userId));
+  if (!owner) throw notFound();
+  return owner;
+}
+
+async function uniqueToken() {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const token = randomToken(32);
+    const [taken] = await db
+      .select({ id: template.id })
+      .from(template)
+      .where(eq(template.token, token));
+    if (!taken) return token;
+  }
+  throw new Error("Could not create a share link. Try again.");
+}
+
+function publicTemplateOf(
+  row: typeof template.$inferSelect,
+  version: typeof templateVersion.$inferSelect,
+) {
+  const details = detailsOf(version);
+  return {
+    token: row.token,
+    name: details.name,
+    summary: details.summary,
+    description: details.description,
+    category: details.category,
+    creatorName: details.creatorName,
+    version: version.version,
+    graph: version.graph,
+    requirements: version.requirements,
+    requirementNotes: details.requirementNotes,
+    importCount: row.importCount,
+    updatedAt: row.updatedAt.getTime(),
+    isReviewed: version.reviewStatus === "approved",
+    missingNodeTypes: missingNodeTypesOf(version.graph, version.requirements),
+  };
+}
+
+export async function templateStateOf(userId: string, workflowId: string) {
+  const found = await ownedWorkflow(userId, workflowId);
+  const [row] = await db
+    .select()
+    .from(template)
+    .where(and(eq(template.workflowId, found.workflow.id), eq(template.ownerId, userId)));
+  const published = await publishedSnapshotOf(
+    found.workflow.id,
+    found.workflow.publishedSnapshotId,
+  );
+  const versions = row ? await versionsOf(row.id) : [];
+  const latest = latestOf(versions);
+  const approved = latestApprovedOf(versions);
+  const publishedClean =
+    published !== null && draftMatchesPublished(found.workflow.draftGraph, published.hash);
+
+  let blockedReason: string | null = null;
+  if (!published)
+    blockedReason = "Publish this workflow first. Templates are made from the published version.";
+  else if (!publishedClean)
+    blockedReason = "Publish this workflow first. Templates are made from the published version.";
+  else if (row && latest && latest.sourceHash === published.hash) {
+    blockedReason = "This template already matches the published workflow.";
+  }
+
+  const canCreate = Boolean(publishedClean && !row);
+  const canUpdate = Boolean(
+    publishedClean && row && latest && published && latest.sourceHash !== published.hash,
+  );
+
+  let preview: { requirements: TemplateRequirements; leaks: TemplateLeak[] } | null = null;
+  if (published) {
+    const installs = await installedPluginOptionsOf(found.project.id);
+    preview = {
+      requirements: toTemplateGraph(published.graph, installs).requirements,
+      leaks: findLeaks(published.graph, await knownSecretValuesOf(found.project.id)),
+    };
+  }
+
+  return {
+    template: row
+      ? {
+          id: row.id,
+          token: row.token,
+          name: latest?.name ?? row.name,
+          summary: latest?.summary ?? row.summary,
+          isShared: row.isShared,
+          wantsListing: row.wantsListing,
+          importCount: row.importCount,
+          latestVersion: latest?.version ?? 0,
+          latestReviewStatus: latest?.reviewStatus ?? "none",
+          approvedVersion: approved?.version ?? null,
+          detailsAwaitingReview: detailsAwaitingReviewOf(row.wantsListing, latest, approved),
+        }
+      : null,
+    canCreate,
+    canUpdate,
+    blockedReason: canCreate || canUpdate ? null : blockedReason,
+    preview,
+  };
+}
+
+export async function createTemplate(userId: string, input: CreateTemplateInput) {
+  const { found, published, sanitised, leaks } = await sanitisedPublishedOf(
+    userId,
+    input.workflowId,
+  );
+  const [existing] = await db
+    .select({ id: template.id })
+    .from(template)
+    .where(eq(template.workflowId, found.workflow.id));
+  if (existing) throw new Error("This workflow already has a template.");
+  const owner = await ownerNameOf(userId);
+  const notes = notesForRequirements(input.requirementNotes, sanitised.requirements);
+  const details = {
+    name: input.name ?? found.workflow.name,
+    summary: input.summary,
+    description: input.description ?? "",
+    category: input.category ?? null,
+    creatorName: publicCreatorName(input.creatorName, owner),
+    requirementNotes: notes,
+  };
+  assertNoBlockingLeaks(
+    [...leaks, ...textLeaksOf(details, await knownSecretValuesOf(found.project.id))],
+    input.acknowledgeWarnings,
+  );
+
+  const id = uuidv7();
+  const token = await uniqueToken();
+  await db.transaction(async (tx) => {
+    await tx.insert(template).values({
+      id,
+      ownerId: userId,
+      workflowId: found.workflow.id,
+      token,
+      ...details,
+    });
+    await tx.insert(templateVersion).values({
+      id: uuidv7(),
+      templateId: id,
+      version: 1,
+      graph: sanitised.graph,
+      requirements: sanitised.requirements,
+      ...details,
+      sourceHash: published.hash,
+      reviewStatus: "none",
+    });
+  });
+  return getMyTemplate(userId, id);
+}
+
+export async function updateTemplateVersion(
+  userId: string,
+  templateId: string,
+  input: { acknowledgeWarnings?: boolean } = {},
+) {
+  const row = await ownedTemplate(userId, templateId);
+  if (!row.workflowId) {
+    throw new Error("The source workflow is gone, so this template cannot be updated.");
+  }
+  const { found, published, sanitised, leaks } = await sanitisedPublishedOf(userId, row.workflowId);
+  const versions = await versionsOf(row.id);
+  const latest = latestOf(versions);
+  if (latest && latest.sourceHash === published.hash) {
+    throw new Error("This template already matches the published workflow.");
+  }
+  const version = (latest?.version ?? 0) + 1;
+  const notes = notesForRequirements(
+    latest?.requirementNotes ?? row.requirementNotes,
+    sanitised.requirements,
+  );
+  const details = {
+    name: latest?.name ?? row.name,
+    summary: latest?.summary ?? row.summary,
+    description: latest?.description ?? row.description,
+    category: latest?.category ?? row.category,
+    creatorName: latest?.creatorName ?? row.creatorName,
+    requirementNotes: notes,
+  };
+  assertNoBlockingLeaks(
+    [...leaks, ...textLeaksOf(details, await knownSecretValuesOf(found.project.id))],
+    input.acknowledgeWarnings,
+  );
+  await db.transaction(async (tx) => {
+    await tx.insert(templateVersion).values({
+      id: uuidv7(),
+      templateId: row.id,
+      version,
+      graph: sanitised.graph,
+      requirements: sanitised.requirements,
+      ...details,
+      sourceHash: published.hash,
+      reviewStatus: row.wantsListing ? "pending" : "none",
+    });
+    await tx
+      .update(template)
+      .set({ ...details, updatedAt: new Date() })
+      .where(eq(template.id, row.id));
+  });
+  return { version };
+}
+
+export async function updateTemplateDetails(
+  userId: string,
+  templateId: string,
+  input: UpdateTemplateDetailsInput,
+) {
+  const row = await ownedTemplate(userId, templateId);
+  const owner = await ownerNameOf(userId);
+  const versions = await versionsOf(row.id);
+  const latest = latestOf(versions);
+  if (!latest) throw new Error("This template has no versions.");
+  const notes = input.requirementNotes
+    ? notesForRequirements(input.requirementNotes, latest.requirements)
+    : latest.requirementNotes;
+  const details = {
+    name: input.name ?? latest.name,
+    summary: input.summary ?? latest.summary,
+    description: input.description ?? latest.description,
+    category: input.category === undefined ? latest.category : input.category,
+    creatorName:
+      input.creatorName === undefined
+        ? latest.creatorName
+        : publicCreatorName(input.creatorName, owner),
+    requirementNotes: notes ?? emptyNotes,
+  };
+  assertNoBlockingLeaks(
+    textLeaksOf(details, await knownSecretValuesForTemplate(row)),
+    input.acknowledgeWarnings,
+  );
+
+  const listedApproved = row.wantsListing && latest.reviewStatus === "approved";
+  await db.transaction(async (tx) => {
+    await tx
+      .update(template)
+      .set({ ...details, updatedAt: new Date() })
+      .where(eq(template.id, row.id));
+    if (listedApproved) {
+      await tx.insert(templateVersion).values({
+        id: uuidv7(),
+        templateId: row.id,
+        version: latest.version + 1,
+        graph: latest.graph,
+        requirements: latest.requirements,
+        ...details,
+        sourceHash: latest.sourceHash,
+        reviewStatus: "pending",
+      });
+      return;
+    }
+    const nextStatus =
+      row.wantsListing && latest.reviewStatus !== "approved" ? "pending" : latest.reviewStatus;
+    await tx
+      .update(templateVersion)
+      .set({ ...details, reviewStatus: nextStatus })
+      .where(eq(templateVersion.id, latest.id));
+  });
+  return getMyTemplate(userId, row.id);
+}
+
+export async function setTemplateShared(userId: string, templateId: string, isShared: boolean) {
+  const row = await ownedTemplate(userId, templateId);
+  await db.update(template).set({ isShared }).where(eq(template.id, row.id));
+  return { isShared };
+}
+
+export async function regenerateTemplateToken(userId: string, templateId: string) {
+  const row = await ownedTemplate(userId, templateId);
+  const token = await uniqueToken();
+  await db.update(template).set({ token }).where(eq(template.id, row.id));
+  return { token };
+}
+
+export async function deleteTemplate(userId: string, templateId: string) {
+  const row = await ownedTemplate(userId, templateId);
+  await db.delete(template).where(eq(template.id, row.id));
+}
+
+export async function setTemplateListing(
+  userId: string,
+  templateId: string,
+  wantsListing: boolean,
+) {
+  const row = await ownedTemplate(userId, templateId);
+  if (wantsListing && !billingEnabled) throw new Error(listingOnSelfHostedMessage);
+  const versions = await versionsOf(row.id);
+  const latest = latestOf(versions);
+  if (wantsListing) {
+    if (!latest?.category) throw new Error("Choose a category before listing this template.");
+    if (!latest.description.trim()) {
+      throw new Error("Add a description before listing this template.");
+    }
+  }
+  await db.transaction(async (tx) => {
+    await tx.update(template).set({ wantsListing }).where(eq(template.id, row.id));
+    if (
+      wantsListing &&
+      latest &&
+      (latest.reviewStatus === "none" || latest.reviewStatus === "rejected")
+    ) {
+      await tx
+        .update(templateVersion)
+        .set({ reviewStatus: "pending" })
+        .where(eq(templateVersion.id, latest.id));
+    }
+    if (!wantsListing) {
+      await tx
+        .update(templateVersion)
+        .set({ reviewStatus: "none" })
+        .where(
+          and(eq(templateVersion.templateId, row.id), eq(templateVersion.reviewStatus, "pending")),
+        );
+    }
+  });
+  return { wantsListing };
+}
+
+export async function listMyTemplates(userId: string) {
+  const rows = await db
+    .select()
+    .from(template)
+    .where(eq(template.ownerId, userId))
+    .orderBy(desc(template.updatedAt));
+  if (rows.length === 0) return [];
+  const versions = await db
+    .select()
+    .from(templateVersion)
+    .where(
+      inArray(
+        templateVersion.templateId,
+        rows.map((row) => row.id),
+      ),
+    )
+    .orderBy(desc(templateVersion.version));
+  const workflowIds = rows.map((row) => row.workflowId).filter((id): id is string => Boolean(id));
+  const sources =
+    workflowIds.length === 0
+      ? []
+      : await db
+          .select({
+            id: workflow.id,
+            name: workflow.name,
+            projectSlug: project.slug,
+            draftGraph: workflow.draftGraph,
+            publishedSnapshotId: workflow.publishedSnapshotId,
+            deletedAt: workflow.deletedAt,
+            projectDeletedAt: project.deletedAt,
+          })
+          .from(workflow)
+          .innerJoin(project, eq(project.id, workflow.projectId))
+          .where(inArray(workflow.id, workflowIds));
+  const sourceById = new Map(sources.map((item) => [item.id, item]));
+  const publishedIds = sources
+    .map((item) => item.publishedSnapshotId)
+    .filter((id): id is string => Boolean(id));
+  const snapshots =
+    publishedIds.length === 0
+      ? []
+      : await db
+          .select({ id: workflowSnapshot.id, hash: workflowSnapshot.hash })
+          .from(workflowSnapshot)
+          .where(inArray(workflowSnapshot.id, publishedIds));
+  const hashBySnapshot = new Map(snapshots.map((item) => [item.id, item.hash]));
+
+  return rows.map((row) => {
+    const own = versions.filter((item) => item.templateId === row.id);
+    const latest = latestOf(own);
+    const approved = latestApprovedOf(own);
+    const source = row.workflowId ? sourceById.get(row.workflowId) : undefined;
+    const publishedHash = source?.publishedSnapshotId
+      ? hashBySnapshot.get(source.publishedSnapshotId)
+      : undefined;
+    const canUpdate = Boolean(
+      source &&
+      !source.deletedAt &&
+      !source.projectDeletedAt &&
+      publishedHash &&
+      draftMatchesPublished(source.draftGraph, publishedHash) &&
+      latest &&
+      latest.sourceHash !== publishedHash,
+    );
+    return {
+      id: row.id,
+      token: row.token,
+      name: latest?.name ?? row.name,
+      summary: latest?.summary ?? row.summary,
+      isShared: row.isShared,
+      wantsListing: row.wantsListing,
+      importCount: row.importCount,
+      latestVersion: latest?.version ?? 0,
+      latestReviewStatus: latest?.reviewStatus ?? "none",
+      latestReviewNote: latest?.reviewNote ?? null,
+      approvedVersion: approved?.version ?? null,
+      detailsAwaitingReview: detailsAwaitingReviewOf(row.wantsListing, latest, approved),
+      workflowId: source ? source.id : null,
+      workflowName: source ? source.name : null,
+      projectSlug: source ? source.projectSlug : null,
+      canUpdate,
+      updatedAt: row.updatedAt.getTime(),
+    };
+  });
+}
+
+export async function getMyTemplate(userId: string, templateId: string) {
+  const row = await ownedTemplate(userId, templateId);
+  const versions = await versionsOf(row.id);
+  const latest = latestOf(versions);
+  if (!latest) throw new Error("This template has no versions.");
+  const approved = latestApprovedOf(versions);
+  let source: {
+    id: string;
+    name: string;
+    projectSlug: string;
+    draftGraph: WorkflowGraph;
+    publishedSnapshotId: string | null;
+    deletedAt: Date | null;
+    projectDeletedAt: Date | null;
+  } | null = null;
+  if (row.workflowId) {
+    const [found] = await db
+      .select({
+        id: workflow.id,
+        name: workflow.name,
+        projectSlug: project.slug,
+        draftGraph: workflow.draftGraph,
+        publishedSnapshotId: workflow.publishedSnapshotId,
+        deletedAt: workflow.deletedAt,
+        projectDeletedAt: project.deletedAt,
+      })
+      .from(workflow)
+      .innerJoin(project, eq(project.id, workflow.projectId))
+      .where(eq(workflow.id, row.workflowId));
+    source = found ?? null;
+  }
+  const publishedHash = source?.publishedSnapshotId
+    ? (await publishedSnapshotOf(source.id, source.publishedSnapshotId))?.hash
+    : undefined;
+  const canUpdate = Boolean(
+    source &&
+    !source.deletedAt &&
+    !source.projectDeletedAt &&
+    publishedHash &&
+    draftMatchesPublished(source.draftGraph, publishedHash) &&
+    latest.sourceHash !== publishedHash,
+  );
+  const details = detailsOf(latest);
+  return {
+    id: row.id,
+    token: row.token,
+    name: details.name,
+    summary: details.summary,
+    description: details.description,
+    category: details.category,
+    creatorName: details.creatorName,
+    requirementNotes: details.requirementNotes,
+    isShared: row.isShared,
+    wantsListing: row.wantsListing,
+    importCount: row.importCount,
+    workflowId: source?.id ?? null,
+    workflowName: source?.name ?? null,
+    projectSlug: source?.projectSlug ?? null,
+    latestVersion: latest.version,
+    latestReviewStatus: latest.reviewStatus,
+    latestReviewNote: latest.reviewNote,
+    approvedVersion: approved?.version ?? null,
+    detailsAwaitingReview: detailsAwaitingReviewOf(row.wantsListing, latest, approved),
+    graph: latest.graph,
+    requirements: latest.requirements,
+    sourceHash: latest.sourceHash,
+    canUpdate,
+    canListInDirectory: billingEnabled,
+    createdAt: row.createdAt.getTime(),
+    updatedAt: row.updatedAt.getTime(),
+  };
+}
+
+export async function getSharedTemplate(token: string) {
+  const [row] = await db.select().from(template).where(eq(template.token, token));
+  if (!row || !row.isShared) return null;
+  const latest = latestOf(await versionsOf(row.id));
+  if (!latest) return null;
+  return publicTemplateOf(row, latest);
+}
+
+function directoryQueryMatches(details: ReturnType<typeof detailsOf>, input: ListDirectoryInput) {
+  if (input.category && details.category !== input.category) return false;
+  if (!input.query) return true;
+  const needle = input.query.toLowerCase();
+  return [details.name, details.summary, details.description].some((value) =>
+    value.toLowerCase().includes(needle),
+  );
+}
+
+export async function listDirectory(input: ListDirectoryInput = {}) {
+  const limit = input.limit ?? 20;
+  const filters = [eq(template.isShared, true), eq(template.wantsListing, true)];
+
+  const items = [];
+  let cursor = input.cursor;
+  let exhausted = false;
+  while (items.length < limit && !exhausted) {
+    const pageFilters = cursor ? [...filters, lt(template.id, cursor)] : filters;
+    const rows = await db
+      .select()
+      .from(template)
+      .where(and(...pageFilters))
+      .orderBy(desc(template.id))
+      .limit(limit);
+    if (rows.length === 0) break;
+    for (const row of rows) {
+      cursor = row.id;
+      const approved = latestApprovedOf(await versionsOf(row.id));
+      if (!approved) continue;
+      const details = detailsOf(approved);
+      if (!directoryQueryMatches(details, input)) continue;
+      items.push({
+        token: row.token,
+        name: details.name,
+        summary: details.summary,
+        description: details.description,
+        category: details.category,
+        creatorName: details.creatorName,
+        version: approved.version,
+        requirements: approved.requirements,
+        requirementNotes: details.requirementNotes,
+        importCount: row.importCount,
+        updatedAt: row.updatedAt.getTime(),
+        isReviewed: true,
+      });
+      if (items.length === limit) break;
+    }
+    if (rows.length < limit) exhausted = true;
+  }
+  return {
+    items,
+    nextCursor: items.length === limit ? (cursor ?? null) : null,
+  };
+}
+
+export async function getDirectoryTemplate(token: string) {
+  const [row] = await db.select().from(template).where(eq(template.token, token));
+  if (!row || !row.isShared || !row.wantsListing) return null;
+  const approved = latestApprovedOf(await versionsOf(row.id));
+  if (!approved) return null;
+  return publicTemplateOf(row, approved);
+}
+
+async function secretNamesOf(projectId: string) {
+  const rows = await db
+    .select({ name: secret.name })
+    .from(secret)
+    .where(eq(secret.projectId, projectId));
+  return new Set(rows.map((row) => row.name));
+}
+
+function missingPluginsOf(templateGraph: WorkflowGraph, imported: WorkflowGraph) {
+  const missing = new Set<string>();
+  for (const node of templateGraph.nodes) {
+    const slot = typeof node.config.plugin === "string" ? node.config.plugin : "";
+    if (!slot.startsWith("$slot:")) continue;
+    const importedNode = imported.nodes.find((item) => item.id === node.id);
+    const value = importedNode?.config.plugin;
+    if (!value) missing.add(slot.slice("$slot:".length));
+  }
+  return [...missing];
+}
+
+async function importSanitisedGraph(
+  userId: string,
+  input: {
+    projectId: string;
+    name?: string;
+    graph: WorkflowGraph;
+    fallbackName: string;
+  },
+) {
+  await ownedProject(userId, input.projectId);
+  const prepared = prepareImportedTemplate(workflowGraphSchema.parse(input.graph));
+  assertSupportedTemplate(prepared.graph, prepared.requirements);
+  const installs = await installedPluginOptionsOf(input.projectId);
+  const graph = fromTemplateGraph(prepared.graph, installs);
+  const created = await createWorkflow(userId, {
+    projectId: input.projectId,
+    name: input.name ?? input.fallbackName,
+    graph,
+  });
+  const have = await secretNamesOf(input.projectId);
+  return {
+    id: created.id,
+    projectSlug: created.projectSlug,
+    requirements: prepared.requirements,
+    missing: {
+      plugins: missingPluginsOf(prepared.graph, graph),
+      secrets: prepared.requirements.secrets.filter((name) => !have.has(name)),
+    },
+  };
+}
+
+export async function importTemplate(userId: string, input: ImportTemplateInput) {
+  const source = input.source ?? "link";
+  const loaded =
+    source === "directory"
+      ? await getDirectoryTemplate(input.token)
+      : await getSharedTemplate(input.token);
+  if (!loaded) throw new Error("This template is not available.");
+  const created = await importSanitisedGraph(userId, {
+    projectId: input.projectId,
+    name: input.name,
+    graph: loaded.graph,
+    fallbackName: loaded.name,
+  });
+  await db
+    .update(template)
+    .set({ importCount: sql`${template.importCount} + 1` })
+    .where(eq(template.token, input.token));
+  return created;
+}
+
+export async function exportTemplatePayload(userId: string, templateId: string) {
+  const details = await getMyTemplate(userId, templateId);
+  return templatePayloadOf({
+    name: details.name,
+    summary: details.summary,
+    description: details.description,
+    category: details.category,
+    creatorName: details.creatorName,
+    graph: details.graph,
+    requirements: details.requirements,
+    requirementNotes: details.requirementNotes,
+  });
+}
+
+export async function importTemplatePayload(userId: string, input: ImportTemplatePayloadInput) {
+  return importSanitisedGraph(userId, {
+    projectId: input.projectId,
+    name: input.name,
+    graph: input.payload.graph,
+    fallbackName: input.payload.name,
+  });
+}
+
+export async function previewTemplateTextLeaks(
+  userId: string,
+  input: { workflowId?: string; templateId?: string } & TemplateTextFields,
+) {
+  if (input.workflowId) {
+    const found = await ownedWorkflow(userId, input.workflowId);
+    return textLeaksOf(input, await knownSecretValuesOf(found.project.id));
+  }
+  if (input.templateId) {
+    const row = await ownedTemplate(userId, input.templateId);
+    return textLeaksOf(input, await knownSecretValuesForTemplate(row));
+  }
+  throw new Error("Choose a workflow or a template to check.");
+}
+
+export async function addTemplateVersionAfterPublish(
+  userId: string,
+  workflowId: string,
+  acknowledgeWarnings?: boolean,
+) {
+  const [row] = await db
+    .select({ id: template.id })
+    .from(template)
+    .where(and(eq(template.workflowId, workflowId), eq(template.ownerId, userId)));
+  if (!row) return null;
+  const result = await updateTemplateVersion(userId, row.id, { acknowledgeWarnings });
+  return result.version;
+}

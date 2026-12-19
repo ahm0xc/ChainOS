@@ -1,7 +1,8 @@
 import { defaultHandle } from "@repo/engine/graph";
 import type { JsonValue, NodeType } from "@repo/engine/graph";
-import { isTriggerType, nodeOf } from "@repo/engine/registry";
+import { installedPluginField, isTriggerType, nodeOf } from "@repo/engine/registry";
 import { AddIcon } from "@solar-icons/react/outline/add";
+import { useNavigate } from "@tanstack/react-router";
 import {
   Panel,
   ReactFlowProvider,
@@ -21,11 +22,17 @@ import { samplesOf } from "~/lib/expressions/samples";
 import type { NodeSample } from "~/lib/expressions/samples";
 import { getNodeSamples, listenForTestWebhook, startRun, stopRun } from "~/lib/runs/functions";
 import { isFinished } from "~/lib/runs/types";
-import type { getWorkflow } from "~/lib/workflows/functions";
-import { publishWorkflow, renameWorkflow, setWorkflowActive } from "~/lib/workflows/functions";
+import { templateStateOf, updateTemplateVersion } from "~/lib/templates/functions";
+import {
+  getWorkflow,
+  publishWorkflow,
+  renameWorkflow,
+  setWorkflowActive,
+} from "~/lib/workflows/functions";
 
 import { AddNodePanel } from "./add-node-panel";
 import type { AddNodeSource } from "./canvas-context";
+import { ConnectPluginDialog } from "./connect-plugin-dialog";
 import { EditorTopBar } from "./editor-top-bar";
 import type { TriggerOption } from "./editor-top-bar";
 import {
@@ -44,6 +51,8 @@ import type { NodePanelActions } from "./node-panel";
 import type { NodeSettingsActions } from "./node-settings";
 import { NodeTestDialog } from "./node-test-dialog";
 import { nodeStatusesOf, stepsOfNode } from "./run-state";
+import { TemplateUpdateWarningDialog } from "./share-template";
+import type { TemplateState } from "./share-template";
 import { tidyLayout } from "./tidy-layout";
 import { TriggerPanel, TriggerPlaceholder } from "./trigger-picker";
 import { WorkflowCanvas } from "./workflow-canvas";
@@ -64,8 +73,39 @@ function report(title: string, error: unknown) {
   toast.add({ type: "error", title, description: messageOf(error) });
 }
 
-function Editor({ workflow }: { workflow: EditorWorkflow }) {
+type ConnectPluginTarget = {
+  plugin: string;
+  install: string;
+};
+
+function assignBlankPlugins(nodes: FlowNode[], plugin: string, install: string, installId: string) {
+  return nodes.map((node) => {
+    const definition = nodeOf(node.data.nodeType);
+    if (!definition?.install) return node;
+    if (definition.plugin.id !== plugin || definition.install.name !== install) return node;
+    const current = node.data.config[installedPluginField];
+    if (typeof current === "string" && current) return node;
+    return {
+      ...node,
+      data: {
+        ...node.data,
+        config: { ...node.data.config, [installedPluginField]: installId },
+      },
+    };
+  });
+}
+
+function Editor({
+  workflow,
+  connectedInstall,
+  oauthError,
+}: {
+  workflow: EditorWorkflow;
+  connectedInstall?: string;
+  oauthError?: string;
+}) {
   const flow = useReactFlow<FlowNode, FlowEdge>();
+  const navigate = useNavigate();
   const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(
     toFlowNodes(workflow.draftGraph),
   );
@@ -87,6 +127,11 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
   } | null>(null);
   const [testNodeId, setTestNodeId] = useState<string | null>(null);
   const [savedSamples, setSavedSamples] = useState<Record<string, NodeSample>>({});
+  const [installedPlugins, setInstalledPlugins] = useState(workflow.installedPlugins);
+  const [templateState, setTemplateState] = useState<TemplateState | null>(null);
+  const [connectTarget, setConnectTarget] = useState<ConnectPluginTarget | null>(null);
+  const [templateWarning, setTemplateWarning] = useState<string | null>(null);
+  const [updatingTemplate, setUpdatingTemplate] = useState(false);
   const listenAttempt = useRef(0);
   const canvasRef = useRef<HTMLDivElement>(null);
 
@@ -99,6 +144,7 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
     onSaved: (saved) => {
       setSavedDraftHash(saved.draftHash);
       setTriggers(saved.triggers);
+      void refreshTemplateState();
     },
   });
   const notify = autosave.notify;
@@ -108,6 +154,34 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
   }, [graphJson, notify]);
 
   const workflowId = workflow.id;
+
+  async function refreshTemplateState() {
+    try {
+      setTemplateState(await templateStateOf({ data: { workflowId } }));
+    } catch (error) {
+      report("Couldn’t load the template", error);
+    }
+  }
+
+  async function refreshInstalledPlugins() {
+    const next = await getWorkflow({ data: { workflowId } });
+    setInstalledPlugins(next.installedPlugins);
+    return next.installedPlugins;
+  }
+
+  async function applyInstalledPlugin(installId: string) {
+    try {
+      const plugins = await refreshInstalledPlugins();
+      const added = plugins.find((item) => item.id === installId);
+      if (!added) return false;
+      setNodes((existing) => assignBlankPlugins(existing, added.plugin, added.type, added.id));
+      return true;
+    } catch (error) {
+      report("Couldn’t refresh plugins", error);
+      return false;
+    }
+  }
+
   useEffect(() => {
     let ignored = false;
     getNodeSamples({ data: { workflowId } })
@@ -119,6 +193,19 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
       ignored = true;
     };
   }, [workflowId]);
+
+  useEffect(() => {
+    void refreshTemplateState();
+  }, [workflowId]);
+
+  useEffect(() => {
+    if (!connectedInstall && !oauthError) return;
+    if (oauthError) report("Couldn’t connect the plugin", new Error(oauthError));
+    const done = connectedInstall ? applyInstalledPlugin(connectedInstall) : Promise.resolve(false);
+    void done.finally(() => {
+      void navigate({ to: ".", search: {}, replace: true });
+    });
+  }, [connectedInstall, oauthError, workflowId]);
 
   const stream = useRunStream(runId);
   const samples = useMemo(
@@ -336,29 +423,88 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
     }
   }
 
-  async function publish() {
+  async function publish(updateTemplate = false, acknowledgeWarnings = false) {
     setPublishing(true);
     try {
       if (!(await autosave.flush())) return;
-      const result = await publishWorkflow({ data: { workflowId: workflow.id } });
+      const result = await publishWorkflow({
+        data: {
+          workflowId: workflow.id,
+          ...(updateTemplate ? { updateTemplate: true } : {}),
+          ...(acknowledgeWarnings ? { acknowledgeWarnings: true } : {}),
+        },
+      });
       setPublished({
         snapshotId: result.snapshotId,
         version: result.version,
         hash: result.hash,
       });
       setTriggers(result.triggers);
+      await refreshTemplateState();
+      if (result.templateError) {
+        setTemplateWarning(result.templateError);
+        toast.add({
+          type: "warning",
+          title: `Published version ${result.version}`,
+          description: "The workflow was published, but the template was not updated.",
+        });
+        return;
+      }
       toast.add({
         type: "success",
         title: `Published version ${result.version}`,
-        description: isActive
-          ? "Webhooks now run this version."
-          : "Turn the workflow on to accept webhook requests.",
+        description: updateTemplate
+          ? result.templateVersion
+            ? `The template is now version ${result.templateVersion}.`
+            : isActive
+              ? "Webhooks now run this version."
+              : "Turn the workflow on to accept webhook requests."
+          : isActive
+            ? "Webhooks now run this version."
+            : "Turn the workflow on to accept webhook requests.",
       });
     } catch (error) {
       report("Couldn’t publish", error);
     } finally {
       setPublishing(false);
     }
+  }
+
+  async function retryTemplateUpdate() {
+    const templateId = templateState?.template?.id;
+    if (!templateId) return;
+    setUpdatingTemplate(true);
+    try {
+      const result = await updateTemplateVersion({
+        data: { templateId, acknowledgeWarnings: true },
+      });
+      setTemplateWarning(null);
+      await refreshTemplateState();
+      toast.add({
+        type: "success",
+        title: `Updated the template to version ${result.version}`,
+      });
+    } catch (error) {
+      report("Couldn’t update the template", error);
+    } finally {
+      setUpdatingTemplate(false);
+    }
+  }
+
+  function startConnectPlugin(_nodeId: string, plugin: string, install: string, _label: string) {
+    setConnectTarget({ plugin, install });
+  }
+
+  function closeConnectPlugin(open: boolean) {
+    if (!open) setConnectTarget(null);
+  }
+
+  async function assignConnectedPlugin(installed: { id: string; plugin: string; type: string }) {
+    setConnectTarget(null);
+    await refreshInstalledPlugins();
+    setNodes((existing) =>
+      assignBlankPlugins(existing, installed.plugin, installed.type, installed.id),
+    );
   }
 
   async function rename(next: string) {
@@ -388,6 +534,7 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
     onErrorModeChange: (nodeId, onError) => patchNode(nodeId, { onError }),
     onListen: (nodeId) => void listen(nodeId),
     onCancelListen: cancelListen,
+    onConnectPlugin: startConnectPlugin,
   };
 
   const panelActions: NodePanelActions = {
@@ -417,6 +564,7 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
         listening={listeningNodeId !== null}
         publishing={publishing}
         canPublish={hasUnpublishedChanges}
+        templateState={templateState}
         onRename={(next) => void rename(next)}
         onActiveChange={(next) => void changeActive(next)}
         onRun={(nodeId) => void run(nodeId)}
@@ -424,6 +572,8 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
         onCancelListen={cancelListen}
         onStop={() => void stop()}
         onPublish={() => void publish()}
+        onPublishAndUpdateTemplate={() => void publish(true)}
+        onRefreshTemplate={refreshTemplateState}
       />
       <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
         <ResizablePanel id="canvas" minSize={320}>
@@ -473,7 +623,7 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
               {picker.kind === "trigger" ? (
                 <TriggerPanel
                   projectSlug={workflow.project.slug}
-                  installedPlugins={workflow.installedPlugins}
+                  installedPlugins={installedPlugins}
                   hasManualTrigger={hasManualTrigger}
                   onPick={(type) => addNode(type)}
                   onBack={nodes.length > 0 ? () => setPicker({ kind: "node" }) : undefined}
@@ -482,7 +632,7 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
               ) : (
                 <AddNodePanel
                   key={picker.from ? `${picker.from.nodeId}:${picker.from.handleId}` : "canvas"}
-                  installedPlugins={workflow.installedPlugins}
+                  installedPlugins={installedPlugins}
                   onPick={(type) => addNode(type, picker.from)}
                   onAddTrigger={picker.from ? undefined : () => setPicker({ kind: "trigger" })}
                   onClose={() => setPicker(null)}
@@ -509,7 +659,7 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
                 token={triggers.find((trigger) => trigger.nodeId === selectedNode.id)?.token}
                 secretNames={workflow.secretNames}
                 workflows={workflow.workflows}
-                installedPlugins={workflow.installedPlugins}
+                installedPlugins={installedPlugins}
                 steps={stepsOfNode(stream.steps, selectedNode.id)}
                 samples={samples}
                 running={runInProgress}
@@ -531,21 +681,49 @@ function Editor({ workflow }: { workflow: EditorWorkflow }) {
           readOnly={locked}
           secretNames={workflow.secretNames}
           workflows={workflow.workflows}
-          installedPlugins={workflow.installedPlugins}
+          installedPlugins={installedPlugins}
           samples={samples}
           actions={settingsActions}
           onSave={autosave.flush}
           onClose={() => setTestNodeId(null)}
         />
       ) : null}
+      {connectTarget ? (
+        <ConnectPluginDialog
+          projectId={workflow.project.id}
+          pluginId={connectTarget.plugin}
+          installType={connectTarget.install}
+          returnTo={`/p/${workflow.project.slug}/${workflow.id}`}
+          open
+          onOpenChange={closeConnectPlugin}
+          onInstalled={(installed) => void assignConnectedPlugin(installed)}
+        />
+      ) : null}
+      <TemplateUpdateWarningDialog
+        open={templateWarning !== null}
+        reason={templateWarning ?? ""}
+        pending={updatingTemplate}
+        onOpenChange={(open) => {
+          if (!open) setTemplateWarning(null);
+        }}
+        onAcknowledge={() => void retryTemplateUpdate()}
+      />
     </div>
   );
 }
 
-export function WorkflowEditor({ workflow }: { workflow: EditorWorkflow }) {
+export function WorkflowEditor({
+  workflow,
+  connectedInstall,
+  oauthError,
+}: {
+  workflow: EditorWorkflow;
+  connectedInstall?: string;
+  oauthError?: string;
+}) {
   return (
     <ReactFlowProvider>
-      <Editor workflow={workflow} />
+      <Editor workflow={workflow} connectedInstall={connectedInstall} oauthError={oauthError} />
     </ReactFlowProvider>
   );
 }

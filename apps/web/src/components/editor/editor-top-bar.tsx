@@ -10,6 +10,7 @@ import { useState } from "react";
 import { RunStatusBadge } from "~/components/app/run-status";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
+import { ButtonGroup } from "~/components/ui/button-group";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,6 +25,9 @@ import { Switch } from "~/components/ui/switch";
 import type { SaveStatus } from "~/hooks/use-autosave";
 import type { RunView } from "~/lib/runs/types";
 import { isFinished } from "~/lib/runs/types";
+
+import { ShareTemplateButton } from "./share-template";
+import type { TemplateState } from "./share-template";
 
 const saveLabels: Record<SaveStatus, string> = {
   saved: "Saved",
@@ -64,6 +68,55 @@ function NameField({ name, onRename }: { name: string; onRename: (name: string) 
         if (event.key === "Escape") setDraft(name);
       }}
     />
+  );
+}
+
+function PublishControl({
+  publishing,
+  canPublish,
+  hasTemplate,
+  onPublish,
+  onPublishAndUpdateTemplate,
+}: {
+  publishing: boolean;
+  canPublish: boolean;
+  hasTemplate: boolean;
+  onPublish: () => void;
+  onPublishAndUpdateTemplate: () => void;
+}) {
+  if (!hasTemplate) {
+    return (
+      <Button disabled={publishing || !canPublish} onClick={onPublish}>
+        {publishing ? <Spinner className="text-current" /> : null}
+        Publish
+      </Button>
+    );
+  }
+
+  return (
+    <ButtonGroup>
+      <Button disabled={publishing || !canPublish} onClick={onPublish}>
+        {publishing ? <Spinner className="text-current" /> : null}
+        Publish
+      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button disabled={publishing || !canPublish} aria-label="Publish options">
+              <AltArrowDownIcon className="size-3" />
+            </Button>
+          }
+        />
+        <DropdownMenuContent align="end" className="min-w-64">
+          <DropdownMenuGroup>
+            <DropdownMenuItem onClick={onPublish}>Publish to this workflow</DropdownMenuItem>
+            <DropdownMenuItem onClick={onPublishAndUpdateTemplate}>
+              Publish and update template
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </ButtonGroup>
   );
 }
 
@@ -149,6 +202,7 @@ export function EditorTopBar({
   listening,
   publishing,
   canPublish,
+  templateState,
   onRename,
   onActiveChange,
   onRun,
@@ -156,6 +210,8 @@ export function EditorTopBar({
   onCancelListen,
   onStop,
   onPublish,
+  onPublishAndUpdateTemplate,
+  onRefreshTemplate,
 }: {
   workflowId: string;
   projectSlug: string;
@@ -171,6 +227,7 @@ export function EditorTopBar({
   listening: boolean;
   publishing: boolean;
   canPublish: boolean;
+  templateState: TemplateState | null;
   onRename: (name: string) => void;
   onActiveChange: (isActive: boolean) => void;
   onRun: (nodeId: string) => void;
@@ -178,6 +235,8 @@ export function EditorTopBar({
   onCancelListen: () => void;
   onStop: () => void;
   onPublish: () => void;
+  onPublishAndUpdateTemplate: () => void;
+  onRefreshTemplate: () => Promise<void>;
 }) {
   const isPublished = published !== null;
   const runInProgress = runId !== null && (run === null || !isFinished(run.status));
@@ -284,10 +343,19 @@ export function EditorTopBar({
           onRun={onRun}
           onListen={onListen}
         />
-        <Button disabled={publishing || !canPublish} onClick={onPublish}>
-          {publishing ? <Spinner className="text-current" /> : null}
-          Publish
-        </Button>
+        <ShareTemplateButton
+          workflowId={workflowId}
+          workflowName={name}
+          state={templateState}
+          onRefresh={onRefreshTemplate}
+        />
+        <PublishControl
+          publishing={publishing}
+          canPublish={canPublish}
+          hasTemplate={templateState?.template !== null && templateState?.template !== undefined}
+          onPublish={onPublish}
+          onPublishAndUpdateTemplate={onPublishAndUpdateTemplate}
+        />
       </div>
     </header>
   );

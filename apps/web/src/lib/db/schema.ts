@@ -11,6 +11,9 @@ import {
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import { billingIntervals, planIds } from "../billing/plans";
+import { templateCategories } from "../templates/categories";
+import type { TemplateCategory } from "../templates/categories";
+import type { TemplateRequirementNotes, TemplateRequirements } from "../templates/sanitize";
 import { user } from "./auth-schema";
 
 export * from "./auth-schema";
@@ -283,6 +286,78 @@ export const billingUsageEvent = sqliteTable(
     createdAt: createdAt(),
   },
   (table) => [index("billing_usage_event_created_idx").on(table.createdAt)],
+);
+
+export const templateReviewStatuses = ["none", "pending", "approved", "rejected"] as const;
+
+export type TemplateReviewStatus = (typeof templateReviewStatuses)[number];
+
+export { templateCategories };
+export type { TemplateCategory };
+
+export const template = sqliteTable(
+  "template",
+  {
+    id: text("id").primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    workflowId: text("workflow_id").references(() => workflow.id, { onDelete: "set null" }),
+    token: text("token").notNull().unique(),
+    name: text("name").notNull(),
+    summary: text("summary").notNull(),
+    description: text("description").default("").notNull(),
+    category: text("category"),
+    creatorName: text("creator_name").notNull(),
+    requirementNotes: text("requirement_notes", { mode: "json" })
+      .$type<TemplateRequirementNotes>()
+      .notNull(),
+    isShared: integer("is_shared", { mode: "boolean" }).default(true).notNull(),
+    wantsListing: integer("wants_listing", { mode: "boolean" }).default(false).notNull(),
+    importCount: integer("import_count").default(0).notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    uniqueIndex("template_workflow_idx")
+      .on(table.workflowId)
+      .where(sql`${table.workflowId} is not null`),
+    index("template_owner_idx").on(table.ownerId),
+    index("template_directory_idx").on(table.isShared, table.wantsListing, table.updatedAt),
+  ],
+);
+
+export const templateVersion = sqliteTable(
+  "template_version",
+  {
+    id: text("id").primaryKey(),
+    templateId: text("template_id")
+      .notNull()
+      .references(() => template.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    graph: text("graph", { mode: "json" }).$type<WorkflowGraph>().notNull(),
+    requirements: text("requirements", { mode: "json" }).$type<TemplateRequirements>().notNull(),
+    name: text("name").notNull(),
+    summary: text("summary").notNull(),
+    description: text("description").default("").notNull(),
+    category: text("category"),
+    creatorName: text("creator_name").notNull(),
+    requirementNotes: text("requirement_notes", { mode: "json" })
+      .$type<TemplateRequirementNotes>()
+      .notNull(),
+    sourceHash: text("source_hash").notNull(),
+    reviewStatus: text("review_status", { enum: templateReviewStatuses }).default("none").notNull(),
+    reviewNote: text("review_note"),
+    reviewEmailedAt: integer("review_emailed_at", { mode: "timestamp_ms" }),
+    reviewedAt: integer("reviewed_at", { mode: "timestamp_ms" }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex("template_version_template_version_idx").on(table.templateId, table.version),
+    index("template_version_pending_idx")
+      .on(table.reviewStatus, table.createdAt)
+      .where(sql`${table.reviewStatus} = 'pending'`),
+  ],
 );
 
 export const mcpActivityStatuses = ["success", "error"] as const;

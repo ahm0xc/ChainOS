@@ -16,16 +16,18 @@ import { SunIcon as SunBoldIcon } from "@solar-icons/react/bold/sun";
 import { UserCircleIcon as UserCircleBoldIcon } from "@solar-icons/react/bold/user-circle";
 import { UsersGroupRoundedIcon as UsersGroupRoundedBoldIcon } from "@solar-icons/react/bold/users-group-rounded";
 import { WidgetIcon as WidgetBoldIcon } from "@solar-icons/react/bold/widget";
+import { Widget2Icon as Widget2BoldIcon } from "@solar-icons/react/bold/widget-2";
 import { WorkflowIcon as WorkflowBoldIcon } from "@solar-icons/react/bold/workflow";
 import type { Icon } from "@solar-icons/react/lib/types";
 import { AddIcon } from "@solar-icons/react/outline/add";
 import { ChevronsUpDownIcon } from "@solar-icons/react/outline/chevrons-up-down";
 import { Link, useRouteContext, useRouter, useRouterState } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { NewProjectDialog } from "~/components/app/new-project-dialog";
 import { NewWorkflowDialog } from "~/components/app/new-workflow-dialog";
 import { UpdateNotice } from "~/components/app/update-notice";
+import { takeAfterLoginPath } from "~/components/templates/after-login";
 import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar";
 import { Button } from "~/components/ui/button";
 import { ChainosLogo } from "~/components/ui/chainos-logo";
@@ -64,7 +66,7 @@ import { signOutAccount, switchToAccount } from "~/lib/auth/functions";
 
 type NavItem = {
   title: string;
-  to: "/" | "/projects" | "/workflows" | "/runs";
+  to: "/" | "/projects" | "/workflows" | "/templates" | "/runs";
   icon: Icon;
   exact?: boolean;
 };
@@ -73,6 +75,7 @@ const navItems: NavItem[] = [
   { title: "Overview", to: "/", icon: Home2BoldIcon, exact: true },
   { title: "Projects", to: "/projects", icon: WidgetBoldIcon },
   { title: "Workflows", to: "/workflows", icon: WorkflowBoldIcon },
+  { title: "Templates", to: "/templates", icon: Widget2BoldIcon },
   { title: "Runs", to: "/runs", icon: PlayBoldIcon },
 ];
 
@@ -386,6 +389,11 @@ export function AppSidebar({
   const currentProject = projects.find(
     (project) => pathname === `/p/${project.slug}` || pathname.startsWith(`/p/${project.slug}/`),
   );
+
+  useEffect(() => {
+    const next = takeAfterLoginPath();
+    if (next) window.location.assign(next);
+  }, []);
 
   return (
     <>

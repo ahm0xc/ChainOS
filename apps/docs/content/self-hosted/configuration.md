@@ -210,3 +210,13 @@ Only change these on a host that stops the process between requests. See [Schedu
 | `UPDATE_CHECK` | `true`  | Checks GitHub for a new version and shows a notice in the sidebar. |
 
 When someone has ChainOS open, the server asks GitHub for the latest release, at most once every 12 hours per browser. It sends no data about your install. Set it to `false` on a server that cannot reach the internet or should not contact GitHub. See [Upgrading](/self-hosted/upgrading/#find-out-about-new-versions).
+
+## Template directory
+
+| Variable                 | Default                   | What it does                                           |
+| ------------------------ | ------------------------- | ------------------------------------------------------ |
+| `TEMPLATE_DIRECTORY_URL` | `https://app.chainos.run` | The ChainOS Cloud address Browse reads templates from. |
+
+On a self-hosted instance, Browse loads the public directory from ChainOS Cloud. The request sends no instance, user or project details. Share links and template files still work if the directory is off or Cloud cannot be reached.
+
+Set `TEMPLATE_DIRECTORY_URL` to another Cloud address if you need to, or to an empty value to turn the directory off. Listing a template in the directory is done from ChainOS Cloud: download the template file, import it into a Cloud account and submit it there. See [Templates](/general/workflows/templates/).
