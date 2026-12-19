@@ -30,6 +30,33 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.20",
+    date: "2026-12-19",
+    title: "Undo and redo in the workflow editor",
+    summary:
+      "Step back and forward through your edits in the workflow editor, and connect an optional Better Auth Infrastructure dashboard.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "Undo and redo shortcuts in the workflow editor. Edits to nodes and connections are grouped into history, and your node and connection selection comes back with each step.",
+          "Optional Better Auth Infrastructure support. Set BETTER_AUTH_API_KEY to turn it on. Without it nothing changes.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "Projects now use a folder icon in the sidebar, the Move to project menu and the command palette.",
+          "Markdown in agent replies and descriptions is rendered with a lighter library. The output looks the same.",
+        ],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has no database migration. Nothing to do when you upgrade.",
+    },
+  },
+  {
     version: "0.1.19",
     date: "2026-12-19",
     title: "Workflow templates and node testing",
