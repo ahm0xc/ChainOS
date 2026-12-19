@@ -30,6 +30,31 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.22",
+    date: "2026-12-19",
+    title: "Template review for admins",
+    summary:
+      "Admins get a review queue for submitted templates, and sign-in gets extra protection against abuse when Better Auth Infrastructure is connected.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "A Review templates page for admins. Search the queue, filter by request and category, and open a submission to preview its canvas, try it by importing it, and approve or reject it.",
+          "Admin roles. Accounts now have a role, and an admin sees Review templates in the sidebar. Ban and impersonation fields are stored for later use.",
+          "Sign-in protection when BETTER_AUTH_API_KEY is set. It challenges credential stuffing, repeated attempts, bots and suspicious IP addresses, and logs impossible travel and compromised passwords. Without the key nothing changes.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: ["The review queue shows only the newest pending version of each template."],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has one database migration. It only adds optional columns for roles and bans to the user and session tables, so your data is untouched. No account becomes an admin until you grant the role.",
+    },
+  },
+  {
     version: "0.1.21",
     date: "2026-12-19",
     title: "Notes and sections in the workflow editor",
