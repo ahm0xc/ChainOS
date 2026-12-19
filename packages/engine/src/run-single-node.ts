@@ -54,6 +54,7 @@ export async function runSingleNode(options: NodeTestOptions): Promise<NodeTestR
     limits: options.limits,
     signal,
     today: todayOf(triggerType, scope.trigger),
+    run: options.run ?? { id: "", resumeUrl: "", resumeFormUrl: "" },
   });
   const { redactor } = runner;
   let input: JsonValue = null;

@@ -3,6 +3,7 @@ import type { OutputHandle } from "@repo/engine/plugins";
 import { installedPluginField, outputHandlesOf } from "@repo/engine/registry";
 import { CheckCircleIcon as CheckCircleBoldIcon } from "@solar-icons/react/bold/check-circle";
 import { CloseCircleIcon as CloseCircleBoldIcon } from "@solar-icons/react/bold/close-circle";
+import { HourglassIcon as HourglassBoldIcon } from "@solar-icons/react/bold/hourglass";
 import { AddIcon } from "@solar-icons/react/outline/add";
 import { Handle, Position, useNodeConnections, useUpdateNodeInternals } from "@xyflow/react";
 import type { NodeProps } from "@xyflow/react";
@@ -21,6 +22,11 @@ const headerHandleStyle = { top: 26 };
 
 function StatusMark({ status }: { status: NodeRunStatus | undefined }) {
   if (status === "running") return <Spinner className="text-status-deploying size-4" />;
+  if (status === "waiting") {
+    return (
+      <HourglassBoldIcon aria-label="Waiting" className="text-status-pending size-4 shrink-0" />
+    );
+  }
   if (status === "success") {
     return (
       <CheckCircleBoldIcon aria-label="Succeeded" className="text-status-live size-4 shrink-0" />
@@ -103,7 +109,7 @@ export function WorkflowNode({ id, data, selected }: NodeProps<FlowNode>) {
       data-dim={canvas.dimIdle && !status}
       data-unavailable={view.definition === null}
       data-needs-setup={needsSetup}
-      className="group/node border-edge-card bg-surface-card shadow-card data-[status=error]:border-status-down/60 data-[unavailable=true]:border-status-down/60 data-[needs-setup=true]:border-status-pending/60 data-[status=running]:border-status-deploying/60 data-[selected=true]:border-brand data-[selected=true]:ring-ring/20 relative w-56 rounded-[10px] border-[0.5px] transition-[border-color,box-shadow,opacity] duration-150 data-[dim=true]:opacity-55 data-[selected=true]:ring-[3px]"
+      className="group/node border-edge-card bg-surface-card shadow-card data-[status=error]:border-status-down/60 data-[unavailable=true]:border-status-down/60 data-[needs-setup=true]:border-status-pending/60 data-[status=running]:border-status-deploying/60 data-[status=waiting]:border-status-pending/60 data-[selected=true]:border-brand data-[selected=true]:ring-ring/20 relative w-56 rounded-[10px] border-[0.5px] transition-[border-color,box-shadow,opacity] duration-150 data-[dim=true]:opacity-55 data-[selected=true]:ring-[3px]"
     >
       {status === "running" ? <span aria-hidden className="node-beam" /> : null}
       {view.isTrigger ? null : (

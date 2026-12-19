@@ -854,7 +854,7 @@ describe("notion event trigger", () => {
         delete: async () => undefined,
         increment: async () => 0,
       },
-      runWorkflow: async () => null,
+      runWorkflow: async () => ({ output: null }),
       respond: () => undefined,
     };
     const started: string[] = [];

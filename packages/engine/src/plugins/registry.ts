@@ -62,6 +62,7 @@ export type RegisteredNode = {
   fields: FieldSpec[];
   install: RegisteredInstall | null;
   templates: "resolve" | "raw";
+  suspends: boolean;
   docs: NodeDocs;
   isTrigger: boolean;
   trigger: {
@@ -72,6 +73,7 @@ export type RegisteredNode = {
   outputShape: (config: Record<string, JsonValue>) => OutputShape | null;
   sampleOutput: (config: Record<string, JsonValue>) => JsonValue;
   validate: (config: Record<string, JsonValue>) => string | null;
+  upgrade: (config: Record<string, JsonValue>) => Record<string, JsonValue>;
   run: ActionDefinition["run"] | null;
 };
 
@@ -144,6 +146,7 @@ function registerNode(
     fields,
     install,
     templates: definition.templates ?? "resolve",
+    suspends: definition.suspends ?? false,
     docs: definition.docs ?? {},
     isTrigger,
     trigger,
@@ -155,6 +158,7 @@ function registerNode(
     outputShape: shapeOf,
     sampleOutput: sampleOf,
     validate: (config) => definition.validate?.(config) ?? null,
+    upgrade: (config) => definition.upgrade?.(config) ?? config,
     run: "run" in definition ? definition.run : null,
   };
 }
@@ -206,6 +210,11 @@ export function createRegistry(plugins: readonly AnyPlugin[]) {
     return definition.install ? { [installedPluginField]: "", ...config } : config;
   }
 
+  function shownConfigOf(type: string, config: Record<string, JsonValue>) {
+    const upgraded = nodeOf(type)?.upgrade(config) ?? config;
+    return { ...defaultConfigOf(type), ...upgraded };
+  }
+
   function outputHandlesOf(type: string, config: Record<string, JsonValue>): OutputHandle[] {
     return nodeOf(type)?.outputs(config) ?? [{ id: defaultHandle, label: null }];
   }
@@ -246,6 +255,7 @@ export function createRegistry(plugins: readonly AnyPlugin[]) {
     nodeOf,
     isTriggerType,
     defaultConfigOf,
+    shownConfigOf,
     outputHandlesOf,
     sampleOutputOf,
     installOf,
@@ -284,6 +294,7 @@ export const {
   nodeOf,
   isTriggerType,
   defaultConfigOf,
+  shownConfigOf,
   outputHandlesOf,
   sampleOutputOf,
   installOf,

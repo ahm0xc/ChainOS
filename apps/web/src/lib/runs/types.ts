@@ -12,6 +12,7 @@ export type RunView = {
   createdAt: number;
   startedAt: number | null;
   finishedAt: number | null;
+  waitUntil: number | null;
 };
 
 export type StepView = {
@@ -30,6 +31,7 @@ export type RunEvent =
   | { type: "snapshot"; run: RunView; steps: StepView[]; runningNodeIds: string[] }
   | { type: "running"; nodeIds: string[] }
   | { type: "step"; step: StepView }
+  | { type: "status"; run: RunView }
   | { type: "finished"; run: RunView };
 
 export function isFinished(status: RunStatus) {

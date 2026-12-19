@@ -1,5 +1,6 @@
 import { CheckCircleIcon as CheckCircleBoldIcon } from "@solar-icons/react/bold/check-circle";
 import { CloseCircleIcon as CloseCircleBoldIcon } from "@solar-icons/react/bold/close-circle";
+import { PlayIcon as PlayBoldIcon } from "@solar-icons/react/bold/play";
 import { StopIcon as StopBoldIcon } from "@solar-icons/react/bold/stop";
 import { ArrowLeftIcon } from "@solar-icons/react/outline/arrow-left";
 import { PenIcon } from "@solar-icons/react/outline/pen";
@@ -16,10 +17,11 @@ import { Separator } from "~/components/ui/separator";
 import { Spinner } from "~/components/ui/spinner";
 import { toast } from "~/components/ui/toast";
 import { useRunStream } from "~/hooks/use-run-stream";
+import { useRunWait } from "~/hooks/use-run-wait";
 import type { RunTrigger } from "~/lib/db/schema";
 import { durationOf, formatDateTime, formatDuration } from "~/lib/format";
 import type { getRun } from "~/lib/runs/functions";
-import { stopRun } from "~/lib/runs/functions";
+import { resumeRun, stopRun } from "~/lib/runs/functions";
 import { isFinished } from "~/lib/runs/types";
 import type { StepView } from "~/lib/runs/types";
 
@@ -27,6 +29,7 @@ import { toFlowEdges } from "./graph-model";
 import type { FlowEdge, FlowNode } from "./graph-model";
 import { nodeViewOf } from "./node-icons";
 import { nodeStatusesOf, stepsOfNode } from "./run-state";
+import { RunWaitNotice } from "./run-wait";
 import { ErrorBlock, JsonBlock, StepDetails } from "./step-details";
 import { useCanvasNodes } from "./use-canvas-nodes";
 import { WorkflowCanvas } from "./workflow-canvas";
@@ -106,7 +109,9 @@ function Replay({ data }: { data: ReplayRun }) {
   const run = stream.run ?? data.run;
   const steps = stream.steps;
   const finished = isFinished(run.status);
-  const statuses = nodeStatusesOf(steps, stream.runningNodeIds);
+  const wait = useRunWait(run.id, run.status);
+  const waiting = run.status === "waiting";
+  const statuses = nodeStatusesOf(steps, stream.runningNodeIds, wait?.nodeId);
   const selectedNode = nodes.find((node) => node.selected);
   const nodeSteps = selectedNode ? stepsOfNode(steps, selectedNode.id) : [];
   const activeStep = nodeSteps.find((step) => step.id === pickedStepId) ?? nodeSteps[0];
@@ -130,6 +135,18 @@ function Replay({ data }: { data: ReplayRun }) {
       toast.add({
         type: "error",
         title: "Couldn’t stop the run",
+        description: error instanceof Error ? error.message : "Something went wrong.",
+      });
+    }
+  }
+
+  async function resume() {
+    try {
+      await resumeRun({ data: { runId: run.id } });
+    } catch (error) {
+      toast.add({
+        type: "error",
+        title: "Couldn’t resume the run",
         description: error instanceof Error ? error.message : "Something went wrong.",
       });
     }
@@ -180,6 +197,12 @@ function Replay({ data }: { data: ReplayRun }) {
           </span>
         </div>
         <div className="ms-auto flex shrink-0 items-center gap-2">
+          {wait && wait.kind !== "workflow" ? (
+            <Button variant="secondary" onClick={() => void resume()}>
+              <PlayBoldIcon data-icon="inline-start" />
+              Resume now
+            </Button>
+          ) : null}
           {finished ? null : (
             <Button variant="secondary" onClick={() => void stop()}>
               <StopBoldIcon data-icon="inline-start" />
@@ -227,7 +250,7 @@ function Replay({ data }: { data: ReplayRun }) {
                 <span className="text-fg-muted text-[12px]/4 font-medium tabular-nums">
                   {steps.length}
                 </span>
-                {finished ? null : <Spinner className="size-3.5" />}
+                {finished || waiting ? null : <Spinner className="size-3.5" />}
               </h2>
               {steps.length > 0 ? (
                 <ol className="flex min-h-0 flex-col gap-px overflow-y-auto px-1.5 pb-2">
@@ -274,15 +297,18 @@ function Replay({ data }: { data: ReplayRun }) {
                     <p className="text-fg-tertiary text-[12.5px]/[18px] tracking-[-0.005em]">
                       {statuses.get(selectedNode.id) === "running"
                         ? "This node is running."
-                        : finished
-                          ? "This node did not run."
-                          : "This node has not run yet."}
+                        : statuses.get(selectedNode.id) === "waiting"
+                          ? "The run is paused at this node."
+                          : finished
+                            ? "This node did not run."
+                            : "This node has not run yet."}
                     </p>
                   )}
                 </>
               ) : (
                 <>
                   {run.error ? <ErrorBlock message={run.error.message} /> : null}
+                  {wait ? <RunWaitNotice wait={wait} /> : null}
                   <JsonBlock title="Trigger input" value={data.input} />
                   <p className="text-fg-tertiary text-[12.5px]/[18px] tracking-[-0.005em]">
                     Select a node or a step to see what it received and returned.

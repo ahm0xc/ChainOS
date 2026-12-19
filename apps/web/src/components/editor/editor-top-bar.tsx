@@ -239,7 +239,8 @@ export function EditorTopBar({
   onRefreshTemplate: () => Promise<void>;
 }) {
   const isPublished = published !== null;
-  const runInProgress = runId !== null && (run === null || !isFinished(run.status));
+  const runInProgress =
+    runId !== null && (run === null || !(isFinished(run.status) || run.status === "waiting"));
 
   return (
     <header className="border-edge bg-surface-main flex min-h-12 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b-[0.5px] px-3 py-2">

@@ -14,11 +14,12 @@ import {
   workflowSnapshot,
   workflowTrigger,
 } from "~/lib/db/schema";
-import type { RunTrigger } from "~/lib/db/schema";
+import type { RunStatus, RunTrigger } from "~/lib/db/schema";
 import { samplesOf } from "~/lib/expressions/samples";
 import { runningNodeIdsOf, subscribeToRun } from "~/lib/runner/events";
 import { cancelRun, enqueueRun, waitForTestWebhook } from "~/lib/runner/queue";
 import { upsertSnapshot } from "~/lib/runner/snapshots";
+import { resumeRun, runInfoOf, waitOf } from "~/lib/runner/waits";
 
 import type { ListRunsInput, StartRunInput } from "./schemas";
 import { isFinished } from "./types";
@@ -27,6 +28,10 @@ import { toRunView, toStepView } from "./views";
 const pageSize = 50;
 const sampleRuns = 5;
 const sampleSteps = 2000;
+
+function isSettled(status: RunStatus) {
+  return isFinished(status) || status === "waiting";
+}
 
 export async function listRuns(userId: string, input: ListRunsInput, limit = pageSize) {
   const scope = input.projectSlug ? await ownedProjectBySlug(userId, input.projectSlug) : null;
@@ -216,13 +221,43 @@ export async function stopRun(userId: string, runId: string) {
   await cancelRun(found.id);
 }
 
+export async function getRunWait(userId: string, runId: string) {
+  const found = await ownedRunId(userId, runId);
+  const waiting = await waitOf(found.id);
+  if (!waiting) return null;
+  const { wait, nodeId } = waiting;
+  const links = runInfoOf(found.id);
+  return {
+    kind: wait.kind,
+    nodeId,
+    until: wait.until,
+    method: wait.kind === "webhook" ? wait.method : null,
+    resumeUrl: wait.kind === "webhook" ? links.resumeUrl : null,
+    resumeFormUrl: wait.kind === "form" ? links.resumeFormUrl : null,
+    childRunId: wait.kind === "workflow" ? wait.runId : null,
+  };
+}
+
+export async function resumeRunNow(userId: string, runId: string) {
+  const found = await ownedRunId(userId, runId);
+  const waiting = await waitOf(found.id);
+  if (!waiting) throw new Error("This run is not waiting.");
+  if (waiting.wait.kind === "workflow") {
+    throw new Error("This run is waiting for a workflow it called. Resume that run instead.");
+  }
+  if (!(await resumeRun(found.id, { resumedBy: "manual" }))) {
+    throw new Error("This run is not waiting.");
+  }
+}
+
 export async function waitForRun(userId: string, runId: string, timeoutMs: number) {
   const found = await ownedRunId(userId, runId);
-  if (isFinished(found.status)) return true;
+  if (isSettled(found.status)) return true;
   return new Promise<boolean>((resolve) => {
     const timer = setTimeout(() => finish(false), timeoutMs);
     const unsubscribe = subscribeToRun(runId, (event) => {
       if (event.type === "finished") finish(true);
+      if (event.type === "status" && event.run.status === "waiting") finish(true);
     });
     function finish(done: boolean) {
       clearTimeout(timer);
@@ -230,7 +265,7 @@ export async function waitForRun(userId: string, runId: string, timeoutMs: numbe
       resolve(done);
     }
     void ownedRunId(userId, runId).then((latest) => {
-      if (isFinished(latest.status)) finish(true);
+      if (isSettled(latest.status)) finish(true);
     });
   });
 }

@@ -5,6 +5,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { env } from "~/env";
 import { sha256 } from "~/lib/crypto";
 import { runDueSchedules } from "~/lib/runner/scheduler";
+import { resumeDueWaits } from "~/lib/runner/waits";
 import { startRunner } from "~/lib/runner/worker";
 
 function isAuthorized(request: Request, secret: string) {
@@ -27,7 +28,14 @@ async function handle({ request }: { request: Request }) {
     started += result.started;
     more = result.more;
   }
-  return Response.json({ started });
+  let resumed = 0;
+  more = true;
+  while (more) {
+    const result = await resumeDueWaits();
+    resumed += result.resumed;
+    more = result.more;
+  }
+  return Response.json({ started, resumed });
 }
 
 export const Route = createFileRoute("/api/cron/tick")({

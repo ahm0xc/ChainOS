@@ -1,12 +1,12 @@
 import { resolveTemplate } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
 import { scheduleOf } from "../../schedule.ts";
-import { sleep } from "../../sleep.ts";
 import { corePluginId, definePlugin } from "../contract.ts";
 import { coreOutputs } from "./outputs.ts";
 import { done, matches, resolveJsonText, resolvePairs, resolveText, truthy } from "./resolve.ts";
 import { coreSamples } from "./samples.ts";
 import { coreConfigSchemas, hourSteps, httpMethods, minuteSteps, options } from "./schemas.ts";
+import { runWait, upgradeWait, waitFields } from "./wait.ts";
 
 const weekdays = [
   { value: "1", label: "Monday" },
@@ -17,6 +17,37 @@ const weekdays = [
   { value: "6", label: "Saturday" },
   { value: "0", label: "Sunday" },
 ];
+
+function formFieldsIssue(value: JsonValue | undefined) {
+  const fields = Array.isArray(value) ? value : [];
+  const names = new Set<string>();
+  for (const field of fields) {
+    if (!field || typeof field !== "object" || Array.isArray(field)) continue;
+    const raw = typeof field.name === "string" ? field.name : "";
+    const name = raw.trim();
+    if (!name) return "Give every form field a name.";
+    if (raw !== name) {
+      return "A form field name starts or ends with a space. Remove it.";
+    }
+    if (name === "__proto__" || name === "constructor") {
+      return `The field name ${name} is reserved. Rename it.`;
+    }
+    if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name) || name.length > 64) {
+      return `The field name ${name} is not valid. Use letters, numbers and underscores, starting with a letter.`;
+    }
+    if (names.has(name)) return `Two form fields share the name ${name}.`;
+    names.add(name);
+  }
+  return null;
+}
+
+function childOutcomeOf(payload: JsonValue) {
+  const record = payload && typeof payload === "object" && !Array.isArray(payload) ? payload : {};
+  return {
+    output: record.output ?? null,
+    error: typeof record.error === "string" ? record.error : null,
+  };
+}
 
 export const corePlugin = definePlugin({
   id: corePluginId,
@@ -102,25 +133,8 @@ export const corePlugin = definePlugin({
       config: coreConfigSchemas.form_trigger,
       output: coreOutputs.form_trigger,
       validate: (config) => {
-        const fields = Array.isArray(config.fields) ? config.fields : [];
-        const names = new Set<string>();
-        for (const field of fields) {
-          if (!field || typeof field !== "object" || Array.isArray(field)) continue;
-          const raw = typeof field.name === "string" ? field.name : "";
-          const name = raw.trim();
-          if (!name) return "Give every form field a name.";
-          if (raw !== name) {
-            return "A form field name starts or ends with a space. Remove it.";
-          }
-          if (name === "__proto__" || name === "constructor") {
-            return `The field name ${name} is reserved. Rename it.`;
-          }
-          if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name) || name.length > 64) {
-            return `The field name ${name} is not valid. Use letters, numbers and underscores, starting with a letter.`;
-          }
-          if (names.has(name)) return `Two form fields share the name ${name}.`;
-          names.add(name);
-        }
+        const issue = formFieldsIssue(config.fields);
+        if (issue) return issue;
         const redirectUrl = typeof config.redirectUrl === "string" ? config.redirectUrl.trim() : "";
         if (redirectUrl && !/^https?:\/\//.test(redirectUrl)) {
           return "The redirect URL must start with http:// or https://.";
@@ -562,31 +576,22 @@ export const corePlugin = definePlugin({
     },
     wait: {
       label: "Wait",
-      description: "Pause for up to five minutes.",
+      description: "Pause for a while, until a time, or until a webhook call or form submission.",
       category: "logic",
       keyPrefix: "wait",
       icon: "Hourglass",
       templates: "raw",
+      suspends: true,
       docs: {
-        result: "The number of seconds waited.",
+        result:
+          "{ resumedBy, waitedSeconds }, plus { method, headers, query, body } after a webhook call or the submitted values after a form. resumedBy is time, webhook, form, timeout or manual. Send run.resumeUrl or run.resumeFormUrl to whoever should resume the run, from a node before the Wait.",
       },
       config: coreConfigSchemas.wait,
       output: coreOutputs.wait,
-      fields: [{ kind: "text", name: "seconds", label: "Seconds" }],
-      run: async ({ config, evaluate, limits, signal, setInput }) => {
-        const seconds = Number(await resolveText(config.seconds, evaluate));
-        setInput({ seconds: Number.isFinite(seconds) ? seconds : null });
-        if (!Number.isFinite(seconds) || seconds < 0) {
-          throw new Error("Seconds must be a number of zero or more.");
-        }
-        if (seconds * 1000 > limits.maxWaitMs) {
-          throw new Error(
-            `Wait can pause for at most ${Math.round(limits.maxWaitMs / 1000)} seconds.`,
-          );
-        }
-        await sleep(seconds * 1000, signal);
-        return done({ waitedSeconds: seconds });
-      },
+      validate: (config) => (config.resume === "form" ? formFieldsIssue(config.fields) : null),
+      upgrade: upgradeWait,
+      fields: waitFields,
+      run: runWait,
     },
     respond_webhook: {
       label: "Respond to Webhook",
@@ -636,6 +641,7 @@ export const corePlugin = definePlugin({
       keyPrefix: "workflow",
       icon: "TreeStructure",
       templates: "raw",
+      suspends: true,
       docs: {
         result: "The output of the called workflow.",
       },
@@ -652,11 +658,24 @@ export const corePlugin = definePlugin({
           help: "Passed to the other workflow as its trigger.",
         },
       ],
-      run: async ({ config, evaluate, host, signal, setInput }) => {
+      run: async ({ config, evaluate, host, signal, setInput, resumed, suspend }) => {
+        if (resumed) {
+          setInput(resumed.state);
+          const { output, error } = childOutcomeOf(resumed.payload);
+          if (error) throw new Error(error);
+          return done(output);
+        }
         const input = config.input.trim() ? await resolveTemplate(config.input, evaluate) : {};
         setInput({ workflowId: config.workflowId, input });
         if (!config.workflowId) throw new Error("Choose a workflow to run.");
-        return done(await host.runWorkflow(config.workflowId, input, signal));
+        const result = await host.runWorkflow(config.workflowId, input, signal);
+        if ("waitingRunId" in result) {
+          return suspend(
+            { kind: "workflow", until: null, runId: result.waitingRunId },
+            { workflowId: config.workflowId, input },
+          );
+        }
+        return done(result.output);
       },
     },
     storage: {

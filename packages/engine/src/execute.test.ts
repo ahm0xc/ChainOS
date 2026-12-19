@@ -4,7 +4,14 @@ import { executeWorkflow } from "./execute.ts";
 import type { GraphEdge, GraphNode, JsonValue, NodeType, WorkflowGraph } from "./graph.ts";
 import { assertPublicUrl, isPrivateAddress } from "./network-guard.ts";
 import { defaultLimits } from "./types.ts";
-import type { EngineHost, EngineLimits, StepRecord, WebhookResponse } from "./types.ts";
+import type {
+  EngineHost,
+  EngineLimits,
+  ResumeInput,
+  RunInfo,
+  StepRecord,
+  WebhookResponse,
+} from "./types.ts";
 
 let column = 0;
 
@@ -42,7 +49,8 @@ function createHost() {
     },
     runWorkflow: async (workflowId, input) => {
       calls.push({ workflowId, input });
-      return { from: workflowId, input };
+      if (workflowId === "paused") return { waitingRunId: "child_run" };
+      return { output: { from: workflowId, input } };
     },
     respond: (response) => {
       responses.push(response);
@@ -59,19 +67,25 @@ async function run(
     limits?: Partial<EngineLimits>;
     signal?: AbortSignal;
     triggerNodeId?: string;
+    resume?: ResumeInput;
+    run?: RunInfo;
+    steps?: StepRecord[];
+    mock?: ReturnType<typeof createHost>;
   } = {},
 ) {
-  const steps: StepRecord[] = [];
+  const steps: StepRecord[] = extra.steps ?? [];
   const started: string[] = [];
   const ended: string[] = [];
   let active = 0;
   let maxConcurrent = 0;
-  const mock = createHost();
+  const mock = extra.mock ?? createHost();
   const result = await executeWorkflow({
     graph,
     triggerNodeId: extra.triggerNodeId ?? "start",
     triggerPayload: extra.payload ?? {},
     secrets: extra.secrets ?? {},
+    resume: extra.resume,
+    run: extra.run,
     host: mock.host,
     limits: { ...defaultLimits, ...extra.limits },
     signal: extra.signal,
@@ -89,7 +103,7 @@ async function run(
     },
   });
   const byNode = (id: string) => steps.filter((step) => step.nodeId === id);
-  return { result, steps, started, ended, maxConcurrent, byNode, ...mock };
+  return { ...mock, result, steps, started, ended, maxConcurrent, byNode };
 }
 
 describe("expressions and data flow", () => {
@@ -540,11 +554,17 @@ describe("errors, secrets and cancellation", () => {
   });
 
   test("wait refuses to pause longer than the limit", async () => {
-    const { result } = await run({
-      nodes: [node("start", "manual_trigger"), node("pause", "wait", { seconds: "301" })],
-      edges: [edge("start", "pause")],
-    });
-    expect(result.error?.message).toContain("at most 300 seconds");
+    const { result } = await run(
+      {
+        nodes: [
+          node("start", "manual_trigger"),
+          node("pause", "wait", { amount: "3", unit: "days" }),
+        ],
+        edges: [edge("start", "pause")],
+      },
+      { limits: { maxWaitMs: 2 * 24 * 60 * 60_000 } },
+    );
+    expect(result.error?.message).toContain("at most 2 days");
   });
 
   test("steps past the recording limit are dropped but still run", async () => {
@@ -727,6 +747,252 @@ describe("network guard", () => {
     await expect(assertPublicUrl(new URL("file:///etc/passwd"), true)).rejects.toThrow("Only http");
     await expect(assertPublicUrl(new URL("http://localhost:3000"), true)).resolves.toBeUndefined();
     await expect(assertPublicUrl(new URL("http://8.8.8.8/"), false)).resolves.toBeUndefined();
+  });
+});
+
+describe("waiting and resuming", () => {
+  type Extra = NonNullable<Parameters<typeof run>[1]>;
+
+  async function pauseAndResume(graph: WorkflowGraph, payload: JsonValue, extra: Extra = {}) {
+    const first = await run(graph, extra);
+    if (first.result.status !== "waiting") throw new Error("The run did not pause.");
+    const { journal, wait } = first.result;
+    const saved = JSON.parse(JSON.stringify({ journal, wait })) as Pick<
+      ResumeInput,
+      "journal" | "wait"
+    >;
+    const second = await run(graph, {
+      ...extra,
+      steps: first.steps,
+      mock: first,
+      resume: { ...saved, payload },
+    });
+    return { first, second, wait };
+  }
+
+  test("a short wait sleeps in place and a legacy seconds config still works", async () => {
+    const { result } = await run({
+      nodes: [node("start", "manual_trigger"), node("pause", "wait", { seconds: "0" })],
+      edges: [edge("start", "pause")],
+    });
+    expect(result.status).toBe("success");
+    expect(result.output).toEqual({ resumedBy: "time", waitedSeconds: 0 });
+  });
+
+  test("a long wait pauses the run and resumes without running earlier nodes again", async () => {
+    const graph: WorkflowGraph = {
+      nodes: [
+        node("start", "manual_trigger"),
+        node("count", "storage", { operation: "increment", key: "hits" }),
+        node("pause", "wait", { amount: "2", unit: "hours" }),
+        node("after", "set", {
+          fields: [
+            { key: "hits", value: "{{ nodes.count }}" },
+            { key: "by", value: "{{ nodes.pause.resumedBy }}" },
+          ],
+        }),
+      ],
+      edges: [edge("start", "count"), edge("count", "pause"), edge("pause", "after")],
+    };
+    const { first, second, wait } = await pauseAndResume(graph, { resumedBy: "time" });
+    expect(wait.nodeId).toBe("pause");
+    expect(wait.request.kind).toBe("time");
+    expect(wait.request.until).toBeGreaterThan(Date.now() + 7_000_000);
+    expect(second.result.status).toBe("success");
+    expect(second.result.output).toEqual({ hits: 1, by: "time" });
+    expect(first.store.get("hits")).toBe(1);
+    expect(second.steps.map((step) => step.nodeId)).toEqual(["start", "count", "pause", "after"]);
+    expect(second.steps.map((step) => step.seq)).toEqual([0, 1, 2, 3]);
+  });
+
+  test("a wait inside a loop resumes at the same item", async () => {
+    const graph: WorkflowGraph = {
+      nodes: [
+        node("start", "manual_trigger"),
+        node("each", "loop", { items: "{{ [1, 2, 3] }}" }),
+        node("count", "storage", { operation: "increment", key: "seen" }),
+        node("gate", "if", { condition: "{{ loop.item === 2 }}" }),
+        node("pause", "wait", { resume: "webhook" }),
+        node("end", "set", { fields: [{ key: "last", value: "{{ nodes.count }}" }] }),
+      ],
+      edges: [
+        edge("start", "each"),
+        edge("each", "count", "each"),
+        edge("count", "gate"),
+        edge("gate", "pause", "true"),
+        edge("each", "end", "done"),
+      ],
+    };
+    const { first, second, wait } = await pauseAndResume(graph, {
+      resumedBy: "webhook",
+      data: { method: "POST", body: { ok: true } },
+    });
+    expect(wait.request.kind).toBe("webhook");
+    expect(first.store.get("seen")).toBe(3);
+    expect(second.result.status).toBe("success");
+    expect(second.result.output).toEqual({ last: 3 });
+    expect(second.byNode("count")).toHaveLength(3);
+    expect(second.byNode("each")).toHaveLength(1);
+    expect(second.byNode("pause")[0]?.output).toMatchObject({
+      resumedBy: "webhook",
+      method: "POST",
+      body: { ok: true },
+    });
+  });
+
+  test("a run can pause twice and keeps continued errors", async () => {
+    const graph: WorkflowGraph = {
+      nodes: [
+        node("start", "manual_trigger"),
+        node("bad", "code", { code: "throw new Error('nope')" }, "continue"),
+        node("one", "wait", { amount: "1", unit: "days" }),
+        node("two", "wait", { resume: "form", title: "Approve {{ nodes.bad.error }}" }),
+        node("after", "set", {
+          fields: [
+            { key: "error", value: "{{ nodes.bad.error }}" },
+            { key: "answer", value: "{{ nodes.two.answer }}" },
+          ],
+        }),
+      ],
+      edges: [edge("start", "bad"), edge("bad", "one"), edge("one", "two"), edge("two", "after")],
+    };
+    const { second: middle } = await pauseAndResume(graph, { resumedBy: "manual" });
+    if (middle.result.status !== "waiting") throw new Error("The run did not pause again.");
+    expect(middle.result.wait.nodeId).toBe("two");
+    const { request } = middle.result.wait;
+    expect(request.kind === "form" && request.form.title).toContain("Approve");
+    const last = await run(graph, {
+      steps: middle.steps,
+      mock: middle,
+      resume: {
+        journal: middle.result.journal,
+        wait: middle.result.wait,
+        payload: { resumedBy: "form", data: { answer: "yes" } },
+      },
+    });
+    expect(last.result.status).toBe("success");
+    expect(last.result.output).toMatchObject({ answer: "yes" });
+    expect(last.byNode("bad")).toHaveLength(1);
+    expect(last.steps.map((step) => step.nodeId)).toEqual(["start", "bad", "one", "two", "after"]);
+  });
+
+  test("a called workflow that pauses suspends the caller until it finishes", async () => {
+    const graph: WorkflowGraph = {
+      nodes: [
+        node("start", "manual_trigger"),
+        node("call", "run_workflow", { workflowId: "paused" }),
+        node("after", "set", { fields: [{ key: "got", value: "{{ nodes.call.value }}" }] }),
+      ],
+      edges: [edge("start", "call"), edge("call", "after")],
+    };
+    const { first, second, wait } = await pauseAndResume(graph, { output: { value: 7 } });
+    expect(wait.request).toEqual({ kind: "workflow", until: null, runId: "child_run" });
+    expect(first.calls).toHaveLength(1);
+    expect(second.result.output).toEqual({ got: 7 });
+
+    const failed = await pauseAndResume(graph, { output: null, error: "Child failed: boom" });
+    expect(failed.second.result.status).toBe("error");
+    expect(failed.second.result.error?.message).toBe("Child failed: boom");
+  });
+
+  test("a wait in one branch lets the other branches finish, and nothing runs twice", async () => {
+    const graph: WorkflowGraph = {
+      nodes: [
+        node("start", "manual_trigger"),
+        node("pause", "wait", { amount: "2", unit: "hours" }),
+        node("slow", "wait", { seconds: "0.02" }),
+        node("count", "storage", { operation: "increment", key: "hits" }),
+        node("join", "set", {
+          fields: [
+            { key: "hits", value: "{{ nodes.count }}" },
+            { key: "by", value: "{{ nodes.pause.resumedBy }}" },
+          ],
+        }),
+      ],
+      edges: [
+        edge("start", "pause"),
+        edge("start", "slow"),
+        edge("slow", "count"),
+        edge("pause", "join"),
+        edge("count", "join"),
+      ],
+    };
+    const { first, second } = await pauseAndResume(graph, { resumedBy: "time" });
+    expect(first.started).toEqual(["start", "pause", "slow", "count"]);
+    expect(second.result.status).toBe("success");
+    expect(second.result.output).toEqual({ hits: 1, by: "time" });
+    expect(second.started).toEqual(["pause", "join"]);
+    expect(second.store.get("hits")).toBe(1);
+    expect(new Set(second.steps.map((step) => step.seq)).size).toBe(5);
+  });
+
+  test("two branches that pause are waited for one after the other", async () => {
+    const graph: WorkflowGraph = {
+      nodes: [
+        node("start", "manual_trigger"),
+        node("call", "run_workflow", { workflowId: "paused" }),
+        node("pause", "wait", { amount: "3", unit: "hours" }),
+        node("join", "set", {
+          fields: [
+            { key: "got", value: "{{ nodes.call.value }}" },
+            { key: "by", value: "{{ nodes.pause.resumedBy }}" },
+          ],
+        }),
+      ],
+      edges: [
+        edge("start", "call"),
+        edge("start", "pause"),
+        edge("call", "join"),
+        edge("pause", "join"),
+      ],
+    };
+    const { first, second: middle } = await pauseAndResume(graph, { output: { value: 7 } });
+    if (first.result.status !== "waiting") throw new Error("The run did not pause.");
+    expect(first.result.wait.nodeId).toBe("call");
+    const parked = first.result.journal.parked.pause;
+    expect(parked?.request.kind).toBe("time");
+    if (middle.result.status !== "waiting") throw new Error("The run did not pause again.");
+    expect(middle.result.wait).toEqual(parked!);
+    expect(middle.result.journal.parked).toEqual({});
+    const last = await run(graph, {
+      steps: middle.steps,
+      mock: middle,
+      resume: {
+        journal: middle.result.journal,
+        wait: middle.result.wait,
+        payload: { resumedBy: "time" },
+      },
+    });
+    expect(last.result.output).toEqual({ got: 7, by: "time" });
+    expect(last.calls).toHaveLength(1);
+    expect(last.steps.map((step) => step.nodeId)).toEqual(["start", "call", "pause", "join"]);
+  });
+
+  test("a failure in another branch fails the run instead of pausing it", async () => {
+    const { result } = await run({
+      nodes: [
+        node("start", "manual_trigger"),
+        node("pause", "wait", { amount: "2", unit: "hours" }),
+        node("bad", "code", { code: "throw new Error('nope')" }),
+      ],
+      edges: [edge("start", "pause"), edge("start", "bad")],
+    });
+    expect(result.status).toBe("error");
+    expect(result.error?.nodeId).toBe("bad");
+  });
+
+  test("expressions can read the run links", async () => {
+    const { result } = await run(
+      {
+        nodes: [
+          node("start", "manual_trigger"),
+          node("link", "set", { fields: [{ key: "url", value: "{{ run.resumeUrl }}" }] }),
+        ],
+        edges: [edge("start", "link")],
+      },
+      { run: { id: "r1", resumeUrl: "https://x.test/api/resume/t", resumeFormUrl: "" } },
+    );
+    expect(result.output).toEqual({ url: "https://x.test/api/resume/t" });
   });
 });
 

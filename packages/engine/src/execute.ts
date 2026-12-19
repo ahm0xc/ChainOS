@@ -3,16 +3,35 @@ import type { GraphEdge, GraphNode, JsonValue } from "./graph.ts";
 import { createNodeRunner, isCoreLoop, messageOf, todayOf } from "./node-runner.ts";
 import type { NodeResult } from "./plugins/contract.ts";
 import { registry as builtInRegistry } from "./plugins/registry.ts";
-import type { ExecuteOptions, ExecuteResult, StepRecord } from "./types.ts";
+import type {
+  ExecuteOptions,
+  ExecuteResult,
+  JournalEntry,
+  PendingWait,
+  RunJournal,
+  StepRecord,
+  WaitRequest,
+} from "./types.ts";
 import { hasCycle } from "./validate.ts";
 
 const canceled = Symbol("canceled");
 const abortedByFailure = Symbol("abortedByFailure");
+const suspended = Symbol("suspended");
+
+type Suspension = { isSuspension: true; request: WaitRequest; state: JsonValue };
+
+function isSuspension(error: unknown): error is Suspension {
+  return typeof error === "object" && error !== null && "isSuspension" in error;
+}
 
 type NodeFailure = Error & { nodeId: string; isNodeFailure: true };
 
 function nodeFailure(message: string, nodeId: string): NodeFailure {
   return Object.assign(new Error(message), { nodeId, isNodeFailure: true as const });
+}
+
+function suspensionOf(request: WaitRequest, state: JsonValue): Suspension {
+  return { isSuspension: true, request, state };
 }
 
 function isNodeFailure(error: unknown): error is NodeFailure {
@@ -159,11 +178,24 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     limits,
     signal,
     today,
+    run: options.run,
   });
   const { redactor } = runner;
+  const resume = options.resume ?? null;
+  // Only runs that can pause keep every node result, so other runs hold no more memory than before.
+  const journaling = graph.nodes.some((node) => registry.nodeOf(node.type)?.suspends);
+  // Branches run side by side, so a result is filed under the node's place in the graph, not the order it ran in.
+  const journal: RunJournal = resume?.journal ?? {
+    entries: {},
+    loops: {},
+    parked: {},
+    recorded: 0,
+    seq: 0,
+  };
+  let pending: PendingWait | null = null;
   let lastOutput: JsonValue = null;
-  let seq = 0;
-  let recorded = 0;
+  let seq = journal.seq;
+  let recorded = journal.recorded;
   let emitQueue = Promise.resolve();
 
   function setNodeOutput(key: string, value: JsonValue) {
@@ -190,15 +222,23 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     node: GraphNode,
     loopValue: JsonValue,
     setInput: (input: JsonValue) => void,
+    key: string,
+    started: { seq: number; startedAt: number },
   ): Promise<NodeResult> {
-    const items = await runner.loopItemsOf(node, loopValue, setInput);
+    const saved = journal.loops[key];
+    const items = saved ? saved.items : await runner.loopItemsOf(node, loopValue, setInput);
+    if (saved) setInput({ items });
+    else if (journaling)
+      journal.loops[key] = { items, seq: started.seq, startedAt: started.startedAt };
     const body = bodyOf(node.id);
     const entries = new Set(eachTargets(node.id));
     const results: JsonValue[] = [];
     for (const [index, item] of items.entries()) {
       if (options.signal?.aborted) throw canceled;
       if (failureAbort.signal.aborted) throw abortedByFailure;
-      results.push(body.size > 0 ? await runRegion(body, entries, { item, index }) : item);
+      results.push(
+        body.size > 0 ? await runRegion(body, entries, { item, index }, `${key}#${index}/`) : item,
+      );
     }
     return { output: results, handles: ["done"] };
   }
@@ -208,21 +248,50 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     if (failureAbort.signal.aborted) throw abortedByFailure;
   }
 
-  async function executeNode(node: GraphNode, loopValue: JsonValue) {
+  async function replayNode(
+    node: GraphNode,
+    loopValue: JsonValue,
+    key: string,
+    entry: JournalEntry,
+  ) {
+    const loop = journal.loops[key];
+    if (loop) await runLoop(node, loopValue, () => undefined, key, loop);
+    setNodeOutput(node.key, entry.output);
+    return { handles: entry.handles, output: entry.output };
+  }
+
+  async function executeNode(node: GraphNode, loopValue: JsonValue, path: string) {
     throwIfAborted();
+    const key = path + node.id;
+    const entry = journal.entries[key];
+    if (entry) return replayNode(node, loopValue, key, entry);
     options.onNodeStart?.(node.id);
-    const startedAt = Date.now();
-    const stepSeq = seq++;
+    const resumed = resume?.wait.key === key ? resume : null;
+    const parked = journal.parked[key];
+    const known = resumed?.wait ?? parked ?? journal.loops[key];
+    const startedAt = known?.startedAt ?? Date.now();
+    const stepSeq = known?.seq ?? seq++;
     let input: JsonValue = null;
     const setInput = (value: JsonValue) => {
       input = value;
     };
     try {
+      if (parked) throw suspensionOf(parked.request, parked.state);
       const definition = runner.definitionOf(node);
       const result = isCoreLoop(node, definition)
-        ? await runLoop(node, loopValue, setInput)
-        : await runner.runDefinition(node, definition, loopValue, setInput);
+        ? await runLoop(node, loopValue, setInput, key, { seq: stepSeq, startedAt })
+        : await runner.runDefinition(node, definition, loopValue, setInput, {
+            resumed: resumed
+              ? { payload: resumed.payload, state: resumed.wait.state, startedAt }
+              : null,
+            suspend: (request, state = null) => {
+              if (!journaling) throw new Error(`${definition.label} cannot pause the run.`);
+              throw suspensionOf(request, state);
+            },
+          });
+      const handles = result.handles ?? [defaultHandle];
       setNodeOutput(node.key, result.output);
+      if (journaling) journal.entries[key] = { output: result.output, handles };
       await emit({
         nodeId: node.id,
         seq: stepSeq,
@@ -234,11 +303,29 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
         finishedAt: Date.now(),
       });
       throwIfAborted();
-      return { handles: result.handles ?? [defaultHandle], output: result.output };
+      return { handles, output: result.output };
     } catch (error) {
       if (isNodeFailure(error)) throw error;
       if (options.signal?.aborted || error === canceled) throw canceled;
       if (failureAbort.signal.aborted || error === abortedByFailure) throw abortedByFailure;
+      if (error === suspended) throw error;
+      if (isSuspension(error)) {
+        const wait: PendingWait = {
+          nodeId: node.id,
+          key,
+          seq: stepSeq,
+          startedAt,
+          request: error.request,
+          state: error.state,
+        };
+        // A run waits for one thing at a time. A second node that pauses is kept and pauses again once the first is done.
+        if (pending) journal.parked[key] = wait;
+        else {
+          pending = wait;
+          delete journal.parked[key];
+        }
+        throw suspended;
+      }
       const message = redactor.text(messageOf(error));
       const output: JsonValue = node.onError === "continue" ? { error: message } : null;
       await emit({
@@ -253,24 +340,26 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
       });
       if (node.onError !== "continue") throw nodeFailure(message, node.id);
       setNodeOutput(node.key, output);
+      if (journaling) journal.entries[key] = { output, handles: [defaultHandle] };
       return { handles: [defaultHandle], output };
     } finally {
       options.onNodeEnd?.(node.id);
     }
   }
 
-  function runNode(node: GraphNode, loopValue: JsonValue) {
+  function runNode(node: GraphNode, loopValue: JsonValue, path: string) {
     const definition = registry.nodeOf(node.type);
     if (definition && isCoreLoop(node, definition)) {
-      return executeNode(node, loopValue);
+      return executeNode(node, loopValue, path);
     }
-    return semaphore.run(() => executeNode(node, loopValue));
+    return semaphore.run(() => executeNode(node, loopValue, path));
   }
 
   async function runRegion(
     members: Set<string>,
     entries: Set<string>,
     loopValue: JsonValue,
+    path: string,
   ): Promise<JsonValue> {
     throwIfAborted();
     const own = ownNodes(members);
@@ -288,6 +377,7 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
       let inFlight = 0;
       let settled = false;
       let failure: unknown = null;
+      let paused = false;
 
       function finishIfIdle() {
         if (settled || inFlight > 0) return;
@@ -304,6 +394,10 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
           reject(abortedByFailure);
           return;
         }
+        if (paused) {
+          reject(suspended);
+          return;
+        }
         let regionOutput: JsonValue = null;
         for (const node of topoOrder) {
           if (executed.has(node.id)) regionOutput = executed.get(node.id) ?? null;
@@ -314,6 +408,8 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
       function recordFailure(error: unknown) {
         if (error === canceled || options.signal?.aborted) {
           failure = canceled;
+        } else if (error === suspended) {
+          paused = true;
         } else if (error === abortedByFailure) {
           if (failure === null) failure = error;
         } else {
@@ -346,7 +442,7 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
         inFlight++;
         void (async () => {
           try {
-            const { handles, output } = await runNode(node, loopValue);
+            const { handles, output } = await runNode(node, loopValue, path);
             executed.set(node.id, output);
             propagate(node.id, handles);
           } catch (error) {
@@ -373,11 +469,21 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
   }
 
   try {
-    const output = await runRegion(reach([trigger.id]), new Set([trigger.id]), null);
+    const output = await runRegion(reach([trigger.id]), new Set([trigger.id]), null, "");
     return { status: "success", output, error: null };
   } catch (error) {
     if (error === canceled || options.signal?.aborted) {
       return { status: "canceled", output: lastOutput, error: null };
+    }
+    const wait = pending as PendingWait | null;
+    if (error === suspended && wait) {
+      return {
+        status: "waiting",
+        output: lastOutput,
+        error: null,
+        journal: { ...journal, recorded, seq },
+        wait,
+      };
     }
     const resolved = error === abortedByFailure ? failureAbort.signal.reason : error;
     if (isNodeFailure(resolved)) return failed(resolved.message, resolved.nodeId, lastOutput);

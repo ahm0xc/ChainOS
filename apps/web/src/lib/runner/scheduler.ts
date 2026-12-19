@@ -9,6 +9,7 @@ import { billingAccount, project, run, workflow, workflowSchedule } from "~/lib/
 
 import { enqueueRun } from "./queue";
 import { runnerState } from "./state";
+import { nextWaitAt, resumeDueWaits } from "./waits";
 
 const longestSleepMs = 30_000;
 const batchSize = 100;
@@ -114,8 +115,9 @@ export async function runDueSchedules(now = new Date()) {
 
 async function sleepUntilNextMs() {
   const [soonest] = await db.select({ at: min(workflowSchedule.nextRunAt) }).from(workflowSchedule);
-  if (!soonest?.at) return longestSleepMs;
-  return Math.min(Math.max(soonest.at.getTime() - Date.now(), 0), longestSleepMs);
+  const times = [soonest?.at, await nextWaitAt()].flatMap((at) => (at ? [at.getTime()] : []));
+  if (times.length === 0) return longestSleepMs;
+  return Math.min(Math.max(Math.min(...times) - Date.now(), 0), longestSleepMs);
 }
 
 function arm(delayMs: number) {
@@ -136,7 +138,8 @@ async function tick() {
     let more = false;
     do {
       runnerState.scheduleAgain = false;
-      more = (await runDueSchedules()).more;
+      const waits = await resumeDueWaits();
+      more = (await runDueSchedules()).more || waits.more;
     } while (more || runnerState.scheduleAgain);
     delayMs = await sleepUntilNextMs();
   } catch (error) {

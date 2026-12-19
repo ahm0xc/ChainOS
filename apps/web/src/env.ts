@@ -26,6 +26,8 @@ export const env = createEnv({
     MAX_LOOP_ITERATIONS: z.coerce.number().int().min(1).max(100000).default(1000),
     WEBHOOK_BODY_LIMIT_KB: z.coerce.number().int().min(1).max(10240).default(1024),
     MAX_QUEUED_RUNS_PER_WORKFLOW: z.coerce.number().int().min(1).max(10000).default(100),
+    MAX_WAIT_DAYS: z.coerce.number().int().min(1).max(3650).default(365),
+    MAX_WAITING_RUNS_PER_WORKFLOW: z.coerce.number().int().min(1).max(100000).default(1000),
     ALLOW_PRIVATE_NETWORK: z.enum(["true", "false"]).default("false"),
     BINARY_DATA_MODE: z.enum(["default", "filesystem", "s3"]).default("default"),
     BINARY_DATA_DIR: z.string().optional(),
