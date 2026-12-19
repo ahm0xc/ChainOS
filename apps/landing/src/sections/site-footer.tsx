@@ -2,8 +2,8 @@ import { ArrowUpIcon } from "@solar-icons/react/outline/arrow-up";
 
 import { AppLink } from "../components/app-link.tsx";
 import { DiscordIcon, GithubIcon } from "../components/brand-icons.tsx";
-import { CommandBox } from "../components/command-box.tsx";
 import { Container } from "../components/container.tsx";
+import { LinkButton } from "../components/link-button.tsx";
 import { footer, links } from "../content.ts";
 import { ChainosMark } from "./chainos-mark.tsx";
 
@@ -24,8 +24,10 @@ export function SiteFooter() {
               ChainOS
             </AppLink>
             <p className="text-muted mt-5 max-w-[340px] text-[14px]/6 text-pretty">{footer.line}</p>
-            <div className="mt-6 max-w-[440px]">
-              <CommandBox command={footer.command} />
+            <div className="mt-6">
+              <LinkButton href={links.mainAction.href} variant="primary" size="lg">
+                {links.mainAction.label}
+              </LinkButton>
             </div>
           </div>
           {footer.columns.map((column) => (

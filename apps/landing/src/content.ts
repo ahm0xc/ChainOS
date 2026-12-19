@@ -1,14 +1,17 @@
 import { docsHref } from "./lib/utils.ts";
 
 export const links = {
-  mainAction: { label: "Self-host", href: docsHref("/self-hosted/overview/") },
-  demo: { label: "Try the demo", note: "coming soon" },
+  mainAction: { label: "Get started for free", href: "https://app.chainos.run" },
+  navAction: { label: "Get started", href: "https://app.chainos.run" },
+  selfHostAction: { label: "Self-host", href: docsHref("/self-hosted/overview/") },
+  signIn: { label: "Sign in", href: "https://app.chainos.run" },
   github: { label: "See the code on GitHub", href: "https://github.com/ahm0xc/ChainOS" },
   discord: { label: "Join the Discord", href: "https://discord.gg/UdydDa7Dm4" },
   starAction: { label: "Star on Github", href: "https://github.com/ahm0xc/ChainOS" },
 };
 
 export const navWords = [
+  { label: "Cloud", href: "https://app.chainos.run" },
   { label: "Docs", href: docsHref("/general/getting-started/introduction/") },
   { label: "Self-host", href: docsHref("/self-hosted/overview/") },
   { label: "Changelog", href: "/changelog" },
@@ -17,7 +20,7 @@ export const navWords = [
 
 export const hero = {
   star: { label: "Star ChainOS on GitHub", href: "https://github.com/ahm0xc/ChainOS" },
-  title: "Self-hosted workflow automation",
+  title: "Open-source workflow automation",
   lead: "A lightweight n8n alternative you run on your own server. Build workflows on a canvas, or let your coding agent build them over MCP.",
   demo: {
     project: "Personal",
@@ -289,14 +292,17 @@ export const runs = {
 };
 
 export const selfHost = {
-  title: "One Node process and a SQLite file.",
-  lead: "Build with Bun and start the server. ChainOS keeps its data in a local SQLite file by default, or in a libSQL database server when you set a database URL.",
+  title: "One Docker container and a SQLite file.",
+  lead: "Download the compose file and start it. ChainOS keeps its data in one volume, and the image runs on x86 and ARM.",
   commands: [
-    { step: "Install", command: "bun install" },
-    { step: "Build", command: "bun run build" },
-    { step: "Start", command: "node apps/web/.output/server/index.mjs" },
+    {
+      step: "Download",
+      command:
+        "curl -fsSLO https://github.com/ahm0xc/ChainOS/releases/latest/download/docker-compose.yml",
+    },
+    { step: "Start", command: "docker compose up -d" },
   ],
-  note: "On hosts that stop between requests, set SCHEDULER=external and call POST /api/cron/tick once a minute.",
+  note: "Then open http://localhost:5690 and create your account.",
 };
 
 export const questions = {
@@ -339,8 +345,7 @@ export const notFound = {
 };
 
 export const footer = {
-  line: "Self-hosted workflow automation. A lightweight n8n alternative with an MCP server for coding agents.",
-  command: "git clone https://github.com/ahm0xc/ChainOS.git",
+  line: "Workflow automation in the cloud or self-hosted. A lightweight n8n alternative with an MCP server for coding agents.",
   columns: [
     {
       title: "Product",
@@ -354,6 +359,7 @@ export const footer = {
     {
       title: "Run it",
       items: [
+        { label: "ChainOS Cloud", href: "https://app.chainos.run" },
         { label: "Docs", href: docsHref("/general/getting-started/introduction/") },
         { label: "Self-host", href: docsHref("/self-hosted/overview/") },
         { label: "Changelog", href: "/changelog" },

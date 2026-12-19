@@ -8,7 +8,7 @@ import { links, selfHost } from "../content.ts";
 function CommandLine({ command }: { command: string }) {
   const [program, ...rest] = command.split(" ");
   return (
-    <code className="min-w-0 flex-1 font-mono text-[13px]/6 break-words">
+    <code className="min-w-0 flex-1 truncate font-mono text-[13px]/6">
       <span className="text-faint select-none">$ </span>
       <span className="text-code">{program}</span>
       <span className="text-soft"> {rest.join(" ")}</span>

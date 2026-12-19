@@ -1,9 +1,9 @@
-import { StarIcon as StarBoldIcon } from "@solar-icons/react/bold/star";
 import { CloseIcon } from "@solar-icons/react/outline/close";
 import { HamburgerMenuIcon } from "@solar-icons/react/outline/hamburger-menu";
 import { useEffect, useRef } from "react";
 
 import { AppLink } from "../components/app-link.tsx";
+import { GithubIcon } from "../components/brand-icons.tsx";
 import { Container } from "../components/container.tsx";
 import { LinkButton } from "../components/link-button.tsx";
 import { links, navWords } from "../content.ts";
@@ -66,9 +66,12 @@ export function SiteNav() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-4">
-          <LinkButton href={links.starAction.href} variant="primary" className="max-md:hidden">
-            <StarBoldIcon size={14} className="shrink-0 text-yellow-400" />
+          <LinkButton href={links.starAction.href} variant="secondary" className="max-md:hidden">
+            <GithubIcon size={14} className="shrink-0" />
             {links.starAction.label}
+          </LinkButton>
+          <LinkButton href={links.navAction.href} variant="primary" className="max-md:hidden">
+            {links.navAction.label}
           </LinkButton>
           <button
             ref={toggleRef}
@@ -100,8 +103,11 @@ export function SiteNav() {
               {word.label}
             </AppLink>
           ))}
-          <LinkButton href={links.starAction.href} variant="primary" size="lg" className="mt-2">
-            <StarBoldIcon size={14} className="shrink-0 text-yellow-400" />
+          <LinkButton href={links.navAction.href} variant="primary" size="lg" className="mt-2">
+            {links.navAction.label}
+          </LinkButton>
+          <LinkButton href={links.starAction.href} variant="secondary" size="lg" className="mt-2">
+            <GithubIcon size={14} className="shrink-0" />
             {links.starAction.label}
           </LinkButton>
         </Container>
