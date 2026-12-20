@@ -30,6 +30,35 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.24",
+    date: "2026-12-20",
+    title: "Profile pictures and a new template page",
+    summary:
+      "You can upload a profile picture, and templates show who made them with a redesigned detail page.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "Profile pictures. Upload or remove a picture in Settings → Account. It is cropped to 256px in your browser and shows in the sidebar and the account switcher. This needs files stored in an S3-compatible bucket.",
+          "Creator avatars and a plugin stack on template cards, so you can see who made a template and which plugins it uses at a glance.",
+          "A facts sidebar on the template page with the creator, last update, category, version and number of imports.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "The template page has a new layout with a larger title, the plugin stack and a Use this template button. Template cards have larger titles and rounder corners.",
+          "A shared template link opens the same page whether it comes from a shared link or the directory. A signed-out visitor who opens a template inside the app is sent to its public page instead of the sign-in page.",
+          "S3-compatible storage now keeps files at the top level of the bucket instead of under chainos/, so give ChainOS a bucket of its own.",
+        ],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has no database migration. If you store run files in S3, ChainOS no longer reads the chainos/ folder, so files left there by earlier runs are not cleaned up. You can delete that folder.",
+    },
+  },
+  {
     version: "0.1.23",
     date: "2026-12-20",
     title: "Resumable Wait nodes",
