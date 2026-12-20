@@ -1,27 +1,27 @@
 import { Link, createFileRoute, getRouteApi } from "@tanstack/react-router";
 
 import { TemplateDetail, TemplateDetailPending } from "~/components/templates/template-detail";
-import { getDirectoryTemplate } from "~/lib/templates/functions";
+import { getTemplateView } from "~/lib/templates/functions";
 
 const shellRoute = getRouteApi("/(app)/_shell");
 
 export const Route = createFileRoute("/(app)/_shell/templates/browse/$token")({
-  loader: ({ params }) => getDirectoryTemplate({ data: { token: params.token } }),
+  loader: ({ params }) => getTemplateView({ data: { token: params.token, prefer: "directory" } }),
   head: ({ loaderData }) => ({
-    meta: [{ title: `${loaderData?.name ?? "Template"} · Chainos` }],
+    meta: [{ title: `${loaderData?.template.name ?? "Template"} · Chainos` }],
   }),
   component: DirectoryTemplateRoute,
   pendingComponent: DirectoryTemplatePending,
 });
 
 function DirectoryTemplateRoute() {
-  const template = Route.useLoaderData();
+  const { template, source } = Route.useLoaderData();
   const projects = shellRoute.useLoaderData();
 
   return (
     <TemplateDetail
       template={template}
-      source="directory"
+      source={source}
       signedIn
       projects={projects}
       chrome="app"

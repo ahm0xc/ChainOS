@@ -3,16 +3,16 @@ import { createFileRoute } from "@tanstack/react-router";
 import { TemplateDetail, TemplateDetailPending } from "~/components/templates/template-detail";
 import { getSession } from "~/lib/auth/functions";
 import { listProjects } from "~/lib/projects/functions";
-import { getSharedTemplate } from "~/lib/templates/functions";
+import { getTemplateView } from "~/lib/templates/functions";
 
 export const Route = createFileRoute("/(public)/t/$token")({
   loader: async ({ params }) => {
-    const [template, session] = await Promise.all([
-      getSharedTemplate({ data: { token: params.token } }),
+    const [{ template, source }, session] = await Promise.all([
+      getTemplateView({ data: { token: params.token, prefer: "link" } }),
       getSession(),
     ]);
     const projects = session ? await listProjects() : [];
-    return { template, signedIn: Boolean(session), projects };
+    return { template, source, signedIn: Boolean(session), projects };
   },
   head: ({ loaderData }) => ({
     meta: [
@@ -25,12 +25,12 @@ export const Route = createFileRoute("/(public)/t/$token")({
 });
 
 function SharedTemplateRoute() {
-  const { template, signedIn, projects } = Route.useLoaderData();
+  const { template, source, signedIn, projects } = Route.useLoaderData();
 
   return (
     <TemplateDetail
       template={template}
-      source="link"
+      source={source}
       signedIn={signedIn}
       projects={projects}
       chrome="public"

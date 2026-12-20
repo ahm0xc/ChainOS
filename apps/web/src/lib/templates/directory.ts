@@ -8,6 +8,7 @@ import { listDirectoryInput, templatePayloadSchema } from "./schemas";
 import type { ImportTemplateInput, ListDirectoryInput, TemplatePayload } from "./schemas";
 import {
   getDirectoryTemplate as getLocalDirectoryTemplate,
+  getSharedTemplate,
   importTemplate as importLocalTemplate,
   importTemplatePayload,
   listDirectory as listLocalDirectory,
@@ -178,6 +179,26 @@ export async function loadDirectoryTemplate(token: string) {
     if (error instanceof Error && error.message.includes("turned off")) throw error;
     throw new Error("The template directory could not be reached.");
   }
+}
+
+export async function loadTemplateView(token: string, prefer: "link" | "directory") {
+  if (prefer === "link") {
+    const shared = await getSharedTemplate(token);
+    if (shared) return { source: "link" as const, template: shared };
+    const listed = await loadDirectoryTemplate(token).catch(() => null);
+    return listed ? { source: "directory" as const, template: listed } : null;
+  }
+  const listed = await loadDirectoryTemplate(token).catch((error: unknown) => {
+    if (error instanceof Error) return error;
+    throw error;
+  });
+  if (listed && !(listed instanceof Error)) {
+    return { source: "directory" as const, template: listed };
+  }
+  const shared = await getSharedTemplate(token);
+  if (shared) return { source: "link" as const, template: shared };
+  if (listed) throw listed;
+  return null;
 }
 
 export async function loadDirectoryPayload(token: string): Promise<TemplatePayload | null> {

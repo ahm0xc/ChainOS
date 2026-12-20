@@ -16,6 +16,7 @@ import {
   templateIdInput,
   previewTemplateTextLeaksInput,
   templateTokenInput,
+  templateViewInput,
   templateVersionIdInput,
   updateTemplateDetailsInput,
   updateTemplateVersionInput,
@@ -117,6 +118,14 @@ export const getDirectoryTemplate = createServerFn({ method: "GET" })
   .validator(templateTokenInput)
   .handler(async ({ data }) => {
     const found = await directory.loadDirectoryTemplate(data.token);
+    if (!found) throw notFound();
+    return found;
+  });
+
+export const getTemplateView = createServerFn({ method: "GET" })
+  .validator(templateViewInput)
+  .handler(async ({ data }) => {
+    const found = await directory.loadTemplateView(data.token, data.prefer);
     if (!found) throw notFound();
     return found;
   });

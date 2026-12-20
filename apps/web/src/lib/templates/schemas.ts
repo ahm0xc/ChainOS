@@ -49,6 +49,9 @@ export const templatePayloadSchema = z.object({
 export const workflowIdInput = z.object({ workflowId: z.string() });
 export const templateIdInput = z.object({ templateId: z.string() });
 export const templateTokenInput = z.object({ token: z.string().min(1).max(128) });
+export const templateViewInput = templateTokenInput.extend({
+  prefer: z.enum(["link", "directory"]),
+});
 
 export const createTemplateInput = z.object({
   workflowId: z.string(),
