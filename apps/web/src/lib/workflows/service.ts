@@ -25,6 +25,10 @@ export async function listWorkflows(userId: string, projectSlug?: string) {
       name: workflow.name,
       isActive: workflow.isActive,
       isPublished: sql<number>`${workflow.publishedSnapshotId} is not null`,
+      draftGraph: workflow.draftGraph,
+      publishedHash: sql<
+        string | null
+      >`(select s.hash from workflow_snapshot s where s.id = ${workflow.publishedSnapshotId})`,
       updatedAt: workflow.updatedAt,
       projectSlug: project.slug,
       projectName: project.name,
@@ -44,9 +48,10 @@ export async function listWorkflows(userId: string, projectSlug?: string) {
       ),
     )
     .orderBy(desc(workflow.updatedAt));
-  return rows.map((row) => ({
+  return rows.map(({ draftGraph, publishedHash, ...row }) => ({
     ...row,
     isPublished: Boolean(row.isPublished),
+    hasUnpublishedChanges: publishedHash !== null && graphHash(draftGraph) !== publishedHash,
     updatedAt: row.updatedAt.getTime(),
   }));
 }
