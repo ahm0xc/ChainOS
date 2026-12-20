@@ -27,8 +27,9 @@ import { useEffect, useState } from "react";
 import { NewProjectDialog } from "~/components/app/new-project-dialog";
 import { NewWorkflowDialog } from "~/components/app/new-workflow-dialog";
 import { UpdateNotice } from "~/components/app/update-notice";
+import { UserAvatar } from "~/components/app/user-avatar";
 import { takeAfterLoginPath } from "~/components/templates/after-login";
-import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar";
+import { Avatar, AvatarFallback } from "~/components/ui/avatar";
 import { Button } from "~/components/ui/button";
 import { ChainosLogo } from "~/components/ui/chainos-logo";
 import {
@@ -106,15 +107,6 @@ type AppSidebarProject = {
   name: string;
   slug: string;
 };
-
-function initialsOf(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("");
-}
 
 function MainNav() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
@@ -242,10 +234,7 @@ function AccountSwitcher({ user, accounts }: { user: AppSidebarUser; accounts: D
         >
           {[user, ...accounts.others].map((account) => (
             <DropdownMenuRadioItem key={account.id} value={account.id} size="lg">
-              <Avatar>
-                <AvatarImage src={avatarUrlOf(account)} alt="" />
-                <AvatarFallback>{initialsOf(account.name)}</AvatarFallback>
-              </Avatar>
+              <UserAvatar name={account.name} src={avatarUrlOf(account)} />
               <div className="flex min-w-0 flex-col">
                 <span className="truncate text-[13px]/4">{account.name}</span>
                 <span className="text-fg-muted truncate text-[11px]/3.5">{account.email}</span>
@@ -305,10 +294,7 @@ function UserNav({ user, accounts }: { user: AppSidebarUser; accounts: DeviceAcc
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger render={<SidebarMenuButton size="lg" />}>
-            <Avatar>
-              <AvatarImage src={avatarUrlOf(user)} alt={user.name} />
-              <AvatarFallback>{initialsOf(user.name)}</AvatarFallback>
-            </Avatar>
+            <UserAvatar name={user.name} src={avatarUrlOf(user)} />
             <div className="flex min-w-0 grow flex-col">
               <span className="text-fg-primary truncate text-[13px]/4 font-medium tracking-[-0.01em]">
                 {user.name}

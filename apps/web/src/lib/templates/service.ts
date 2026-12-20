@@ -5,6 +5,7 @@ import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 
 import { ownedProject, ownedWorkflow } from "~/lib/access";
 import { billingEnabled } from "~/lib/billing/config";
+import { uploadedAvatarUrlOf } from "~/lib/binary-data/avatar-files";
 import { decryptSecret } from "~/lib/crypto";
 import { db } from "~/lib/db";
 import {
@@ -682,6 +683,14 @@ function directoryQueryMatches(details: ReturnType<typeof detailsOf>, input: Lis
   );
 }
 
+async function creatorImageOf(ownerId: string) {
+  const [owner] = await db
+    .select({ id: user.id, image: user.image })
+    .from(user)
+    .where(eq(user.id, ownerId));
+  return owner ? uploadedAvatarUrlOf(owner) : null;
+}
+
 export async function listDirectory(input: ListDirectoryInput = {}) {
   const limit = input.limit ?? 20;
   const filters = [eq(template.isShared, true), eq(template.wantsListing, true)];
@@ -711,6 +720,8 @@ export async function listDirectory(input: ListDirectoryInput = {}) {
         description: details.description,
         category: details.category,
         creatorName: details.creatorName,
+        creatorId: row.ownerId,
+        creatorImage: await creatorImageOf(row.ownerId),
         version: approved.version,
         requirements: approved.requirements,
         requirementNotes: details.requirementNotes,

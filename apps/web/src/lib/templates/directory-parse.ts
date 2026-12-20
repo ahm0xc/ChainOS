@@ -9,6 +9,8 @@ const directoryListItemSchema = z.object({
   description: z.string().max(20_000),
   category: z.string().nullable(),
   creatorName: z.string().min(1).max(80),
+  creatorId: z.string().min(1).max(128).optional(),
+  creatorImage: z.string().max(2_000).nullish(),
   version: z.number().int().positive(),
   requirements: templateRequirementsSchema,
   requirementNotes: z.object({

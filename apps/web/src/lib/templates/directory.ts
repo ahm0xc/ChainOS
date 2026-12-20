@@ -25,7 +25,14 @@ const directoryPayloadMaxBytes = 2_000_000;
 
 export type DirectoryStatus = "ok" | "off" | "unreachable";
 
-type CachedList = { expiresAt: number; page: DirectoryListResponse };
+type DirectoryItem = DirectoryListResponse["items"][number];
+
+type RemotePage = {
+  items: (DirectoryItem & { creatorId: string; creatorImage: string | null })[];
+  nextCursor: string | null;
+};
+
+type CachedList = { expiresAt: number; page: RemotePage };
 
 const listCache = new Map<string, CachedList>();
 
@@ -94,7 +101,15 @@ async function fetchRemoteList(base: string, input: ListDirectoryInput) {
   if (cached && cached.expiresAt > Date.now()) return cached.page;
   const response = await fetchDirectory(base, directoryQuery(input));
   if (!response.ok) throw new Error("The template directory could not be reached.");
-  const page = parseDirectoryListResponse(await readCappedJson(response, directoryListMaxBytes));
+  const parsed = parseDirectoryListResponse(await readCappedJson(response, directoryListMaxBytes));
+  const page: RemotePage = {
+    ...parsed,
+    items: parsed.items.map((item) => ({
+      ...item,
+      creatorId: item.creatorId ?? item.token,
+      creatorImage: item.creatorImage ?? null,
+    })),
+  };
   listCache.set(key, { expiresAt: Date.now() + directoryListCacheMs, page });
   return page;
 }

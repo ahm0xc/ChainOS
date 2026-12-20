@@ -3,7 +3,8 @@ import { MagnifierIcon } from "@solar-icons/react/outline/magnifier";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState, useTransition } from "react";
 
-import { PluginLogo } from "~/components/app/plugin-logo";
+import { PluginStack } from "~/components/app/plugin-stack";
+import { UserAvatar } from "~/components/app/user-avatar";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import {
@@ -16,15 +17,10 @@ import {
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select";
 import { Skeleton } from "~/components/ui/skeleton";
+import { avatarUrlOf } from "~/lib/account/avatar";
 import { listDirectory } from "~/lib/templates/functions";
 
-import {
-  categoryLabelOf,
-  importCountLabel,
-  isTemplateCategory,
-  pluginOf,
-  templateCategories,
-} from "./template-meta";
+import { categoryLabelOf, isTemplateCategory, pluginOf, templateCategories } from "./template-meta";
 
 type DirectoryPage = Awaited<ReturnType<typeof listDirectory>>;
 type DirectoryItem = DirectoryPage["items"][number];
@@ -41,39 +37,37 @@ function uniquePlugins(item: DirectoryItem) {
 
 function TemplateCard({ item }: { item: DirectoryItem }) {
   const pluginsNeeded = uniquePlugins(item);
-  const category = categoryLabelOf(item.category);
 
   return (
     <Link
       to="/templates/browse/$token"
       params={{ token: item.token }}
-      className="focus-visible:outline-ring rounded-[10px] outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
+      className="focus-visible:outline-ring rounded-[21px] outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
     >
-      <Card size="sm" className="h-full gap-3 px-3.5">
+      <Card
+        size="sm"
+        className="bg-surface-canvas h-full min-h-44 justify-between gap-3 rounded-[21px] px-3.5 shadow-none"
+      >
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-fg-primary truncate text-[13px]/5 font-medium tracking-[-0.01em]">
+          <span className="text-fg-primary line-clamp-2 text-[17px]/6 font-medium tracking-[-0.01em]">
             {item.name}
           </span>
           <p className="text-fg-tertiary line-clamp-2 text-[12.5px]/[18px] tracking-[-0.005em]">
             {item.summary}
           </p>
-          <p className="text-fg-muted text-[12px]/4">
-            by {item.creatorName}
-            {category ? ` · ${category}` : ""}
-            {` · ${importCountLabel(item.importCount)}`}
-          </p>
         </div>
-        {pluginsNeeded.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5">
-            {pluginsNeeded.map((plugin) => (
-              <PluginLogo
-                key={plugin.plugin}
-                plugin={pluginOf(plugin.plugin)}
-                className="size-7 rounded-[7px]"
-              />
-            ))}
-          </div>
-        ) : null}
+        <div className="flex items-center justify-between gap-3">
+          <PluginStack
+            plugins={pluginsNeeded.map((plugin) => pluginOf(plugin.plugin))}
+            className="grow"
+          />
+          <UserAvatar
+            name={item.creatorName}
+            src={avatarUrlOf({ id: item.creatorId, image: item.creatorImage })}
+            size="sm"
+            className="ml-auto"
+          />
+        </div>
       </Card>
     </Link>
   );
@@ -166,7 +160,7 @@ export function TemplateBrowse({
       {!page ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {["a", "b", "c"].map((key) => (
-            <Skeleton key={key} className="h-32 rounded-[10px]" />
+            <Skeleton key={key} className="h-44 rounded-[21px]" />
           ))}
         </div>
       ) : null}
