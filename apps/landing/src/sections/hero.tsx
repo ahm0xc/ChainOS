@@ -1,10 +1,11 @@
+import { Island } from "@hamur/adapter-react";
 import { StarIcon as StarBoldIcon } from "@solar-icons/react/bold/star";
 import { ArrowRightIcon } from "@solar-icons/react/outline/arrow-right";
 
 import { Container } from "../components/container.tsx";
 import { LinkButton } from "../components/link-button.tsx";
 import { hero, links } from "../content.ts";
-import { HeroDemo } from "./hero-demo.tsx";
+import HeroDemo from "../islands/hero-demo.tsx";
 
 export function Hero() {
   return (
@@ -59,7 +60,7 @@ export function Hero() {
       </Container>
       <Container className="mt-8 flex min-h-0 flex-1 flex-col sm:mt-10">
         <div className="hero-frame animate-rise flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[16px] px-3 pt-3 [animation-delay:140ms] sm:px-10 sm:pt-8">
-          <HeroDemo />
+          <Island component={HeroDemo} on="idle" />
         </div>
       </Container>
     </section>

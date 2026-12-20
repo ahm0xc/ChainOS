@@ -2,7 +2,7 @@ import { CheckIcon } from "@solar-icons/react/outline/check";
 import { CopyIcon } from "@solar-icons/react/outline/copy";
 import { useRef } from "react";
 
-export function CopyButton({ text, label }: { text: string; label: string }) {
+export default function CopyButton({ text, label }: { text: string; label: string }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const timerRef = useRef<number | undefined>(undefined);
 

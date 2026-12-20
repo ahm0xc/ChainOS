@@ -17,7 +17,8 @@
     "fmt:check": "oxfmt --check",
     "test": "turbo run test",
     "check-types": "turbo run check-types",
-    "benchmark:docs": "sh benchmark/docs.sh",
+    "benchmark:docs": "sh benchmark/site.sh",
+    "benchmark:landing": "sh benchmark/site.sh --app landing",
     "prepare": "lefthook install"
   },
   "devDependencies": {

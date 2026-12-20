@@ -1,6 +1,6 @@
 import { FeatureBlock } from "../components/feature-block.tsx";
 import { editor } from "../content.ts";
-import { EditorDemo } from "./editor-demo.tsx";
+import EditorDemo from "../islands/editor-demo.tsx";
 
 export function EditorSection() {
   return (
@@ -11,8 +11,7 @@ export function EditorSection() {
       tint="deep"
       layout="right"
       points={editor.points}
-    >
-      <EditorDemo />
-    </FeatureBlock>
+      demo={EditorDemo}
+    />
   );
 }

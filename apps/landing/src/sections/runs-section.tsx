@@ -1,6 +1,6 @@
 import { FeatureBlock } from "../components/feature-block.tsx";
 import { runs } from "../content.ts";
-import { RunsDemo } from "./runs-demo.tsx";
+import RunsDemo from "../islands/runs-demo.tsx";
 
 export function RunsSection() {
   return (
@@ -11,8 +11,7 @@ export function RunsSection() {
       tint="deep"
       layout="below"
       points={runs.cards}
-    >
-      <RunsDemo />
-    </FeatureBlock>
+      demo={RunsDemo}
+    />
   );
 }

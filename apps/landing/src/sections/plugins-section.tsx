@@ -13,7 +13,7 @@ function PluginCells({ items }: { items: typeof plugins.items }) {
           className="bg-page hover:bg-canvas flex min-h-[128px] flex-col justify-center p-5 transition-colors duration-150"
         >
           <span className="flex items-center gap-2.5 text-[15px]/6 font-medium tracking-[-0.01em]">
-            <img src={item.icon} width={20} height={20} alt="" className="size-5" />
+            <img src={item.icon} width={20} height={20} alt="" loading="lazy" className="size-5" />
             {item.name}
           </span>
           <span className="text-muted mt-2 text-[13px]/5">{item.body}</span>

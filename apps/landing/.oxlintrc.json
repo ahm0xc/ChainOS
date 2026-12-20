@@ -13,8 +13,9 @@
     "**/node_modules/**",
     "**/.output/**",
     "**/.turbo/**",
-    "public/assets/**",
-    "**/routeTree.gen.ts"
+    "**/.hamur/**",
+    "**/.vercel/**",
+    "public/assets/**"
   ],
   "rules": {
     "react/rules-of-hooks": "error",

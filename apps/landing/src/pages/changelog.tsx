@@ -1,23 +1,12 @@
+import { useHead } from "@hamur/adapter-react";
 import { ArrowRightIcon } from "@solar-icons/react/outline/arrow-right";
-import { createFileRoute } from "@tanstack/react-router";
-import { useEffect } from "react";
 
 import { changelog, releases } from "../changelog.ts";
 import { Container } from "../components/container.tsx";
 import { ChangelogEntry } from "../sections/changelog-entry.tsx";
 
-export const Route = createFileRoute("/changelog")({
-  component: ChangelogPage,
-});
-
-function ChangelogPage() {
-  useEffect(() => {
-    const previous = document.title;
-    document.title = `${changelog.title} · ChainOS`;
-    return () => {
-      document.title = previous;
-    };
-  }, []);
+export default function ChangelogPage() {
+  useHead({ title: `${changelog.title} · ChainOS` });
 
   return (
     <main id="top" className="pt-32 pb-8 sm:pt-40">

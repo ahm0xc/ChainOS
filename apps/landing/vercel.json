@@ -1,10 +1,4 @@
 {
-  "redirects": [
-    {
-      "source": "/install.sh",
-      "destination": "https://github.com/ahm0xc/ChainOS/releases/latest/download/install.sh",
-      "permanent": false
-    }
-  ],
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "installCommand": "curl -fsSL https://bun.sh/install | bash -s bun-v1.4.5 && export PATH=\"$HOME/.bun/bin:$PATH\" && bun --version && bun install",
+  "buildCommand": "export PATH=\"$HOME/.bun/bin:$PATH\" && bun run build"
 }

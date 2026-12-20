@@ -1,6 +1,8 @@
+import { Island } from "@hamur/adapter-react";
 import { CloseIcon } from "@solar-icons/react/outline/close";
 import { HamburgerMenuIcon } from "@solar-icons/react/outline/hamburger-menu";
-import { useEffect, useRef } from "react";
+
+import SiteNavBehavior from "#app/islands/html/site-nav";
 
 import { AppLink } from "../components/app-link.tsx";
 import { GithubIcon } from "../components/brand-icons.tsx";
@@ -10,36 +12,9 @@ import { links, navWords } from "../content.ts";
 import { ChainosMark } from "./chainos-mark.tsx";
 
 export function SiteNav() {
-  const headerRef = useRef<HTMLElement>(null);
-
-  const toggleRef = useRef<HTMLButtonElement>(null);
-
-  function setMenuOpen(open: boolean) {
-    headerRef.current?.toggleAttribute("data-menu-open", open);
-    toggleRef.current?.setAttribute("aria-expanded", String(open));
-  }
-
-  useEffect(() => {
-    function onScroll() {
-      headerRef.current?.toggleAttribute("data-scrolled", window.scrollY > 24);
-    }
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setMenuOpen(false);
-    }
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, []);
-
   return (
-    <header
-      ref={headerRef}
-      className="group data-menu-open:bg-page data-scrolled:bg-page/80 fixed inset-x-0 top-0 z-50 transition-colors duration-300 data-menu-open:shadow-[0_0.5px_0_var(--color-line)] data-scrolled:shadow-[0_0.5px_0_var(--color-line)] data-scrolled:backdrop-blur-md"
-    >
+    <header className="group data-menu-open:bg-page data-scrolled:bg-page/80 fixed inset-x-0 top-0 z-50 transition-colors duration-300 data-menu-open:shadow-[0_0.5px_0_var(--color-line)] data-scrolled:shadow-[0_0.5px_0_var(--color-line)] data-scrolled:backdrop-blur-md">
+      <Island component={SiteNavBehavior} />
       <a
         href="#top"
         className="bg-ink text-page sr-only rounded-md px-3 py-2 text-[13px] focus:not-sr-only focus:absolute focus:top-3 focus:left-3"
@@ -74,12 +49,11 @@ export function SiteNav() {
             {links.navAction.label}
           </LinkButton>
           <button
-            ref={toggleRef}
+            data-menu-toggle
             type="button"
             aria-label="Menu"
             aria-expanded="false"
             aria-controls="mobile-menu"
-            onClick={() => setMenuOpen(!headerRef.current?.hasAttribute("data-menu-open"))}
             className="bg-raised text-ink shadow-control hover:bg-line flex size-8 items-center justify-center rounded-md text-[18px] transition-[background-color,transform] duration-150 ease-out active:scale-[0.97] md:hidden"
           >
             <HamburgerMenuIcon className="group-data-menu-open:hidden" />
@@ -97,7 +71,6 @@ export function SiteNav() {
             <AppLink
               key={word.label}
               href={word.href}
-              onClick={() => setMenuOpen(false)}
               className="text-ink/80 hover:text-ink flex h-11 items-center text-[15px] transition-colors"
             >
               {word.label}
