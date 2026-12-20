@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
@@ -150,11 +150,16 @@ export function TemplateDetail({
   if (chrome === "public") {
     return (
       <div className="bg-surface-main text-fg-secondary min-h-svh">
-        <header className="border-edge mx-auto flex w-full max-w-[1120px] items-center gap-2 border-b-[0.5px] px-5 py-4">
-          <ChainosLogo className="text-brand-mark size-5" aria-hidden="true" />
-          <span className="text-fg-primary text-[14px]/5 font-medium tracking-[-0.015em]">
-            Chainos
-          </span>
+        <header className="border-edge mx-auto flex w-full max-w-[1120px] items-center border-b-[0.5px] px-5 py-4">
+          <Link
+            to="/"
+            className="focus-visible:outline-ring flex items-center gap-2 rounded-[6px] outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            <ChainosLogo className="text-brand-mark size-5" aria-hidden="true" />
+            <span className="text-fg-primary text-[14px]/5 font-medium tracking-[-0.015em]">
+              Chainos
+            </span>
+          </Link>
         </header>
         <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-4 p-5">{body}</div>
       </div>
