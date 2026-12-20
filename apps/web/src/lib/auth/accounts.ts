@@ -1,8 +1,9 @@
 import { parseCookies } from "better-auth/cookies";
 
 import { auth, multiSessionLimit } from "~/lib/auth";
+import { uploadedAvatarUrlOf } from "~/lib/binary-data/avatar-files";
 
-export type DeviceAccount = { id: string; name: string; email: string };
+export type DeviceAccount = { id: string; name: string; email: string; image: string | null };
 
 export type DeviceAccounts = { others: DeviceAccount[]; canAdd: boolean };
 
@@ -22,9 +23,16 @@ export async function listDeviceAccounts(
   if (!multiSessionLimit) return null;
   const sessions = await auth.api.listDeviceSessions({ headers });
   return {
-    others: sessions
-      .filter(({ user }) => user.id !== currentUserId)
-      .map(({ user }) => ({ id: user.id, name: user.name, email: user.email })),
+    others: await Promise.all(
+      sessions
+        .filter(({ user }) => user.id !== currentUserId)
+        .map(async ({ user }) => ({
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          image: await uploadedAvatarUrlOf(user),
+        })),
+    ),
     canAdd: canAddAccount(headers),
   };
 }

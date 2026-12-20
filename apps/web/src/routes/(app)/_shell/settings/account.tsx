@@ -4,7 +4,7 @@ import { LockPasswordIcon as LockPasswordBoldIcon } from "@solar-icons/react/bol
 import { ShieldKeyholeIcon as ShieldKeyholeBoldIcon } from "@solar-icons/react/bold/shield-keyhole";
 import { UserCircleIcon as UserCircleBoldIcon } from "@solar-icons/react/bold/user-circle";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import type { FormEvent, ReactNode } from "react";
 
 import { ConfirmDialog } from "~/components/app/confirm-dialog";
@@ -12,6 +12,7 @@ import { notifyError, notifySuccess } from "~/components/app/notify";
 import { PageBody } from "~/components/app/page";
 import { TimeAgo } from "~/components/app/time-ago";
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
+import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar";
 import { Badge } from "~/components/ui/badge";
 import { GithubIcon, GoogleIcon } from "~/components/ui/brand-icons";
 import { Button } from "~/components/ui/button";
@@ -27,16 +28,19 @@ import {
   TrayRow,
   TrayTitle,
 } from "~/components/ui/tray";
+import { avatarFileTypes, avatarUrlOf, squareAvatarOf } from "~/lib/account/avatar";
 import { deviceLabelOf } from "~/lib/account/device";
 import {
   changeEmail,
   changePassword,
   disconnectSocial,
   getAccount,
+  removeAvatar,
   revokeOtherSessions,
   revokeSession,
   setPassword,
   updateName,
+  uploadAvatar,
 } from "~/lib/account/functions";
 import { passwordLimits } from "~/lib/account/schemas";
 import type { SocialProvider } from "~/lib/account/schemas";
@@ -93,6 +97,76 @@ function FieldRow({
   );
 }
 
+function PictureRow({ account }: { account: Account }) {
+  const refresh = useAccountRefresh();
+  const [pending, startTransition] = useTransition();
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  function upload(file: File | undefined) {
+    if (inputRef.current) inputRef.current.value = "";
+    if (!file) return;
+    startTransition(async () => {
+      try {
+        const picture = await squareAvatarOf(file).catch(() => {
+          throw new Error("Use a PNG, JPEG or WebP picture.");
+        });
+        const data = new FormData();
+        data.set("file", picture, "avatar");
+        await uploadAvatar({ data });
+        await refresh();
+        notifySuccess("Picture saved");
+      } catch (error) {
+        notifyError("Couldn’t save your picture", error);
+      }
+    });
+  }
+
+  function remove() {
+    startTransition(async () => {
+      try {
+        await removeAvatar();
+        await refresh();
+        notifySuccess("Picture removed");
+      } catch (error) {
+        notifyError("Couldn’t remove your picture", error);
+      }
+    });
+  }
+
+  return (
+    <FieldRow id="account-picture" label="Picture" help="A PNG, JPEG or WebP image.">
+      <div className="flex items-center justify-end gap-2">
+        <Avatar size="lg" className="mr-1">
+          <AvatarImage src={avatarUrlOf(account)} alt="" />
+          <AvatarFallback>{account.name.trim().charAt(0).toUpperCase()}</AvatarFallback>
+        </Avatar>
+        <input
+          ref={inputRef}
+          id="account-picture"
+          type="file"
+          accept={avatarFileTypes}
+          aria-describedby="account-picture-help"
+          className="sr-only"
+          onChange={(event) => upload(event.target.files?.[0])}
+        />
+        {account.image && (
+          <Button type="button" variant="ghost" disabled={pending} onClick={remove}>
+            Remove
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={pending}
+          onClick={() => inputRef.current?.click()}
+        >
+          Upload
+        </Button>
+      </div>
+    </FieldRow>
+  );
+}
+
 function ProfileCard({ account }: { account: Account }) {
   const refresh = useAccountRefresh();
   const [pending, startTransition] = useTransition();
@@ -125,6 +199,7 @@ function ProfileCard({ account }: { account: Account }) {
       </TrayHeader>
       <TrayPanel>
         <form onSubmit={save} className="flex flex-col">
+          {account.avatarUploads && <PictureRow account={account} />}
           <FieldRow id="account-name" label="Name">
             <Input
               id="account-name"

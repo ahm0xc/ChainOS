@@ -166,7 +166,9 @@ Make sure the disk has room for the files of every run in progress. On a Raspber
 
 ### In an S3-compatible store
 
-This works with AWS S3, Cloudflare R2, and stores you host yourself, such as Garage or MinIO. Create a bucket and an access key that can read, write, list and delete in it. ChainOS keeps everything under `chainos/` in the bucket.
+This works with AWS S3, Cloudflare R2, and stores you host yourself, such as Garage or MinIO. Create a bucket and an access key that can read, write, list and delete in it. ChainOS keeps its files at the top level of the bucket, so give it a bucket of its own.
+
+With this mode on, people can also upload a profile picture in Settings → Account. Pictures are kept under `avatars/` and are shown through signed links that expire, so the bucket can stay private.
 
 For AWS S3:
 

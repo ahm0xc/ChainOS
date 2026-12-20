@@ -6,6 +6,7 @@ import { run } from "~/lib/db/schema";
 import { uuidPattern, uuidv7 } from "~/lib/id";
 import { runnerState } from "~/lib/runner/state";
 
+import { avatarFolder } from "./blob-store";
 import type { StoredRun } from "./blob-store";
 import { binaryDataConfig, s3Config } from "./config";
 import { createFilesystemStore } from "./filesystem-store";
@@ -18,7 +19,7 @@ const day = 24 * 60 * 60 * 1000;
 
 let cached: ActiveStore | null = null;
 
-function activeStore(): ActiveStore | null {
+export function activeStore(): ActiveStore | null {
   const { mode, directory } = binaryDataConfig();
   if (mode === "default") return null;
   cached ??= {
@@ -50,6 +51,7 @@ export async function sweepRunFiles() {
   const active = activeStore();
   if (!active) return;
   for (const stored of await active.store.listRuns()) {
+    if (stored.projectId === avatarFolder) continue;
     if (!uuidPattern.test(stored.runId) || runnerState.active.has(stored.runId)) continue;
     const [row] = await db.select({ status: run.status }).from(run).where(eq(run.id, stored.runId));
     const isLeftover = row

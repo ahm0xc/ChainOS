@@ -49,6 +49,9 @@ export function createFilesystemStore(root: string): BlobStore {
       if (!found?.isFile()) return null;
       return Readable.toWeb(createReadStream(path)) as unknown as ReadableStream<Uint8Array>;
     },
+    async remove(key) {
+      await rm(pathOf(key), { force: true });
+    },
     async deleteRun(run) {
       await rm(pathOf(runPrefixOf(run)), { recursive: true, force: true });
     },

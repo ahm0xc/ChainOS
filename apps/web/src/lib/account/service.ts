@@ -1,6 +1,12 @@
 import { and, eq, ne } from "drizzle-orm";
 
 import { auth, passwordSignInEnabled, signInMethods, socialProviders } from "~/lib/auth";
+import {
+  avatarUploadsEnabled,
+  deleteAvatar,
+  saveAvatar,
+  uploadedAvatarUrlOf,
+} from "~/lib/binary-data/avatar-files";
 import { db } from "~/lib/db";
 import { account, session, user } from "~/lib/db/auth-schema";
 
@@ -21,7 +27,8 @@ function signInMethodsOf(userId: string) {
 
 export async function getAccount(headers: Headers) {
   const current = await requireSession(headers);
-  const [methods, sessions] = await Promise.all([
+  const [image, methods, sessions] = await Promise.all([
+    uploadedAvatarUrlOf(current.user),
     signInMethodsOf(current.user.id),
     db
       .select({
@@ -36,7 +43,10 @@ export async function getAccount(headers: Headers) {
   const now = Date.now();
 
   return {
+    id: current.user.id,
     name: current.user.name,
+    image,
+    avatarUploads: avatarUploadsEnabled(),
     email: current.user.email,
     hasPassword:
       passwordSignInEnabled &&
@@ -64,6 +74,24 @@ export async function getAccount(headers: Headers) {
 
 export async function updateName(headers: Headers, name: string) {
   await auth.api.updateUser({ headers, body: { name } });
+}
+
+export async function uploadAvatar(headers: Headers, file: File) {
+  const current = await requireSession(headers);
+  const image = await saveAvatar(current.user.id, new Uint8Array(await file.arrayBuffer()));
+  try {
+    await auth.api.updateUser({ headers, body: { image } });
+  } catch (error) {
+    await deleteAvatar({ id: current.user.id, image }).catch(() => undefined);
+    throw error;
+  }
+  await deleteAvatar(current.user).catch(() => undefined);
+}
+
+export async function removeAvatar(headers: Headers) {
+  const current = await requireSession(headers);
+  await auth.api.updateUser({ headers, body: { image: null } });
+  await deleteAvatar(current.user).catch(() => undefined);
 }
 
 export async function changeEmail(headers: Headers, input: ChangeEmailInput) {

@@ -12,6 +12,7 @@ import {
 import { isAdminUser } from "~/lib/auth/session";
 import { billingEnabled } from "~/lib/billing/config";
 import { getBillingAccount } from "~/lib/billing/service";
+import { uploadedAvatarUrlOf } from "~/lib/binary-data/avatar-files";
 
 export const getSession = createServerFn({ method: "GET" }).handler(() =>
   auth.api.getSession({ headers: getRequestHeaders() }),
@@ -21,12 +22,13 @@ export const getAppSession = createServerFn({ method: "GET" }).handler(async () 
   const headers = getRequestHeaders();
   const session = await auth.api.getSession({ headers });
   if (!session) return null;
-  const [accounts, billing] = await Promise.all([
+  const [image, accounts, billing] = await Promise.all([
+    uploadedAvatarUrlOf(session.user),
     listDeviceAccounts(headers, session.user.id),
     billingEnabled ? getBillingAccount(session.user.id) : null,
   ]);
   return {
-    user: session.user,
+    user: { ...session.user, image },
     accounts,
     isAdmin: isAdminUser(session.user),
     billing: { enabled: billingEnabled, chosen: !billingEnabled || billing !== null },
