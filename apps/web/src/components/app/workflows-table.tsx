@@ -7,7 +7,7 @@ import { Link, getRouteApi, useRouter } from "@tanstack/react-router";
 import { notifyError, notifySuccess } from "~/components/app/notify";
 import { RunStatusBadge } from "~/components/app/run-status";
 import { TimeAgo } from "~/components/app/time-ago";
-import { WorkflowStateBadge } from "~/components/app/workflow-state";
+import { WorkflowStateToggle } from "~/components/app/workflow-state-toggle";
 import { Button } from "~/components/ui/button";
 import {
   DropdownMenu,
@@ -172,8 +172,8 @@ export function WorkflowsTable({
               </Link>
             </TableCell>
             {showProject && <TableCell>{workflow.projectName}</TableCell>}
-            <TableCell>
-              <WorkflowStateBadge isActive={workflow.isActive} isPublished={workflow.isPublished} />
+            <TableCell onClick={(event) => event.stopPropagation()}>
+              <WorkflowStateToggle workflow={workflow} />
             </TableCell>
             <TableCell>
               {workflow.lastRunStatus ? (
