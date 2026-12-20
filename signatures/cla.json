@@ -1,3 +1,12 @@
 {
-   "signedContributors": []
+  "signedContributors": [
+    {
+      "name": "productdevbook",
+      "id": 38668796,
+      "comment_id": 7891033752,
+      "created_at": "2026-12-20T17:16:09Z",
+      "repoId": 1492316281,
+      "pullRequestNo": 62
+    }
+  ]
 }
