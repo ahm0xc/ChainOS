@@ -60,6 +60,7 @@ import { useCreateWorkflow } from "~/hooks/use-create-workflow";
 import { useGoToShortcuts } from "~/hooks/use-go-to-shortcuts";
 import { setTheme, useTheme } from "~/hooks/use-theme";
 import type { Theme } from "~/hooks/use-theme";
+import { avatarUrlOf } from "~/lib/account/avatar";
 import type { DeviceAccount, DeviceAccounts } from "~/lib/auth/accounts";
 import { authClient } from "~/lib/auth/client";
 import { signOutAccount, switchToAccount } from "~/lib/auth/functions";
@@ -97,6 +98,7 @@ type AppSidebarUser = {
   id: string;
   name: string;
   email: string;
+  image?: string | null;
 };
 
 type AppSidebarProject = {
@@ -104,10 +106,6 @@ type AppSidebarProject = {
   name: string;
   slug: string;
 };
-
-function avatarUrlOf(userId: string) {
-  return `https://api.dicebear.com/11.x/disco/svg?seed=${encodeURIComponent(userId)}`;
-}
 
 function initialsOf(name: string) {
   return name
@@ -245,7 +243,7 @@ function AccountSwitcher({ user, accounts }: { user: AppSidebarUser; accounts: D
           {[user, ...accounts.others].map((account) => (
             <DropdownMenuRadioItem key={account.id} value={account.id} size="lg">
               <Avatar>
-                <AvatarImage src={avatarUrlOf(account.id)} alt="" />
+                <AvatarImage src={avatarUrlOf(account)} alt="" />
                 <AvatarFallback>{initialsOf(account.name)}</AvatarFallback>
               </Avatar>
               <div className="flex min-w-0 flex-col">
@@ -308,7 +306,7 @@ function UserNav({ user, accounts }: { user: AppSidebarUser; accounts: DeviceAcc
         <DropdownMenu>
           <DropdownMenuTrigger render={<SidebarMenuButton size="lg" />}>
             <Avatar>
-              <AvatarImage src={avatarUrlOf(user.id)} alt={user.name} />
+              <AvatarImage src={avatarUrlOf(user)} alt={user.name} />
               <AvatarFallback>{initialsOf(user.name)}</AvatarFallback>
             </Avatar>
             <div className="flex min-w-0 grow flex-col">
