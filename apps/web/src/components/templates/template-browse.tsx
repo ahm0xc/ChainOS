@@ -1,7 +1,8 @@
 import { Widget2Icon as Widget2BoldIcon } from "@solar-icons/react/bold/widget-2";
 import { MagnifierIcon } from "@solar-icons/react/outline/magnifier";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { PluginStack } from "~/components/app/plugin-stack";
 import { UserAvatar } from "~/components/app/user-avatar";
@@ -83,19 +84,31 @@ export function TemplateBrowse({
   onCategoryChange: (category: string) => void;
   onQueryChange: (query: string) => void;
 }) {
-  const [extra, setExtra] = useState<DirectoryItem[]>([]);
-  const [cursor, setCursor] = useState<string | null>(page?.nextCursor ?? null);
-  const [pending, startTransition] = useTransition();
   const [draft, setDraft] = useState(query ?? "");
   const queryTimer = useRef<number>(0);
-  const items = [...(page?.items ?? []), ...extra];
-  const nextCursor = extra.length > 0 ? cursor : (page?.nextCursor ?? null);
+  const sentinel = useRef<HTMLDivElement>(null);
   const status: DirectoryStatus | undefined = page?.status;
+  const filter = category && isTemplateCategory(category) ? category : undefined;
 
-  useEffect(() => {
-    setExtra([]);
-    setCursor(page?.nextCursor ?? null);
-  }, [page, category, query]);
+  const { data, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } =
+    useInfiniteQuery({
+      queryKey: ["template-directory", filter, query, status, page?.nextCursor],
+      queryFn: async ({ pageParam }) => {
+        const next = await listDirectory({
+          data: { category: filter, query: query || undefined, cursor: pageParam },
+        });
+        if (next.status !== "ok") throw new Error("The template directory could not be reached.");
+        return next;
+      },
+      initialPageParam: undefined as string | undefined,
+      getNextPageParam: (last) => last.nextCursor ?? undefined,
+      initialData: page ? { pages: [page], pageParams: [undefined] } : undefined,
+      enabled: false,
+      staleTime: Number.POSITIVE_INFINITY,
+      retry: 1,
+    });
+  const items = data?.pages.flatMap((entry) => entry.items) ?? [];
+  const canAutoLoad = hasNextPage && !isFetchingNextPage && !isFetchNextPageError;
 
   useEffect(() => {
     setDraft(query ?? "");
@@ -105,20 +118,18 @@ export function TemplateBrowse({
     return () => window.clearTimeout(queryTimer.current);
   }, []);
 
-  function loadMore() {
-    if (!nextCursor) return;
-    startTransition(async () => {
-      const next = await listDirectory({
-        data: {
-          category: category && isTemplateCategory(category) ? category : undefined,
-          query: query || undefined,
-          cursor: nextCursor,
-        },
-      });
-      setExtra((current) => [...current, ...next.items]);
-      setCursor(next.nextCursor);
-    });
-  }
+  useEffect(() => {
+    const node = sentinel.current;
+    if (!node || !canAutoLoad) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) void fetchNextPage();
+      },
+      { rootMargin: "600px 0px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [canAutoLoad, fetchNextPage, items.length]);
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
@@ -214,10 +225,22 @@ export function TemplateBrowse({
           ))}
         </div>
       ) : null}
-      {nextCursor ? (
-        <div>
-          <Button variant="secondary" disabled={pending} onClick={loadMore}>
-            Load more
+      {hasNextPage && !isFetchNextPageError ? (
+        <div ref={sentinel} aria-hidden className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {["a", "b", "c"].map((key) => (
+            <Skeleton key={key} className="h-44 rounded-[21px]" />
+          ))}
+        </div>
+      ) : null}
+      {isFetchNextPageError ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-fg-secondary">More templates could not be loaded.</span>
+          <Button
+            variant="secondary"
+            disabled={isFetchingNextPage}
+            onClick={() => void fetchNextPage()}
+          >
+            Try again
           </Button>
         </div>
       ) : null}
