@@ -5,17 +5,19 @@ import { defineConfig } from "hamur";
 const title = "ChainOS: workflow automation in the cloud or self-hosted";
 const ogImage = "https://chainos.run/og-image.png";
 
-export default defineConfig({
+export default defineConfig(() => ({
   srcDir: "src",
   framework: "react",
-  modules: [tailwind, fonts],
-  fonts: {
-    defaults: { subsets: ["latin"] },
-    families: [
-      { name: "Geist", weights: ["400 700"] },
-      { name: "Geist Mono", weights: ["400 500"] },
-    ],
-  },
+  use: [
+    tailwind(),
+    fonts({
+      defaults: { subsets: ["latin"] },
+      families: [
+        { name: "Geist", weights: ["400 700"] },
+        { name: "Geist Mono", weights: ["400 500"] },
+      ],
+    }),
+  ],
   site: { url: "https://chainos.run" },
   app: {
     hydrate: "islands",
@@ -23,7 +25,7 @@ export default defineConfig({
     head: {
       title,
       htmlAttrs: { lang: "en" },
-      bodyAttrs: { "data-hamur-swap": "" },
+      bodyAttrs: { "data-hamur-swap": "", "data-hamur-prefetch": "hover tap" },
       meta: [
         { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
         {
@@ -57,4 +59,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));
