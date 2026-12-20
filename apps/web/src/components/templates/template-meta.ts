@@ -20,6 +20,15 @@ export function pluginOf(id: string) {
   return plugins.find((plugin) => plugin.id === id) ?? null;
 }
 
+export function uniquePlugins(requirements: PublicTemplate["requirements"]) {
+  const seen = new Set<string>();
+  return requirements.plugins.filter((plugin) => {
+    if (seen.has(plugin.plugin)) return false;
+    seen.add(plugin.plugin);
+    return true;
+  });
+}
+
 export function listingStatusOf(input: { wantsListing: boolean; latestReviewStatus: string }) {
   if (!input.wantsListing) return "Not listed";
   if (input.latestReviewStatus === "pending") return "In review";

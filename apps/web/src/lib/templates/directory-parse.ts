@@ -28,6 +28,9 @@ export const directoryListResponseSchema = z.object({
 });
 
 export const directoryPayloadResponseSchema = templatePayloadSchema.extend({
+  creatorId: z.string().min(1).max(128).optional(),
+  creatorImage: z.string().max(2_000).nullish(),
+  updatedAt: z.number().nullish(),
   version: z.number().int().positive(),
   importCount: z.number().int().nonnegative(),
   isReviewed: z.boolean(),

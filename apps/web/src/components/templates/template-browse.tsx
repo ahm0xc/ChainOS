@@ -20,23 +20,20 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { avatarUrlOf } from "~/lib/account/avatar";
 import { listDirectory } from "~/lib/templates/functions";
 
-import { categoryLabelOf, isTemplateCategory, pluginOf, templateCategories } from "./template-meta";
+import {
+  categoryLabelOf,
+  isTemplateCategory,
+  pluginOf,
+  templateCategories,
+  uniquePlugins,
+} from "./template-meta";
 
 type DirectoryPage = Awaited<ReturnType<typeof listDirectory>>;
 type DirectoryItem = DirectoryPage["items"][number];
 type DirectoryStatus = DirectoryPage["status"];
 
-function uniquePlugins(item: DirectoryItem) {
-  const seen = new Set<string>();
-  return item.requirements.plugins.filter((plugin) => {
-    if (seen.has(plugin.plugin)) return false;
-    seen.add(plugin.plugin);
-    return true;
-  });
-}
-
 function TemplateCard({ item }: { item: DirectoryItem }) {
-  const pluginsNeeded = uniquePlugins(item);
+  const pluginsNeeded = uniquePlugins(item.requirements);
 
   return (
     <Link

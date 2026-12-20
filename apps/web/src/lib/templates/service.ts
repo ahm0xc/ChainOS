@@ -207,7 +207,7 @@ async function uniqueToken() {
   throw new Error("Could not create a share link. Try again.");
 }
 
-function publicTemplateOf(
+async function publicTemplateOf(
   row: typeof template.$inferSelect,
   version: typeof templateVersion.$inferSelect,
 ) {
@@ -219,12 +219,14 @@ function publicTemplateOf(
     description: details.description,
     category: details.category,
     creatorName: details.creatorName,
+    creatorId: row.ownerId,
+    creatorImage: await creatorImageOf(row.ownerId),
     version: version.version,
     graph: version.graph,
     requirements: version.requirements,
     requirementNotes: details.requirementNotes,
     importCount: row.importCount,
-    updatedAt: row.updatedAt.getTime(),
+    updatedAt: row.updatedAt.getTime() as number | null,
     isReviewed: version.reviewStatus === "approved",
     missingNodeTypes: missingNodeTypesOf(version.graph, version.requirements),
   };

@@ -1,5 +1,6 @@
 import type { WorkflowGraph } from "@repo/engine/graph";
 import { ReactFlowProvider, useEdgesState } from "@xyflow/react";
+import { cn } from "cn";
 
 import { toFlowEdges } from "~/components/editor/graph-model";
 import type { FlowEdge } from "~/components/editor/graph-model";
@@ -27,9 +28,14 @@ function Canvas({ graph }: { graph: WorkflowGraph }) {
   );
 }
 
-export function TemplateCanvas({ graph }: { graph: WorkflowGraph }) {
+export function TemplateCanvas({ graph, className }: { graph: WorkflowGraph; className?: string }) {
   return (
-    <div className="border-edge-card bg-surface-canvas h-[360px] overflow-hidden rounded-[10px] border-[0.5px]">
+    <div
+      className={cn(
+        "border-edge-card bg-surface-canvas h-[360px] overflow-hidden rounded-[10px] border-[0.5px]",
+        className,
+      )}
+    >
       <ReactFlowProvider>
         <Canvas graph={graph} />
       </ReactFlowProvider>
