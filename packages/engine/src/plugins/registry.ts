@@ -26,6 +26,7 @@ import { firecrawlPlugin } from "./firecrawl/index.ts";
 import { formsPlugin } from "./forms/index.ts";
 import { githubPlugin } from "./github/index.ts";
 import { gmailPlugin } from "./gmail/index.ts";
+import { icloudPlugin } from "./icloud/index.ts";
 import { notionPlugin } from "./notion/index.ts";
 import { openaiCompatiblePlugin } from "./openai-compatible/index.ts";
 import { openrouterPlugin } from "./openrouter/index.ts";
@@ -281,6 +282,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   formsPlugin,
   sheetsPlugin,
   calendarPlugin,
+  icloudPlugin,
   openrouterPlugin,
   elevenlabsPlugin,
   firecrawlPlugin,

@@ -3,7 +3,7 @@ title: Plugins
 description: Add nodes for outside services by saving their credentials once.
 ---
 
-A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has seventeen:
+A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has eighteen:
 
 | Plugin                                                   | What it does                                                               |
 | -------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -17,6 +17,7 @@ A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS ha
 | [Google Drive](/general/plugins/google-drive/)           | Search, read, upload, organize and share files.                            |
 | [Google Forms](/general/plugins/google-forms/)           | Create and update forms, read responses, and react to changes.             |
 | [Google Sheets](/general/plugins/google-sheets/)         | Read, add, update and clear rows in spreadsheets.                          |
+| [iCloud](/general/plugins/icloud/)                       | List calendars, and search and manage iCloud Calendar events.              |
 | [Notion](/general/plugins/notion/)                       | Update pages and databases, add blocks, and react to changes.              |
 | [OpenAI Compatible](/general/plugins/openai-compatible/) | Call any server that speaks the OpenAI API, such as Ollama or Groq.        |
 | [OpenRouter](/general/plugins/openrouter/)               | Run language, vision, image and embedding models.                          |
