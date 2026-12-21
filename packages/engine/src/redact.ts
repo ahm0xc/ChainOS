@@ -20,10 +20,17 @@ export function sensitiveValuesOf(values: string[]) {
 }
 
 export function createRedactor(sensitive: string[]) {
-  const values = [...new Set(sensitive)]
-    .filter((value) => value.length >= 4)
-    .sort((a, b) => b.length - a.length);
-  const escaped = values.map((value) => JSON.stringify(value).slice(1, -1));
+  let values: string[] = [];
+  let escaped: string[] = [];
+
+  function add(more: string[]) {
+    values = [...new Set([...values, ...more])]
+      .filter((value) => value.length >= 4)
+      .sort((a, b) => b.length - a.length);
+    escaped = values.map((value) => JSON.stringify(value).slice(1, -1));
+  }
+
+  add(sensitive);
 
   function text(source: string) {
     let output = source;
@@ -43,5 +50,5 @@ export function createRedactor(sensitive: string[]) {
     return changed ? (JSON.parse(serialized) as JsonValue) : value;
   }
 
-  return { text, json };
+  return { text, json, add };
 }

@@ -305,6 +305,33 @@ export async function saveConnectedPlugin(input: {
   return { id };
 }
 
+export function saveRefreshedValues(
+  projectId: string,
+  installedPluginId: string,
+  values: InstallValues,
+  replaced: InstallValues,
+) {
+  return db.transaction(
+    async (tx) => {
+      const [row] = await tx
+        .select()
+        .from(installedPlugin)
+        .where(
+          and(eq(installedPlugin.id, installedPluginId), eq(installedPlugin.projectId, projectId)),
+        );
+      if (!row) return;
+      const stored = decryptValues(row.valuesEncrypted, row.name);
+      // A reconnect in the meantime stored newer values, which a token from the old sign-in must not overwrite.
+      if (Object.keys(values).some((name) => stored[name] !== replaced[name])) return;
+      await tx
+        .update(installedPlugin)
+        .set({ valuesEncrypted: encryptSecret(JSON.stringify({ ...stored, ...values })) })
+        .where(eq(installedPlugin.id, row.id));
+    },
+    { behavior: "immediate" },
+  );
+}
+
 export async function resolveInstalledPlugins(
   projectId: string,
   ids: string[],

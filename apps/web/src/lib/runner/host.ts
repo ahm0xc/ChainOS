@@ -5,6 +5,7 @@ import { createRunFiles } from "~/lib/binary-data/run-files";
 import { db } from "~/lib/db";
 import { run, storageEntry, workflow, workflowSnapshot } from "~/lib/db/schema";
 import { uuidv7 } from "~/lib/id";
+import { saveRefreshedValues } from "~/lib/plugins/service";
 import { maxStoredValueBytes } from "~/lib/storage/schemas";
 
 import { respondToHeldRequest } from "./held-requests";
@@ -140,5 +141,7 @@ export function createHost(context: RunContext, executeChild: ExecuteChild): Eng
     respond(response) {
       respondToHeldRequest(context.rootRunId, response);
     },
+    saveInstalledPlugin: (id, values, replaced) =>
+      saveRefreshedValues(projectId, id, values, replaced),
   };
 }

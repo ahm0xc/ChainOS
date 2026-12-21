@@ -9,6 +9,7 @@ import type { Mailbox } from "../gmail/mime.ts";
 import { isRecord } from "../google/api.ts";
 import type { JsonRecord } from "../google/api.ts";
 import { accountOf, callOutlook, microsoftAuthorizeUrl, microsoftTokenUrl } from "./api.ts";
+import type { SaveInstalled } from "./api.ts";
 import {
   attachmentExpand,
   emailOf,
@@ -32,6 +33,7 @@ import { outlookSamples } from "./samples.ts";
 type Call = {
   http: PluginHttp;
   installed: InstallValues | null;
+  saveInstalled?: SaveInstalled;
   signal?: AbortSignal;
 };
 
@@ -46,6 +48,7 @@ type Folder = {
 const maxSearchResults = 50;
 const maxFolderDepth = 3;
 const maxFolderRequests = 30;
+const graphOrigin = "https://graph.microsoft.com/";
 const folderSelect = "id,displayName,childFolderCount,unreadItemCount,totalItemCount";
 
 const formats = ["text", "html"] as const;
@@ -253,26 +256,39 @@ function listOf(body: JsonValue) {
   return isRecord(body) && Array.isArray(body.value) ? body.value : [];
 }
 
+function nextPageOf(body: JsonValue) {
+  const link = isRecord(body) ? body["@odata.nextLink"] : null;
+  return typeof link === "string" && link.startsWith(graphOrigin) ? link : null;
+}
+
 async function foldersOf(call: Call) {
   const found: Folder[] = [];
-  const queue: { id: string | null; path: string; depth: number }[] = [
+  const queue: { id: string | null; path: string; depth: number; page?: string }[] = [
     { id: null, path: "", depth: 0 },
   ];
   let requests = 0;
+  let isComplete = true;
   for (let next = queue.shift(); next; next = queue.shift()) {
-    if (requests >= maxFolderRequests) break;
+    if (requests >= maxFolderRequests) {
+      isComplete = false;
+      break;
+    }
     requests++;
     const listed = await callOutlook({
       ...call,
       scope: "Mail.Read",
-      request: {
-        path:
-          next.id === null
-            ? "/mailFolders"
-            : `/mailFolders/${encodeURIComponent(next.id)}/childFolders`,
-        query: { $top: "100", $select: folderSelect },
-      },
+      request: next.page
+        ? { url: next.page }
+        : {
+            path:
+              next.id === null
+                ? "/mailFolders"
+                : `/mailFolders/${encodeURIComponent(next.id)}/childFolders`,
+            query: { $top: "100", $select: folderSelect },
+          },
     });
+    const page = nextPageOf(listed);
+    if (page) queue.unshift({ ...next, page });
     for (const item of listOf(listed)) {
       if (!isRecord(item) || typeof item.id !== "string") continue;
       const name = typeof item.displayName === "string" ? item.displayName : "";
@@ -291,7 +307,7 @@ async function foldersOf(call: Call) {
       }
     }
   }
-  return found;
+  return { folders: found, isComplete };
 }
 
 async function folderIdOf(call: Call, value: JsonValue) {
@@ -299,7 +315,7 @@ async function folderIdOf(call: Call, value: JsonValue) {
   if (!wanted) throw new Error("Enter a folder.");
   const known = wellKnownFolders[wanted.toLowerCase()];
   if (known) return known;
-  const folders = await foldersOf(call);
+  const { folders, isComplete } = await foldersOf(call);
   const lower = wanted.toLowerCase();
   const byId = folders.find((folder) => folder.id === wanted);
   if (byId) return byId.id;
@@ -313,6 +329,11 @@ async function folderIdOf(call: Call, value: JsonValue) {
   }
   if (matches[0]) return matches[0].id;
   if (/^[\w=-]{40,}$/.test(wanted)) return wanted;
+  if (!isComplete) {
+    throw new Error(
+      `This mailbox has too many folders to look ${wanted} up by name. Use the folder's ID instead.`,
+    );
+  }
   throw new Error(`Outlook has no folder called ${wanted}. Run List Folders to see the names.`);
 }
 
@@ -384,7 +405,7 @@ export const outlookPlugin = definePlugin({
         },
       ],
       validate: validateCompose,
-      run: async ({ config, installed, http, signal }) => {
+      run: async ({ config, installed, saveInstalled, http, signal }) => {
         const { to, cc, recipientCount, message } = composeOf(
           config,
           mailboxesOf(config.replyTo, "Reply-To"),
@@ -393,6 +414,7 @@ export const outlookPlugin = definePlugin({
         await callOutlook({
           http,
           installed,
+          saveInstalled,
           signal,
           scope: "Mail.Send",
           request: {
@@ -447,8 +469,8 @@ export const outlookPlugin = definePlugin({
           : isBlank(config.body)
             ? "Enter a message."
             : null,
-      run: async ({ config, installed, http, signal }) => {
-        const call = { http, installed, signal };
+      run: async ({ config, installed, saveInstalled, http, signal }) => {
+        const call = { http, installed, saveInstalled, signal };
         const id = messageIdOf(config.messageId);
         const created = await callOutlook({
           ...call,
@@ -515,11 +537,12 @@ export const outlookPlugin = definePlugin({
       fields: [...recipientFields, ...bodyFields],
       validate: (config) =>
         isBlank(config.subject) && isBlank(config.body) ? "Enter a subject or a message." : null,
-      run: async ({ config, installed, http, signal }) => {
+      run: async ({ config, installed, saveInstalled, http, signal }) => {
         const { message } = composeOf(config);
         const draft = await callOutlook({
           http,
           installed,
+          saveInstalled,
           signal,
           scope: "Mail.ReadWrite",
           request: { method: "POST", path: "/messages", json: message },
@@ -560,10 +583,11 @@ export const outlookPlugin = definePlugin({
         },
       ],
       validate: (config) => (isBlank(config.messageId) ? "Enter a message ID." : null),
-      run: async ({ config, installed, http, signal }) => {
+      run: async ({ config, installed, saveInstalled, http, signal }) => {
         const message = await callOutlook({
           http,
           installed,
+          saveInstalled,
           signal,
           scope: "Mail.Read",
           request: {
@@ -622,8 +646,8 @@ export const outlookPlugin = definePlugin({
         !isBlank(config.query) && config.status === "unread"
           ? "Only unread emails cannot be combined with a search. Clear the search, or leave Emails on All emails."
           : null,
-      run: async ({ config, installed, http, signal }) => {
-        const call = { http, installed, signal };
+      run: async ({ config, installed, saveInstalled, http, signal }) => {
+        const call = { http, installed, saveInstalled, signal };
         const limit = limitOf(config.maxResults);
         const search = textOf(config.query).trim();
         if (search && config.status === "unread") {
@@ -712,8 +736,8 @@ export const outlookPlugin = definePlugin({
           ? "Enter a folder."
           : null;
       },
-      run: async ({ config, installed, http, signal }) => {
-        const call = { http, installed, signal };
+      run: async ({ config, installed, saveInstalled, http, signal }) => {
+        const call = { http, installed, saveInstalled, signal };
         const id = messageIdOf(config.messageId);
         const destination =
           config.action === "move_to_folder"
@@ -756,8 +780,8 @@ export const outlookPlugin = definePlugin({
       sample: outlookSamples.folders,
       config: z.object({}),
       fields: [],
-      run: async ({ installed, http, signal }) => {
-        const folders = await foldersOf({ http, installed, signal });
+      run: async ({ installed, saveInstalled, http, signal }) => {
+        const { folders } = await foldersOf({ http, installed, saveInstalled, signal });
         return { output: { folders, count: folders.length } };
       },
     },

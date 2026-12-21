@@ -7,6 +7,7 @@ import { isRecord } from "../google/api.ts";
 export type OutlookRequest = {
   method?: HttpMethod;
   path?: string;
+  url?: string;
   query?: Record<string, string>;
   headers?: Record<string, string>;
   json?: JsonValue;
@@ -15,10 +16,13 @@ export type OutlookRequest = {
 export type OutlookCall = {
   http: PluginHttp;
   installed: InstallValues | null | undefined;
+  saveInstalled?: SaveInstalled;
   scope: string;
   signal?: AbortSignal;
   request: OutlookRequest;
 };
+
+export type SaveInstalled = (values: InstallValues) => Promise<void>;
 
 type Credentials = { clientId: string; clientSecret: string; refreshToken: string };
 
@@ -69,7 +73,11 @@ function tokenFailureOf(response: HttpResponseOutput) {
   );
 }
 
-async function accessTokenOf(http: PluginHttp, installed: InstallValues | null | undefined) {
+async function accessTokenOf(
+  http: PluginHttp,
+  installed: InstallValues | null | undefined,
+  saveInstalled?: SaveInstalled,
+) {
   const credentials = credentialsOf(installed);
   const key = cacheKeyOf(credentials);
   const cached = tokenCache.get(key);
@@ -92,8 +100,18 @@ async function accessTokenOf(http: PluginHttp, installed: InstallValues | null |
     throw new Error(tokenFailureOf(response));
   }
   const seconds = typeof body.expires_in === "number" ? body.expires_in : 3600;
-  tokenCache.set(key, { token: body.access_token, expiresAt: Date.now() + seconds * 1000 });
-  return body.access_token;
+  const fresh = { token: body.access_token, expiresAt: Date.now() + seconds * 1000 };
+  const rotated = typeof body.refresh_token === "string" ? body.refresh_token.trim() : "";
+  if (saveInstalled && rotated && rotated !== credentials.refreshToken) {
+    // Microsoft replaces the refresh token on every use and the old one still expires 90 days
+    // after it was issued, so the new one has to be kept or an active connection dies anyway.
+    tokenCache.delete(key);
+    tokenCache.set(cacheKeyOf({ ...credentials, refreshToken: rotated }), fresh);
+    await saveInstalled({ refreshToken: rotated }).catch(() => undefined);
+    return fresh.token;
+  }
+  tokenCache.set(key, fresh);
+  return fresh.token;
 }
 
 function forgetAccessToken(installed: InstallValues | null | undefined) {
@@ -101,6 +119,7 @@ function forgetAccessToken(installed: InstallValues | null | undefined) {
 }
 
 function urlOf(request: OutlookRequest) {
+  if (request.url) return request.url;
   const query = Object.entries(request.query ?? {})
     .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
     .join("&");
@@ -113,6 +132,12 @@ function errorOf(response: HttpResponseOutput) {
 
 function isRateLimit(response: HttpResponseOutput) {
   return response.status === 429 || response.status === 503 || response.status === 504;
+}
+
+function canRetry(response: HttpResponseOutput, method: HttpMethod) {
+  // A 503 or 504 can arrive after Graph has already done the work, so a POST is only sent again
+  // on a 429, which Graph answers before acting. Sending twice would deliver an email twice.
+  return method === "POST" ? response.status === 429 : isRateLimit(response);
 }
 
 function retryDelayOf(response: HttpResponseOutput) {
@@ -146,13 +171,21 @@ export function failureOf(response: HttpResponseOutput, scope: string) {
     : `Outlook rejected the request with status ${response.status}.`;
 }
 
-export async function callOutlook({ http, installed, scope, signal, request }: OutlookCall) {
+export async function callOutlook({
+  http,
+  installed,
+  saveInstalled,
+  scope,
+  signal,
+  request,
+}: OutlookCall) {
+  const method = request.method ?? "GET";
   let refreshed = false;
   let retried = false;
   for (;;) {
-    const token = await accessTokenOf(http, installed);
+    const token = await accessTokenOf(http, installed, saveInstalled);
     const response = await http.request({
-      method: request.method ?? "GET",
+      method,
       url: urlOf(request),
       headers: { ...request.headers, Authorization: `Bearer ${token}` },
       ...(request.json !== undefined ? { json: request.json } : {}),
@@ -164,7 +197,7 @@ export async function callOutlook({ http, installed, scope, signal, request }: O
       forgetAccessToken(installed);
       continue;
     }
-    if (isRateLimit(response) && !retried) {
+    if (canRetry(response, method) && !retried) {
       retried = true;
       await sleep(retryDelayOf(response), signal);
       continue;

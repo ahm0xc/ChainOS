@@ -122,7 +122,7 @@ export function createNodeRunner(options: NodeRunnerOptions) {
     return definition;
   }
 
-  function installedOf(node: GraphNode, definition: RegisteredNode): InstallValues | null {
+  function installedOf(node: GraphNode, definition: RegisteredNode): InstalledPlugin | null {
     const expected = definition.install;
     if (!expected) return null;
     const id = node.config[installedPluginField];
@@ -138,7 +138,18 @@ export function createNodeRunner(options: NodeRunnerOptions) {
     if (found.plugin !== expected.plugin.id || found.type !== expected.name) {
       throw new Error(`${found.name} is not a ${expected.label} plugin. Choose another one.`);
     }
-    return found.values;
+    return found;
+  }
+
+  async function saveInstalled(found: InstalledPlugin, values: InstallValues) {
+    const replaced: InstallValues = {};
+    for (const name of Object.keys(values)) {
+      const current = found.values[name];
+      if (current !== undefined) replaced[name] = current;
+    }
+    Object.assign(found.values, values);
+    redactor.add(sensitiveValuesOf(Object.values(values)));
+    await host.saveInstalledPlugin?.(found.id, values, replaced);
   }
 
   async function configOf(
@@ -173,14 +184,17 @@ export function createNodeRunner(options: NodeRunnerOptions) {
     if (!definition.run) throw new Error(`${definition.label} cannot run on its own.`);
     const evalExpression = (expression: string) => evaluate(expression, loopValue);
     const runScript = (code: string) => runCode(code, loopValue);
-    const installed = installedOf(node, definition);
+    const found = installedOf(node, definition);
     const { config, resolved } = await configOf(node, definition, evalExpression);
     if (resolved !== null) setInput(resolved);
     return definition.run({
       ...createPluginContext({ plugin: definition.plugin, host, limits, signal }),
       node,
       config,
-      installed,
+      installed: found?.values ?? null,
+      saveInstalled: async (values) => {
+        if (found) await saveInstalled(found, values);
+      },
       triggerPayload: options.triggerPayload,
       evaluate: evalExpression,
       runCode: runScript,
