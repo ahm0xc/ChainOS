@@ -28,6 +28,7 @@ import { gmailPlugin } from "./gmail/index.ts";
 import { notionPlugin } from "./notion/index.ts";
 import { openaiCompatiblePlugin } from "./openai-compatible/index.ts";
 import { openrouterPlugin } from "./openrouter/index.ts";
+import { outlookPlugin } from "./outlook/index.ts";
 import { exampleOfShape } from "./output.ts";
 import type { OutputShape } from "./output.ts";
 import { revenuecatPlugin } from "./revenuecat/index.ts";
@@ -274,6 +275,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   corePlugin,
   discordPlugin,
   gmailPlugin,
+  outlookPlugin,
   drivePlugin,
   formsPlugin,
   sheetsPlugin,

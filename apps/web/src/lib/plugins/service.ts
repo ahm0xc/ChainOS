@@ -33,7 +33,7 @@ function isOAuth(plugin: string, type: string) {
 
 function connectInApp(label: string) {
   return new Error(
-    `${label} is connected through Google in the app. Open Plugins and use Add or Reconnect there.`,
+    `${label} is connected through its own sign-in in the app. Open Plugins and use Add or Reconnect there.`,
   );
 }
 
@@ -236,9 +236,7 @@ export async function testPlugin(userId: string, input: TestPluginInput) {
     plugin = input.plugin;
     type = input.type;
     if (isOAuth(plugin, type))
-      throw new Error(
-        "Connect with Google first. The connection is checked as part of connecting.",
-      );
+      throw new Error("Sign in first. The connection is checked as part of connecting.");
     values = cleanValues(plugin, type, input.values);
   }
   const definition = typeOrThrow(plugin, type);
@@ -305,6 +303,33 @@ export async function saveConnectedPlugin(input: {
     valuesEncrypted,
   });
   return { id };
+}
+
+export function saveRefreshedValues(
+  projectId: string,
+  installedPluginId: string,
+  values: InstallValues,
+  replaced: InstallValues,
+) {
+  return db.transaction(
+    async (tx) => {
+      const [row] = await tx
+        .select()
+        .from(installedPlugin)
+        .where(
+          and(eq(installedPlugin.id, installedPluginId), eq(installedPlugin.projectId, projectId)),
+        );
+      if (!row) return;
+      const stored = decryptValues(row.valuesEncrypted, row.name);
+      // A reconnect in the meantime stored newer values, which a token from the old sign-in must not overwrite.
+      if (Object.keys(values).some((name) => stored[name] !== replaced[name])) return;
+      await tx
+        .update(installedPlugin)
+        .set({ valuesEncrypted: encryptSecret(JSON.stringify({ ...stored, ...values })) })
+        .where(eq(installedPlugin.id, row.id));
+    },
+    { behavior: "immediate" },
+  );
 }
 
 export async function resolveInstalledPlugins(

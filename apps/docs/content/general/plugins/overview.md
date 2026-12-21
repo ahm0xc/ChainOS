@@ -3,7 +3,7 @@ title: Plugins
 description: Add nodes for outside services by saving their credentials once.
 ---
 
-A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has fifteen:
+A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has sixteen:
 
 | Plugin                                                   | What it does                                                               |
 | -------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -19,6 +19,7 @@ A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS ha
 | [Notion](/general/plugins/notion/)                       | Update pages and databases, add blocks, and react to changes.              |
 | [OpenAI Compatible](/general/plugins/openai-compatible/) | Call any server that speaks the OpenAI API, such as Ollama or Groq.        |
 | [OpenRouter](/general/plugins/openrouter/)               | Run language, vision, image and embedding models.                          |
+| [Outlook](/general/plugins/outlook/)                     | Send, read, search and organize email.                                     |
 | [RevenueCat](/general/plugins/revenuecat/)               | Look up customers and subscriptions, and react to purchases.               |
 | [Typeform](/general/plugins/typeform/)                   | React to form responses, and read and manage forms and responses.          |
 | [YouTube](/general/plugins/youtube/)                     | Search YouTube and manage the videos and comments of your channel.         |
@@ -64,12 +65,12 @@ Each plugin asks for a default scope, shown in the dialog. Turn on **Use custom 
 
 Each installed plugin has these actions on the **Plugins** tab:
 
-| Action        | What it does                                                                        |
-| ------------- | ----------------------------------------------------------------------------------- |
-| **Test**      | Checks the saved credentials against the service.                                   |
-| **Reconnect** | Signs in with Google again, to renew access or change scopes. Google installs only. |
-| **Rename**    | Changes the name. Nodes keep using the install under its new name.                  |
-| **Remove**    | Deletes the install and its saved values.                                           |
+| Action        | What it does                                                                          |
+| ------------- | ------------------------------------------------------------------------------------- |
+| **Test**      | Checks the saved credentials against the service.                                     |
+| **Reconnect** | Signs in again, to renew access or change scopes. Google and Microsoft installs only. |
+| **Rename**    | Changes the name. Nodes keep using the install under its new name.                    |
+| **Remove**    | Deletes the install and its saved values.                                             |
 
 Saved values are never shown again, and they cannot be edited. To change a token, add a new install and point your nodes at it.
 

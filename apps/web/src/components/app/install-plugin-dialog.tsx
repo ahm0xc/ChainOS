@@ -33,6 +33,7 @@ import { Input } from "~/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { TrayPanel, TrayRow } from "~/components/ui/tray";
 import { createPlugin, startPluginOAuth, testPlugin } from "~/lib/plugins/functions";
+import { oauthProviderOf } from "~/lib/plugins/oauth-provider";
 
 function valuesOf(form: HTMLFormElement, fieldNames: string[]) {
   const data = new FormData(form);
@@ -211,7 +212,7 @@ export function InstallPluginDialog({
           ) : null}
           <FieldGroup key={selected.name}>
             {selected.oauth ? (
-              <RedirectUriField redirectUri={redirectUri} apiName={selected.oauth.apiName} />
+              <RedirectUriField redirectUri={redirectUri} oauth={selected.oauth} />
             ) : null}
             <Field>
               <FieldLabel htmlFor="plugin-name">Name</FieldLabel>
@@ -305,6 +306,7 @@ export function InstallPluginDialog({
               <ScopeFields
                 idPrefix="plugin"
                 defaultScopes={selected.oauth.defaultScopes}
+                requiredScopes={selected.oauth.requiredScopes}
                 initialScopes={null}
               />
             ) : null}
@@ -322,7 +324,7 @@ export function InstallPluginDialog({
               </Button>
             ) : null}
             <Button type="submit" disabled={pending}>
-              {selected.oauth ? "Connect with Google" : "Add plugin"}
+              {selected.oauth ? `Connect with ${oauthProviderOf(selected.oauth)}` : "Add plugin"}
             </Button>
           </DialogFooter>
         </form>
