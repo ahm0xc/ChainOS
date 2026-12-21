@@ -1,5 +1,5 @@
 import type { JsonValue, WorkflowGraph } from "./graph.ts";
-import type { InstalledPlugin } from "./plugins/contract.ts";
+import type { InstalledPlugin, InstallValues } from "./plugins/contract.ts";
 import type { FileStore } from "./plugins/files.ts";
 import type { Registry } from "./plugins/registry.ts";
 
@@ -77,6 +77,11 @@ export type EngineHost = {
     signal?: AbortSignal,
   ) => Promise<WorkflowCallResult>;
   respond: (response: WebhookResponse) => void;
+  saveInstalledPlugin?: (
+    id: string,
+    values: InstallValues,
+    replaced: InstallValues,
+  ) => Promise<void>;
 };
 
 export type EngineLimits = {

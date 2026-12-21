@@ -103,6 +103,7 @@ export type NodeContext<TConfig> = PluginContext & {
   node: GraphNode;
   config: TConfig;
   installed: InstallValues | null;
+  saveInstalled: (values: InstallValues) => Promise<void>;
   triggerPayload: JsonValue;
   evaluate: Evaluate;
   runCode: (code: string) => Promise<JsonValue>;

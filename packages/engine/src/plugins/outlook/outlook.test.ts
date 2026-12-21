@@ -401,6 +401,72 @@ describe("outlook plugin", () => {
     expect(output).toEqual({ folders: [], count: 0 });
   });
 
+  test("a send is not repeated after a 503 but is after a 429", async () => {
+    const config = { to: "a@example.com", subject: "x" };
+    const unavailable = fakeHttp(() => ({ status: 503, body: {} }));
+    const definition = nodeOf("outlook.send_email");
+    await expect(
+      definition?.run?.({
+        config: definition.config.parse(config),
+        installed: installedValues(),
+        http: unavailable.http,
+      } as never),
+    ).rejects.toThrow("Try again in a moment");
+    expect(unavailable.requests.filter((item) => item.url.endsWith("/sendMail"))).toHaveLength(1);
+    let attempts = 0;
+    const { requests } = await runAction("outlook.send_email", config, (): Reply => {
+      attempts++;
+      return attempts === 1
+        ? { status: 429, headers: { "retry-after": "0.01" }, body: {} }
+        : { status: 202, body: null };
+    });
+    expect(requests).toHaveLength(2);
+  });
+
+  test("a rotated refresh token is saved and used from then on", async () => {
+    const installed = installedValues();
+    const saved: InstallValues[] = [];
+    const tokenRequests: PluginHttpRequest[] = [];
+    const definition = nodeOf("outlook.list_folders");
+    const context = {
+      config: {},
+      installed,
+      saveInstalled: async (values: InstallValues) => {
+        saved.push(values);
+        Object.assign(installed, values);
+      },
+      http: {
+        request: async (input: PluginHttpRequest): Promise<HttpResponseOutput> => {
+          if (!input.url.includes("login.microsoftonline.com")) {
+            return { status: 200, headers: {}, body: { value: [] } };
+          }
+          tokenRequests.push(input);
+          return {
+            status: 200,
+            headers: {},
+            body: { access_token: "access-token", expires_in: 3600, refresh_token: "rotated" },
+          };
+        },
+      },
+    } as never;
+    await definition?.run?.(context);
+    await definition?.run?.(context);
+    expect(saved).toEqual([{ refreshToken: "rotated" }]);
+    expect(installed.refreshToken).toBe("rotated");
+    expect(tokenRequests).toHaveLength(1);
+  });
+
+  test("list folders follows the next page of a long folder list", async () => {
+    const next = `${graph}/mailFolders?$top=100&$skip=100`;
+    const { output, requests } = await runAction("outlook.list_folders", {}, (request): Reply =>
+      request.url === next
+        ? { body: { value: [{ id: "f2", displayName: "Second" }] } }
+        : { body: { value: [{ id: "f1", displayName: "First" }], "@odata.nextLink": next } },
+    );
+    expect(requests.map((item) => item.url)).toEqual([expect.stringContaining("$top=100"), next]);
+    expect(output).toMatchObject({ count: 2 });
+  });
+
   test("errors name the missing scope, a missing item and a missing mailbox", async () => {
     await expect(
       runAction("outlook.send_email", { to: "a@example.com", subject: "x" }, () => ({

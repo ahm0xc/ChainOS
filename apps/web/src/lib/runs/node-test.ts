@@ -10,7 +10,7 @@ import { createRunFiles, deleteRunFiles } from "~/lib/binary-data/run-files";
 import { db } from "~/lib/db";
 import { run, runStep } from "~/lib/db/schema";
 import { uuidv7 } from "~/lib/id";
-import { resolveInstalledPlugins } from "~/lib/plugins/service";
+import { resolveInstalledPlugins, saveRefreshedValues } from "~/lib/plugins/service";
 import { limitPayload, projectSecrets } from "~/lib/runner/execute-run";
 import { createProjectStorage } from "~/lib/runner/host";
 import { engineLimits } from "~/lib/runner/limits";
@@ -102,6 +102,8 @@ function testHost(projectId: string, runId: string): EngineHost {
       );
     },
     respond() {},
+    saveInstalledPlugin: (id, values, replaced) =>
+      saveRefreshedValues(projectId, id, values, replaced),
   };
 }
 
