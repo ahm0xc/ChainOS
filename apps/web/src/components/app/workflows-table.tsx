@@ -1,10 +1,13 @@
 import { FolderIcon } from "@solar-icons/react/outline/folder";
 import { MenuDotsIcon } from "@solar-icons/react/outline/menu-dots";
+import { PenIcon } from "@solar-icons/react/outline/pen";
 import { SquareArrowRightUpIcon } from "@solar-icons/react/outline/square-arrow-right-up";
 import { TrashBinTrashIcon } from "@solar-icons/react/outline/trash-bin-trash";
 import { Link, getRouteApi, useRouter } from "@tanstack/react-router";
+import { useState } from "react";
 
 import { notifyError, notifySuccess } from "~/components/app/notify";
+import { RenameWorkflowDialog } from "~/components/app/rename-workflow-dialog";
 import { RunStatusBadge } from "~/components/app/run-status";
 import { TimeAgo } from "~/components/app/time-ago";
 import { WorkflowStateToggle } from "~/components/app/workflow-state-toggle";
@@ -108,6 +111,7 @@ export function WorkflowsTable({
 }) {
   const router = useRouter();
   const projects = shellRoute.useLoaderData();
+  const [renaming, setRenaming] = useState<WorkflowRow | null>(null);
 
   function open(workflow: WorkflowRow) {
     void router.navigate({
@@ -153,90 +157,100 @@ export function WorkflowsTable({
   }
 
   return (
-    <Table>
-      <WorkflowsTableHead showProject={showProject} />
-      <TableBody>
-        {workflows.map((workflow) => (
-          <TableRow key={workflow.id} className="cursor-pointer" onClick={() => open(workflow)}>
-            <TableCell className="text-fg-primary max-w-[320px] truncate font-medium">
-              <Link
-                to="/p/$projectSlug/$workflowId"
-                params={{
-                  projectSlug: workflow.projectSlug,
-                  workflowId: workflow.id,
-                }}
-                className="focus-visible:outline-ring rounded-[4px] outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
-                onClick={(event) => event.stopPropagation()}
-              >
-                {workflow.name}
-              </Link>
-            </TableCell>
-            {showProject && <TableCell>{workflow.projectName}</TableCell>}
-            <TableCell onClick={(event) => event.stopPropagation()}>
-              <WorkflowStateToggle workflow={workflow} />
-            </TableCell>
-            <TableCell>
-              {workflow.lastRunStatus ? (
-                <span className="flex items-center gap-2">
-                  <RunStatusBadge status={workflow.lastRunStatus} />
-                  <span className="text-fg-tertiary">
-                    <TimeAgo timestamp={workflow.lastRunAt} />
-                  </span>
-                </span>
-              ) : (
-                <span className="text-fg-faint">Never run</span>
-              )}
-            </TableCell>
-            <TableCell className="text-fg-tertiary">
-              <TimeAgo timestamp={workflow.updatedAt} />
-            </TableCell>
-            <TableCell className="py-0 text-right" onClick={(event) => event.stopPropagation()}>
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Actions for ${workflow.name}`}
-                    />
-                  }
+    <>
+      <Table>
+        <WorkflowsTableHead showProject={showProject} />
+        <TableBody>
+          {workflows.map((workflow) => (
+            <TableRow key={workflow.id} className="cursor-pointer" onClick={() => open(workflow)}>
+              <TableCell className="text-fg-primary max-w-[320px] truncate font-medium">
+                <Link
+                  to="/p/$projectSlug/$workflowId"
+                  params={{
+                    projectSlug: workflow.projectSlug,
+                    workflowId: workflow.id,
+                  }}
+                  className="focus-visible:outline-ring rounded-[4px] outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
+                  onClick={(event) => event.stopPropagation()}
                 >
-                  <MenuDotsIcon />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48">
-                  <DropdownMenuItem onClick={() => open(workflow)}>
-                    <SquareArrowRightUpIcon />
-                    Open
-                  </DropdownMenuItem>
-                  <DropdownMenuSub>
-                    <DropdownMenuSubTrigger disabled={projects.length < 2}>
-                      <FolderIcon />
-                      Move to project
-                    </DropdownMenuSubTrigger>
-                    <DropdownMenuSubContent className="w-48">
-                      {projects
-                        .filter((item) => item.slug !== workflow.projectSlug)
-                        .map((item) => (
-                          <DropdownMenuItem
-                            key={item.id}
-                            onClick={() => moveToProject(workflow, item.id)}
-                          >
-                            <span className="truncate">{item.name}</span>
-                          </DropdownMenuItem>
-                        ))}
-                    </DropdownMenuSubContent>
-                  </DropdownMenuSub>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem variant="destructive" onClick={() => moveToTrash(workflow)}>
-                    <TrashBinTrashIcon />
-                    Move to trash
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+                  {workflow.name}
+                </Link>
+              </TableCell>
+              {showProject && <TableCell>{workflow.projectName}</TableCell>}
+              <TableCell onClick={(event) => event.stopPropagation()}>
+                <WorkflowStateToggle workflow={workflow} />
+              </TableCell>
+              <TableCell>
+                {workflow.lastRunStatus ? (
+                  <span className="flex items-center gap-2">
+                    <RunStatusBadge status={workflow.lastRunStatus} />
+                    <span className="text-fg-tertiary">
+                      <TimeAgo timestamp={workflow.lastRunAt} />
+                    </span>
+                  </span>
+                ) : (
+                  <span className="text-fg-faint">Never run</span>
+                )}
+              </TableCell>
+              <TableCell className="text-fg-tertiary">
+                <TimeAgo timestamp={workflow.updatedAt} />
+              </TableCell>
+              <TableCell className="py-0 text-right" onClick={(event) => event.stopPropagation()}>
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Actions for ${workflow.name}`}
+                      />
+                    }
+                  >
+                    <MenuDotsIcon />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-48">
+                    <DropdownMenuItem onClick={() => open(workflow)}>
+                      <SquareArrowRightUpIcon />
+                      Open
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setRenaming(workflow)}>
+                      <PenIcon />
+                      Rename
+                    </DropdownMenuItem>
+                    <DropdownMenuSub>
+                      <DropdownMenuSubTrigger disabled={projects.length < 2}>
+                        <FolderIcon />
+                        Move to project
+                      </DropdownMenuSubTrigger>
+                      <DropdownMenuSubContent className="w-48">
+                        {projects
+                          .filter((item) => item.slug !== workflow.projectSlug)
+                          .map((item) => (
+                            <DropdownMenuItem
+                              key={item.id}
+                              onClick={() => moveToProject(workflow, item.id)}
+                            >
+                              <span className="truncate">{item.name}</span>
+                            </DropdownMenuItem>
+                          ))}
+                      </DropdownMenuSubContent>
+                    </DropdownMenuSub>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem variant="destructive" onClick={() => moveToTrash(workflow)}>
+                      <TrashBinTrashIcon />
+                      Move to trash
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      <RenameWorkflowDialog
+        workflow={renaming}
+        onOpenChange={(open) => !open && setRenaming(null)}
+      />
+    </>
   );
 }
