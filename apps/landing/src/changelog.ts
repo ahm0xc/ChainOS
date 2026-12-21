@@ -30,6 +30,34 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.25",
+    date: "2026-12-21",
+    title: "Workflow list controls and infinite template directory",
+    summary:
+      "You can turn a workflow on or off and rename it from the workflows list, and the template directory loads more templates as you scroll.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "A switch in the workflows list to turn a workflow on or off without opening it.",
+          "A Draft badge in the workflows list for workflows that are not published or have changes that are not published yet.",
+          "A Rename action in the workflow actions menu.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "The template directory loads the next templates as you scroll instead of using a Load more button. It shows placeholder cards while loading and a Try again button if loading fails.",
+          "The logo on a public template page links to the home page.",
+        ],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has no database migration.",
+    },
+  },
+  {
     version: "0.1.24",
     date: "2026-12-20",
     title: "Profile pictures and a new template page",
