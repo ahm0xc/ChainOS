@@ -644,28 +644,36 @@ function Editor({
         hash: result.hash,
       });
       setTriggers(result.triggers);
+      setIsActive(result.isActive);
       await refreshTemplateState();
       if (result.templateError) {
         setTemplateWarning(result.templateError);
         toast.add({
           type: "warning",
           title: `Published version ${result.version}`,
-          description: "The workflow was published, but the template was not updated.",
+          description: result.activationError
+            ? `The template was not updated and the workflow is still off. ${result.activationError}`
+            : "The workflow was published, but the template was not updated.",
+        });
+        return;
+      }
+      if (result.activationError) {
+        toast.add({
+          type: "warning",
+          title: `Published version ${result.version}`,
+          description: `The workflow is still off. ${result.activationError}`,
         });
         return;
       }
       toast.add({
         type: "success",
         title: `Published version ${result.version}`,
-        description: updateTemplate
-          ? result.templateVersion
+        description:
+          updateTemplate && result.templateVersion
             ? `The template is now version ${result.templateVersion}.`
-            : isActive
+            : result.isActive
               ? "Webhooks now run this version."
-              : "Turn the workflow on to accept webhook requests."
-          : isActive
-            ? "Webhooks now run this version."
-            : "Turn the workflow on to accept webhook requests.",
+              : "Turn the workflow on to accept webhook requests.",
       });
     } catch (error) {
       report("Couldn’t publish", error);
