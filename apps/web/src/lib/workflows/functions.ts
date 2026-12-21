@@ -56,6 +56,7 @@ export const publishWorkflow = createServerFn({ method: "POST" })
     return service.publishWorkflow(user.id, data.workflowId, {
       updateTemplate: data.updateTemplate,
       acknowledgeWarnings: data.acknowledgeWarnings,
+      activateOnFirstPublish: true,
     });
   });
 

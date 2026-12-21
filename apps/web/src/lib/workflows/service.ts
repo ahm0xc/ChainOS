@@ -147,9 +147,17 @@ export async function renameWorkflow(userId: string, workflowId: string, name: s
 export async function publishWorkflow(
   userId: string,
   workflowId: string,
-  options?: { updateTemplate?: boolean; acknowledgeWarnings?: boolean },
+  options?: {
+    updateTemplate?: boolean;
+    acknowledgeWarnings?: boolean;
+    activateOnFirstPublish?: boolean;
+  },
 ) {
   const found = await ownedWorkflow(userId, workflowId);
+  const activating =
+    options?.activateOnFirstPublish === true &&
+    !found.workflow.publishedSnapshotId &&
+    !found.workflow.isActive;
   const graph = found.workflow.draftGraph;
   const [issue] = validateGraph(graph);
   if (issue) throw new Error(issue.message);
@@ -168,8 +176,28 @@ export async function publishWorkflow(
     .update(workflow)
     .set({ publishedSnapshotId: snapshot.id })
     .where(eq(workflow.id, found.workflow.id));
+
+  let isActive = found.workflow.isActive;
+  let activationError: string | undefined;
+  if (activating) {
+    try {
+      await activateWorkflow(found.project.ownerId, found.workflow.id);
+      isActive = true;
+    } catch (error) {
+      activationError = activationMessage(error);
+    }
+  }
   await syncSchedules(found.workflow.id);
-  await syncPluginWebhooks(found.workflow.id);
+  try {
+    await syncPluginWebhooks(found.workflow.id);
+  } catch (error) {
+    if (!activating || !isActive) throw error;
+    isActive = false;
+    activationError = activationMessage(error);
+    await db.update(workflow).set({ isActive: false }).where(eq(workflow.id, found.workflow.id));
+    await syncSchedules(found.workflow.id);
+    await syncPluginWebhooks(found.workflow.id).catch(() => {});
+  }
   await pruneTriggers(found.workflow.id, graph);
 
   let templateVersion: number | null = null;
@@ -193,8 +221,14 @@ export async function publishWorkflow(
     hash: snapshot.hash,
     triggers: await listTriggers(found.workflow.id),
     templateVersion,
+    isActive,
     ...(templateError ? { templateError } : {}),
+    ...(activationError ? { activationError } : {}),
   };
+}
+
+function activationMessage(error: unknown) {
+  return error instanceof Error ? error.message : "Could not turn the workflow on.";
 }
 
 export async function setWorkflowActive(userId: string, workflowId: string, isActive: boolean) {
