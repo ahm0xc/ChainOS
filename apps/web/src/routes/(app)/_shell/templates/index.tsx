@@ -4,7 +4,6 @@ import { createFileRoute, getRouteApi, useNavigate } from "@tanstack/react-route
 import { PageBody, PageHeader } from "~/components/app/page";
 import { ImportFileButton } from "~/components/templates/import-file-dialog";
 import { TemplateBrowse } from "~/components/templates/template-browse";
-import { isTemplateCategory } from "~/components/templates/template-meta";
 import { TemplatesTable, TemplatesTableSkeleton } from "~/components/templates/templates-table";
 import type { TemplateRow } from "~/components/templates/templates-table";
 import {
@@ -17,6 +16,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { Tray, TrayDescription, TrayHeader, TrayPanel, TrayTitle } from "~/components/ui/tray";
 import type { listProjects } from "~/lib/projects/functions";
+import { isTemplateCategory } from "~/lib/templates/categories";
 import { listDirectory, listMyTemplates } from "~/lib/templates/functions";
 
 const shellRoute = getRouteApi("/(app)/_shell");

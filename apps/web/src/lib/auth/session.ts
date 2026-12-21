@@ -20,7 +20,11 @@ export async function requireUser() {
 }
 
 export async function requireAdmin() {
-  const user = await requireUser();
-  if (!isAdminUser(user)) throw notFound();
-  return user;
+  const session = await auth.api.getSession({
+    headers: getRequestHeaders(),
+    query: { disableCookieCache: true },
+  });
+  if (!session) throw new Error("You are signed out. Sign in again to continue.");
+  if (!isAdminUser(session.user)) throw notFound();
+  return session.user;
 }

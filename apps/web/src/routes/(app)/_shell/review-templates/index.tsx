@@ -1,8 +1,8 @@
 import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 
-import { isTemplateCategory } from "~/components/templates/template-meta";
 import { TemplateReviewList } from "~/components/templates/template-review";
 import type { TemplateReviewFilters } from "~/components/templates/template-review";
+import { isTemplateCategory } from "~/lib/templates/categories";
 import { listTemplateReviews } from "~/lib/templates/functions";
 import { isReviewRequestType } from "~/lib/templates/review-filter";
 

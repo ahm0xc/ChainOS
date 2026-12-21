@@ -19,26 +19,13 @@ import {
 } from "~/components/ui/empty";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Tray, TrayDescription, TrayHeader, TrayPanel, TrayTitle } from "~/components/ui/tray";
-import { getOverview } from "~/lib/overview/functions";
+import { getOverviewPage } from "~/lib/overview/functions";
 import type { listProjects } from "~/lib/projects/functions";
-import { listRuns } from "~/lib/runs/functions";
-import { listWorkflows } from "~/lib/workflows/functions";
 
 const shellRoute = getRouteApi("/(app)/_shell");
 
 export const Route = createFileRoute("/(app)/_shell/")({
-  loader: async () => {
-    const [overview, runs, workflows] = await Promise.all([
-      getOverview(),
-      listRuns({ data: {} }),
-      listWorkflows({ data: {} }),
-    ]);
-    return {
-      overview,
-      runs: runs.runs.slice(0, 8),
-      workflows: workflows.slice(0, 6),
-    };
-  },
+  loader: () => getOverviewPage(),
   component: Overview,
   pendingComponent: OverviewPending,
 });
@@ -55,7 +42,7 @@ function OverviewPage({
   projects = [],
 }: {
   data?: {
-    overview: Awaited<ReturnType<typeof getOverview>>;
+    overview: Awaited<ReturnType<typeof getOverviewPage>>["overview"];
     runs: RunRow[];
     workflows: WorkflowRow[];
   };
