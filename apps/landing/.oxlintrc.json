@@ -14,7 +14,7 @@
     "**/.output/**",
     "**/.turbo/**",
     "**/.hamur/**",
-    "**/.vercel/**",
+    "**/.wrangler/**",
     "public/assets/**"
   ],
   "rules": {
