@@ -3,14 +3,17 @@ set -eu
 
 usage() {
   cat <<'EOF'
-Benchmark the docs app at one or more git refs and print the numbers as a table.
+Benchmark the docs or landing app at one or more git refs and print the numbers as a table.
 
 Usage: bun run benchmark:docs [options] [ref ...]
+       bun run benchmark:landing [options] [ref ...]
 
 A ref is a branch, tag, commit, or a pull request number (14 or #14).
-With no ref, the current HEAD is measured. Uncommitted changes are not included.
+The ref "." is the working tree as it is now, uncommitted changes included.
+With no ref, the current HEAD is measured.
 
 Options:
+  --app <name>      app under apps/ to measure: docs or landing (default docs)
   --runs <n>        build rounds per ref (default 10)
   --page-runs <n>   browser loads per page (default 5)
   --json <file>     also write the raw results to <file>
@@ -20,17 +23,19 @@ Options:
 
 Environment:
   CHROME            path to a Chrome or Chromium binary
-  DOCS_BASE         base path the docs are served under (default /docs)
-  DOCS_PAGES        comma-separated pages to load
-  DOCS_NAV          "from,to" pages for the click-to-next-page measurement
+  SITE_BASE         base path the site is served under (default /docs for docs, none for landing)
+  SITE_PAGES        comma-separated pages to load
+  SITE_NAV          "from,to" pages for the click-to-next-page measurement
 
 Examples:
   bun run benchmark:docs
   bun run benchmark:docs main 14
   bun run benchmark:docs --runs 5 main my-branch
+  bun run benchmark:landing main .
 EOF
 }
 
+APP=docs
 RUNS=10
 PAGE_RUNS=5
 JSON_OUT=""
@@ -40,6 +45,7 @@ REFS=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
+    --app) APP="$2"; shift 2 ;;
     --runs) RUNS="$2"; shift 2 ;;
     --page-runs) PAGE_RUNS="$2"; shift 2 ;;
     --json) JSON_OUT="$2"; shift 2 ;;
@@ -53,11 +59,16 @@ done
 
 [ -n "$REFS" ] || REFS="HEAD"
 
+case "$APP" in
+  docs|landing) ;;
+  *) echo "Unknown app: $APP" >&2; exit 1 ;;
+esac
+
 command -v bun >/dev/null 2>&1 || { echo "bun is required" >&2; exit 1; }
 command -v git >/dev/null 2>&1 || { echo "git is required" >&2; exit 1; }
 
 REPO="$(git rev-parse --show-toplevel)"
-WORK="$(mktemp -d "${TMPDIR:-/tmp}/bench-docs.XXXXXX")"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/bench-$APP.XXXXXX")"
 
 cleanup() {
   if [ "$KEEP" = 1 ]; then
@@ -112,7 +123,11 @@ index=0
 for ref in $REFS; do
   index=$((index + 1))
   number="${ref#\#}"
+  sha=""
   case "$number" in
+    .)
+      label="working tree"
+      ;;
     *[!0-9]*|"")
       sha="$(git -C "$REPO" rev-parse --verify --quiet "$ref^{commit}")" || { echo "Unknown ref: $ref" >&2; exit 1; }
       label="$ref"
@@ -123,19 +138,26 @@ for ref in $REFS; do
       label="#$number"
       ;;
   esac
-  short="$(git -C "$REPO" rev-parse --short "$sha")"
   dir="$WORK/ref-$index"
   mkdir -p "$dir"
-  echo "Preparing $label ($short)" >&2
-  git -C "$REPO" archive "$sha" | tar -x -C "$dir"
-  [ -f "$dir/apps/docs/package.json" ] || { echo "$label has no apps/docs" >&2; exit 1; }
-  (cd "$dir" && bun install --filter docs --ignore-scripts --frozen-lockfile >/dev/null 2>&1) ||
-    (cd "$dir" && bun install --filter docs --ignore-scripts >/dev/null 2>&1) ||
-    { echo "bun install failed for $label" >&2; exit 1; }
-  if grep -q '"postinstall"' "$dir/apps/docs/package.json"; then
-    (cd "$dir/apps/docs" && bun run postinstall >/dev/null 2>&1) || true
+  if [ -n "$sha" ]; then
+    label="$label ($(git -C "$REPO" rev-parse --short "$sha"))"
+    echo "Preparing $label" >&2
+    git -C "$REPO" archive "$sha" | tar -x -C "$dir"
+  else
+    echo "Preparing $label" >&2
+    (cd "$REPO" && git ls-files -co --exclude-standard | while IFS= read -r file; do
+      [ -f "$file" ] && printf '%s\n' "$file"
+    done | tar -cf - -T -) | tar -x -C "$dir"
   fi
-  TARGETS="$TARGETS$label ($short)	$dir
+  [ -f "$dir/apps/$APP/package.json" ] || { echo "$label has no apps/$APP" >&2; exit 1; }
+  (cd "$dir" && bun install --filter "$APP" --ignore-scripts --frozen-lockfile >/dev/null 2>&1) ||
+    (cd "$dir" && bun install --filter "$APP" --ignore-scripts >/dev/null 2>&1) ||
+    { echo "bun install failed for $label" >&2; exit 1; }
+  if grep -q '"postinstall"' "$dir/apps/$APP/package.json"; then
+    (cd "$dir/apps/$APP" && bun run postinstall >/dev/null 2>&1) || true
+  fi
+  TARGETS="$TARGETS$label	$dir
 "
 done
 
@@ -144,7 +166,7 @@ case "$JSON_OUT" in
   *) JSON_OUT="$PWD/$JSON_OUT" ;;
 esac
 
-BENCH_TARGETS="$TARGETS" BENCH_RUNS="$RUNS" BENCH_PAGE_RUNS="$PAGE_RUNS" BENCH_CHROME="$CHROME_BIN" BENCH_JSON="$JSON_OUT" \
-  bun "$(dirname "$0")/docs.ts" &
+BENCH_APP="$APP" BENCH_TARGETS="$TARGETS" BENCH_RUNS="$RUNS" BENCH_PAGE_RUNS="$PAGE_RUNS" BENCH_CHROME="$CHROME_BIN" BENCH_JSON="$JSON_OUT" \
+  bun "$(dirname "$0")/site.ts" &
 BENCH_PID=$!
 wait "$BENCH_PID"

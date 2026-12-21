@@ -1,6 +1,6 @@
 import { FeatureBlock } from "../components/feature-block.tsx";
 import { agents } from "../content.ts";
-import { AgentsDemo } from "./agents-demo.tsx";
+import AgentsDemo from "../islands/agents-demo.tsx";
 
 export function AgentsSection() {
   return (
@@ -11,8 +11,7 @@ export function AgentsSection() {
       tint="pale"
       layout="left"
       points={agents.steps}
-    >
-      <AgentsDemo />
-    </FeatureBlock>
+      demo={AgentsDemo}
+    />
   );
 }

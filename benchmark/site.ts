@@ -8,27 +8,39 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { extname, join } from "node:path";
+import { extname, join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
 
 const runs = Number(process.env.BENCH_RUNS);
 const pageRuns = Number(process.env.BENCH_PAGE_RUNS);
 const chrome = process.env.BENCH_CHROME ?? "";
-const base = (process.env.DOCS_BASE ?? "/docs").replace(/\/$/, "");
-const wantedPages = (
-  process.env.DOCS_PAGES ??
-  "general/getting-started/introduction/,self-hosted/installation/,general/plugins/github/"
-).split(",");
-const [navFrom, navTo] = (
-  process.env.DOCS_NAV ?? "general/getting-started/introduction/,general/getting-started/concepts/"
-).split(",");
+const apps = {
+  docs: {
+    base: "/docs",
+    pages:
+      "general/getting-started/introduction/,self-hosted/installation/,general/plugins/github/",
+    nav: "general/getting-started/introduction/,general/getting-started/concepts/",
+  },
+  landing: { base: "", pages: ",changelog,privacy", nav: ",changelog" },
+};
+const appName = (process.env.BENCH_APP ?? "docs") as keyof typeof apps;
+const app = apps[appName];
+const base = (process.env.SITE_BASE ?? app.base).replace(/\/$/, "");
+const wantedPages = (process.env.SITE_PAGES ?? app.pages).split(",");
+const [navFrom, navTo] = (process.env.SITE_NAV ?? app.nav).split(",");
 
 const targets = process.env
   .BENCH_TARGETS!.split("\n")
   .filter(Boolean)
   .map((line, i) => {
     const [label, dir] = line.split("\t");
-    return { label, repo: dir, cwd: join(dir, "apps/docs"), devPort: 4750 + i, sitePort: 4770 + i };
+    return {
+      label,
+      repo: dir,
+      cwd: join(dir, "apps", appName),
+      devPort: 4750 + i,
+      sitePort: 4770 + i,
+    };
   });
 
 type Target = (typeof targets)[number];
@@ -148,6 +160,8 @@ const measureOutput = (target: Target) => {
   let files = 0;
   let gzip = 0;
   let jsGzip = 0;
+  let cssGzip = 0;
+  let htmlGzip = 0;
   for (const file of walk(dir)) {
     const ext = extname(file);
     const size = [".woff2", ".png", ".jpg", ".webp"].includes(ext)
@@ -155,9 +169,18 @@ const measureOutput = (target: Target) => {
       : gzipSync(readFileSync(file)).length;
     files += 1;
     gzip += size;
-    if (ext === ".js") jsGzip += size;
+    const built = !existsSync(join(target.cwd, "public", relative(dir, file)));
+    if (ext === ".js" && built) jsGzip += size;
+    if (ext === ".css" && built) cssGzip += size;
+    if (ext === ".html") htmlGzip += size;
   }
-  return { files, gzipKb: gzip / 1024, jsGzipKb: jsGzip / 1024 };
+  return {
+    files,
+    gzipKb: gzip / 1024,
+    jsGzipKb: jsGzip / 1024,
+    cssGzipKb: cssGzip / 1024,
+    htmlGzipKb: htmlGzip / 1024,
+  };
 };
 
 const measureDev = async (target: Target, firstPage: string) => {
@@ -207,6 +230,20 @@ const contentTypes: Record<string, string> = {
   ".woff2": "font/woff2",
 };
 
+const isSinglePage = (dir: string) =>
+  existsSync(join(dir, "index.html")) && !existsSync(join(dir, "404.html"));
+
+const hasPage = (dir: string, page: string) =>
+  existsSync(join(dir, page, "index.html")) || isSinglePage(dir);
+
+const resolveFile = (dir: string, rel: string) => {
+  const direct = join(dir, rel);
+  if (existsSync(direct) && statSync(direct).isFile()) return direct;
+  const index = join(direct, "index.html");
+  if (existsSync(index)) return index;
+  return isSinglePage(dir) && !extname(rel) ? join(dir, "index.html") : null;
+};
+
 const serve = (dir: string, port: number) => {
   const cache = new Map<string, { body: Uint8Array; headers: Record<string, string> }>();
   return Bun.serve({
@@ -215,9 +252,8 @@ const serve = (dir: string, port: number) => {
       const path = decodeURIComponent(new URL(req.url).pathname);
       if (!path.startsWith(`${base}/`)) return new Response("not found", { status: 404 });
       const rel = path.slice(base.length + 1);
-      const file = join(dir, rel.endsWith("/") || rel === "" ? `${rel}index.html` : rel);
-      if (!existsSync(file) || statSync(file).isDirectory())
-        return new Response("not found", { status: 404 });
+      const file = resolveFile(dir, rel);
+      if (!file) return new Response("not found", { status: 404 });
       let hit = cache.get(file);
       if (!hit) {
         const ext = extname(file);
@@ -412,16 +448,9 @@ const clickThrough = async (origin: string, profile: Profile) => {
     await browser.evaluate(`(() => {
       const link = [...document.querySelectorAll('a[href$="${base}/${navTo}"]')].find((a) => a.getClientRects().length);
       if (!link) return "null";
-      link.scrollIntoView({ block: "center" });
+      link.scrollIntoView({ block: "center", behavior: "instant" });
       const r = link.getBoundingClientRect();
-      const title = document.title;
-      window.__navDone = new Promise((resolve) => {
-        const tick = () => {
-          if (location.pathname.endsWith("/${navTo}") && document.title !== title) requestAnimationFrame(() => resolve(performance.now()));
-          else requestAnimationFrame(tick);
-        };
-        window.__navTick = tick;
-      });
+      window.__navFrom = document.title;
       return JSON.stringify({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
     })()`),
   );
@@ -431,7 +460,12 @@ const clickThrough = async (origin: string, profile: Profile) => {
   }
   await browser.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: point.x, y: point.y });
   await Bun.sleep(profile.network ? 400 : 150);
-  await browser.evaluate("window.__navStart = performance.now(); window.__navTick(); 0");
+  const arrived = `(() => {
+    if (!location.pathname.endsWith("/${navTo}")) return false;
+    if (window.__navFrom === undefined) return performance.getEntriesByName("first-contentful-paint").length > 0;
+    return document.title !== window.__navFrom;
+  })()`;
+  const start = performance.now();
   await browser.send("Input.dispatchMouseEvent", {
     type: "mousePressed",
     x: point.x,
@@ -446,10 +480,14 @@ const clickThrough = async (origin: string, profile: Profile) => {
     button: "left",
     clickCount: 1,
   });
-  const ms = await Promise.race([
-    browser.evaluate<number>("window.__navDone.then((end) => end - window.__navStart)"),
-    Bun.sleep(15000).then(() => Number.NaN),
-  ]);
+  let ms = Number.NaN;
+  while (performance.now() - start < 15000) {
+    if (await browser.evaluate<boolean>(arrived)) {
+      ms = performance.now() - start;
+      break;
+    }
+    await Bun.sleep(4);
+  }
   await idle(1000);
   const kb = totals().kb - before.kb;
   await browser.close();
@@ -458,7 +496,7 @@ const clickThrough = async (origin: string, profile: Profile) => {
 
 const measurePages = async (target: Target) => {
   const dir = outputDir(target)!;
-  const pages = wantedPages.filter((page) => existsSync(join(dir, page, "index.html")));
+  const pages = wantedPages.filter((page) => hasPage(dir, page));
   if (!pages.length) return null;
   const server = serve(dir, target.sitePort);
   const origin = `http://localhost:${target.sitePort}`;
@@ -475,7 +513,7 @@ const measurePages = async (target: Target) => {
         ),
       );
     }
-    const canNavigate = [navFrom, navTo].every((page) => existsSync(join(dir, page, "index.html")));
+    const canNavigate = [navFrom, navTo].every((page) => hasPage(dir, page));
     const clicks = [];
     for (let i = 0; canNavigate && i < pageRuns; i++)
       clicks.push(await clickThrough(origin, profile));
@@ -528,8 +566,7 @@ for (let round = 0; round < runs; round++) {
 const measure = async (target: Target, i: number) => {
   log(`Measuring ${target.label}`);
   const output = measureOutput(target);
-  const firstPage =
-    wantedPages.find((page) => existsSync(join(outputDir(target)!, page, "index.html"))) ?? "";
+  const firstPage = wantedPages.find((page) => hasPage(outputDir(target)!, page)) ?? "";
   return {
     label: target.label,
     deps: measureDeps(target),
@@ -566,6 +603,8 @@ const rows: [string, (r: Result) => string][] = [
   ["Output files", (r) => number(r.output.files)],
   ["Output size, gzip (kB)", (r) => number(r.output.gzipKb)],
   ["Output JavaScript, gzip (kB)", (r) => number(r.output.jsGzipKb)],
+  ["Output CSS, gzip (kB)", (r) => number(r.output.cssGzipKb, 1)],
+  ["Output HTML, gzip (kB)", (r) => number(r.output.htmlGzipKb, 1)],
   ["Page transfer, first visit (kB)", (r) => number(r.pages?.mobile.kb, 1)],
   ["Page JavaScript, first visit (kB)", (r) => number(r.pages?.mobile.jsKb, 1)],
   ["Page requests", (r) => number(r.pages?.mobile.requests, 1)],

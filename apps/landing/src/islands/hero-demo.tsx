@@ -17,7 +17,7 @@ import { useRef } from "react";
 import { StepStatus } from "../components/step-status.tsx";
 import { hero } from "../content.ts";
 import { useInView } from "../hooks/use-in-view.ts";
-import { ChainosMark } from "./chainos-mark.tsx";
+import { ChainosMark } from "../sections/chainos-mark.tsx";
 
 const { demo } = hero;
 const chain = demo.steps.slice(0, 3);
@@ -88,7 +88,7 @@ function Node({ index }: { index: number }) {
   );
 }
 
-export function HeroDemo() {
+export default function HeroDemo() {
   const runRef = useRef(0);
   const rootRef = useInView<HTMLDivElement>(0.2, () => {
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) play();

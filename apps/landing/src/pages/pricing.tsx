@@ -1,24 +1,13 @@
+import { Island, useHead } from "@hamur/adapter-react";
 import { ArrowRightIcon } from "@solar-icons/react/outline/arrow-right";
-import { createFileRoute } from "@tanstack/react-router";
-import { useEffect } from "react";
 
 import { Container } from "../components/container.tsx";
 import { LinkButton } from "../components/link-button.tsx";
 import { links, pricing } from "../content.ts";
-import { PricingPlans } from "../sections/pricing-plans.tsx";
+import PricingPlans from "../islands/pricing-plans.tsx";
 
-export const Route = createFileRoute("/pricing")({
-  component: PricingPage,
-});
-
-function PricingPage() {
-  useEffect(() => {
-    const previous = document.title;
-    document.title = "Pricing · ChainOS";
-    return () => {
-      document.title = previous;
-    };
-  }, []);
+export default function PricingPage() {
+  useHead({ title: "Pricing · ChainOS" });
 
   return (
     <main id="top" className="pt-32 pb-16 sm:pt-40 sm:pb-24">
@@ -30,7 +19,7 @@ function PricingPage() {
           <p className="text-muted mt-4 max-w-[560px] text-[17px]/7 text-pretty">{pricing.lead}</p>
         </header>
         <div className="animate-rise [animation-delay:140ms]">
-          <PricingPlans />
+          <Island component={PricingPlans} />
           <section
             aria-labelledby="self-hosted-title"
             className="bg-page mt-4 flex flex-col gap-6 rounded-[14px] p-6 shadow-[0_0_0_0.5px_var(--color-line)] sm:p-7 lg:flex-row lg:items-center lg:justify-between lg:gap-10"

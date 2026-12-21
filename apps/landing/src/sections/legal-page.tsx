@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useHead } from "@hamur/adapter-react";
 
 import { Container } from "../components/container.tsx";
 import { RichText } from "../components/rich-text.tsx";
@@ -8,13 +8,7 @@ import type { LegalDocument } from "../legal.ts";
 const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "long", timeZone: "UTC" });
 
 export function LegalPage({ document: page }: { document: LegalDocument }) {
-  useEffect(() => {
-    const previous = document.title;
-    document.title = `${page.title} · ChainOS`;
-    return () => {
-      document.title = previous;
-    };
-  }, [page.title]);
+  useHead({ title: `${page.title} · ChainOS` });
 
   return (
     <main id="top" className="pt-32 pb-8 sm:pt-40">

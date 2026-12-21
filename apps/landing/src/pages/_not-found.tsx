@@ -1,8 +1,8 @@
+import { Container } from "../components/container.tsx";
+import { LinkButton } from "../components/link-button.tsx";
 import { notFound } from "../content.ts";
-import { Container } from "./container.tsx";
-import { LinkButton } from "./link-button.tsx";
 
-export function NotFound() {
+export default function NotFound() {
   return (
     <main className="pt-40 pb-24 sm:pb-32">
       <Container className="flex flex-col items-start gap-5">
