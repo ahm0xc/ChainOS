@@ -120,8 +120,8 @@ describe("outlook plugin", () => {
       { to: "a@example.com", subject: "Hi", body: "<p>Hallo</p>", format: "html" },
       () => ({ status: 202 }),
     );
-    const message = (requests[0]?.json as { message: { body: unknown } }).message;
-    expect(message.body).toEqual({ contentType: "HTML", content: "<p>Hallo</p>" });
+    const sent = requests[0]?.json as { message: { body: unknown } } | undefined;
+    expect(sent?.message.body).toEqual({ contentType: "HTML", content: "<p>Hallo</p>" });
   });
 
   test("send email refuses bad addresses and missing recipients", async () => {
