@@ -1,4 +1,5 @@
 import { useMatches, useRouter } from "@tanstack/react-router";
+import { Suspense } from "react";
 
 // A pending layout replaces everything below it, so its own skeleton would hide
 // the page being opened. This renders the pending component of the route below
@@ -13,5 +14,10 @@ export function PendingOutlet({ from }: { from: string }) {
   });
   if (!childRouteId) return null;
   const Pending = router.routesById[childRouteId].options.pendingComponent;
-  return Pending ? <Pending /> : null;
+  if (!Pending) return null;
+  return (
+    <Suspense fallback={null}>
+      <Pending />
+    </Suspense>
+  );
 }

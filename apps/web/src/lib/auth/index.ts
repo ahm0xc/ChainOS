@@ -103,6 +103,10 @@ export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
   database: drizzleAdapter(db, { provider: "sqlite", schema }),
   emailAndPassword: { enabled: passwordSignInEnabled },
+  // Every server function checks the session, so a page that calls four of them
+  // read it from the database four times. The signed cookie answers for a minute
+  // instead. A session revoked elsewhere stays usable for up to that long.
+  session: { cookieCache: { enabled: true, maxAge: 60 } },
   socialProviders: { ...(github && { github }), ...(google && { google }) },
   disabledPaths: ["/token"],
   databaseHooks: {
