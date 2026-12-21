@@ -8,12 +8,13 @@ export const links = {
   github: { label: "See the code on GitHub", href: "https://github.com/ahm0xc/ChainOS" },
   discord: { label: "Join the Discord", href: "https://discord.gg/UdydDa7Dm4" },
   starAction: { label: "Star on Github", href: "https://github.com/ahm0xc/ChainOS" },
+  choosePlan: { href: "https://app.chainos.run/paywall" },
 };
 
 export const navWords = [
-  { label: "Cloud", href: "https://app.chainos.run" },
   { label: "Docs", href: docsHref("/general/getting-started/introduction/") },
   { label: "Self-host", href: docsHref("/self-hosted/overview/") },
+  { label: "Pricing", href: "/pricing" },
   { label: "Changelog", href: "/changelog" },
   { label: "FAQ", href: "/#questions" },
 ];
@@ -337,6 +338,88 @@ export const questions = {
   ],
 };
 
+export type BillingInterval = "month" | "year";
+
+export const pricing = {
+  title: "Free to start, free to self-host.",
+  lead: "ChainOS Cloud has a free plan and three paid plans, priced by how many runs you need each month. Hosting it yourself costs nothing.",
+  intervals: [
+    { id: "month", label: "Monthly" },
+    { id: "year", label: "Yearly" },
+  ] satisfies { id: BillingInterval; label: string }[],
+  yearlyNote: "2 months free on yearly",
+  recommendedLabel: "Recommended",
+  plans: [
+    {
+      name: "Free",
+      monthlyPrice: 0,
+      yearlyPrice: 0,
+      recommended: false,
+      action: "Start for free",
+      features: [
+        { text: "500 runs per month", detail: "" },
+        { text: "3 active workflows", detail: "" },
+        { text: "1 concurrent run", detail: "" },
+        { text: "Schedules every 15 minutes", detail: "" },
+        { text: "3 days of run history", detail: "" },
+      ],
+    },
+    {
+      name: "Basic",
+      monthlyPrice: 12,
+      yearlyPrice: 120,
+      recommended: true,
+      action: "Choose Basic",
+      features: [
+        { text: "10,000 runs per month", detail: "Then $1.50 per 1,000 runs" },
+        { text: "20 active workflows", detail: "" },
+        { text: "5 concurrent runs", detail: "" },
+        { text: "Schedules every minute", detail: "" },
+        { text: "14 days of run history", detail: "" },
+      ],
+    },
+    {
+      name: "Pro",
+      monthlyPrice: 29,
+      yearlyPrice: 290,
+      recommended: false,
+      action: "Choose Pro",
+      features: [
+        { text: "50,000 runs per month", detail: "Then $1 per 1,000 runs" },
+        { text: "Unlimited active workflows", detail: "" },
+        { text: "20 concurrent runs", detail: "" },
+        { text: "Schedules every minute", detail: "" },
+        { text: "30 days of run history", detail: "" },
+      ],
+    },
+    {
+      name: "Scale",
+      monthlyPrice: 99,
+      yearlyPrice: 990,
+      recommended: false,
+      action: "Choose Scale",
+      features: [
+        { text: "250,000 runs per month", detail: "Then $0.60 per 1,000 runs" },
+        { text: "Unlimited active workflows", detail: "" },
+        { text: "50 concurrent runs", detail: "" },
+        { text: "Schedules every minute", detail: "" },
+        { text: "90 days of run history", detail: "" },
+      ],
+    },
+  ],
+  perMonth: "per month",
+  freeNote: "No card needed",
+  monthlyNote: "Billed monthly",
+  yearlyBilled: "Billed yearly at",
+  selfHost: {
+    title: "Self-hosted",
+    price: "Free",
+    body: "Run ChainOS on your own server with no limits on runs, workflows or schedules. The code is on GitHub under AGPL-3.0.",
+  },
+  footnote:
+    "Prices are in US dollars. On paid plans, runs beyond the included amount are billed per 1,000. The Free plan stops running workflows at its limit until the next month.",
+};
+
 export const notFound = {
   code: "404",
   title: "Page not found",
@@ -360,6 +443,7 @@ export const footer = {
       title: "Run it",
       items: [
         { label: "ChainOS Cloud", href: "https://app.chainos.run" },
+        { label: "Pricing", href: "/pricing" },
         { label: "Docs", href: docsHref("/general/getting-started/introduction/") },
         { label: "Self-host", href: docsHref("/self-hosted/overview/") },
         { label: "Changelog", href: "/changelog" },
