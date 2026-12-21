@@ -17,9 +17,9 @@ import { graphHash, upsertSnapshot } from "~/lib/runner/snapshots";
 import type { CreateWorkflowInput, SaveDraftInput } from "./schemas";
 import { ensureTriggers, listTriggers, pruneTriggers } from "./triggers";
 
-export async function listWorkflows(userId: string, projectSlug?: string) {
+export async function listWorkflows(userId: string, projectSlug?: string, limit?: number) {
   const scope = projectSlug ? await ownedProjectBySlug(userId, projectSlug) : null;
-  const rows = await db
+  const query = db
     .select({
       id: workflow.id,
       name: workflow.name,
@@ -48,6 +48,7 @@ export async function listWorkflows(userId: string, projectSlug?: string) {
       ),
     )
     .orderBy(desc(workflow.updatedAt));
+  const rows = await (limit ? query.limit(limit) : query);
   return rows.map(({ draftGraph, publishedHash, ...row }) => ({
     ...row,
     isPublished: Boolean(row.isPublished),
@@ -75,32 +76,36 @@ export async function createWorkflow(
 
 export async function getWorkflow(userId: string, workflowId: string) {
   const found = await ownedWorkflow(userId, workflowId);
-  const [published] = found.workflow.publishedSnapshotId
-    ? await db
-        .select({
-          snapshotId: workflowSnapshot.id,
-          version: workflowSnapshot.version,
-          hash: workflowSnapshot.hash,
-        })
-        .from(workflowSnapshot)
-        .where(eq(workflowSnapshot.id, found.workflow.publishedSnapshotId))
-    : [];
-  const secrets = await db
-    .select({ name: secret.name })
-    .from(secret)
-    .where(eq(secret.projectId, found.project.id))
-    .orderBy(secret.name);
-  const siblings = await db
-    .select({ id: workflow.id, name: workflow.name })
-    .from(workflow)
-    .where(
-      and(
-        eq(workflow.projectId, found.project.id),
-        isNull(workflow.deletedAt),
-        ne(workflow.id, found.workflow.id),
-      ),
-    )
-    .orderBy(workflow.name);
+  const [[published], secrets, siblings, triggers, installedPlugins] = await Promise.all([
+    found.workflow.publishedSnapshotId
+      ? db
+          .select({
+            snapshotId: workflowSnapshot.id,
+            version: workflowSnapshot.version,
+            hash: workflowSnapshot.hash,
+          })
+          .from(workflowSnapshot)
+          .where(eq(workflowSnapshot.id, found.workflow.publishedSnapshotId))
+      : [],
+    db
+      .select({ name: secret.name })
+      .from(secret)
+      .where(eq(secret.projectId, found.project.id))
+      .orderBy(secret.name),
+    db
+      .select({ id: workflow.id, name: workflow.name })
+      .from(workflow)
+      .where(
+        and(
+          eq(workflow.projectId, found.project.id),
+          isNull(workflow.deletedAt),
+          ne(workflow.id, found.workflow.id),
+        ),
+      )
+      .orderBy(workflow.name),
+    ensureTriggers(found.workflow.id, found.workflow.draftGraph),
+    installedPluginOptionsOf(found.project.id),
+  ]);
   return {
     id: found.workflow.id,
     name: found.workflow.name,
@@ -114,9 +119,9 @@ export async function getWorkflow(userId: string, workflowId: string) {
       slug: found.project.slug,
       name: found.project.name,
     },
-    triggers: await ensureTriggers(found.workflow.id, found.workflow.draftGraph),
+    triggers,
     secretNames: secrets.map((row) => row.name),
-    installedPlugins: await installedPluginOptionsOf(found.project.id),
+    installedPlugins,
     workflows: siblings,
   };
 }

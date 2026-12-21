@@ -10,8 +10,7 @@ import { syncSchedulesOfProject } from "~/lib/runner/schedules";
 import { availableSlug, ensureDefaultProject } from "./default-project";
 import type { CreateProjectInput, UpdateProjectInput } from "./schemas";
 
-export async function listProjects(userId: string) {
-  await ensureDefaultProject(userId);
+function projectsOf(userId: string) {
   return db
     .select({
       id: project.id,
@@ -25,6 +24,13 @@ export async function listProjects(userId: string) {
     .where(and(eq(project.ownerId, userId), isNull(project.deletedAt)))
     .groupBy(project.id)
     .orderBy(desc(project.createdAt));
+}
+
+export async function listProjects(userId: string) {
+  const projects = await projectsOf(userId);
+  if (projects.length > 0) return projects;
+  await ensureDefaultProject(userId);
+  return projectsOf(userId);
 }
 
 export async function getProjectBySlug(userId: string, slug: string) {
