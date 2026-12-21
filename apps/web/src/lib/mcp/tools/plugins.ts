@@ -141,7 +141,7 @@ export const pluginTools = [
       const setup = setupOf(args.plugin, args.type);
       if (setup.oauth) {
         throw new Error(
-          `${setup.label} signs in through Google in the browser, so it cannot be installed from here. Ask the user to open the project’s Plugins page and add it there.`,
+          `${setup.label} signs in through the browser, so it cannot be installed from here. Ask the user to open the project’s Plugins page and add it there.`,
         );
       }
       const target = {

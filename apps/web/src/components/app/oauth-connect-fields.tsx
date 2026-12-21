@@ -1,3 +1,4 @@
+import type { OAuthDefinition } from "@repo/engine";
 import { useState } from "react";
 
 import {
@@ -12,10 +13,10 @@ import { Textarea } from "~/components/ui/textarea";
 
 export function RedirectUriField({
   redirectUri,
-  apiName,
+  oauth,
 }: {
   redirectUri: string;
-  apiName: string;
+  oauth: OAuthDefinition;
 }) {
   return (
     <Field>
@@ -27,9 +28,8 @@ export function RedirectUriField({
         </CodeBlockActions>
       </CodeBlock>
       <FieldDescription>
-        In Google Cloud, open APIs & Services, then Credentials, create an OAuth client of type Web
-        application, and add this under Authorized redirect URIs. Enable the {apiName} in the API
-        Library too.
+        {oauth.setupHelp ??
+          `In Google Cloud, open APIs & Services, then Credentials, create an OAuth client of type Web application, and add this under Authorized redirect URIs. Enable the ${oauth.apiName} in the API Library too.`}
       </FieldDescription>
     </Field>
   );
@@ -38,10 +38,12 @@ export function RedirectUriField({
 export function ScopeFields({
   idPrefix,
   defaultScopes,
+  requiredScopes,
   initialScopes,
 }: {
   idPrefix: string;
   defaultScopes: string[];
+  requiredScopes: string[];
   initialScopes: string | null;
 }) {
   const [custom, setCustom] = useState(initialScopes !== null);
@@ -71,7 +73,8 @@ export function ScopeFields({
             className="font-mono"
           />
           <FieldDescription>
-            One scope per line. The openid and email scopes are always added.
+            One scope per line. {requiredScopes.join(", ")}{" "}
+            {requiredScopes.length === 1 ? "is" : "are"} always added.
           </FieldDescription>
         </Field>
       ) : null}

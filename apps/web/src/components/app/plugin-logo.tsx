@@ -19,6 +19,7 @@ const logos: Record<string, Logo> = {
   notion: { src: "/plugin-icons/notion.svg" },
   "openai-compatible": { src: "/plugin-icons/openai-compatible.svg", tinted: true },
   openrouter: { src: "/plugin-icons/openrouter.svg", tinted: true },
+  outlook: { src: "/plugin-icons/outlook.svg" },
   revenuecat: { src: "/plugin-icons/revenuecat.svg" },
   sheets: { src: "/plugin-icons/sheets.svg" },
   typeform: { src: "/plugin-icons/typeform.svg", tinted: true },

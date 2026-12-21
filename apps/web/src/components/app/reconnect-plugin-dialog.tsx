@@ -16,6 +16,7 @@ import {
   DialogTrigger,
 } from "~/components/ui/dialog";
 import { startPluginOAuth } from "~/lib/plugins/functions";
+import { oauthProviderOf } from "~/lib/plugins/oauth-provider";
 
 export function ReconnectPluginDialog({
   installed,
@@ -28,6 +29,7 @@ export function ReconnectPluginDialog({
   const [pending, startTransition] = useTransition();
   const oauth = installOf(installed.plugin, installed.type)?.oauth;
   if (!oauth) return null;
+  const provider = oauthProviderOf(oauth);
   const granted = installed.scopes?.split(/\s+/).filter(Boolean) ?? [];
   const isDefault =
     oauth.defaultScopes.every((scope) => granted.includes(scope)) &&
@@ -61,19 +63,20 @@ export function ReconnectPluginDialog({
           <DialogHeader>
             <DialogTitle>Reconnect {installed.name}</DialogTitle>
             <DialogDescription>
-              Sign in with Google again to renew access or change scopes. It uses the same client ID
-              and client secret, and workflows keep using this plugin.
+              Sign in with {provider} again to renew access or change scopes. It uses the same
+              client ID and client secret, and workflows keep using this plugin.
             </DialogDescription>
           </DialogHeader>
           <ScopeFields
             idPrefix={`reconnect-${installed.id}`}
             defaultScopes={oauth.defaultScopes}
+            requiredScopes={oauth.requiredScopes}
             initialScopes={initialScopes}
           />
           <DialogFooter>
             <DialogClose render={<Button variant="secondary" />}>Cancel</DialogClose>
             <Button type="submit" disabled={pending}>
-              Reconnect with Google
+              Reconnect with {provider}
             </Button>
           </DialogFooter>
         </form>

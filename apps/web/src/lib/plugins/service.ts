@@ -33,7 +33,7 @@ function isOAuth(plugin: string, type: string) {
 
 function connectInApp(label: string) {
   return new Error(
-    `${label} is connected through Google in the app. Open Plugins and use Add or Reconnect there.`,
+    `${label} is connected through its own sign-in in the app. Open Plugins and use Add or Reconnect there.`,
   );
 }
 
@@ -236,9 +236,7 @@ export async function testPlugin(userId: string, input: TestPluginInput) {
     plugin = input.plugin;
     type = input.type;
     if (isOAuth(plugin, type))
-      throw new Error(
-        "Connect with Google first. The connection is checked as part of connecting.",
-      );
+      throw new Error("Sign in first. The connection is checked as part of connecting.");
     values = cleanValues(plugin, type, input.values);
   }
   const definition = typeOrThrow(plugin, type);

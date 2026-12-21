@@ -15,6 +15,7 @@ import { project } from "~/lib/db/schema";
 import { sameOriginReturnPath, withReturnQuery } from "~/lib/return-path";
 import { engineLimits } from "~/lib/runner/limits";
 
+import { oauthProviderOf } from "./oauth-provider";
 import type { StartPluginOAuthInput } from "./schemas";
 import {
   assertPluginNameFree,
@@ -130,7 +131,7 @@ export async function beginPluginOAuth(userId: string, input: StartPluginOAuthIn
     await assertPluginNameFree(projectId, name);
   }
   const oauth = installOf(plugin, type)?.oauth;
-  if (!oauth) throw new Error("That kind of plugin does not connect through Google.");
+  if (!oauth) throw new Error("That kind of plugin does not sign in through OAuth.");
   const clientId = values.clientId?.trim() ?? "";
   const clientSecret = values.clientSecret?.trim() ?? "";
   if (!clientId || !clientSecret) throw new Error("Enter the client ID and the client secret.");
@@ -215,8 +216,8 @@ async function pluginsPageOf(projectId: string) {
 async function exchangeCode(pending: Pending, code: string) {
   const definition = installOf(pending.plugin, pending.type);
   const oauth = definition?.oauth;
-  if (!definition || !oauth)
-    throw new Error("That kind of plugin does not connect through Google.");
+  if (!definition || !oauth) throw new Error("That kind of plugin does not sign in through OAuth.");
+  const provider = oauthProviderOf(oauth);
   const signal = AbortSignal.timeout(exchangeTimeoutMs);
   const http = createPluginHttp({
     pluginName: definition.plugin.name,
@@ -244,18 +245,22 @@ async function exchangeCode(pending: Pending, code: string) {
       : {};
   if (response.status >= 400) {
     const detail = typeof body.error_description === "string" ? ` ${body.error_description}` : "";
-    throw new Error(`Google did not accept the connection.${detail}`);
+    throw new Error(`${provider} did not accept the connection.${detail}`);
   }
   if (typeof body.refresh_token !== "string" || !body.refresh_token) {
     throw new Error(
-      "Google did not return a refresh token. Remove this app at myaccount.google.com/permissions, then connect again.",
+      oauth.missingRefreshTokenHelp ??
+        "Google did not return a refresh token. Remove this app at myaccount.google.com/permissions, then connect again.",
     );
   }
   const values: InstallValues = {
     clientId: pending.clientId,
     clientSecret: pending.clientSecret,
     refreshToken: body.refresh_token,
-    scopes: typeof body.scope === "string" ? body.scope : pending.scopes.join(" "),
+    scopes:
+      typeof body.scope === "string" && !oauth.storesRequestedScopes
+        ? body.scope
+        : pending.scopes.join(" "),
   };
   const account = await oauth.account({ values, http, signal });
   return { ...values, account };
@@ -279,16 +284,18 @@ export async function finishPluginOAuth(request: Request) {
   if (!session || session.user.id !== pending.userId) {
     return fail("You were signed out or signed in as someone else. Start again from Plugins.");
   }
+  const oauth = installOf(pending.plugin, pending.type)?.oauth;
+  const provider = oauth ? oauthProviderOf(oauth) : "Google";
   const denied = query.get("error");
   if (denied) {
     return fail(
       denied === "access_denied"
-        ? "Google access was not allowed, so nothing was added."
-        : `Google stopped the connection: ${denied}.`,
+        ? `${provider} access was not allowed, so nothing was added.`
+        : `${provider} stopped the connection: ${query.get("error_description") ?? denied}.`,
     );
   }
   const code = query.get("code");
-  if (!code) return fail("Google did not send back a code. Start again from Plugins.");
+  if (!code) return fail(`${provider} did not send back a code. Start again from Plugins.`);
 
   try {
     const values = await exchangeCode(pending, code);

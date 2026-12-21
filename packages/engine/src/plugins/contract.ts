@@ -194,7 +194,11 @@ export type InstallTestContext = {
 };
 
 export type OAuthDefinition = {
+  provider?: string;
   apiName: string;
+  setupHelp?: string;
+  missingRefreshTokenHelp?: string;
+  storesRequestedScopes?: boolean;
   authorizeUrl: string;
   tokenUrl: string;
   defaultScopes: string[];
