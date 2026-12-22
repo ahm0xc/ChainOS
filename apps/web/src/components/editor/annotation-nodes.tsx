@@ -123,6 +123,17 @@ function AnnotationResizer({ selected }: { selected: boolean }) {
   );
 }
 
+// React Flow reads the nowheel class in its own wheel listener further up the tree, so the class
+// has to be set from a native listener on the note; a React onWheel would run too late.
+function scrollNoteOverCanvasZoom(element: HTMLDivElement) {
+  function handleWheel(event: WheelEvent) {
+    const scrollable = element.scrollHeight > element.clientHeight;
+    element.classList.toggle("nowheel", scrollable && !event.ctrlKey);
+  }
+  element.addEventListener("wheel", handleWheel, { passive: true });
+  return () => element.removeEventListener("wheel", handleWheel);
+}
+
 export function NoteNode({ id, data, selected }: NodeProps<NoteFlowNode>) {
   const canvas = useCanvas();
   const [editing, setEditing] = useState(false);
@@ -171,7 +182,7 @@ export function NoteNode({ id, data, selected }: NodeProps<NoteFlowNode>) {
               onKeyDown={handleKeyDown}
             />
           ) : (
-            <div className={cn("size-full overflow-y-auto p-3", selected && "nowheel")}>
+            <div ref={scrollNoteOverCanvasZoom} className="size-full overflow-y-auto p-3">
               {data.text.trim() ? (
                 <Markdown>{data.text}</Markdown>
               ) : (
