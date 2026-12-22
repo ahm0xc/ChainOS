@@ -7,7 +7,7 @@ import { db } from "~/lib/db";
 import { project, secret } from "~/lib/db/schema";
 import { uuidv7 } from "~/lib/id";
 
-import type { SetSecretInput } from "./schemas";
+import type { SetSecretInput, SetSecretsInput } from "./schemas";
 
 export async function listSecrets(userId: string, projectId: string) {
   const owner = await ownedProject(userId, projectId);
@@ -29,6 +29,22 @@ export async function setSecret(userId: string, input: SetSecretInput) {
       target: [secret.projectId, secret.name],
       set: { valueEncrypted, updatedAt: new Date() },
     });
+}
+
+export async function setSecrets(userId: string, input: SetSecretsInput) {
+  const owner = await ownedProject(userId, input.projectId);
+  await db.transaction(async (tx) => {
+    for (const entry of input.secrets) {
+      const valueEncrypted = encryptSecret(entry.value);
+      await tx
+        .insert(secret)
+        .values({ id: uuidv7(), projectId: owner.id, name: entry.name, valueEncrypted })
+        .onConflictDoUpdate({
+          target: [secret.projectId, secret.name],
+          set: { valueEncrypted, updatedAt: new Date() },
+        });
+    }
+  });
 }
 
 export async function deleteSecret(userId: string, secretId: string) {
