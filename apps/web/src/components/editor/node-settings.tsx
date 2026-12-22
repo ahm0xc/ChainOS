@@ -131,7 +131,7 @@ export function NodeSettings({
   listening,
   canListen,
   actions,
-  idPrefix = node.id,
+  idPrefix: idPrefixOverride,
   children,
 }: {
   node: FlowNode;
@@ -149,6 +149,7 @@ export function NodeSettings({
   idPrefix?: string;
   children?: ReactNode;
 }) {
+  const idPrefix = idPrefixOverride ?? node.id;
   const view = nodeViewOf(node.data.nodeType);
   const { definition } = view;
   const config = shownConfigOf(node.data.nodeType, node.data.config);

@@ -407,7 +407,8 @@ export function applyOperations(
         const dropped = graph.edges.filter(
           (edge) => edge.source === node.id && !handles.has(edge.sourceHandle),
         );
-        graph.edges = graph.edges.filter((edge) => !dropped.includes(edge));
+        const droppedEdges = new Set(dropped);
+        graph.edges = graph.edges.filter((edge) => !droppedEdges.has(edge));
         changes.push(
           dropped.length > 0
             ? `Updated ${node.key} and removed ${dropped.length} connection(s) from outputs that no longer exist.`

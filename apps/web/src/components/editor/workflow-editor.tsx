@@ -577,40 +577,39 @@ function Editor({
   async function run(triggerNodeId: string) {
     setStarting(true);
     try {
-      if (!(await autosave.flush())) return;
-      const started = await startRun({
-        data: { workflowId: workflow.id, triggerNodeId, mode: "draft" },
-      });
-      setRunId(started.runId);
+      if (await autosave.flush()) {
+        const started = await startRun({
+          data: { workflowId: workflow.id, triggerNodeId, mode: "draft" },
+        });
+        setRunId(started.runId);
+      }
     } catch (error) {
       report("Couldn’t start the run", error);
-    } finally {
-      setStarting(false);
     }
+    setStarting(false);
   }
 
   async function listen(nodeId: string) {
     const attempt = ++listenAttempt.current;
     setListeningNodeId(nodeId);
     try {
-      if (!(await autosave.flush())) return;
-      const result = await listenForTestWebhook({
-        data: { workflowId: workflow.id, nodeId },
-      });
-      if (attempt !== listenAttempt.current) return;
-      if (result.runId) {
-        setRunId(result.runId);
-      } else {
-        toast.add({
-          title: "No request arrived",
-          description: "Listening stopped after two minutes. Start it again when you are ready.",
-        });
+      const result = (await autosave.flush())
+        ? await listenForTestWebhook({ data: { workflowId: workflow.id, nodeId } })
+        : null;
+      if (result && attempt === listenAttempt.current) {
+        if (result.runId) {
+          setRunId(result.runId);
+        } else {
+          toast.add({
+            title: "No request arrived",
+            description: "Listening stopped after two minutes. Start it again when you are ready.",
+          });
+        }
       }
     } catch (error) {
       if (attempt === listenAttempt.current) report("Couldn’t listen for a request", error);
-    } finally {
-      if (attempt === listenAttempt.current) setListeningNodeId(null);
     }
+    if (attempt === listenAttempt.current) setListeningNodeId(null);
   }
 
   function cancelListen() {
@@ -627,59 +626,62 @@ function Editor({
     }
   }
 
+  async function publishDraft(updateTemplate: boolean, acknowledgeWarnings: boolean) {
+    if (!(await autosave.flush())) return;
+    const result = await publishWorkflow({
+      data: {
+        workflowId: workflow.id,
+        ...(updateTemplate ? { updateTemplate: true } : {}),
+        ...(acknowledgeWarnings ? { acknowledgeWarnings: true } : {}),
+      },
+    });
+    setPublished({
+      snapshotId: result.snapshotId,
+      version: result.version,
+      hash: result.hash,
+    });
+    setTriggers(result.triggers);
+    setIsActive(result.isActive);
+    await refreshTemplateState();
+    if (result.templateError) {
+      setTemplateWarning(result.templateError);
+      toast.add({
+        type: "warning",
+        title: `Published version ${result.version}`,
+        description: result.activationError
+          ? `The template was not updated and the workflow is still off. ${result.activationError}`
+          : "The workflow was published, but the template was not updated.",
+      });
+      return;
+    }
+    if (result.activationError) {
+      toast.add({
+        type: "warning",
+        title: `Published version ${result.version}`,
+        description: `The workflow is still off. ${result.activationError}`,
+      });
+      return;
+    }
+    toast.add({
+      type: "success",
+      title: `Published version ${result.version}`,
+      description:
+        updateTemplate && result.templateVersion
+          ? `The template is now version ${result.templateVersion}.`
+          : result.isActive
+            ? "Webhooks now run this version."
+            : "Turn the workflow on to accept webhook requests.",
+    });
+  }
+
   async function publish(updateTemplate = false, acknowledgeWarnings = false) {
     setPublishing(true);
     try {
-      if (!(await autosave.flush())) return;
-      const result = await publishWorkflow({
-        data: {
-          workflowId: workflow.id,
-          ...(updateTemplate ? { updateTemplate: true } : {}),
-          ...(acknowledgeWarnings ? { acknowledgeWarnings: true } : {}),
-        },
-      });
-      setPublished({
-        snapshotId: result.snapshotId,
-        version: result.version,
-        hash: result.hash,
-      });
-      setTriggers(result.triggers);
-      setIsActive(result.isActive);
-      await refreshTemplateState();
-      if (result.templateError) {
-        setTemplateWarning(result.templateError);
-        toast.add({
-          type: "warning",
-          title: `Published version ${result.version}`,
-          description: result.activationError
-            ? `The template was not updated and the workflow is still off. ${result.activationError}`
-            : "The workflow was published, but the template was not updated.",
-        });
-        return;
-      }
-      if (result.activationError) {
-        toast.add({
-          type: "warning",
-          title: `Published version ${result.version}`,
-          description: `The workflow is still off. ${result.activationError}`,
-        });
-        return;
-      }
-      toast.add({
-        type: "success",
-        title: `Published version ${result.version}`,
-        description:
-          updateTemplate && result.templateVersion
-            ? `The template is now version ${result.templateVersion}.`
-            : result.isActive
-              ? "Webhooks now run this version."
-              : "Turn the workflow on to accept webhook requests.",
-      });
+      await publishDraft(updateTemplate, acknowledgeWarnings);
     } catch (error) {
       report("Couldn’t publish", error);
-    } finally {
-      setPublishing(false);
     }
+    setPublishing(false);
   }
 
   async function retryTemplateUpdate() {
@@ -698,9 +700,8 @@ function Editor({
       });
     } catch (error) {
       report("Couldn’t update the template", error);
-    } finally {
-      setUpdatingTemplate(false);
     }
+    setUpdatingTemplate(false);
   }
 
   function startConnectPlugin(_nodeId: string, plugin: string, install: string, _label: string) {

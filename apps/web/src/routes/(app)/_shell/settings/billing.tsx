@@ -69,7 +69,12 @@ function ManageSubscriptionButton() {
     startTransition(async () => {
       try {
         const { error } = await authClient.customer.portal();
-        if (error) throw new Error(error.message ?? "The billing portal did not open.");
+        if (error) {
+          notifyError(
+            "Couldn’t open the billing portal",
+            new Error(error.message ?? "The billing portal did not open."),
+          );
+        }
       } catch (error) {
         notifyError("Couldn’t open the billing portal", error);
       }

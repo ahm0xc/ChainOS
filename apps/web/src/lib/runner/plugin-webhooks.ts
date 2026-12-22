@@ -111,10 +111,11 @@ export async function syncPluginWebhooks(workflowId: string) {
   const rows = await triggerRowsOf(workflowId);
 
   const failures: string[] = [];
+  const wantedById = new Map(wanted.map((item) => [item.id, item]));
 
   for (const row of rows) {
     if (!row.activation) continue;
-    const node = wanted.find((item) => item.id === row.nodeId);
+    const node = wantedById.get(row.nodeId);
     if (
       node &&
       activationKey(row.activation) ===
@@ -134,8 +135,9 @@ export async function syncPluginWebhooks(workflowId: string) {
   }
 
   const refreshed = await triggerRowsOf(workflowId);
+  const refreshedByNode = new Map(refreshed.map((item) => [item.nodeId, item]));
   for (const node of wanted) {
-    const row = refreshed.find((item) => item.nodeId === node.id);
+    const row = refreshedByNode.get(node.id);
     if (!row || row.activation) continue;
     const installedPluginId = installedPluginIdOf(node);
     try {

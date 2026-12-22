@@ -102,7 +102,7 @@ export function useRunStream(runId: string | null, initial?: InitialRun): RunStr
         }
         failed = 0;
       } catch {
-        failed++;
+        failed += 1;
         if (done || failed >= maxPollFailures) return;
       }
       pollTimer = setTimeout(() => void poll(failed), 1000);

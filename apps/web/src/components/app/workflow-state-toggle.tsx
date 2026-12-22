@@ -28,9 +28,8 @@ export function WorkflowStateToggle({
       await router.invalidate();
     } catch (error) {
       notifyError(next ? "Couldn’t turn the workflow on" : "Couldn’t turn the workflow off", error);
-    } finally {
-      setPending(null);
     }
+    setPending(null);
   }
 
   const isDraft = !workflow.isPublished || workflow.hasUnpublishedChanges;

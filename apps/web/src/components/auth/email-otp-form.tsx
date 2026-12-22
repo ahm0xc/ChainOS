@@ -24,7 +24,7 @@ export function EmailOtpForm({
   const router = useRouter();
   const { pending, busy, startTransition } = useAuthAction();
   const [step, setStep] = useState<"email" | "code">("email");
-  const [name, setName] = useState("");
+  const name = useRef("");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [secondsLeft, setSecondsLeft] = useState(0);
@@ -63,7 +63,7 @@ export function EmailOtpForm({
 
   function sendCode(event: FormEvent<HTMLFormElement>) {
     const form = new FormData(event.currentTarget);
-    setName(String(form.get("name") ?? "").trim());
+    name.current = String(form.get("name") ?? "").trim();
     requestCode(String(form.get("email")).trim());
   }
 
@@ -72,7 +72,7 @@ export function EmailOtpForm({
       const { data, error } = await authClient.signIn.emailOtp({
         email,
         otp: value,
-        name: name || undefined,
+        name: name.current || undefined,
       });
       if (error) {
         toast.add({

@@ -28,12 +28,12 @@ export const Route = createFileRoute("/oauth/consent")({
     client_id: typeof search.client_id === "string" ? search.client_id : undefined,
     scope: typeof search.scope === "string" ? search.scope : undefined,
   }),
+  loaderDeps: ({ search }) => search,
   beforeLoad: async () => {
     const session = await getSession();
     if (!session) throw redirect({ to: "/login" });
     return { email: session.user.email };
   },
-  loaderDeps: ({ search }) => search,
   loader: async ({ deps, context }) => {
     const requested = (deps.scope ?? "").split(" ").filter(Boolean);
     const client = deps.client_id

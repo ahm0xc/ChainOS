@@ -143,7 +143,7 @@ function OptionsInput({
   disabled: boolean;
   onChange: (options: string[]) => void;
 }) {
-  const [draft, setDraft] = useState(options.join(", "));
+  const [draft, setDraft] = useState(() => options.join(", "));
   const parsed = parseOptions(draft);
   const inSync =
     parsed.length === options.length && parsed.every((option, at) => option === options[at]);

@@ -17,21 +17,20 @@ export function ImportFileButton({ projects }: { projects: ProjectChoice[] }) {
     if (!file) return;
     try {
       const parsed = templatePayloadSchema.safeParse(JSON.parse(await file.text()));
-      if (!parsed.success) {
+      if (parsed.success) {
+        const prepared = prepareImportedTemplate(parsed.data.graph);
+        setPayload({
+          ...parsed.data,
+          graph: prepared.graph,
+          requirements: prepared.requirements,
+        });
+      } else {
         notifyError("Couldn’t read that file", new Error("This is not a ChainOS template file."));
-        return;
       }
-      const prepared = prepareImportedTemplate(parsed.data.graph);
-      setPayload({
-        ...parsed.data,
-        graph: prepared.graph,
-        requirements: prepared.requirements,
-      });
     } catch {
       notifyError("Couldn’t read that file", new Error("This is not a ChainOS template file."));
-    } finally {
-      if (inputRef.current) inputRef.current.value = "";
     }
+    if (inputRef.current) inputRef.current.value = "";
   }
 
   return (
@@ -39,6 +38,7 @@ export function ImportFileButton({ projects }: { projects: ProjectChoice[] }) {
       <input
         ref={inputRef}
         type="file"
+        aria-label="Template file"
         accept="application/json,.json"
         className="sr-only"
         onChange={(event) => void onFile(event.target.files?.[0])}
