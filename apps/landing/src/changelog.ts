@@ -30,6 +30,40 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.27",
+    date: "2026-12-22",
+    title: "Run replay and bulk secrets",
+    summary:
+      "You can replay a past run, add many secrets at once by pasting a .env file, and the plugin logos and theme switching are fixed.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "Replay for past runs. A Replay menu on the run page starts a new run with the same input, on the version the run used or on the current version. Agents get a replay_run tool that can wait for the new run to finish.",
+          "Bulk secrets. Paste the contents of a .env file into the secrets form and ChainOS turns it into rows, handling export prefixes, quotes and multi-line values. You can save up to 200 secrets at once, and names that will replace an existing secret are flagged first.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "The Outlook and Firecrawl plugins use their official logos, and the iCloud plugin is now named iCloud Calendar and shows the full-colour iCloud logo.",
+          "Billing, node tests and checkout now show an error when something fails instead of failing silently, and toasts keep their default buttons when a custom action is added.",
+        ],
+      },
+      {
+        label: "Fixed",
+        items: [
+          "The theme now follows your system light or dark setting live, without a reload, when you have not picked a theme.",
+          "Several smaller issues in the editor, the sign-in form and the OAuth consent page, found in a code health pass.",
+        ],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has no database migration.",
+    },
+  },
+  {
     version: "0.1.26",
     date: "2026-12-22",
     title: "Outlook, Firecrawl and iCloud Calendar plugins",
