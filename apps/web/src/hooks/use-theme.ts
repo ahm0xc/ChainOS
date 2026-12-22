@@ -32,4 +32,4 @@ export function useTheme() {
   return useSyncExternalStore<Theme>(subscribe, getTheme, () => "dark");
 }
 
-export const themeInitScript = `(function(){try{var t=localStorage.getItem('${STORAGE_KEY}');var d=t==='light'?false:t==='dark'?true:window.matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.classList.toggle('dark',d)}catch(e){}})()`;
+export const themeInitScript = `(function(){try{var m=window.matchMedia('(prefers-color-scheme: dark)');var a=function(){var t=localStorage.getItem('${STORAGE_KEY}');var d=t==='light'?false:t==='dark'?true:m.matches;document.documentElement.classList.toggle('dark',d)};a();m.addEventListener('change',a)}catch(e){}})()`;
