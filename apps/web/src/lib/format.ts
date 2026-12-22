@@ -28,12 +28,14 @@ export function formatRelativeTime(timestamp: number, now = Date.now()) {
   return "just now";
 }
 
+const dateTimeFormat = new Intl.DateTimeFormat("en", {
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+});
+
 export function formatDateTime(timestamp: number) {
-  return new Intl.DateTimeFormat("en", {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).format(timestamp);
+  return dateTimeFormat.format(timestamp);
 }

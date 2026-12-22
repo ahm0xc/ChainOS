@@ -10,6 +10,7 @@ export function useCreateWorkflow() {
 
   async function create(projectId: string, name?: string) {
     setPending(true);
+    let succeeded = false;
     try {
       const created = await createWorkflow({ data: { projectId, name } });
       await router.navigate({
@@ -19,13 +20,12 @@ export function useCreateWorkflow() {
           workflowId: created.id,
         },
       });
-      return true;
+      succeeded = true;
     } catch (error) {
       notifyError("Couldn’t create the workflow", error);
-      return false;
-    } finally {
-      setPending(false);
     }
+    setPending(false);
+    return succeeded;
   }
 
   return { pending, create };

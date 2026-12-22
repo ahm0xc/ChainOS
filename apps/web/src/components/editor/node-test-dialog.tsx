@@ -304,7 +304,8 @@ export function NodeTestDialog({
     setLoad({ status: "loading" });
     try {
       if (!(await onSaveRef.current())) {
-        throw new Error(unsavedMessage);
+        if (attempt === loadAttempt.current) setLoad({ status: "error", message: unsavedMessage });
+        return;
       }
       const found = await getNodeTestScope({
         data: { workflowId, nodeId, from, runId: runId ?? undefined },
@@ -341,20 +342,19 @@ export function NodeTestDialog({
     const config = node.data.config;
     const testedSignature = signature;
     try {
-      if (!(await onSave())) {
+      if (await onSave()) {
+        const value = await testNode({
+          data: { workflowId, nodeId, scope: parsed.scope, config },
+        });
+        setResult({ value, signature: testedSignature, config });
+      } else {
         notifyError("Couldn’t test the node", new Error(unsavedMessage));
-        return;
       }
-      const value = await testNode({
-        data: { workflowId, nodeId, scope: parsed.scope, config },
-      });
-      setResult({ value, signature: testedSignature, config });
     } catch (error) {
       notifyError("Couldn’t test the node", error);
-    } finally {
-      testingRef.current = false;
-      setTesting(false);
     }
+    testingRef.current = false;
+    setTesting(false);
   }
 
   return (

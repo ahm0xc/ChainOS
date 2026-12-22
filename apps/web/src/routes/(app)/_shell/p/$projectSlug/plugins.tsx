@@ -85,8 +85,10 @@ export const Route = createFileRoute("/(app)/_shell/p/$projectSlug/plugins")({
 
 type PluginRow = Awaited<ReturnType<typeof listPlugins>>[number];
 
+const listFormat = new Intl.ListFormat("en", { style: "long", type: "conjunction" });
+
 function listOf(names: string[]) {
-  return new Intl.ListFormat("en", { style: "long", type: "conjunction" }).format(names);
+  return listFormat.format(names);
 }
 
 function RemoveButton({ installed }: { installed: PluginRow }) {

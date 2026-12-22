@@ -88,7 +88,7 @@ export function InstallPluginDialog({
   const router = useRouter();
   const choices = installs.filter((item) => item.plugin.id === plugin.id);
   const [choice, setChoice] = useState(
-    choices.find((item) => item.name === initialType)?.name ?? choices[0]?.name ?? "",
+    () => choices.find((item) => item.name === initialType)?.name ?? choices[0]?.name ?? "",
   );
   const [importSourceId, setImportSourceId] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();

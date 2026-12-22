@@ -123,6 +123,11 @@ export function PlanCards({
   const [pendingPlan, setPendingPlan] = useState<PlanId | null>(null);
   const [failure, setFailure] = useState<{ plan: PlanId; message: string } | null>(null);
 
+  function fail(planId: PlanId, message: string) {
+    setFailure({ plan: planId, message });
+    setPendingPlan(null);
+  }
+
   async function choose(planId: PlanId) {
     setPendingPlan(planId);
     setFailure(null);
@@ -133,13 +138,9 @@ export function PlanCards({
       }
       await prepareCheckout();
       const { error } = await authClient.checkout({ slug: `${planId}-${interval}` });
-      if (error) throw new Error(error.message ?? "Checkout did not open.");
+      if (error) fail(planId, error.message ?? "Checkout did not open.");
     } catch (error) {
-      setFailure({
-        plan: planId,
-        message: error instanceof Error ? error.message : "Something went wrong.",
-      });
-      setPendingPlan(null);
+      fail(planId, error instanceof Error ? error.message : "Something went wrong.");
     }
   }
 

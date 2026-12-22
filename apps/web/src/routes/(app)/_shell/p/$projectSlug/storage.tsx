@@ -324,9 +324,12 @@ function ValuePane({
   }, [cacheKey, entry.key, project.id]);
 
   function setDraft(text: string | undefined) {
-    setDrafts(({ [entry.key]: _, ...rest }) =>
-      text === undefined ? rest : { ...rest, [entry.key]: text },
-    );
+    setDrafts((current) => {
+      const rest = Object.fromEntries(
+        Object.entries(current).filter(([name]) => name !== entry.key),
+      );
+      return text === undefined ? rest : { ...rest, [entry.key]: text };
+    });
   }
 
   const stored = loaded?.entryKey === entry.key ? loaded.value : undefined;

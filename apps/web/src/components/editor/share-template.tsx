@@ -341,9 +341,8 @@ export function ShareTemplateButton({
       await onRefresh();
     } catch (error) {
       notifyError("Couldn’t create the template", error);
-    } finally {
-      setPending(false);
     }
+    setPending(false);
   }
 
   async function changeShared(isShared: boolean) {
@@ -354,9 +353,8 @@ export function ShareTemplateButton({
       await onRefresh();
     } catch (error) {
       notifyError(isShared ? "Couldn’t turn the link on" : "Couldn’t turn the link off", error);
-    } finally {
-      setSharing(false);
     }
+    setSharing(false);
   }
 
   async function updateTemplate() {
@@ -388,9 +386,8 @@ export function ShareTemplateButton({
       await onRefresh();
     } catch (error) {
       notifyError("Couldn’t update the template", error);
-    } finally {
-      setUpdating(false);
     }
+    setUpdating(false);
   }
 
   function nextFromDetails() {

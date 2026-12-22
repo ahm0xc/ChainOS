@@ -759,10 +759,11 @@ async function secretNamesOf(projectId: string) {
 
 function missingPluginsOf(templateGraph: WorkflowGraph, imported: WorkflowGraph) {
   const missing = new Set<string>();
+  const importedById = new Map(imported.nodes.map((item) => [item.id, item]));
   for (const node of templateGraph.nodes) {
     const slot = typeof node.config.plugin === "string" ? node.config.plugin : "";
     if (!slot.startsWith("$slot:")) continue;
-    const importedNode = imported.nodes.find((item) => item.id === node.id);
+    const importedNode = importedById.get(node.id);
     const value = importedNode?.config.plugin;
     if (!value) missing.add(slot.slice("$slot:".length));
   }

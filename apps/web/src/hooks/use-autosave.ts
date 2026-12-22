@@ -63,7 +63,7 @@ export function useAutosave({
         });
         return;
       }
-      current.pendingJson ??= json;
+      if (current.pendingJson === null) current.pendingJson = json;
       setStatus("unsaved");
       toast.add({
         type: "error",
