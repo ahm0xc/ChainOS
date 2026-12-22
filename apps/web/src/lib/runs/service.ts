@@ -21,7 +21,7 @@ import { cancelRun, enqueueRun, waitForTestWebhook } from "~/lib/runner/queue";
 import { upsertSnapshot } from "~/lib/runner/snapshots";
 import { resumeRun, runInfoOf, waitOf } from "~/lib/runner/waits";
 
-import type { ListRunsInput, StartRunInput } from "./schemas";
+import type { ListRunsInput, ReplayRunInput, StartRunInput } from "./schemas";
 import { isFinished } from "./types";
 import { toRunView, toStepView } from "./views";
 
@@ -202,6 +202,45 @@ export async function startRun(
     trigger,
     triggerNodeId: node.id,
     input: payload,
+  });
+  return { runId };
+}
+
+export async function replayRun(
+  userId: string,
+  input: ReplayRunInput,
+  trigger: Extract<RunTrigger, "manual" | "mcp"> = "manual",
+) {
+  const [original] = await db
+    .select({
+      workflowId: run.workflowId,
+      snapshotId: run.snapshotId,
+      triggerNodeId: run.triggerNodeId,
+      input: run.input,
+    })
+    .from(run)
+    .innerJoin(project, eq(project.id, run.projectId))
+    .where(and(eq(run.id, input.runId), eq(project.ownerId, userId)));
+  if (!original) throw notFound();
+  const found = await ownedWorkflow(userId, original.workflowId);
+
+  let snapshotId = original.snapshotId;
+  if (input.mode === "draft") {
+    const graph = found.workflow.draftGraph;
+    const node = graph.nodes.find((item) => item.id === original.triggerNodeId);
+    if (!node || !isTriggerType(node.type)) {
+      throw new Error("The trigger this run started from is no longer in the draft.");
+    }
+    snapshotId = (await upsertSnapshot(found.workflow.id, graph)).id;
+  }
+
+  const runId = await enqueueRun({
+    workflowId: found.workflow.id,
+    projectId: found.project.id,
+    snapshotId,
+    trigger,
+    triggerNodeId: original.triggerNodeId,
+    input: original.input ?? null,
   });
   return { runId };
 }

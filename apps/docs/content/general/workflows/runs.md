@@ -40,6 +40,15 @@ A waiting run shows what it is waiting for, with the address to call or the form
 
 **Stop** cancels a run that is queued, running or waiting. **Open in editor** takes you to the workflow.
 
+## Replay a run
+
+**Replay** starts a new run with the same trigger data as the run you are looking at. Use it to retry a webhook, a form submission or a plugin event without waiting for it to happen again.
+
+- The first option runs the workflow exactly as it was in that run. Use it when the failure came from outside, such as a service that was down.
+- **With the current draft** runs the draft as it is now. Use it to check a fix before you publish.
+
+The new run is listed as **Manual**. A replayed webhook has no caller waiting, so a webhook reply is not sent anywhere. Replay counts as a run.
+
 ## What is recorded
 
 - Secret values and plugin credentials are replaced with `[secret]` in step input, output and error messages. See [Secrets](/general/projects/secrets/#in-run-history).
