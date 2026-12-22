@@ -328,7 +328,8 @@ export const formsPlugin = definePlugin({
     account: {
       label: "Google Forms account",
       description:
-        "Connects one Google account through a Google Cloud project you own. Create an OAuth client of type Web application, enable the Google Forms API, add the redirect URI shown below, then paste the client ID and client secret.",
+        "Create and update forms, read responses and react to changes in one Google account.",
+      setupGuide: "/general/plugins/google-forms/#set-up",
       fields: [
         {
           kind: "text",

@@ -5,25 +5,62 @@ description: Send, read, search and organize email in an Outlook or Microsoft 36
 
 The Outlook plugin sends and reads email as a Microsoft account, through the Microsoft Graph API. It works with Outlook.com mailboxes and with work or school mailboxes on Microsoft 365.
 
-## Install
+## Set up
 
-| Install             | Fields                           |
-| ------------------- | -------------------------------- |
-| **Outlook account** | **Client ID**, **Client secret** |
+Outlook signs in with Microsoft through an app registration you own. It is free and takes about five minutes.
 
-Outlook signs in with Microsoft, using your own app registration:
+::steps
 
-1. In the [Microsoft Entra admin center](https://entra.microsoft.com), open **App registrations** and choose **New registration**.
-2. Under **Supported account types**, choose **Accounts in any organizational directory and personal Microsoft accounts**.
-3. Under **Authentication**, add a **Web** platform and paste the **Redirect URI** that the install dialog shows. It is your ChainOS address followed by `/api/plugins/oauth/callback`.
-4. Under **Certificates & secrets**, create a client secret and copy its **Value**. The **Secret ID** next to it does not work.
-5. Paste the **Application (client) ID** and the secret into the dialog and choose **Connect with Microsoft**.
+:::step{title="Register an app"}
+Open the [Microsoft Entra admin center](https://entra.microsoft.com) and sign in. Go to **Entra ID**, then **App registrations**, and choose **New registration**.
+:::
+
+:::step{title="Name it and choose who can sign in"}
+Enter a **Name**, such as `ChainOS`. Under **Supported account types**, choose **Accounts in any organizational directory and personal Microsoft accounts**.
+
+::::note
+This is the option that lets personal `outlook.com` and `hotmail.com` accounts sign in as well as work accounts.
+::::
+
+:::
+
+:::step{title="Add the redirect URI"}
+Open the install dialog first, as in step 6, and copy its **Redirect URI**. It is your ChainOS address followed by `/api/plugins/oauth/callback`. Back in Entra, under **Redirect URI (optional)**, choose the platform **Web**, paste the URI and choose **Register**.
+:::
+
+:::step{title="Copy the client ID"}
+The app's **Overview** page shows **Application (client) ID**. Copy it.
+:::
+
+:::step{title="Create a client secret"}
+In the app's menu, choose **Certificates & secrets**, then **New client secret**. Enter a description, pick how long it lasts and choose **Add**. Copy the **Value** right away.
+
+::::danger
+Microsoft shows the secret **Value** only once. The **Secret ID** next to it does not work.
+::::
+
+::::caution
+Client secrets expire, after 24 months at most. When one does, create a new secret and add a new install.
+::::
+
+:::
+
+:::step{title="Add the plugin in ChainOS"}
+In ChainOS, open your project, go to the **Plugins** tab and choose the **+** on **Outlook**. Paste the **Application (client) ID** into **Client ID** and the secret **Value** into **Client secret**.
+:::
+
+:::step{title="Connect"}
+Choose **Connect with Microsoft**, sign in and accept the permissions it lists.
+
+::::note
+A work or school tenant can require an administrator to approve the app first. If Microsoft says **Need admin approval**, send your administrator the app's name. If ChainOS says Microsoft did not return a refresh token, open [myapps.microsoft.com](https://myapps.microsoft.com), remove the app, then connect again.
+::::
+
+:::
+
+::
 
 The default scopes are `Mail.ReadWrite` and `Mail.Send`, which cover every node. `offline_access` and `User.Read` are always added. Turn on **Use custom scopes** to ask for fewer, for example `Mail.Read` for a read-only install. A node whose scope you left out fails with a message when it runs.
-
-::caution
-Client secrets in Microsoft Entra expire, after 24 months at most. When one does, create a new secret and add a new install. A work or school tenant can also require an administrator to approve the app before anyone can sign in.
-::
 
 ## Actions
 

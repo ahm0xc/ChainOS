@@ -352,8 +352,8 @@ export const outlookPlugin = definePlugin({
   installs: {
     account: {
       label: "Outlook account",
-      description:
-        "Connects one Microsoft account through an app registration you own. Register an app in Microsoft Entra that supports any organizational directory and personal Microsoft accounts, add the redirect URI shown below as a Web platform, then paste the application (client) ID and a client secret value.",
+      description: "Send, read, search and organize email in one Microsoft account.",
+      setupGuide: "/general/plugins/outlook/#set-up",
       fields: [
         {
           kind: "text",
@@ -366,8 +366,6 @@ export const outlookPlugin = definePlugin({
       oauth: {
         provider: "Microsoft",
         apiName: "Microsoft Graph API",
-        setupHelp:
-          "In the Microsoft Entra admin center, open App registrations and create an app that supports any organizational directory and personal Microsoft accounts. Under Authentication, add a Web platform with this redirect URI. Under Certificates & secrets, create a client secret and paste its Value here.",
         missingRefreshTokenHelp:
           "Microsoft did not return a refresh token. Remove the app at myapps.microsoft.com, then connect again.",
         storesRequestedScopes: true,

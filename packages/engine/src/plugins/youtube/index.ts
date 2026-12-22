@@ -504,8 +504,8 @@ export const youtubePlugin = definePlugin({
   installs: {
     account: {
       label: "YouTube account",
-      description:
-        "Connects one Google account through a Google Cloud project you own, for comments, video edits and anything on your own channel. Create an OAuth client of type Web application, enable the YouTube Data API v3, add the redirect URI shown below, then paste the client ID and client secret.",
+      description: "Search YouTube and manage the videos and comments of your own channel.",
+      setupGuide: "/general/plugins/youtube/#set-up-an-account",
       fields: [
         {
           kind: "text",
@@ -529,7 +529,8 @@ export const youtubePlugin = definePlugin({
     api_key: {
       label: "YouTube API key",
       description:
-        "Reads public videos, channels, playlists and comments without signing in to a Google account. In the Google Cloud console, enable the YouTube Data API v3, then create an API key under Credentials.",
+        "Read public videos, channels, playlists and comments without signing in to Google.",
+      setupGuide: "/general/plugins/youtube/#set-up-an-api-key",
       fields: [{ kind: "secret", name: "apiKey", label: "API key", placeholder: "AIza..." }],
       test: async ({ values, http, signal }) => {
         await callYouTube({

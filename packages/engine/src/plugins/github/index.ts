@@ -263,7 +263,8 @@ export const githubPlugin = definePlugin({
     token: {
       label: "GitHub account",
       description:
-        "In GitHub, open Settings, then Developer settings, then Personal access tokens, and create a token for the repositories your workflows use. A fine-grained token needs Read and write on Issues, Pull requests, Contents and Actions for the nodes you use, and on Webhooks for the GitHub Event trigger. A classic token needs the repo scope.",
+        "Work with issues, pull requests, files, releases and Actions in your repositories.",
+      setupGuide: "/general/plugins/github/#set-up",
       fields: [
         {
           kind: "secret",

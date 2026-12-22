@@ -154,8 +154,8 @@ export const calendarPlugin = definePlugin({
   installs: {
     account: {
       label: "Google Calendar account",
-      description:
-        "Connects one Google account through a Google Cloud project you own. Create an OAuth client of type Web application, enable the Google Calendar API, add the redirect URI shown below, then paste the client ID and client secret.",
+      description: "Search and manage events, calendars and availability in one Google account.",
+      setupGuide: "/general/plugins/google-calendar/#set-up",
       fields: [
         {
           kind: "text",

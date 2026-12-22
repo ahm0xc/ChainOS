@@ -138,8 +138,8 @@ export const revenuecatPlugin = definePlugin({
   installs: {
     api_key: {
       label: "RevenueCat project",
-      description:
-        "In RevenueCat, open the project settings, choose API keys and create a V2 secret key with the permissions your nodes need. The project ID is in the project settings URL.",
+      description: "Look up customers and subscriptions in one RevenueCat project.",
+      setupGuide: "/general/plugins/revenuecat/#set-up",
       fields: [
         { kind: "secret", name: "secretKey", label: "Secret API key", placeholder: "sk_..." },
         {

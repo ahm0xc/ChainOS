@@ -90,8 +90,8 @@ export const icloudPlugin = definePlugin({
   installs: {
     account: {
       label: "iCloud account",
-      description:
-        "Connects one Apple Account with an app-specific password. Sign in at account.apple.com, open Sign-In and Security, then App-Specific Passwords, and create one for ChainOS. The account needs two-factor authentication. Your normal Apple Account password does not work here.",
+      description: "List calendars, and search and manage events in one iCloud Calendar.",
+      setupGuide: "/general/plugins/icloud/#set-up",
       fields: [
         {
           kind: "text",

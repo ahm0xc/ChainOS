@@ -331,7 +331,8 @@ export const elevenlabsPlugin = definePlugin({
     api_key: {
       label: "ElevenLabs API key",
       description:
-        "Create a key at elevenlabs.io/app/settings/api-keys. Usage is billed to your ElevenLabs credits, and you can limit the key's credits and endpoints.",
+        "Turn text into speech, transcribe audio and make sound effects and music. Billed to your ElevenLabs credits.",
+      setupGuide: "/general/plugins/elevenlabs/#set-up",
       fields: [{ kind: "secret", name: "apiKey", label: "API key", placeholder: "sk_..." }],
       test: ({ values, http }) => connectionMessage(http, values),
     },

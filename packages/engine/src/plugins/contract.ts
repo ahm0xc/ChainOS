@@ -197,7 +197,6 @@ export type InstallTestContext = {
 export type OAuthDefinition = {
   provider?: string;
   apiName: string;
-  setupHelp?: string;
   missingRefreshTokenHelp?: string;
   storesRequestedScopes?: boolean;
   authorizeUrl: string;
@@ -211,6 +210,7 @@ export type OAuthDefinition = {
 export type InstallDefinition = {
   label: string;
   description?: string;
+  setupGuide: string;
   fields: InstallFieldSpec[];
   oauth?: OAuthDefinition;
   test?: (context: InstallTestContext) => Promise<string | void>;

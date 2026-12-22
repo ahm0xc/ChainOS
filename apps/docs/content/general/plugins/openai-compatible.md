@@ -5,25 +5,49 @@ description: Call any server that speaks the OpenAI API, such as OpenAI, Groq, T
 
 The OpenAI Compatible plugin calls any server that speaks the OpenAI API. That includes OpenAI, Groq, Together, Ollama, LM Studio and vLLM. Usage is billed by the provider the base URL points to.
 
-## Install
+## Set up
 
-| Install          | Field                        | Notes                                                                                                                                |
-| ---------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| **API endpoint** | **Base URL**                 | Where the API lives, including the version path, such as `https://api.openai.com/v1`. Starts with `https://` or `http://`.           |
-|                  | **API key (optional)**       | Sent as a Bearer token. Local servers often need none.                                                                               |
-|                  | **Extra headers (optional)** | A JSON object of headers sent with every request, such as `{ "X-Gateway-Key": "..." }`. For gateways and proxies. Saved as a secret. |
+This plugin works with any server that speaks the OpenAI API. You need the server's base URL and, for hosted services, a key from that service.
 
+::steps
+
+:::step{title="Find the base URL"}
+Use the table below, or the API section of the service's own documentation. It ends with the version path, usually `/v1`.
+
+| Provider  | Base URL                         | Where to get a key                                                             |
+| --------- | -------------------------------- | ------------------------------------------------------------------------------ |
+| OpenAI    | `https://api.openai.com/v1`      | [platform.openai.com/api-keys](https://platform.openai.com/api-keys)           |
+| Groq      | `https://api.groq.com/openai/v1` | [console.groq.com/keys](https://console.groq.com/keys)                         |
+| Together  | `https://api.together.xyz/v1`    | [api.together.ai/settings/api-keys](https://api.together.ai/settings/api-keys) |
+| Ollama    | `http://localhost:11434/v1`      | None needed.                                                                   |
+| LM Studio | `http://localhost:1234/v1`       | None needed.                                                                   |
+:::
+
+:::step{title="Create an API key"}
+Create a key in the service's dashboard and copy it when it is shown. A local server such as Ollama needs none.
+
+::::danger
+Most services show the key only once.
+::::
+
+:::
+
+:::step{title="Add it in ChainOS"}
+In ChainOS, open your project, go to the **Plugins** tab and choose the **+** on **OpenAI Compatible**. Enter the **Base URL**, and the **API key** if the service needs one. Use **Extra headers** only for a gateway that wants more than a Bearer token. Choose **Test**, then **Add plugin**.
+
+::::note
 **Test** calls `GET /models` on the base URL and reports how many models the server offers. A failed test does not stop you from saving the install, so servers without `/models` still work.
+::::
+
+::::caution
+A server on your own machine, such as Ollama or LM Studio, only works when ChainOS is allowed to call private network addresses and can reach that machine. ChainOS in Docker cannot reach the host's `localhost`. Use the host's address instead, such as `http://host.docker.internal:11434/v1`.
+::::
+
+:::
+
+::
 
 An extra `Authorization` header, in any case, replaces the Bearer header made from **API key**. Use it for gateways with another way to sign in. Extra headers cannot set `Content-Type`, `Content-Length`, `Transfer-Encoding`, `Host` or `Connection`, since each node sets those itself. Header values cannot contain line breaks. Each value in **Extra headers** is hidden in run history like the key, when it is at least 4 characters long.
-
-| Provider  | Base URL                         |
-| --------- | -------------------------------- |
-| OpenAI    | `https://api.openai.com/v1`      |
-| Groq      | `https://api.groq.com/openai/v1` |
-| Together  | `https://api.together.xyz/v1`    |
-| Ollama    | `http://localhost:11434/v1`      |
-| LM Studio | `http://localhost:1234/v1`       |
 
 A query string on the base URL, such as `?api-version=2024-10-21`, is kept and sent on every request. A base URL with a user name or password in it is refused. Put the key in **API key** instead.
 

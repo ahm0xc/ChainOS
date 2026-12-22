@@ -185,8 +185,8 @@ export const typeformPlugin = definePlugin({
   installs: {
     token: {
       label: "Typeform account",
-      description:
-        "In Typeform, open your account settings, choose Personal tokens and generate a token. Give it the scopes your nodes need: forms:read and responses:read to read, forms:write and responses:write to change things, webhooks:write for the trigger, and workspaces:read and accounts:read.",
+      description: "Read forms and responses, and react to new submissions.",
+      setupGuide: "/general/plugins/typeform/#set-up",
       fields: [
         {
           kind: "secret",
@@ -199,7 +199,7 @@ export const typeformPlugin = definePlugin({
           name: "apiBase",
           label: "API address",
           placeholder: "https://api.typeform.com",
-          help: "Leave empty unless your account is in the EU data center. Then enter https://api.eu.typeform.com, or https://api.typeform.eu for accounts in the new EU data center.",
+          help: "Optional. Only for accounts in an EU data center.",
           optional: true,
         },
       ],

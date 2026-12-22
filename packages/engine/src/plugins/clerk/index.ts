@@ -217,8 +217,8 @@ export const clerkPlugin = definePlugin({
   installs: {
     api_key: {
       label: "Clerk instance",
-      description:
-        "In the Clerk dashboard, open Configure, then API keys, and copy the secret key. A development and a production instance each have their own key.",
+      description: "Manage the users, organizations and invitations of one Clerk instance.",
+      setupGuide: "/general/plugins/clerk/#set-up-an-instance",
       fields: [{ kind: "secret", name: "secretKey", label: "Secret key", placeholder: "sk_..." }],
       test: async ({ values, http, signal }) => {
         const body = await callClerk({
@@ -234,8 +234,8 @@ export const clerkPlugin = definePlugin({
     },
     webhook: {
       label: "Clerk webhook endpoint",
-      description:
-        "Copy the webhook URL of the Clerk Event trigger. In the Clerk dashboard, open Configure, then Webhooks, add an endpoint with that URL and choose its events. Then paste the signing secret of the endpoint here. Each trigger needs its own endpoint.",
+      description: "Lets the Clerk Event trigger receive events from Clerk, such as sign-ups.",
+      setupGuide: "/general/plugins/clerk/#set-up-a-webhook-endpoint",
       fields: [
         {
           kind: "secret",

@@ -30,7 +30,7 @@ A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS ha
 
 Plugins are installed in a project. Open the project, go to the **Plugins** tab and choose the **+** on a plugin's card.
 
-An install is a named set of credentials. Fill in the fields the plugin asks for, then choose **Add plugin**. **Test** checks the credentials against the service first.
+An install is a named set of credentials. The dialog says what the plugin is for and links to **How to set up** it, which opens the plugin's page here with the steps to get the credentials. Fill in the fields the plugin asks for, then choose **Add plugin**. **Test** checks the credentials against the service first.
 
 Once a plugin is installed, its nodes appear in the node picker of that project's workflows.
 
@@ -48,20 +48,11 @@ Nothing is picked for you, and a workflow cannot be published while a plugin nod
 
 ## Google plugins
 
-Gmail, Google Calendar, Google Drive, Google Forms, Google Sheets and the YouTube account install sign in with Google. You bring your own Google OAuth client:
-
-1. In Google Cloud, create an OAuth client of type **Web application**.
-2. Turn on the API the plugin needs, such as the Gmail API.
-3. Add the **Redirect URI** that the install dialog shows. It is your ChainOS address followed by `/api/plugins/oauth/callback`.
-4. Paste the **Client ID** and **Client secret** into the dialog and choose **Connect with Google**.
-
-::caution
-While a Google app is in **Testing**, Google ends the connection after 7 days. Choose **Reconnect** on the installed plugin to sign in again, or publish the app in Google Cloud.
-::
+Gmail, Google Calendar, Google Drive, Google Forms, Google Sheets and the YouTube account install sign in with Google. You bring your own Google OAuth client, which you create once and reuse for all of them. [Google Cloud setup](/general/plugins/google-cloud/) walks through it step by step. Each plugin's own page then tells you which API to turn on.
 
 ### Scopes
 
-Each plugin asks for a default scope, shown in the dialog. Turn on **Use custom scopes** to ask for different ones, one on each line. Every node stays available, and a node whose scope you left out fails with a message when it runs.
+Each plugin asks for a default scope, listed on its page. Turn on **Use custom scopes** to ask for different ones, one on each line. Every node stays available, and a node whose scope you left out fails with a message when it runs.
 
 ## Manage an install
 

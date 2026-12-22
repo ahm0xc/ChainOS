@@ -1,4 +1,3 @@
-import type { OAuthDefinition } from "@repo/engine";
 import { useState } from "react";
 
 import {
@@ -11,13 +10,7 @@ import { Field, FieldContent, FieldDescription, FieldLabel } from "~/components/
 import { Switch } from "~/components/ui/switch";
 import { Textarea } from "~/components/ui/textarea";
 
-export function RedirectUriField({
-  redirectUri,
-  oauth,
-}: {
-  redirectUri: string;
-  oauth: OAuthDefinition;
-}) {
+export function RedirectUriField({ redirectUri }: { redirectUri: string }) {
   return (
     <Field>
       <FieldLabel>Redirect URI</FieldLabel>
@@ -27,10 +20,7 @@ export function RedirectUriField({
           <CodeBlockCopyButton value={redirectUri} />
         </CodeBlockActions>
       </CodeBlock>
-      <FieldDescription>
-        {oauth.setupHelp ??
-          `In Google Cloud, open APIs & Services, then Credentials, create an OAuth client of type Web application, and add this under Authorized redirect URIs. Enable the ${oauth.apiName} in the API Library too.`}
-      </FieldDescription>
+      <FieldDescription>Add this as a redirect URI in your OAuth app.</FieldDescription>
     </Field>
   );
 }

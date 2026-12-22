@@ -5,15 +5,48 @@ description: Send, read, search and organize email in a Gmail account.
 
 The Gmail plugin sends and reads email as a Gmail account.
 
-## Install
+## Set up
 
-| Install           | Fields                           |
-| ----------------- | -------------------------------- |
-| **Gmail account** | **Client ID**, **Client secret** |
-
-Gmail signs in with Google, using your own OAuth client. Follow the steps in [Google plugins](/general/plugins/overview/#google-plugins) and turn on the **Gmail API**.
+Gmail signs in with Google through an OAuth client you own. You create the client once and reuse it for every Google plugin.
 
 The default scope is `https://www.googleapis.com/auth/gmail.modify`, which covers every node.
+
+::steps
+
+:::step{title="Create a Google OAuth client"}
+Follow [Google Cloud setup](/general/plugins/google-cloud/) to create a project, set up the consent screen and create an OAuth client of type **Web application**. Skip this step if you already made one for another Google plugin.
+:::
+
+:::step{title="Turn on the Gmail API"}
+Open the [Gmail API page](https://console.cloud.google.com/apis/library/gmail.googleapis.com) in the project that holds your OAuth client and choose **Enable**.
+:::
+
+:::step{title="Open the install dialog"}
+In ChainOS, open your project, go to the **Plugins** tab and choose the **+** on **Gmail**. Keep the dialog open, since it shows the **Redirect URI**.
+:::
+
+:::step{title="Add the redirect URI in Google"}
+In Google Cloud, open **Google Auth platform**, then **Clients**, and open your client. Under **Authorized redirect URIs**, choose **Add URI**, paste the **Redirect URI** and choose **Save**. Skip this step if an earlier Google plugin already added it. The URI is the same for all of them.
+:::
+
+:::step{title="Paste the client"}
+Paste the **Client ID** and **Client secret** into the dialog, or choose **Import from** to copy them from a Google plugin you already added.
+:::
+
+:::step{title="Connect"}
+Choose **Connect with Google**, pick the account and allow the access it asks for.
+
+::::note
+If Google says **Google hasn't verified this app**, choose **Advanced**, then **Go to ChainOS (unsafe)**. It is your own app, so this is expected.
+::::
+
+::::caution
+While your Google app is in **Testing**, Google ends the connection after 7 days. Choose **Reconnect** on the installed plugin, or publish the app. See [Stop connections from expiring](/general/plugins/google-cloud/#stop-connections-from-expiring).
+::::
+
+:::
+
+::
 
 ## Actions
 

@@ -338,7 +338,8 @@ export const firecrawlPlugin = definePlugin({
     api_key: {
       label: "Firecrawl API key",
       description:
-        "Create a key at firecrawl.dev/app/api-keys. Usage is billed to your Firecrawl credits.",
+        "Scrape pages, search the web and crawl whole sites. Billed to your Firecrawl credits.",
+      setupGuide: "/general/plugins/firecrawl/#set-up",
       fields: [{ kind: "secret", name: "apiKey", label: "API key", placeholder: "fc-..." }],
       test: ({ values, http }) => connectionMessage(http, values),
     },

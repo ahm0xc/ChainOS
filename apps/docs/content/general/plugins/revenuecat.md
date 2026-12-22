@@ -5,14 +5,32 @@ description: Look up customers and subscriptions, grant access and react to purc
 
 The RevenueCat plugin reads customers, subscriptions and revenue, grants access, and starts workflows from purchase events.
 
-## Install
+## Set up
 
-| Install                | Field              | Where to find it                                                                |
-| ---------------------- | ------------------ | ------------------------------------------------------------------------------- |
-| **RevenueCat project** | **Secret API key** | A V2 secret key from the project's settings, under API keys. Starts with `sk_`. |
-|                        | **Project ID**     | In the address of the project's settings page. Starts with `proj`.              |
+::steps
 
-The key needs the permissions of the nodes you use. They are listed with each node below.
+:::step{title="Open the API keys"}
+Sign in to the [RevenueCat dashboard](https://app.revenuecat.com) and open your project. In the sidebar, open **Project settings**, then **API keys**.
+:::
+
+:::step{title="Create a secret key"}
+Choose **+ New secret API key**, enter a name such as `ChainOS` and choose **API version 2**. Set the permissions the nodes you use need, as listed with each node below. Use **Read only** where you can. **Test** needs permission to read customers. Choose **Generate API key** and copy the key. It starts with `sk_`.
+
+::::danger
+Keep the secret key private. Anyone with it can read your customers.
+::::
+
+:::
+
+:::step{title="Copy the project ID"}
+Copy it from the address bar. In `app.revenuecat.com/projects/proj1ab2c3d4/...` it is `proj1ab2c3d4`.
+:::
+
+:::step{title="Add it in ChainOS"}
+In ChainOS, open your project, go to the **Plugins** tab and choose the **+** on **RevenueCat**. Paste the key into **Secret API key** and the ID into **Project ID**, choose **Test**, then **Add plugin**.
+:::
+
+::
 
 ## Trigger: RevenueCat Event
 

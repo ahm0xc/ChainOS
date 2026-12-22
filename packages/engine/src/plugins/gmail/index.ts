@@ -256,8 +256,8 @@ export const gmailPlugin = definePlugin({
   installs: {
     account: {
       label: "Gmail account",
-      description:
-        "Connects one Gmail account through a Google Cloud project you own. Create an OAuth client of type Web application, enable the Gmail API, add the redirect URI shown below, then paste the client ID and client secret.",
+      description: "Send, read, search and organize email in one Gmail account.",
+      setupGuide: "/general/plugins/gmail/#set-up",
       fields: [
         {
           kind: "text",

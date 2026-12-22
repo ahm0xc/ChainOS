@@ -5,6 +5,7 @@ import { resolveProject } from "~/lib/mcp/context";
 import { defineTool } from "~/lib/mcp/define-tool";
 import { pluginNameSchema } from "~/lib/plugins/schemas";
 import * as plugins from "~/lib/plugins/service";
+import { setupGuideUrlOf } from "~/lib/plugins/setup-guide";
 
 import { additive, destructive, idempotent, projectRef, readOnly } from "./shared";
 
@@ -99,6 +100,7 @@ export const pluginTools = [
             type: setup.name,
             label: setup.label,
             description: setup.description,
+            setupGuide: setupGuideUrlOf(setup.setupGuide),
             canBeChecked: Boolean(setup.test),
             connectsInApp: Boolean(setup.oauth),
             fields: setup.fields.map((field) => ({

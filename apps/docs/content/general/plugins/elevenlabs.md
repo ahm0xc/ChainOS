@@ -5,13 +5,37 @@ description: Turn text into speech, transcribe audio, and make sound effects and
 
 The ElevenLabs plugin makes speech, sound effects and music, and turns audio into text. Usage is billed to your ElevenLabs credits.
 
-## Install
+## Set up
 
-| Install                | Field       | Notes                                                                 |
-| ---------------------- | ----------- | --------------------------------------------------------------------- |
-| **ElevenLabs API key** | **API key** | From elevenlabs.io, under Settings, then API Keys. Starts with `sk_`. |
+::steps
 
-ElevenLabs lets you limit a key's credits and the endpoints it can use. **Test** reports the plan and the credits left. A key that cannot read the subscription still passes the test, but **Get Subscription** will not work with it.
+:::step{title="Open the API keys page"}
+Sign in at [elevenlabs.io](https://elevenlabs.io) and open the [API keys page](https://elevenlabs.io/app/settings/api-keys). It is also in your profile menu, under **Settings**, then **API Keys**.
+:::
+
+:::step{title="Create a key"}
+Choose **Create API Key** and enter a name, such as `ChainOS`. Set a credit limit, and switch every endpoint your workflows do not use to **No Access**. Leave **Text to Speech** on for speech. Choose **Create**, then copy the key. It starts with `sk_`.
+
+::::danger
+ElevenLabs shows the key only once.
+::::
+
+::::note
+Usage is billed to your ElevenLabs credits, so a credit limit on the key is worth setting.
+::::
+
+:::
+
+:::step{title="Add it in ChainOS"}
+In ChainOS, open your project, go to the **Plugins** tab and choose the **+** on **ElevenLabs**. Paste the key into **API key**, choose **Test**, then **Add plugin**. **Test** reports the plan and the credits left.
+
+::::note
+A key that cannot read the subscription still passes the test, but **Get Subscription** will not work with it.
+::::
+
+:::
+
+::
 
 ## Actions
 

@@ -107,7 +107,8 @@ export const openrouterPlugin = definePlugin({
     api_key: {
       label: "OpenRouter API key",
       description:
-        "Create a key at openrouter.ai/settings/keys. Usage is billed to your OpenRouter account, and you can set a spending limit on the key.",
+        "Run language, vision, image and embedding models through OpenRouter. Billed to your OpenRouter account.",
+      setupGuide: "/general/plugins/openrouter/#set-up",
       fields: [
         { kind: "secret", name: "apiKey", label: "API key", placeholder: "sk-or-v1-..." },
         {

@@ -1,6 +1,7 @@
 import { installOf, installs } from "@repo/engine/registry";
 import type { RegisteredPlugin } from "@repo/engine/registry";
 import { ImportIcon } from "@solar-icons/react/outline/import";
+import { SquareArrowRightUpIcon } from "@solar-icons/react/outline/square-arrow-right-up";
 import { useRouter } from "@tanstack/react-router";
 import { useState, useTransition } from "react";
 import type { FormEvent } from "react";
@@ -34,6 +35,7 @@ import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { TrayPanel, TrayRow } from "~/components/ui/tray";
 import { createPlugin, startPluginOAuth, testPlugin } from "~/lib/plugins/functions";
 import { oauthProviderOf } from "~/lib/plugins/oauth-provider";
+import { setupGuideUrlOf } from "~/lib/plugins/setup-guide";
 
 function valuesOf(form: HTMLFormElement, fieldNames: string[]) {
   const data = new FormData(form);
@@ -198,6 +200,18 @@ export function InstallPluginDialog({
             <PluginLogo plugin={plugin} className="mb-1 size-10 rounded-[10px]" />
             <DialogTitle>Add {plugin.name}</DialogTitle>
             <DialogDescription>{selected.description ?? plugin.description}</DialogDescription>
+            <Button
+              variant="link"
+              size="xs"
+              className="w-fit px-0"
+              nativeButton={false}
+              render={
+                <a href={setupGuideUrlOf(selected.setupGuide)} target="_blank" rel="noreferrer" />
+              }
+            >
+              How to set up {selected.label}
+              <SquareArrowRightUpIcon />
+            </Button>
           </DialogHeader>
           {choices.length > 1 ? (
             <Tabs value={selected.name} onValueChange={(value) => changeChoice(String(value))}>
@@ -211,9 +225,7 @@ export function InstallPluginDialog({
             </Tabs>
           ) : null}
           <FieldGroup key={selected.name}>
-            {selected.oauth ? (
-              <RedirectUriField redirectUri={redirectUri} oauth={selected.oauth} />
-            ) : null}
+            {selected.oauth ? <RedirectUriField redirectUri={redirectUri} /> : null}
             <Field>
               <FieldLabel htmlFor="plugin-name">Name</FieldLabel>
               <Input

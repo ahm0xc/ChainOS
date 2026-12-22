@@ -526,6 +526,77 @@ body {
   line-height: 1.5;
 }
 
+.prose .steps {
+  --step-marker: 1.75rem;
+  margin-block: 1.5rem;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.prose .step {
+  position: relative;
+  margin: 0;
+  padding: 0 0 2rem calc(var(--step-marker) + 1rem);
+  counter-increment: step;
+}
+
+.prose .step:last-child {
+  padding-bottom: 0;
+}
+
+.prose .step::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: var(--step-marker);
+  height: var(--step-marker);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background-color: var(--muted);
+  color: var(--foreground);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.prose .step::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--step-marker) + 0.375rem);
+  bottom: 0.375rem;
+  left: calc(var(--step-marker) / 2);
+  width: 1px;
+  background-color: var(--border);
+}
+
+.prose .step:last-child::after {
+  display: none;
+}
+
+.prose .step__title {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: var(--step-marker);
+}
+
+.prose .step__body {
+  margin-bottom: 0;
+}
+
+.prose .step__body > :first-child {
+  margin-top: 0.5rem;
+}
+
+.prose .step__body > :last-child {
+  margin-bottom: 0;
+}
+
 .tabs {
   display: block;
   padding: 0.5rem;

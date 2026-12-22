@@ -5,22 +5,29 @@ description: List calendars, and search, create, update and delete iCloud Calend
 
 The iCloud plugin reads and updates the calendars and events of an Apple Account. It talks to iCloud Calendar over CalDAV, the same way a calendar app does.
 
-## Install
+## Set up
 
-| Install            | Fields                                             |
-| ------------------ | -------------------------------------------------- |
-| **iCloud account** | **Apple Account email**, **App-specific password** |
+iCloud does not accept your normal Apple Account password here. You make a separate app-specific password that only works for ChainOS, and you can revoke it at any time.
 
-iCloud does not accept your normal Apple Account password here. Create an app-specific password:
+::steps
 
-1. Sign in at [account.apple.com](https://account.apple.com). The account needs two-factor authentication.
-2. Open **Sign-In and Security**, then **App-Specific Passwords**.
-3. Create a password for ChainOS and paste it into **App-specific password**, in the form `abcd-efgh-ijkl-mnop`.
+:::step{title="Turn on two-factor authentication"}
+App-specific passwords need it. Check that it is on for your Apple Account.
+:::
 
-**Test** signs in and reports how many calendars it found.
+:::step{title="Create an app-specific password"}
+Sign in at [account.apple.com](https://account.apple.com), choose **Sign-In and Security**, then **App-Specific Passwords**. Choose the **+** button, enter a name such as `ChainOS` and choose **Create**. Apple asks for your Apple Account password. Copy the new password. It looks like `abcd-efgh-ijkl-mnop`.
+:::
 
-::caution
+:::step{title="Add it in ChainOS"}
+In ChainOS, open your project, go to the **Plugins** tab and choose the **+** on **iCloud**. Enter your Apple Account email in **Apple Account email** and paste the password into **App-specific password**. Choose **Test**, then **Add plugin**. **Test** signs in and reports how many calendars it found.
+
+::::caution
 Changing your Apple Account password revokes every app-specific password. Create a new one and add the plugin again.
+::::
+
+:::
+
 ::
 
 ## Actions

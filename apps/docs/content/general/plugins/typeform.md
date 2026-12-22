@@ -5,14 +5,33 @@ description: Start workflows from form responses, and read and manage forms and 
 
 The Typeform plugin starts workflows when someone answers a form, reads responses and uploaded files, and creates and changes forms.
 
-## Install
+## Set up
 
-| Install              | Field                     | Where to find it                                                                      |
-| -------------------- | ------------------------- | ------------------------------------------------------------------------------------- |
-| **Typeform account** | **Personal access token** | In Typeform, open your account settings and choose **Personal tokens**.               |
-|                      | **API address**           | Optional. Only for accounts in the EU data center. See [Good to know](#good-to-know). |
+::steps
 
-The token needs the scopes of the nodes you use. They are listed with each node below. **Test** also needs `accounts:read`.
+:::step{title="Open your personal tokens"}
+Sign in to Typeform and open your [Personal tokens page](https://admin.typeform.com/account#/section/tokens). It is also in your account menu, under **Account**, then **Personal tokens**.
+:::
+
+:::step{title="Generate a token"}
+Choose **Generate a new token** and enter a name, such as `ChainOS`. Pick the scopes. Choose the ones your nodes need, as listed with each node below. As a start, choose `forms:read` and `responses:read` to read, `forms:write` and `responses:write` to change things, and `webhooks:write` for the trigger. Always add `accounts:read`, which **Test** needs, and `workspaces:read`. Choose **Generate token** and copy it. It starts with `tfp_`.
+
+::::danger
+Typeform shows the token only once.
+::::
+
+:::
+
+:::step{title="Add it in ChainOS"}
+In ChainOS, open your project, go to the **Plugins** tab and choose the **+** on **Typeform**. Paste the token into **Personal access token**. Choose **Test**, then **Add plugin**.
+
+::::note
+If your Typeform account is in the EU data center, enter its address in **API address**. Leave it empty otherwise. See [Good to know](#good-to-know).
+::::
+
+:::
+
+::
 
 ## Trigger: New Response
 

@@ -5,27 +5,66 @@ description: Manage users, organizations and invitations, and react to sign-ups 
 
 The Clerk plugin manages the users and organizations of a Clerk app, and starts workflows from Clerk events.
 
-## Install
+## Set up
 
 Clerk has two kinds of install. Actions use the first, and the trigger uses the second.
 
-| Install                    | Field              | Where to find it                                                |
-| -------------------------- | ------------------ | --------------------------------------------------------------- |
-| **Clerk instance**         | **Secret key**     | In Clerk, under Configure, then API keys. Starts with `sk_`.    |
-| **Clerk webhook endpoint** | **Signing secret** | On the webhook endpoint you create below. Starts with `whsec_`. |
+### Set up an instance
 
-Development and production instances each have their own secret key.
+Development and production instances each have their own secret key. Add one install for each instance you use.
+
+::steps
+
+:::step{title="Open the API keys"}
+Open the [Clerk Dashboard](https://dashboard.clerk.com) and pick your application. Use the switcher at the top to choose the **Development** or **Production** instance. Then choose **Configure**, then **API keys**.
+:::
+
+:::step{title="Copy the secret key"}
+Next to **Secret keys**, choose the copy button. It starts with `sk_test_` for development and `sk_live_` for production.
+
+::::danger
+The secret key gives full control of your users. Never share it or put it in a public repository.
+::::
+
+:::
+
+:::step{title="Add it in ChainOS"}
+In ChainOS, open your project, go to the **Plugins** tab and choose the **+** on **Clerk**. Keep the **Clerk instance** tab. Paste the key into **Secret key**, choose **Test**, then **Add plugin**. **Test** reports which kind of instance it reached and how many users it has.
+:::
+
+::
+
+### Set up a webhook endpoint
+
+Do this only for the **Clerk Event** trigger. Each trigger needs its own endpoint in Clerk, and Clerk must be able to reach your ChainOS [public address](/self-hosted/public-address/).
+
+::steps
+
+:::step{title="Copy the trigger's URL"}
+In a workflow, add a **Clerk Event** trigger and copy its **Production URL**.
+:::
+
+:::step{title="Add the endpoint in Clerk"}
+In the Clerk Dashboard, choose **Configure**, then **Webhooks**, then **Add Endpoint**. Paste the URL into **Endpoint URL**, tick the events to send under **Subscribe to events**, and choose **Create**.
+:::
+
+:::step{title="Copy the signing secret"}
+On the endpoint's page, find **Signing Secret** and copy it. It starts with `whsec_`.
+:::
+
+:::step{title="Add it in ChainOS"}
+In ChainOS, open your project, go to the **Plugins** tab and choose the **+** on **Clerk**. Keep the **Clerk webhook endpoint** tab. Paste the secret into **Signing secret** and choose **Add plugin**.
+:::
+
+:::step{title="Use it in the trigger"}
+Pick that install in the trigger, then publish the workflow and turn it on.
+:::
+
+::
 
 ## Trigger: Clerk Event
 
-Starts a workflow when Clerk sends an event. You add the endpoint in Clerk yourself:
-
-1. Add a **Clerk Event** trigger to a workflow and copy its **Production URL**.
-2. In Clerk, go to Configure, then Webhooks, and add an endpoint with that URL. Choose the events to send.
-3. Copy the endpoint's signing secret and install it as a **Clerk webhook endpoint**.
-4. Pick that install in the trigger, then publish the workflow and turn it on.
-
-Each trigger needs its own endpoint in Clerk.
+Starts a workflow when Clerk sends an event. Create the endpoint in Clerk first. See [Set up a webhook endpoint](#set-up-a-webhook-endpoint).
 
 | Field      | Options                                                                                                                    |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------- |

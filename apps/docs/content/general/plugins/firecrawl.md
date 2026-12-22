@@ -5,13 +5,28 @@ description: Scrape pages, search the web, and crawl whole sites into Markdown o
 
 The Firecrawl plugin reads web pages for you. It turns a page into clean Markdown, pulls structured data out of it, searches the web, lists the pages of a site and crawls whole sites. Usage is billed to your Firecrawl credits.
 
-## Install
+## Set up
 
-| Install               | Field       | Notes                                                      |
-| --------------------- | ----------- | ---------------------------------------------------------- |
-| **Firecrawl API key** | **API key** | From firecrawl.dev, under **API Keys**. Starts with `fc-`. |
+::steps
 
-**Test** reports the credits left on the account.
+:::step{title="Open the API keys page"}
+Sign in at [firecrawl.dev](https://www.firecrawl.dev) and open the [API keys page](https://www.firecrawl.dev/app/api-keys).
+:::
+
+:::step{title="Copy a key"}
+Copy your key, or choose **Create** to make a new one for ChainOS. It starts with `fc-`.
+
+::::note
+Usage is billed to your Firecrawl credits.
+::::
+
+:::
+
+:::step{title="Add it in ChainOS"}
+In ChainOS, open your project, go to the **Plugins** tab and choose the **+** on **Firecrawl**. Paste the key into **API key**, choose **Test**, then **Add plugin**. **Test** reports the credits left.
+:::
+
+::
 
 ## Actions
 

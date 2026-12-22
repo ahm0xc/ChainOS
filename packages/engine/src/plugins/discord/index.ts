@@ -234,8 +234,8 @@ export const discordPlugin = definePlugin({
   installs: {
     webhook: {
       label: "Discord webhook",
-      description:
-        "Posts to one channel. In Discord, open the channel settings, choose Integrations, then Webhooks, and copy the webhook URL.",
+      description: "Posts messages to one channel.",
+      setupGuide: "/general/plugins/discord/#set-up-a-webhook",
       fields: [
         {
           kind: "secret",
@@ -257,8 +257,8 @@ export const discordPlugin = definePlugin({
     },
     bot: {
       label: "Discord bot",
-      description:
-        "Posts to any channel the bot can see, and can message members directly. Create an application in the Discord Developer Portal, add a bot, copy its token and invite it to your server.",
+      description: "Posts to any channel the bot can see, and messages members directly.",
+      setupGuide: "/general/plugins/discord/#set-up-a-bot",
       fields: [{ kind: "secret", name: "token", label: "Bot token" }],
       test: async ({ values, http, signal }) => {
         const body = await callDiscord({

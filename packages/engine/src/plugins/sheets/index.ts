@@ -229,8 +229,8 @@ export const sheetsPlugin = definePlugin({
   installs: {
     account: {
       label: "Google Sheets account",
-      description:
-        "Connects one Google account through a Google Cloud project you own. Create an OAuth client of type Web application, enable the Google Sheets API, add the redirect URI shown below, then paste the client ID and client secret.",
+      description: "Read, add, update and clear rows in the spreadsheets of one Google account.",
+      setupGuide: "/general/plugins/google-sheets/#set-up",
       fields: [
         {
           kind: "text",

@@ -5,16 +5,73 @@ description: Search YouTube, read videos, channels and comments, and manage your
 
 The YouTube plugin reads public YouTube data, and manages the videos and comments of your own channel.
 
-## Install
+## Set up
 
-| Install             | Fields                           | What it can do                                 |
-| ------------------- | -------------------------------- | ---------------------------------------------- |
-| **YouTube account** | **Client ID**, **Client secret** | Everything, including changes to your channel. |
-| **YouTube API key** | **API key**                      | Read public data only.                         |
+YouTube has two kinds of install. An account install can do everything, including changes to your channel. An API key install reads public data only, and is the quicker setup.
 
-The account install signs in with Google, using your own OAuth client. Follow the steps in [Google plugins](/general/plugins/overview/#google-plugins) and turn on the **YouTube Data API v3**. Its default scope is `https://www.googleapis.com/auth/youtube.force-ssl`.
+### Set up an account
 
-An API key comes from Credentials in Google Cloud and starts with `AIza`. It is the quicker setup when you only need to read.
+The default scope is `https://www.googleapis.com/auth/youtube.force-ssl`.
+
+::steps
+
+:::step{title="Create a Google OAuth client"}
+Follow [Google Cloud setup](/general/plugins/google-cloud/) to create a project, set up the consent screen and create an OAuth client of type **Web application**. Skip this step if you already made one for another Google plugin.
+:::
+
+:::step{title="Turn on the YouTube Data API v3"}
+Open the [YouTube Data API v3 page](https://console.cloud.google.com/apis/library/youtube.googleapis.com) in the project that holds your OAuth client and choose **Enable**.
+:::
+
+:::step{title="Open the install dialog"}
+In ChainOS, open your project, go to the **Plugins** tab and choose the **+** on **YouTube**. Keep the **YouTube account** tab and leave the dialog open, since it shows the **Redirect URI**.
+:::
+
+:::step{title="Add the redirect URI in Google"}
+In Google Cloud, open **Google Auth platform**, then **Clients**, and open your client. Under **Authorized redirect URIs**, choose **Add URI**, paste the **Redirect URI** and choose **Save**. Skip this step if an earlier Google plugin already added it.
+:::
+
+:::step{title="Paste the client"}
+Paste the **Client ID** and **Client secret**, or choose **Import from** to copy them from a Google plugin you already added.
+:::
+
+:::step{title="Connect"}
+Choose **Connect with Google**, pick the Google account that owns your channel and allow the access it asks for.
+
+::::note
+If Google says **Google hasn't verified this app**, choose **Advanced**, then **Go to ChainOS (unsafe)**. It is your own app, so this is expected.
+::::
+
+::::caution
+While your Google app is in **Testing**, Google ends the connection after 7 days. Choose **Reconnect** on the installed plugin, or publish the app. See [Stop connections from expiring](/general/plugins/google-cloud/#stop-connections-from-expiring).
+::::
+
+:::
+
+::
+
+### Set up an API key
+
+::steps
+
+:::step{title="Pick a project and turn on the API"}
+Open the [Google Cloud console](https://console.cloud.google.com) and pick a project. [Create one](/general/plugins/google-cloud/#set-up-google-cloud) if you have none. Then open the [YouTube Data API v3 page](https://console.cloud.google.com/apis/library/youtube.googleapis.com) and choose **Enable**.
+:::
+
+:::step{title="Create the key"}
+Open the menu, choose **APIs & Services**, then **Credentials**. Choose **Create credentials**, then **API key**, and copy the key. It starts with `AIza`.
+
+::::note
+Recommended: choose **Edit API key**, then under **API restrictions** choose **Restrict key** and tick **YouTube Data API v3**.
+::::
+
+:::
+
+:::step{title="Add it in ChainOS"}
+Go to the **Plugins** tab, choose the **+** on **YouTube**, switch to the **YouTube API key** tab, paste the key and choose **Add plugin**.
+:::
+
+::
 
 ## Read nodes
 

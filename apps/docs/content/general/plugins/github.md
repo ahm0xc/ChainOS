@@ -5,16 +5,53 @@ description: Work with issues, pull requests, files, releases and Actions, and r
 
 The GitHub plugin reads and changes repositories, and starts workflows from repository events.
 
-## Install
+## Set up
 
-| Install            | Field            | Where to find it                                                                 |
-| ------------------ | ---------------- | -------------------------------------------------------------------------------- |
-| **GitHub account** | **Access token** | In GitHub, under Settings, then Developer settings, then Personal access tokens. |
+A personal access token lets ChainOS act as you on the repositories you choose. A fine-grained token is the safer choice, because you pick the repositories and the permissions.
 
-Give the token the access your nodes need:
+::steps
 
-- **Fine-grained token**: read and write on Issues, Pull requests, Contents and Actions, as needed. Add Webhooks for the trigger.
-- **Classic token**: the `repo` scope. Add `admin:repo_hook` for the trigger.
+:::step{title="Start a fine-grained token"}
+In GitHub, open [Settings, Developer settings, Fine-grained tokens](https://github.com/settings/personal-access-tokens/new). Enter a **Token name**, such as `ChainOS`, and choose an **Expiration**.
+:::
+
+:::step{title="Choose the repositories"}
+Under **Resource owner**, pick your account or the organization that owns the repositories. Under **Repository access**, choose **Only select repositories** and pick the ones your workflows use.
+
+::::note
+An organization can require an owner to approve the token before it works.
+::::
+
+:::
+
+:::step{title="Give it permissions"}
+Under **Permissions**, choose **Add permissions** and set these to **Read and write**, as the nodes you use need:
+
+- **Issues** for the issue nodes.
+- **Pull requests** for the pull request nodes.
+- **Contents** for the file and release nodes.
+- **Actions** for the workflow-run nodes.
+- **Webhooks** for the **GitHub Event** trigger.
+:::
+
+:::step{title="Generate and copy the token"}
+Choose **Generate token** and copy it. It starts with `github_pat_`.
+
+::::danger
+GitHub shows the token only once.
+::::
+
+:::
+
+:::step{title="Add it in ChainOS"}
+In ChainOS, open your project, go to the **Plugins** tab and choose the **+** on **GitHub**. Paste the token into **Access token**, choose **Test**, then **Add plugin**. **Test** reports the account the token belongs to.
+:::
+
+::
+
+::note
+Prefer a classic token? Open [Settings, Developer settings, Tokens (classic)](https://github.com/settings/tokens/new), tick the **repo** scope, and add **admin:repo_hook** for the trigger. A classic token starts with `ghp_`.
+::
 
 ## Trigger: GitHub Event
 

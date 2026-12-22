@@ -44,6 +44,7 @@ const fixturePlugin = definePlugin({
   installs: {
     account: {
       label: "Fixture account",
+      setupGuide: "/general/plugins/fixture/#set-up",
       fields: [{ kind: "secret", name: "token", label: "Token" }],
     },
   },

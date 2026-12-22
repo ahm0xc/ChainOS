@@ -588,8 +588,8 @@ export const notionPlugin = definePlugin({
   installs: {
     token: {
       label: "Notion workspace",
-      description:
-        "In Notion, open Settings, then Connections, then Develop or manage integrations, and create an internal integration for your workspace. Give it Read content, Update content and Insert content, and Read user information including email addresses if your workflows look people up by email. Copy its internal integration secret. Then share each page or database your workflows use with the integration: open it, choose ••• then Connections, and add it. A personal access token also works, but Notion does not let it read other users, so Get User, Get Many Users and looking people up by email need an integration secret.",
+      description: "Update pages and databases, and add blocks, in one Notion workspace.",
+      setupGuide: "/general/plugins/notion/#set-up-an-integration",
       fields: [
         {
           kind: "secret",
@@ -615,7 +615,8 @@ export const notionPlugin = definePlugin({
     webhook: {
       label: "Notion webhook",
       description:
-        "Each Notion Event trigger needs its own subscription in Notion, and the subscription's verification token goes here. To get the token, first add this plugin with the token left empty, pick it in the trigger, then publish the workflow and turn it on. In Notion, open your integration, go to Webhooks and create a subscription with the trigger's webhook URL. The verification token shows up as a run of the workflow. Paste it in Notion to verify the subscription, then add a second Notion webhook plugin with the token and pick that one in the trigger.",
+        "Lets the Notion Event trigger receive events from one Notion webhook subscription.",
+      setupGuide: "/general/plugins/notion/#set-up-a-webhook",
       fields: [
         {
           kind: "secret",
