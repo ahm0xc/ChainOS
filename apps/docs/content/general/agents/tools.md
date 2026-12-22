@@ -45,6 +45,7 @@ Where a tool takes a `project`, it accepts the project's id or its slug.
 | `list_runs`           | `read`     | Lists runs, newest first, by project, workflow or status.                        |
 | `get_run`             | `read`     | Reads a run with every step.                                                     |
 | `wait_for_run`        | `read`     | Waits for a run to finish or pause, for up to 120 seconds.                       |
+| `replay_run`          | `run`      | Starts a new run with the trigger data of a past run.                            |
 | `resume_run`          | `run`      | Carries on a run that is paused at a Wait node.                                  |
 | `cancel_run`          | `run`      | Stops a queued, running or waiting run.                                          |
 | `get_node_test_input` | `read`     | Builds the data one node would read, from example values or from a past run.     |

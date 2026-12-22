@@ -204,6 +204,45 @@ export const runTools = [
     },
   }),
   defineTool({
+    name: "replay_run",
+    title: "Replay a run",
+    description:
+      "Start a new run with the exact trigger data of a past run, from the same trigger. Use it to retry a failed webhook, form, schedule or plugin event without waiting for the event to happen again. version same reruns the workflow as it was in that run; draft runs the current draft, to check a fix. It runs for real and counts as a run.",
+    scope: "chainos:run",
+    input: z.object({
+      runId,
+      version: z
+        .enum(["same", "draft"])
+        .default("draft")
+        .describe("same is the workflow copy the past run used. draft is the current draft."),
+      waitSeconds: z
+        .number()
+        .int()
+        .min(0)
+        .max(120)
+        .default(30)
+        .describe("How long to wait for the new run to finish. 0 returns at once."),
+      maxChars,
+    }),
+    annotations: additive,
+    run: async (context, args) => {
+      const started = await runs.replayRun(
+        context.userId,
+        { runId: args.runId, mode: args.version },
+        "mcp",
+      );
+      const finished =
+        args.waitSeconds > 0
+          ? await runs.waitForRun(context.userId, started.runId, args.waitSeconds * 1000)
+          : false;
+      return {
+        replayOf: args.runId,
+        finished,
+        ...(await runReport(context.userId, started.runId, args.maxChars)),
+      };
+    },
+  }),
+  defineTool({
     name: "resume_run",
     title: "Resume a waiting run",
     description:

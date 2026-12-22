@@ -8,6 +8,7 @@ import {
   listRunsInput,
   nodeSamplesInput,
   nodeTestScopeInput,
+  replayRunInput,
   runIdInput,
   startRunInput,
   testNodeInput,
@@ -40,6 +41,13 @@ export const startRun = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const user = await requireUser();
     return service.startRun(user.id, data);
+  });
+
+export const replayRun = createServerFn({ method: "POST" })
+  .validator(replayRunInput)
+  .handler(async ({ data }) => {
+    const user = await requireUser();
+    return service.replayRun(user.id, data);
   });
 
 export const stopRun = createServerFn({ method: "POST" })

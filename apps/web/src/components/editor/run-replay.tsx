@@ -2,9 +2,11 @@ import { CheckCircleIcon as CheckCircleBoldIcon } from "@solar-icons/react/bold/
 import { CloseCircleIcon as CloseCircleBoldIcon } from "@solar-icons/react/bold/close-circle";
 import { PlayIcon as PlayBoldIcon } from "@solar-icons/react/bold/play";
 import { StopIcon as StopBoldIcon } from "@solar-icons/react/bold/stop";
+import { AltArrowDownIcon } from "@solar-icons/react/outline/alt-arrow-down";
 import { ArrowLeftIcon } from "@solar-icons/react/outline/arrow-left";
 import { PenIcon } from "@solar-icons/react/outline/pen";
-import { Link } from "@tanstack/react-router";
+import { RestartIcon } from "@solar-icons/react/outline/restart";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { ReactFlowProvider, useEdgesState } from "@xyflow/react";
 import { useState } from "react";
 
@@ -12,6 +14,13 @@ import { NodeGlyph } from "~/components/app/plugin-logo";
 import { RunStatusBadge } from "~/components/app/run-status";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "~/components/ui/dropdown-menu";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "~/components/ui/resizable";
 import { Separator } from "~/components/ui/separator";
 import { Spinner } from "~/components/ui/spinner";
@@ -21,7 +30,7 @@ import { useRunWait } from "~/hooks/use-run-wait";
 import type { RunTrigger } from "~/lib/db/schema";
 import { durationOf, formatDateTime, formatDuration } from "~/lib/format";
 import type { getRun } from "~/lib/runs/functions";
-import { resumeRun, stopRun } from "~/lib/runs/functions";
+import { replayRun, resumeRun, stopRun } from "~/lib/runs/functions";
 import { isFinished } from "~/lib/runs/types";
 import type { StepView } from "~/lib/runs/types";
 
@@ -116,6 +125,8 @@ function Replay({ data }: { data: ReplayRun }) {
   const nodeSteps = selectedNode ? stepsOfNode(steps, selectedNode.id) : [];
   const activeStep = nodeSteps.find((step) => step.id === pickedStepId) ?? nodeSteps[0];
   const params = { projectSlug: data.projectSlug, workflowId: run.workflowId };
+  const navigate = useNavigate();
+  const [replaying, setReplaying] = useState(false);
 
   function selectStep(step: StepView) {
     setPickedStepId(step.id);
@@ -126,6 +137,24 @@ function Replay({ data }: { data: ReplayRun }) {
           : { ...node, selected: node.id === step.nodeId },
       ),
     );
+  }
+
+  async function replay(mode: "same" | "draft") {
+    setReplaying(true);
+    try {
+      const started = await replayRun({ data: { runId: run.id, mode } });
+      await navigate({
+        to: "/p/$projectSlug/$workflowId/runs/$runId",
+        params: { ...params, runId: started.runId },
+      });
+    } catch (error) {
+      setReplaying(false);
+      toast.add({
+        type: "error",
+        title: "Couldn’t replay the run",
+        description: error instanceof Error ? error.message : "Something went wrong.",
+      });
+    }
   }
 
   async function stop() {
@@ -209,6 +238,33 @@ function Replay({ data }: { data: ReplayRun }) {
               Stop
             </Button>
           )}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button variant="secondary" disabled={replaying}>
+                  {replaying ? (
+                    <Spinner data-icon="inline-start" className="text-current" />
+                  ) : (
+                    <RestartIcon data-icon="inline-start" />
+                  )}
+                  Replay
+                  <AltArrowDownIcon data-icon="inline-end" className="size-3" />
+                </Button>
+              }
+            />
+            <DropdownMenuContent align="end" className="min-w-64">
+              <DropdownMenuGroup>
+                <DropdownMenuItem onClick={() => void replay("same")}>
+                  {data.version === null
+                    ? "With this run’s draft copy"
+                    : `With version ${data.version}, as this run used`}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => void replay("draft")}>
+                  With the current draft
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <Button
             nativeButton={false}
             render={<Link to="/p/$projectSlug/$workflowId" params={params} />}
