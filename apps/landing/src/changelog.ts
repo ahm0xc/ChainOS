@@ -30,6 +30,36 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.26",
+    date: "2026-12-22",
+    title: "Outlook, Firecrawl and iCloud Calendar plugins",
+    summary:
+      "Three new plugins, setup guides for every plugin, a workflow that turns itself on when you first publish it, and faster page loads.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "An Outlook plugin that works through Microsoft Graph. It can send, reply, draft, get, search and update messages and list folders. You sign in with a Microsoft account, and it keeps you signed in when Microsoft rotates its refresh token.",
+          "A Firecrawl plugin with nodes to scrape a page, extract structured data, search the web, map a site, crawl it and check or cancel a crawl, plus a node that reads your credit usage.",
+          "An iCloud Calendar plugin over CalDAV. It can list calendars and list, get, create, update and delete events, with recurring events expanded and time zones handled. You sign in with your Apple Account email and an app-specific password.",
+          "Step-by-step setup guides for every plugin. They show in the install plugin dialog, in the docs and through the MCP plugins tool, and a shared page covers the Google Cloud setup that all Google plugins need.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "A workflow now turns on automatically the first time you publish it from the editor. If a plugin webhook cannot be set up, the workflow stays off and a warning tells you why.",
+          "Pages load and switch faster. Your session is cached for 60 seconds, the overview loads in one request, and page skeletons show immediately while the rest of the app loads in the background.",
+          "The MCP setup snippets for Claude Code, Codex, OpenCode and Cursor name the server ChainOS instead of chainos.",
+        ],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has no database migration.",
+    },
+  },
+  {
     version: "0.1.25",
     date: "2026-12-21",
     title: "Workflow list controls and infinite template directory",
