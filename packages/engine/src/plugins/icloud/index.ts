@@ -83,7 +83,7 @@ function matchesQuery(event: Record<string, unknown>, query: string) {
 
 export const icloudPlugin = definePlugin({
   id: "icloud",
-  name: "iCloud",
+  name: "iCloud Calendar",
   description: "List calendars, and search, create, update and delete iCloud Calendar events.",
   icon: "Clock",
   hosts: ["*.icloud.com"],
