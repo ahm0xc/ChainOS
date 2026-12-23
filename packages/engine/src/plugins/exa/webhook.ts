@@ -60,7 +60,7 @@ function signatureParts(header: string) {
   };
 }
 
-export function stateOf(state: JsonValue, idKey: string) {
+export function stateOf(state: JsonValue | undefined, idKey: string) {
   const record = isRecord(state) ? state : {};
   return { id: stringOf(record[idKey]), secret: stringOf(record.secret) };
 }

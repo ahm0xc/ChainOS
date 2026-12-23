@@ -49,13 +49,13 @@ For the Linux install, in `/etc/chainos/chainos.env`, followed by `sudo systemct
 
 ## What depends on it
 
-| Feature                                  | Why it needs a public address                            |
-| ---------------------------------------- | -------------------------------------------------------- |
-| Webhook triggers                         | Outside services have to reach `/api/hooks/<token>`.     |
-| GitHub, RevenueCat and Typeform triggers | ChainOS registers a webhook that points at your address. |
-| Google plugins                           | Google sends you back to `/api/plugins/oauth/callback`.  |
-| Sign in with GitHub                      | GitHub sends you back to `/api/auth/callback/github`.    |
-| Coding agents on other machines          | They connect to `/mcp`.                                  |
+| Feature                                                           | Why it needs a public address                            |
+| ----------------------------------------------------------------- | -------------------------------------------------------- |
+| Webhook triggers                                                  | Outside services have to reach `/api/hooks/<token>`.     |
+| GitHub, Linear, RevenueCat, Shopify, Typeform and Vercel triggers | ChainOS registers a webhook that points at your address. |
+| Google plugins                                                    | Google sends you back to `/api/plugins/oauth/callback`.  |
+| Sign in with GitHub                                               | GitHub sends you back to `/api/auth/callback/github`.    |
+| Coding agents on other machines                                   | They connect to `/mcp`.                                  |
 
 After changing the address, update any webhook URLs you gave to other services, and the redirect URIs in your Google and GitHub apps.
 

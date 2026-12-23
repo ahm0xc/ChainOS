@@ -37,6 +37,7 @@ export type TriggerActivation = {
   config: Record<string, JsonValue>;
   installedPluginId: string | null;
   state: JsonValue;
+  sealedState?: string;
 };
 
 export const runTriggers = ["manual", "webhook", "schedule", "workflow", "mcp", "form"] as const;

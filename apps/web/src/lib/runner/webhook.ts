@@ -11,6 +11,7 @@ import { uuidv7 } from "~/lib/id";
 import { resolveInstalledPlugins } from "~/lib/plugins/service";
 
 import { finishHeldRequest, hasTestListener, holdRequest, takeTestListener } from "./held-requests";
+import { activationStateOf } from "./plugin-webhooks";
 import { enqueueRunWithId } from "./queue";
 import { upsertSnapshot } from "./snapshots";
 
@@ -147,7 +148,7 @@ export async function handleWebhook(request: Request, token: string, mode: "live
       },
       config,
       installed,
-      state: found.activation?.state ?? null,
+      state: activationStateOf(found.activation),
     });
   } catch (error) {
     return reply(400, {
