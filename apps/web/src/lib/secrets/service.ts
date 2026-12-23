@@ -2,12 +2,12 @@ import { notFound } from "@tanstack/react-router";
 import { and, eq } from "drizzle-orm";
 
 import { ownedProject } from "~/lib/access";
-import { encryptSecret } from "~/lib/crypto";
+import { decryptSecret, encryptSecret } from "~/lib/crypto";
 import { db } from "~/lib/db";
 import { project, secret } from "~/lib/db/schema";
 import { uuidv7 } from "~/lib/id";
 
-import type { SetSecretInput, SetSecretsInput } from "./schemas";
+import type { SetSecretInput, SetSecretsInput, UpdateSecretInput } from "./schemas";
 
 export async function listSecrets(userId: string, projectId: string) {
   const owner = await ownedProject(userId, projectId);
@@ -45,6 +45,29 @@ export async function setSecrets(userId: string, input: SetSecretsInput) {
         });
     }
   });
+}
+
+async function ownedSecret(userId: string, secretId: string) {
+  const [found] = await db
+    .select({ id: secret.id, valueEncrypted: secret.valueEncrypted })
+    .from(secret)
+    .innerJoin(project, eq(project.id, secret.projectId))
+    .where(and(eq(secret.id, secretId), eq(project.ownerId, userId)));
+  if (!found) throw notFound();
+  return found;
+}
+
+export async function revealSecret(userId: string, secretId: string) {
+  const found = await ownedSecret(userId, secretId);
+  return { value: decryptSecret(found.valueEncrypted) };
+}
+
+export async function updateSecret(userId: string, input: UpdateSecretInput) {
+  const found = await ownedSecret(userId, input.secretId);
+  await db
+    .update(secret)
+    .set({ valueEncrypted: encryptSecret(input.value), updatedAt: new Date() })
+    .where(eq(secret.id, found.id));
 }
 
 export async function deleteSecret(userId: string, secretId: string) {

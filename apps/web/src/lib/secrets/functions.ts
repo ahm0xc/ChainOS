@@ -2,7 +2,14 @@ import { createServerFn } from "@tanstack/react-start";
 
 import { requireUser } from "~/lib/auth/session";
 
-import { deleteSecretInput, listSecretsInput, setSecretInput, setSecretsInput } from "./schemas";
+import {
+  deleteSecretInput,
+  listSecretsInput,
+  revealSecretInput,
+  setSecretInput,
+  setSecretsInput,
+  updateSecretInput,
+} from "./schemas";
 import * as service from "./service";
 
 export { secretNamePattern } from "./schemas";
@@ -33,4 +40,18 @@ export const deleteSecret = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const user = await requireUser();
     await service.deleteSecret(user.id, data.secretId);
+  });
+
+export const revealSecret = createServerFn({ method: "POST" })
+  .validator(revealSecretInput)
+  .handler(async ({ data }) => {
+    const user = await requireUser();
+    return service.revealSecret(user.id, data.secretId);
+  });
+
+export const updateSecret = createServerFn({ method: "POST" })
+  .validator(updateSecretInput)
+  .handler(async ({ data }) => {
+    const user = await requireUser();
+    await service.updateSecret(user.id, data);
   });
