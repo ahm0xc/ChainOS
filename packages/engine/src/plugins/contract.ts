@@ -155,6 +155,7 @@ export type WebhookParseContext<TConfig> = {
   request: WebhookRequest;
   config: TConfig;
   installed: InstallValues | null;
+  state?: JsonValue;
 };
 
 export type WebhookHookContext<TConfig> = PluginContext & {
