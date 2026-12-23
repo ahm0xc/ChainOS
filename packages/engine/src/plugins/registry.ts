@@ -36,7 +36,9 @@ import { exampleOfShape } from "./output.ts";
 import type { OutputShape } from "./output.ts";
 import { revenuecatPlugin } from "./revenuecat/index.ts";
 import { sheetsPlugin } from "./sheets/index.ts";
+import { slackPlugin } from "./slack/index.ts";
 import { typeformPlugin } from "./typeform/index.ts";
+import { vercelPlugin } from "./vercel/index.ts";
 import { youtubePlugin } from "./youtube/index.ts";
 
 export type RegisteredPlugin = {
@@ -283,6 +285,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   dropboxPlugin,
   formsPlugin,
   sheetsPlugin,
+  slackPlugin,
   calendarPlugin,
   icloudPlugin,
   openrouterPlugin,
@@ -295,6 +298,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   youtubePlugin,
   notionPlugin,
   typeformPlugin,
+  vercelPlugin,
 ];
 
 export const registry = createRegistry(builtInPlugins);

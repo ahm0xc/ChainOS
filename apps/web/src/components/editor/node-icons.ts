@@ -31,6 +31,8 @@ import {
   GoogleFormsIcon,
   GoogleSheetsIcon,
   NotionIcon,
+  SlackIcon,
+  VercelIcon,
   YoutubeIcon,
 } from "~/components/ui/brand-icons";
 
@@ -60,9 +62,11 @@ const icons: Record<string, NodeIcon> = {
   NotionLogo: NotionIcon,
   PaperPlaneTilt: SendSquareBoldIcon,
   Repeat: RepeatBoldIcon,
+  SlackLogo: SlackIcon,
   Sparkle: StarsBoldIcon,
   TreeStructure: StructureBoldIcon,
   UserCircle: UserCircleBoldIcon,
+  VercelLogo: VercelIcon,
   WebhooksLogo: LinkRoundBoldIcon,
   YoutubeLogo: YoutubeIcon,
 };
