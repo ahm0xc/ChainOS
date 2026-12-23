@@ -118,4 +118,4 @@ On a host that stops the process between requests, schedules need an outside cro
 
 ## Plugin triggers
 
-Some plugins add triggers for their own events. The [Clerk](/general/plugins/clerk/), [GitHub](/general/plugins/github/), [Google Forms](/general/plugins/google-forms/), [Linear](/general/plugins/linear/), [Notion](/general/plugins/notion/), [RevenueCat](/general/plugins/revenuecat/), [Slack](/general/plugins/slack/), [Todoist](/general/plugins/todoist/) and [Typeform](/general/plugins/typeform/) plugins each have one, and the [Vercel](/general/plugins/vercel/) plugin has two.
+Some plugins add triggers for their own events. The [Clerk](/general/plugins/clerk/), [GitHub](/general/plugins/github/), [Google Forms](/general/plugins/google-forms/), [Linear](/general/plugins/linear/), [Notion](/general/plugins/notion/), [RevenueCat](/general/plugins/revenuecat/), [Shopify](/general/plugins/shopify/), [Slack](/general/plugins/slack/), [Todoist](/general/plugins/todoist/) and [Typeform](/general/plugins/typeform/) plugins each have one, and the [Vercel](/general/plugins/vercel/) plugin has two.
