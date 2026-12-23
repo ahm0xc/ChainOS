@@ -1,6 +1,7 @@
 import { nodeKeyPattern } from "@repo/engine/graph";
 import type { JsonValue } from "@repo/engine/graph";
-import { isTriggerType, shownConfigOf } from "@repo/engine/registry";
+import { isTriggerType, nodeOf, shownConfigOf } from "@repo/engine/registry";
+import { nodePermissionsOf, permissionLabelOf } from "@repo/engine/setup";
 import { DangerCircleIcon } from "@solar-icons/react/outline/danger-circle";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -95,6 +96,17 @@ function KeyField({
       )}
     </Field>
   );
+}
+
+function accessHelpOf(node: FlowNode) {
+  const install = nodeOf(node.data.nodeType)?.install;
+  if (!install) return undefined;
+  const needed = nodePermissionsOf(install, {
+    type: node.data.nodeType,
+    config: node.data.config,
+  });
+  if (needed.length === 0) return undefined;
+  return `This node needs ${needed.map(permissionLabelOf).join(", ")}.`;
 }
 
 function availablePathsOf(
@@ -218,6 +230,7 @@ export function NodeSettings({
           installedPlugins={installedPlugins}
           disabled={readOnly}
           scope={scope}
+          help={spec.kind === "plugin" ? accessHelpOf(node) : undefined}
           onChange={(name, value) => actions.onConfigChange(node.id, name, value)}
           onConnectPlugin={(plugin, install, label) =>
             actions.onConnectPlugin(node.id, plugin, install, label)

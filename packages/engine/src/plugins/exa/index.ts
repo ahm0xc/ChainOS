@@ -55,6 +55,7 @@ import {
   websetItemsOutput,
 } from "./outputs.ts";
 import { exaSamples } from "./samples.ts";
+import { exaSetup } from "./setup.ts";
 import { groundingOf, rows, searchResultOf, strings } from "./shape.ts";
 import { exaTriggers } from "./triggers.ts";
 import { websetItemOf, websetOf, websetOutput, websetSummaryOutput } from "./websets.ts";
@@ -319,6 +320,7 @@ export const exaPlugin = definePlugin({
       description:
         "Search the web, read pages and get answers with sources. Billed to your Exa account.",
       setupGuide: "/general/plugins/exa/#set-up",
+      setup: exaSetup,
       fields: [{ kind: "secret", name: "apiKey", label: "API key" }],
       test: ({ values, http }) => connectionMessage(http, values),
     },

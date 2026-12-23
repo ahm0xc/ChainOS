@@ -519,7 +519,11 @@ export function TemplateReviewDetail({
         ) : (
           <p className="text-fg-muted text-[13px]/5">This template has no description yet.</p>
         )}
-        <TemplateRequirements requirements={review.requirements} notes={review.requirementNotes} />
+        <TemplateRequirements
+          graph={review.graph}
+          requirements={review.requirements}
+          notes={review.requirementNotes}
+        />
       </PageBody>
       <ImportTemplateDialog
         open={importOpen}

@@ -10,6 +10,7 @@
     "./graph": "./src/graph.ts",
     "./plugins": "./src/plugins/index.ts",
     "./registry": "./src/plugins/registry.ts",
+    "./setup": "./src/plugins/setup.ts",
     "./schedule": "./src/schedule.ts",
     "./validate": "./src/validate.ts"
   },

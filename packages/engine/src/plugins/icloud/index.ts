@@ -28,6 +28,7 @@ import {
 import { parseCalendar, propertyIn, serializeCalendar } from "./ics.ts";
 import { calendarsOutput, deleteEventOutput, eventOutput, eventsOutput } from "./outputs.ts";
 import { icloudSamples } from "./samples.ts";
+import { icloudSetup } from "./setup.ts";
 import { eventOfResource, eventsOfResource, seriesOf } from "./shape.ts";
 import { dayMs, momentOfEndpoint, momentOfProperty, stampOf } from "./time.ts";
 import type { EventChanges } from "./write.ts";
@@ -92,6 +93,7 @@ export const icloudPlugin = definePlugin({
       label: "iCloud account",
       description: "List calendars, and search and manage events in one iCloud Calendar.",
       setupGuide: "/general/plugins/icloud/#set-up",
+      setup: icloudSetup,
       fields: [
         {
           kind: "text",

@@ -45,6 +45,7 @@ import {
   subscriptionsOutput,
 } from "./outputs.ts";
 import { revenuecatSamples } from "./samples.ts";
+import { revenuecatSetup } from "./setup.ts";
 import { shapeAll, shapeOf } from "./shape.ts";
 import {
   environments,
@@ -140,6 +141,7 @@ export const revenuecatPlugin = definePlugin({
       label: "RevenueCat project",
       description: "Look up customers and subscriptions in one RevenueCat project.",
       setupGuide: "/general/plugins/revenuecat/#set-up",
+      setup: revenuecatSetup,
       fields: [
         { kind: "secret", name: "secretKey", label: "Secret API key", placeholder: "sk_..." },
         {

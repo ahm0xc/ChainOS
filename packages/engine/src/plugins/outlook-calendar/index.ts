@@ -17,6 +17,7 @@ import type { FieldSpec, WebhookParseResult } from "../contract.ts";
 import { isRecord } from "../google/api.ts";
 import type { JsonRecord } from "../google/api.ts";
 import { accountOf, microsoftAuthorizeUrl, microsoftTokenUrl } from "../outlook/api.ts";
+import { microsoftSetup } from "../outlook/setup.ts";
 import { callCalendar, readScope, writeScope } from "./api.ts";
 import type { CalendarCall } from "./api.ts";
 import {
@@ -258,6 +259,7 @@ export const outlookCalendarPlugin = definePlugin({
       label: "Outlook Calendar account",
       description: "Read and manage the calendar events of one Microsoft account.",
       setupGuide: "/general/plugins/outlook-calendar/#set-up",
+      setup: microsoftSetup,
       fields: [
         {
           kind: "text",

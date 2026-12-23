@@ -36,6 +36,7 @@ import {
   userOutput,
 } from "./outputs.ts";
 import { clerkSamples } from "./samples.ts";
+import { clerkSetup, clerkWebhookSetup } from "./setup.ts";
 import { shapeOf } from "./shape.ts";
 import {
   eventPatternsOf,
@@ -219,6 +220,7 @@ export const clerkPlugin = definePlugin({
       label: "Clerk instance",
       description: "Manage the users, organizations and invitations of one Clerk instance.",
       setupGuide: "/general/plugins/clerk/#set-up-an-instance",
+      setup: clerkSetup,
       fields: [{ kind: "secret", name: "secretKey", label: "Secret key", placeholder: "sk_..." }],
       test: async ({ values, http, signal }) => {
         const body = await callClerk({
@@ -236,6 +238,7 @@ export const clerkPlugin = definePlugin({
       label: "Clerk webhook endpoint",
       description: "Lets the Clerk Event trigger receive events from Clerk, such as sign-ups.",
       setupGuide: "/general/plugins/clerk/#set-up-a-webhook-endpoint",
+      setup: clerkWebhookSetup,
       fields: [
         {
           kind: "secret",

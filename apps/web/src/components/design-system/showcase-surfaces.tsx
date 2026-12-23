@@ -97,6 +97,7 @@ import {
 } from "~/components/ui/sidebar";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Spinner } from "~/components/ui/spinner";
+import { Step, StepDescription, StepTitle, Steps } from "~/components/ui/steps";
 import { Switch } from "~/components/ui/switch";
 import {
   Table,
@@ -430,6 +431,22 @@ Imported workflows arrive as **drafts**. Check the [hosts](https://chainos.run) 
             <CodeBlockLine>chainos status</CodeBlockLine>
           </CodeBlockContent>
         </CodeBlock>
+      </Showcase>
+
+      <Showcase title="Steps" align="stretch" className="justify-center">
+        <Steps>
+          <Step>
+            <StepTitle>Create a token</StepTitle>
+            <StepDescription>It needs read access to the repository.</StepDescription>
+            <Button variant="secondary" size="sm">
+              Open GitHub
+            </Button>
+          </Step>
+          <Step>
+            <StepTitle>Paste it here</StepTitle>
+            <StepDescription>The token is shown only once.</StepDescription>
+          </Step>
+        </Steps>
       </Showcase>
 
       <Showcase title="Loading" align="stretch" className="justify-center">

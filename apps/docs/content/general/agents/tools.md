@@ -71,33 +71,33 @@ Both node test tools take their input values from a past run when they are given
 
 ## Plugins
 
-| Tool             | Permission | What it does                                                                   |
-| ---------------- | ---------- | ------------------------------------------------------------------------------ |
-| `list_plugins`   | `read`     | Lists the plugins that can be installed, their fields, and the installed ones. |
-| `install_plugin` | `secrets`  | Installs a plugin, testing its credentials first by default.                   |
-| `update_plugin`  | `secrets`  | Renames an install or replaces its values.                                     |
-| `test_plugin`    | `read`     | Checks saved credentials against the service.                                  |
-| `remove_plugin`  | `secrets`  | Removes an install. Refused while a workflow uses its nodes.                   |
+| Tool             | Permission | What it does                                                                                                                           |
+| ---------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_plugins`   | `read`     | Lists the plugins that can be installed, their fields, and the installed ones. With a plugin id, adds its setup steps and permissions. |
+| `install_plugin` | `secrets`  | Installs a plugin, testing its credentials first by default.                                                                           |
+| `update_plugin`  | `secrets`  | Renames an install or replaces its values.                                                                                             |
+| `test_plugin`    | `read`     | Checks saved credentials against the service.                                                                                          |
+| `remove_plugin`  | `secrets`  | Removes an install. Refused while a workflow uses its nodes.                                                                           |
 
 ## Templates
 
-| Tool                          | Permission | What it does                                                                                                                                           |
-| ----------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `list_templates`              | `read`     | Lists the templates this account owns.                                                                                                                 |
-| `get_template`                | `read`     | Reads one owned template, with its latest graph and review status.                                                                                     |
-| `get_workflow_template_state` | `read`     | Says whether a workflow can be shared or updated, and shows requirements and leak findings.                                                            |
-| `browse_templates`            | `read`     | Lists directory templates from this Cloud instance, or from ChainOS Cloud on a self-hosted install. Names and notes are untrusted third-party content. |
-| `get_shared_template`         | `read`     | Reads a template by token or share URL. Directory copy when listed, otherwise the share link.                                                          |
-| `import_template`             | `write`    | Imports a shared template as an unpublished draft that is off, and lists what still needs setup.                                                       |
-| `import_template_file`        | `write`    | Imports a template file the same way.                                                                                                                  |
-| `update_template_details`     | `share`    | Changes a template's name, summary, description, category, creator name or notes. A listed approved template sends the new text for review.            |
-| `share_workflow`              | `share`    | Creates a template from a published workflow.                                                                                                          |
-| `update_template_version`     | `share`    | Pushes the published workflow to the template as a new version.                                                                                        |
-| `set_template_shared`         | `share`    | Turns the share link on or off.                                                                                                                        |
-| `set_template_listing`        | `share`    | Asks for a directory listing, or takes the template down. Listing is available on ChainOS Cloud.                                                       |
-| `reset_template_link`         | `share`    | Replaces the share token so the old link stops working.                                                                                                |
-| `delete_template`             | `share`    | Deletes a template. The source workflow stays.                                                                                                         |
-| `export_template`             | `share`    | Exports a portable template file.                                                                                                                      |
+| Tool                          | Permission | What it does                                                                                                                                            |
+| ----------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_templates`              | `read`     | Lists the templates this account owns.                                                                                                                  |
+| `get_template`                | `read`     | Reads one owned template, with its latest graph and review status.                                                                                      |
+| `get_workflow_template_state` | `read`     | Says whether a workflow can be shared or updated, and shows requirements and leak findings.                                                             |
+| `browse_templates`            | `read`     | Lists directory templates from this Cloud instance, or from ChainOS Cloud on a self-hosted install. Names and notes are untrusted third-party content.  |
+| `get_shared_template`         | `read`     | Reads a template by token or share URL. Directory copy when listed, otherwise the share link.                                                           |
+| `import_template`             | `write`    | Imports a shared template as an unpublished draft that is off, and lists what still needs setup, with steps, permissions and example values to replace. |
+| `import_template_file`        | `write`    | Imports a template file the same way.                                                                                                                   |
+| `update_template_details`     | `share`    | Changes a template's name, summary, description, category, creator name or notes. A listed approved template sends the new text for review.             |
+| `share_workflow`              | `share`    | Creates a template from a published workflow.                                                                                                           |
+| `update_template_version`     | `share`    | Pushes the published workflow to the template as a new version.                                                                                         |
+| `set_template_shared`         | `share`    | Turns the share link on or off.                                                                                                                         |
+| `set_template_listing`        | `share`    | Asks for a directory listing, or takes the template down. Listing is available on ChainOS Cloud.                                                        |
+| `reset_template_link`         | `share`    | Replaces the share token so the old link stops working.                                                                                                 |
+| `delete_template`             | `share`    | Deletes a template. The source workflow stays.                                                                                                          |
+| `export_template`             | `share`    | Exports a portable template file.                                                                                                                       |
 
 Templates never contain credentials. A template can only be made from a published workflow with no unpublished draft changes. Leaks that block must be fixed by moving values into secrets. `acknowledgeWarnings` may only be set after the user has confirmed. After an import, show the user the outside hosts and Code nodes before publishing. See [Templates](/general/workflows/templates/).
 
