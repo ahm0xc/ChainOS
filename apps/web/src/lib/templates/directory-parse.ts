@@ -27,6 +27,23 @@ export const directoryListResponseSchema = z.object({
   nextCursor: z.string().nullable(),
 });
 
+const directoryCardSchema = z.object({
+  token: z.string().min(1).max(128),
+  name: z.string().min(1).max(80),
+  summary: z.string().min(1).max(160),
+  category: z.string().nullable(),
+  creatorName: z.string().min(1).max(80),
+  creatorId: z.string().min(1).max(128),
+  creatorImage: z.string().max(2_000).nullable(),
+  plugins: z.array(z.string().min(1).max(64)),
+  importCount: z.number().int().nonnegative(),
+  updatedAt: z.number(),
+});
+
+export const directoryIndexResponseSchema = z.object({
+  items: z.array(directoryCardSchema),
+});
+
 export const directoryPayloadResponseSchema = templatePayloadSchema.extend({
   creatorId: z.string().min(1).max(128).optional(),
   creatorImage: z.string().max(2_000).nullish(),
@@ -37,10 +54,15 @@ export const directoryPayloadResponseSchema = templatePayloadSchema.extend({
 });
 
 export type DirectoryListResponse = z.infer<typeof directoryListResponseSchema>;
+export type DirectoryCard = z.infer<typeof directoryCardSchema>;
 export type DirectoryPayloadResponse = z.infer<typeof directoryPayloadResponseSchema>;
 
 export function parseDirectoryListResponse(value: unknown) {
   return directoryListResponseSchema.parse(value);
+}
+
+export function parseDirectoryIndexResponse(value: unknown) {
+  return directoryIndexResponseSchema.parse(value);
 }
 
 export function parseDirectoryPayloadResponse(value: unknown) {

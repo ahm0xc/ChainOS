@@ -37,6 +37,7 @@ import { Route as ApiHooksTokenRouteImport } from './routes/api/hooks/$token'
 import { Route as ApiResumeTokenRouteImport } from './routes/api/resume/$token'
 import { Route as ApiTemplatesIndexRouteImport } from './routes/api/templates/index'
 import { Route as ApiTemplatesTokenRouteImport } from './routes/api/templates/$token'
+import { Route as ApiTemplatesAllRouteImport } from './routes/api/templates/all'
 import { Route as ApiUpdatesCheckRouteImport } from './routes/api/updates/check'
 import { Route as appShellPProjectSlugRouteRouteImport } from './routes/(app)/_shell/p/$projectSlug/route'
 import { Route as appShellReviewTemplatesIndexRouteImport } from './routes/(app)/_shell/review-templates/index'
@@ -198,6 +199,11 @@ const ApiTemplatesTokenRoute = ApiTemplatesTokenRouteImport.update({
   path: '/api/templates/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTemplatesAllRoute = ApiTemplatesAllRouteImport.update({
+  id: '/api/templates/all',
+  path: '/api/templates/all',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiUpdatesCheckRoute = ApiUpdatesCheckRouteImport.update({
   id: '/api/updates/check',
   path: '/api/updates/check',
@@ -355,6 +361,7 @@ export interface FileRoutesByFullPath {
   '/api/hooks/$token': typeof ApiHooksTokenRoute
   '/api/resume/$token': typeof ApiResumeTokenRoute
   '/api/templates/$token': typeof ApiTemplatesTokenRoute
+  '/api/templates/all': typeof ApiTemplatesAllRoute
   '/api/updates/check': typeof ApiUpdatesCheckRoute
   '/paywall/': typeof appPaywallIndexRoute
   '/api/templates/': typeof ApiTemplatesIndexRoute
@@ -404,6 +411,7 @@ export interface FileRoutesByTo {
   '/api/hooks/$token': typeof ApiHooksTokenRoute
   '/api/resume/$token': typeof ApiResumeTokenRoute
   '/api/templates/$token': typeof ApiTemplatesTokenRoute
+  '/api/templates/all': typeof ApiTemplatesAllRoute
   '/api/updates/check': typeof ApiUpdatesCheckRoute
   '/paywall': typeof appPaywallIndexRoute
   '/api/templates': typeof ApiTemplatesIndexRoute
@@ -457,6 +465,7 @@ export interface FileRoutesById {
   '/api/hooks/$token': typeof ApiHooksTokenRoute
   '/api/resume/$token': typeof ApiResumeTokenRoute
   '/api/templates/$token': typeof ApiTemplatesTokenRoute
+  '/api/templates/all': typeof ApiTemplatesAllRoute
   '/api/updates/check': typeof ApiUpdatesCheckRoute
   '/(app)/_shell/': typeof appShellIndexRoute
   '/(app)/paywall/': typeof appPaywallIndexRoute
@@ -510,6 +519,7 @@ export interface FileRouteTypes {
     | '/api/hooks/$token'
     | '/api/resume/$token'
     | '/api/templates/$token'
+    | '/api/templates/all'
     | '/api/updates/check'
     | '/paywall/'
     | '/api/templates/'
@@ -559,6 +569,7 @@ export interface FileRouteTypes {
     | '/api/hooks/$token'
     | '/api/resume/$token'
     | '/api/templates/$token'
+    | '/api/templates/all'
     | '/api/updates/check'
     | '/paywall'
     | '/api/templates'
@@ -611,6 +622,7 @@ export interface FileRouteTypes {
     | '/api/hooks/$token'
     | '/api/resume/$token'
     | '/api/templates/$token'
+    | '/api/templates/all'
     | '/api/updates/check'
     | '/(app)/_shell/'
     | '/(app)/paywall/'
@@ -652,6 +664,7 @@ export interface RootRouteChildren {
   ApiHooksTokenRoute: typeof ApiHooksTokenRoute
   ApiResumeTokenRoute: typeof ApiResumeTokenRoute
   ApiTemplatesTokenRoute: typeof ApiTemplatesTokenRoute
+  ApiTemplatesAllRoute: typeof ApiTemplatesAllRoute
   ApiUpdatesCheckRoute: typeof ApiUpdatesCheckRoute
   ApiTemplatesIndexRoute: typeof ApiTemplatesIndexRoute
   ApiHooksTestTokenRoute: typeof ApiHooksTestTokenRoute
@@ -855,6 +868,13 @@ declare module '@tanstack/react-router' {
       path: '/api/templates/$token'
       fullPath: '/api/templates/$token'
       preLoaderRoute: typeof ApiTemplatesTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/templates/all': {
+      id: '/api/templates/all'
+      path: '/api/templates/all'
+      fullPath: '/api/templates/all'
+      preLoaderRoute: typeof ApiTemplatesAllRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/updates/check': {
@@ -1176,6 +1196,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiHooksTokenRoute: ApiHooksTokenRoute,
   ApiResumeTokenRoute: ApiResumeTokenRoute,
   ApiTemplatesTokenRoute: ApiTemplatesTokenRoute,
+  ApiTemplatesAllRoute: ApiTemplatesAllRoute,
   ApiUpdatesCheckRoute: ApiUpdatesCheckRoute,
   ApiTemplatesIndexRoute: ApiTemplatesIndexRoute,
   ApiHooksTestTokenRoute: ApiHooksTestTokenRoute,

@@ -1,8 +1,17 @@
 import { billingEnabled } from "~/lib/billing/config";
 
 import { missingNodeTypesOf } from "./compatibility";
-import { parseDirectoryListResponse, parseDirectoryPayloadResponse } from "./directory-parse";
-import type { DirectoryListResponse, DirectoryPayloadResponse } from "./directory-parse";
+import {
+  parseDirectoryIndexResponse,
+  parseDirectoryListResponse,
+  parseDirectoryPayloadResponse,
+} from "./directory-parse";
+import type {
+  DirectoryCard,
+  DirectoryListResponse,
+  DirectoryPayloadResponse,
+} from "./directory-parse";
+import { pluginIdsOf } from "./directory-search";
 import { prepareImportedTemplate } from "./sanitize";
 import { listDirectoryInput, templatePayloadSchema } from "./schemas";
 import type { ImportTemplateInput, ListDirectoryInput, TemplatePayload } from "./schemas";
@@ -12,6 +21,7 @@ import {
   importTemplate as importLocalTemplate,
   importTemplatePayload,
   listDirectory as listLocalDirectory,
+  listDirectoryIndex,
 } from "./service";
 
 export { parseDirectoryListResponse, parseDirectoryPayloadResponse };
@@ -20,22 +30,21 @@ export type { DirectoryListResponse, DirectoryPayloadResponse };
 export const cloudAppUrl = "https://app.chainos.run";
 
 const directoryTimeoutMs = 10_000;
-const directoryListCacheMs = 60_000;
+const directorySnapshotFreshMs = 60_000;
+const directorySnapshotMaxAgeMs = 10 * 60_000;
 const directoryListMaxBytes = 512_000;
+const directoryIndexMaxBytes = 8_000_000;
 const directoryPayloadMaxBytes = 2_000_000;
+const directoryFallbackPageSize = 50;
 
 export type DirectoryStatus = "ok" | "off" | "unreachable";
 
 type DirectoryItem = DirectoryListResponse["items"][number];
 
-type RemotePage = {
-  items: (DirectoryItem & { creatorId: string; creatorImage: string | null })[];
-  nextCursor: string | null;
-};
+type Snapshot = { fetchedAt: number; items: DirectoryCard[] };
 
-type CachedList = { expiresAt: number; page: RemotePage };
-
-const listCache = new Map<string, CachedList>();
+const snapshots = new Map<string, Snapshot>();
+const refreshes = new Map<string, Promise<Snapshot>>();
 
 export function isChainosCloud() {
   return billingEnabled;
@@ -47,16 +56,6 @@ export function remoteDirectoryBase() {
   if (raw === "") return null;
   if (raw === undefined) return cloudAppUrl;
   return raw.replace(/\/$/, "");
-}
-
-function cacheKeyOf(base: string, input: ListDirectoryInput) {
-  return JSON.stringify({
-    base,
-    category: input.category ?? null,
-    query: input.query ?? null,
-    cursor: input.cursor ?? null,
-    limit: input.limit ?? 20,
-  });
 }
 
 async function readCappedJson(response: Response, maxBytes: number) {
@@ -97,22 +96,80 @@ function directoryQuery(input: ListDirectoryInput) {
 }
 
 async function fetchRemoteList(base: string, input: ListDirectoryInput) {
-  const key = cacheKeyOf(base, input);
-  const cached = listCache.get(key);
-  if (cached && cached.expiresAt > Date.now()) return cached.page;
   const response = await fetchDirectory(base, directoryQuery(input));
   if (!response.ok) throw new Error("The template directory could not be reached.");
   const parsed = parseDirectoryListResponse(await readCappedJson(response, directoryListMaxBytes));
-  const page: RemotePage = {
-    ...parsed,
+  return {
+    nextCursor: parsed.nextCursor,
     items: parsed.items.map((item) => ({
       ...item,
       creatorId: item.creatorId ?? item.token,
       creatorImage: item.creatorImage ?? null,
     })),
   };
-  listCache.set(key, { expiresAt: Date.now() + directoryListCacheMs, page });
-  return page;
+}
+
+function cardOf(item: DirectoryItem): DirectoryCard {
+  return {
+    token: item.token,
+    name: item.name,
+    summary: item.summary,
+    category: item.category,
+    creatorName: item.creatorName,
+    creatorId: item.creatorId ?? item.token,
+    creatorImage: item.creatorImage ?? null,
+    plugins: pluginIdsOf(item.requirements),
+    importCount: item.importCount,
+    updatedAt: item.updatedAt,
+  };
+}
+
+async function fetchRemotePages(base: string) {
+  const items: DirectoryCard[] = [];
+  const seen = new Set<string>();
+  let cursor: string | null = null;
+  do {
+    const page = await fetchRemoteList(base, {
+      cursor: cursor ?? undefined,
+      limit: directoryFallbackPageSize,
+    });
+    items.push(...page.items.map(cardOf));
+    cursor = page.nextCursor;
+    if (cursor && seen.has(cursor)) {
+      throw new Error("The template directory sent the same page twice.");
+    }
+    if (cursor) seen.add(cursor);
+  } while (cursor);
+  return items;
+}
+
+async function fetchRemoteIndex(base: string) {
+  const response = await fetchDirectory(base, "/api/templates/all");
+  if (response.status === 404) return fetchRemotePages(base);
+  if (!response.ok) throw new Error("The template directory could not be reached.");
+  return parseDirectoryIndexResponse(await readCappedJson(response, directoryIndexMaxBytes)).items;
+}
+
+function refreshSnapshot(base: string) {
+  const running = refreshes.get(base);
+  if (running) return running;
+  const next = fetchRemoteIndex(base)
+    .then((items) => {
+      const snapshot = { fetchedAt: Date.now(), items };
+      snapshots.set(base, snapshot);
+      return snapshot;
+    })
+    .finally(() => refreshes.delete(base));
+  refreshes.set(base, next);
+  return next;
+}
+
+async function remoteSnapshot(base: string) {
+  const current = snapshots.get(base);
+  const age = current ? Date.now() - current.fetchedAt : Number.POSITIVE_INFINITY;
+  if (!current || age > directorySnapshotMaxAgeMs) return refreshSnapshot(base);
+  if (age > directorySnapshotFreshMs) refreshSnapshot(base).catch(() => undefined);
+  return current;
 }
 
 async function fetchRemotePayload(base: string, token: string) {
@@ -157,6 +214,21 @@ export async function browseDirectory(input: ListDirectoryInput = {}) {
     return { ...page, status: "ok" as const };
   } catch {
     return { items: [], nextCursor: null, status: "unreachable" as const };
+  }
+}
+
+export async function directoryIndex(): Promise<{
+  items: DirectoryCard[];
+  status: DirectoryStatus;
+}> {
+  if (billingEnabled) return { items: await listDirectoryIndex(), status: "ok" };
+  const base = remoteDirectoryBase();
+  if (!base) return { items: [], status: "off" };
+  try {
+    const snapshot = await remoteSnapshot(base);
+    return { items: snapshot.items, status: "ok" };
+  } catch {
+    return { items: [], status: "unreachable" };
   }
 }
 

@@ -356,6 +356,7 @@ export const template = sqliteTable(
     isShared: integer("is_shared", { mode: "boolean" }).default(true).notNull(),
     wantsListing: integer("wants_listing", { mode: "boolean" }).default(false).notNull(),
     importCount: integer("import_count").default(0).notNull(),
+    listedVersionId: text("listed_version_id"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -364,7 +365,7 @@ export const template = sqliteTable(
       .on(table.workflowId)
       .where(sql`${table.workflowId} is not null`),
     index("template_owner_idx").on(table.ownerId),
-    index("template_directory_idx").on(table.isShared, table.wantsListing, table.updatedAt),
+    index("template_directory_idx").on(table.isShared, table.wantsListing, table.id),
   ],
 );
 

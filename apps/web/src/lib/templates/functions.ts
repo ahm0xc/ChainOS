@@ -10,7 +10,6 @@ import {
   decideTemplateReviewInput,
   importTemplateInput,
   importTemplatePayloadInput,
-  listDirectoryInput,
   setTemplateListingInput,
   setTemplateSharedInput,
   templateIdInput,
@@ -110,9 +109,9 @@ export const getSharedTemplate = createServerFn({ method: "GET" })
     return found;
   });
 
-export const listDirectory = createServerFn({ method: "GET" })
-  .validator(listDirectoryInput)
-  .handler(async ({ data }) => directory.browseDirectory(data));
+export const getDirectoryIndex = createServerFn({ method: "GET" }).handler(async () =>
+  directory.directoryIndex(),
+);
 
 export const getDirectoryTemplate = createServerFn({ method: "GET" })
   .validator(templateTokenInput)

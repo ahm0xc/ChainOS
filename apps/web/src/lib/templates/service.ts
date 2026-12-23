@@ -1,7 +1,7 @@
 import { workflowGraphSchema } from "@repo/engine/graph";
 import type { WorkflowGraph } from "@repo/engine/graph";
 import { notFound } from "@tanstack/react-router";
-import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 
 import { ownedProject, ownedWorkflow } from "~/lib/access";
 import { billingEnabled } from "~/lib/billing/config";
@@ -26,6 +26,7 @@ import { createWorkflow } from "~/lib/workflows/service";
 
 import { assertSupportedTemplate, missingNodeTypesOf } from "./compatibility";
 import { publicCreatorName } from "./creator-name";
+import { matchesDirectorySearch, pluginIdsOf } from "./directory-search";
 import { findLeaks, findTextLeaks } from "./leaks";
 import type { TemplateLeak, TemplateTextFields } from "./leaks";
 import { templatePayloadOf } from "./payload";
@@ -455,6 +456,7 @@ export async function updateTemplateDetails(
 export async function setTemplateShared(userId: string, templateId: string, isShared: boolean) {
   const row = await ownedTemplate(userId, templateId);
   await db.update(template).set({ isShared }).where(eq(template.id, row.id));
+  forgetDirectoryIndex();
   return { isShared };
 }
 
@@ -462,12 +464,14 @@ export async function regenerateTemplateToken(userId: string, templateId: string
   const row = await ownedTemplate(userId, templateId);
   const token = await uniqueToken();
   await db.update(template).set({ token }).where(eq(template.id, row.id));
+  forgetDirectoryIndex();
   return { token };
 }
 
 export async function deleteTemplate(userId: string, templateId: string) {
   const row = await ownedTemplate(userId, templateId);
   await db.delete(template).where(eq(template.id, row.id));
+  forgetDirectoryIndex();
 }
 
 export async function setTemplateListing(
@@ -506,6 +510,7 @@ export async function setTemplateListing(
         );
     }
   });
+  forgetDirectoryIndex();
   return { wantsListing };
 }
 
@@ -676,15 +681,6 @@ export async function getSharedTemplate(token: string) {
   return publicTemplateOf(row, latest);
 }
 
-function directoryQueryMatches(details: ReturnType<typeof detailsOf>, input: ListDirectoryInput) {
-  if (input.category && details.category !== input.category) return false;
-  if (!input.query) return true;
-  const needle = input.query.toLowerCase();
-  return [details.name, details.summary, details.description].some((value) =>
-    value.toLowerCase().includes(needle),
-  );
-}
-
 async function creatorImageOf(ownerId: string) {
   const [owner] = await db
     .select({ id: user.id, image: user.image })
@@ -693,58 +689,167 @@ async function creatorImageOf(ownerId: string) {
   return owner ? uploadedAvatarUrlOf(owner) : null;
 }
 
-export async function listDirectory(input: ListDirectoryInput = {}) {
-  const limit = input.limit ?? 20;
-  const filters = [eq(template.isShared, true), eq(template.wantsListing, true)];
+const directoryIndexCacheMs = 30_000;
 
-  const items = [];
-  let cursor = input.cursor;
-  let exhausted = false;
-  while (items.length < limit && !exhausted) {
-    const pageFilters = cursor ? [...filters, lt(template.id, cursor)] : filters;
-    const rows = await db
-      .select()
-      .from(template)
-      .where(and(...pageFilters))
-      .orderBy(desc(template.id))
-      .limit(limit);
-    if (rows.length === 0) break;
-    for (const row of rows) {
-      cursor = row.id;
-      const approved = latestApprovedOf(await versionsOf(row.id));
-      if (!approved) continue;
-      const details = detailsOf(approved);
-      if (!directoryQueryMatches(details, input)) continue;
-      items.push({
+let directoryIndexCache: {
+  expiresAt: number;
+  entries: Promise<DirectoryIndexEntry[]>;
+} | null = null;
+
+export function forgetDirectoryIndex() {
+  directoryIndexCache = null;
+}
+
+const listedVersionJoin = and(
+  eq(templateVersion.id, template.listedVersionId),
+  eq(templateVersion.templateId, template.id),
+  eq(templateVersion.reviewStatus, "approved"),
+);
+
+function listedFilters() {
+  return [eq(template.isShared, true), eq(template.wantsListing, true)];
+}
+
+function creatorImagesOf(rows: { ownerId: string; ownerImage: string | null }[]) {
+  const images = new Map<string, Promise<string | null>>();
+  for (const row of rows) {
+    if (!images.has(row.ownerId)) {
+      images.set(row.ownerId, uploadedAvatarUrlOf({ id: row.ownerId, image: row.ownerImage }));
+    }
+  }
+  return async (ownerId: string) => (await images.get(ownerId)) ?? null;
+}
+
+async function loadDirectoryIndex() {
+  const rows = await db
+    .select({
+      id: template.id,
+      token: template.token,
+      ownerId: template.ownerId,
+      ownerImage: user.image,
+      importCount: template.importCount,
+      updatedAt: template.updatedAt,
+      name: templateVersion.name,
+      summary: templateVersion.summary,
+      category: templateVersion.category,
+      creatorName: templateVersion.creatorName,
+      requirements: templateVersion.requirements,
+    })
+    .from(template)
+    .innerJoin(templateVersion, listedVersionJoin)
+    .innerJoin(user, eq(user.id, template.ownerId))
+    .where(and(...listedFilters()))
+    .orderBy(desc(template.id));
+  const imageOf = creatorImagesOf(rows);
+  return Promise.all(
+    rows.map(async (row) => ({
+      id: row.id,
+      card: {
         token: row.token,
-        name: details.name,
-        summary: details.summary,
-        description: details.description,
-        category: details.category,
-        creatorName: details.creatorName,
+        name: row.name,
+        summary: row.summary,
+        category: row.category,
+        creatorName: row.creatorName,
         creatorId: row.ownerId,
-        creatorImage: await creatorImageOf(row.ownerId),
-        version: approved.version,
-        requirements: approved.requirements,
-        requirementNotes: details.requirementNotes,
+        creatorImage: await imageOf(row.ownerId),
+        plugins: pluginIdsOf(row.requirements),
         importCount: row.importCount,
         updatedAt: row.updatedAt.getTime(),
-        isReviewed: true,
-      });
-      if (items.length === limit) break;
-    }
-    if (rows.length < limit) exhausted = true;
-  }
+      },
+    })),
+  );
+}
+
+type DirectoryIndexEntry = Awaited<ReturnType<typeof loadDirectoryIndex>>[number];
+
+export type DirectoryCard = DirectoryIndexEntry["card"];
+
+function directoryIndexEntries() {
+  const cached = directoryIndexCache;
+  if (cached && cached.expiresAt > Date.now()) return cached.entries;
+  const entries = loadDirectoryIndex();
+  const entry = { expiresAt: Date.now() + directoryIndexCacheMs, entries };
+  directoryIndexCache = entry;
+  entries.catch(() => {
+    if (directoryIndexCache === entry) directoryIndexCache = null;
+  });
+  return entries;
+}
+
+export async function listDirectoryIndex() {
+  return (await directoryIndexEntries()).map((entry) => entry.card);
+}
+
+async function directoryListingsOf(ids: string[]) {
+  if (ids.length === 0) return [];
+  const rows = await db
+    .select({
+      token: template.token,
+      ownerId: template.ownerId,
+      ownerImage: user.image,
+      importCount: template.importCount,
+      updatedAt: template.updatedAt,
+      version: templateVersion.version,
+      name: templateVersion.name,
+      summary: templateVersion.summary,
+      description: templateVersion.description,
+      category: templateVersion.category,
+      creatorName: templateVersion.creatorName,
+      requirements: templateVersion.requirements,
+      requirementNotes: templateVersion.requirementNotes,
+    })
+    .from(template)
+    .innerJoin(templateVersion, listedVersionJoin)
+    .innerJoin(user, eq(user.id, template.ownerId))
+    .where(and(...listedFilters(), inArray(template.id, ids)))
+    .orderBy(desc(template.id));
+  const imageOf = creatorImagesOf(rows);
+  return Promise.all(
+    rows.map(async (row) => ({
+      token: row.token,
+      name: row.name,
+      summary: row.summary,
+      description: row.description,
+      category: row.category,
+      creatorName: row.creatorName,
+      creatorId: row.ownerId,
+      creatorImage: await imageOf(row.ownerId),
+      version: row.version,
+      requirements: row.requirements,
+      requirementNotes: row.requirementNotes,
+      importCount: row.importCount,
+      updatedAt: row.updatedAt.getTime(),
+      isReviewed: true,
+    })),
+  );
+}
+
+export async function listDirectory(input: ListDirectoryInput = {}) {
+  const limit = input.limit ?? 20;
+  const matches = (await directoryIndexEntries()).filter(
+    (entry) =>
+      (!input.cursor || entry.id < input.cursor) && matchesDirectorySearch(entry.card, input),
+  );
+  const page = matches.slice(0, limit);
   return {
-    items,
-    nextCursor: items.length === limit ? (cursor ?? null) : null,
+    items: await directoryListingsOf(page.map((entry) => entry.id)),
+    nextCursor: matches.length > limit ? (page.at(-1)?.id ?? null) : null,
   };
 }
 
 export async function getDirectoryTemplate(token: string) {
   const [row] = await db.select().from(template).where(eq(template.token, token));
-  if (!row || !row.isShared || !row.wantsListing) return null;
-  const approved = latestApprovedOf(await versionsOf(row.id));
+  if (!row || !row.isShared || !row.wantsListing || !row.listedVersionId) return null;
+  const [approved] = await db
+    .select()
+    .from(templateVersion)
+    .where(
+      and(
+        eq(templateVersion.id, row.listedVersionId),
+        eq(templateVersion.templateId, row.id),
+        eq(templateVersion.reviewStatus, "approved"),
+      ),
+    );
   if (!approved) return null;
   return publicTemplateOf(row, approved);
 }
