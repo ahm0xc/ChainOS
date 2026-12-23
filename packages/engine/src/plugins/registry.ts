@@ -28,6 +28,7 @@ import { formsPlugin } from "./forms/index.ts";
 import { githubPlugin } from "./github/index.ts";
 import { gmailPlugin } from "./gmail/index.ts";
 import { icloudPlugin } from "./icloud/index.ts";
+import { linearPlugin } from "./linear/index.ts";
 import { notionPlugin } from "./notion/index.ts";
 import { openaiCompatiblePlugin } from "./openai-compatible/index.ts";
 import { openrouterPlugin } from "./openrouter/index.ts";
@@ -299,6 +300,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   notionPlugin,
   typeformPlugin,
   vercelPlugin,
+  linearPlugin,
 ];
 
 export const registry = createRegistry(builtInPlugins);

@@ -13,7 +13,7 @@ It runs as one process with a SQLite file, so it fits on a small VPS or a Raspbe
 - **Visual editor.** Build workflows by connecting nodes on a canvas, then publish a version and turn it on.
 - **Triggers.** Start a workflow by hand, from a webhook, or on a schedule that uses intervals or a cron expression.
 - **Built-in nodes.** HTTP requests, sandboxed JavaScript, If and Switch branches, loops, waits, key-value storage, and calls to other workflows.
-- **Plugins.** Discord, Dropbox, ElevenLabs, Firecrawl, GitHub, Gmail, Google Calendar, Google Drive, Google Forms, Google Sheets, iCloud, Notion, OpenAI Compatible, OpenRouter, Outlook, RevenueCat, Slack, Vercel, Clerk, Typeform and YouTube. Plugin credentials are stored encrypted.
+- **Plugins.** Discord, Dropbox, ElevenLabs, Firecrawl, GitHub, Gmail, Google Calendar, Google Drive, Google Forms, Google Sheets, iCloud, Linear, Notion, OpenAI Compatible, OpenRouter, Outlook, RevenueCat, Slack, Vercel, Clerk, Typeform and YouTube. Plugin credentials are stored encrypted.
 - **Run history.** Every run records what each step received and returned, so you can see where it failed and why.
 - **Files between nodes.** Pass files in memory, on disk, or through an S3-compatible bucket.
 - **MCP server.** AI agents such as Claude Code and Codex can build, edit and run workflows for you.
