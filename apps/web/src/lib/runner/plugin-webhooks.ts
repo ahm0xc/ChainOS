@@ -4,6 +4,7 @@ import { installedPluginField, nodeOf, webhookNodesOf } from "@repo/engine/regis
 import { and, eq } from "drizzle-orm";
 
 import { env } from "~/env";
+import { decryptSecret, encryptSecret } from "~/lib/crypto";
 import { db } from "~/lib/db";
 import { project, workflow, workflowSnapshot, workflowTrigger } from "~/lib/db/schema";
 import type { TriggerActivation } from "~/lib/db/schema";
@@ -26,6 +27,17 @@ function activationKey(
   activation: Pick<TriggerActivation, "nodeType" | "config" | "installedPluginId">,
 ) {
   return JSON.stringify([activation.nodeType, activation.config, activation.installedPluginId]);
+}
+
+// A plugin can keep a signing secret in the state, so new activations store it encrypted.
+// Activations saved before that keep their plain state.
+export function activationStateOf(activation: TriggerActivation | null): JsonValue {
+  if (!activation?.sealedState) return activation?.state ?? null;
+  try {
+    return JSON.parse(decryptSecret(activation.sealedState)) as JsonValue;
+  } catch {
+    return null;
+  }
 }
 
 function messageOf(error: unknown) {
@@ -73,7 +85,7 @@ async function deactivate(projectId: string, row: TriggerRow) {
       activation.installedPluginId,
       row.token,
     );
-    await found?.webhook.disable?.({ ...found.context, state: activation.state });
+    await found?.webhook.disable?.({ ...found.context, state: activationStateOf(activation) });
   } finally {
     await db
       .update(workflowTrigger)
@@ -152,7 +164,15 @@ export async function syncPluginWebhooks(workflowId: string) {
       const state = (await hook.webhook.enable?.(hook.context)) ?? null;
       await db
         .update(workflowTrigger)
-        .set({ activation: { nodeType: node.type, config: node.config, installedPluginId, state } })
+        .set({
+          activation: {
+            nodeType: node.type,
+            config: node.config,
+            installedPluginId,
+            state: null,
+            sealedState: encryptSecret(JSON.stringify(state)),
+          },
+        })
         .where(eq(workflowTrigger.id, row.id));
     } catch (error) {
       failures.push(`Could not set up ${node.key}: ${messageOf(error)}`);

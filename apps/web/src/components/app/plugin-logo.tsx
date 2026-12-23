@@ -25,6 +25,7 @@ const logos: Record<string, Logo> = {
   revenuecat: { src: "/plugin-icons/revenuecat.svg" },
   sheets: { src: "/plugin-icons/sheets.svg" },
   typeform: { src: "/plugin-icons/typeform.svg", tinted: true },
+  vercel: { src: "/plugin-icons/vercel.svg", tinted: true },
   youtube: { src: "/plugin-icons/youtube.svg" },
 };
 
