@@ -9,12 +9,12 @@ const sidebar = await resolveSidebar(`${import.meta.dir}/content`);
 
 await writeSearchIndex(import.meta.dir, base, sidebar);
 
-export default defineConfig({
+export default defineConfig(() => ({
   srcDir: "src",
   serverDir: "src/server",
   framework: "react",
   dir: { layouts: "components/layouts" },
-  modules: [content],
+  use: [content({ prerender: true })],
   site: {
     url: "https://docs.chainos.run",
     name: "ChainOS",
@@ -35,7 +35,6 @@ export default defineConfig({
   },
   runtimeConfig: { public: { sidebar } },
   markdown: { highlight: false },
-  content: { prerender: true },
   routeRules: {
     "/": { redirect: "/general/getting-started/introduction/" },
     "/general": { redirect: "/general/getting-started/introduction/" },
@@ -43,4 +42,4 @@ export default defineConfig({
     "/self-hosted": { redirect: "/self-hosted/overview/" },
   },
   prerender: { routes: ["/sitemap.xml"] },
-});
+}));

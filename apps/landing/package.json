@@ -16,17 +16,17 @@
     "postinstall": "hamur typegen || true"
   },
   "dependencies": {
-    "@hamur/adapter-html": "0.4.0",
-    "@hamur/adapter-react": "0.4.0",
+    "@hamur/adapter-html": "0.6.0",
+    "@hamur/adapter-react": "0.6.0",
     "@repo/tracking": "workspace:*",
     "@solar-icons/react": "^2.8.0",
-    "hamur": "0.4.0",
+    "hamur": "0.6.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@hamur/fonts": "0.4.0",
-    "@hamur/tailwind": "0.4.0",
+    "@hamur/fonts": "0.6.0",
+    "@hamur/tailwind": "0.6.0",
     "@tailwindcss/node": "^4.3.5",
     "@tailwindcss/oxide": "^4.3.5",
     "@types/bun": "^1.4.4",
