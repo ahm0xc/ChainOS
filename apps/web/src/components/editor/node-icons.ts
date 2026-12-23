@@ -32,6 +32,7 @@ import {
   GoogleSheetsIcon,
   NotionIcon,
   SlackIcon,
+  VercelIcon,
   YoutubeIcon,
 } from "~/components/ui/brand-icons";
 
@@ -65,6 +66,7 @@ const icons: Record<string, NodeIcon> = {
   Sparkle: StarsBoldIcon,
   TreeStructure: StructureBoldIcon,
   UserCircle: UserCircleBoldIcon,
+  VercelLogo: VercelIcon,
   WebhooksLogo: LinkRoundBoldIcon,
   YoutubeLogo: YoutubeIcon,
 };
