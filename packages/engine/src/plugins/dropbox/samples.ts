@@ -26,7 +26,7 @@ const csv = {
   path: "/Reports/report-2026-01.csv",
   pathLower: "/reports/report-2026-01.csv",
   parentPath: "/Reports",
-  size: Buffer.byteLength(reportCsv),
+  size: new TextEncoder().encode(reportCsv).byteLength,
   rev: "015f9a2c3b4d5e0000000123789",
 } satisfies JsonValue;
 
@@ -98,7 +98,7 @@ export const dropboxSamples = {
             name: download.name,
             mimeType: download.mimeType,
             size: download.size,
-            base64: Buffer.from(reportCsv).toString("base64"),
+            base64: btoa(reportCsv),
           },
         },
   upload_file: csv,
