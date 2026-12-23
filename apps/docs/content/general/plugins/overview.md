@@ -30,6 +30,7 @@ A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS ha
 | [RevenueCat](/general/plugins/revenuecat/)               | Look up customers and subscriptions, and react to purchases.               |
 | [Shopify](/general/plugins/shopify/)                     | React to orders, and manage orders, customers, products and inventory.     |
 | [Slack](/general/plugins/slack/)                         | Send messages, manage channels, users, files, and react to events.         |
+| [TinyFish](/general/plugins/tinyfish/)                   | Run AI web agents on real websites, search the web and read pages.         |
 | [Todoist](/general/plugins/todoist/)                     | Add, find, update and complete tasks, and react to changes.                |
 | [Typeform](/general/plugins/typeform/)                   | React to form responses, and read and manage forms and responses.          |
 | [Vercel](/general/plugins/vercel/)                       | React to deployments and events, and redeploy, promote and cancel.         |
