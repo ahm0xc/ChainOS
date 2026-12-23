@@ -4,12 +4,13 @@ import { PenIcon } from "@solar-icons/react/outline/pen";
 import { SquareArrowRightUpIcon } from "@solar-icons/react/outline/square-arrow-right-up";
 import { TrashBinTrashIcon } from "@solar-icons/react/outline/trash-bin-trash";
 import { Link, getRouteApi, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { startTransition, useOptimistic, useState } from "react";
 
 import { notifyError, notifySuccess } from "~/components/app/notify";
 import { RenameWorkflowDialog } from "~/components/app/rename-workflow-dialog";
 import { RunStatusBadge } from "~/components/app/run-status";
 import { TimeAgo } from "~/components/app/time-ago";
+import { TrashWorkflowDialog } from "~/components/app/trash-workflow-dialog";
 import { WorkflowStateToggle } from "~/components/app/workflow-state-toggle";
 import { Button } from "~/components/ui/button";
 import {
@@ -112,6 +113,10 @@ export function WorkflowsTable({
   const router = useRouter();
   const projects = shellRoute.useLoaderData();
   const [renaming, setRenaming] = useState<WorkflowRow | null>(null);
+  const [trashing, setTrashing] = useState<WorkflowRow | null>(null);
+  const [visibleWorkflows, hideWorkflow] = useOptimistic(workflows, (current, workflowId: string) =>
+    current.filter((item) => item.id !== workflowId),
+  );
 
   function open(workflow: WorkflowRow) {
     void router.navigate({
@@ -120,17 +125,21 @@ export function WorkflowsTable({
     });
   }
 
-  async function moveToTrash(workflow: WorkflowRow) {
-    try {
-      await trashWorkflow({ data: { workflowId: workflow.id } });
-      await router.invalidate();
-      notifySuccess(
-        `Moved ${workflow.name} to the trash`,
-        "Its webhooks are off. Restore it from the trash to use it again.",
-      );
-    } catch (error) {
-      notifyError("Couldn’t move the workflow to the trash", error);
-    }
+  function moveToTrash(workflow: WorkflowRow) {
+    setTrashing(null);
+    startTransition(async () => {
+      hideWorkflow(workflow.id);
+      try {
+        await trashWorkflow({ data: { workflowId: workflow.id } });
+        await router.invalidate();
+        notifySuccess(
+          `Moved ${workflow.name} to the trash`,
+          "Its webhooks are off. Restore it from the trash to use it again.",
+        );
+      } catch (error) {
+        notifyError("Couldn’t move the workflow to the trash", error);
+      }
+    });
   }
 
   async function moveToProject(workflow: WorkflowRow, projectId: string) {
@@ -161,7 +170,7 @@ export function WorkflowsTable({
       <Table>
         <WorkflowsTableHead showProject={showProject} />
         <TableBody>
-          {workflows.map((workflow) => (
+          {visibleWorkflows.map((workflow) => (
             <TableRow key={workflow.id} className="cursor-pointer" onClick={() => open(workflow)}>
               <TableCell className="text-fg-primary max-w-[320px] truncate font-medium">
                 <Link
@@ -236,7 +245,7 @@ export function WorkflowsTable({
                       </DropdownMenuSubContent>
                     </DropdownMenuSub>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem variant="destructive" onClick={() => moveToTrash(workflow)}>
+                    <DropdownMenuItem variant="destructive" onClick={() => setTrashing(workflow)}>
                       <TrashBinTrashIcon />
                       Move to trash
                     </DropdownMenuItem>
@@ -250,6 +259,11 @@ export function WorkflowsTable({
       <RenameWorkflowDialog
         workflow={renaming}
         onOpenChange={(open) => !open && setRenaming(null)}
+      />
+      <TrashWorkflowDialog
+        workflow={trashing}
+        onOpenChange={(open) => !open && setTrashing(null)}
+        onConfirm={() => trashing && moveToTrash(trashing)}
       />
     </>
   );
