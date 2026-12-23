@@ -12,6 +12,7 @@ const logos: Record<string, Logo> = {
   clerk: { src: "/plugin-icons/clerk.svg" },
   discord: { src: "/plugin-icons/discord.svg" },
   drive: { src: "/plugin-icons/drive.svg" },
+  dropbox: { src: "/plugin-icons/dropbox.svg" },
   elevenlabs: { src: "/plugin-icons/elevenlabs.svg", tinted: true },
   firecrawl: { src: "/plugin-icons/firecrawl.svg" },
   forms: { src: "/plugin-icons/forms.svg" },
@@ -25,7 +26,9 @@ const logos: Record<string, Logo> = {
   outlook: { src: "/plugin-icons/outlook.svg" },
   revenuecat: { src: "/plugin-icons/revenuecat.svg" },
   sheets: { src: "/plugin-icons/sheets.svg" },
+  slack: { src: "/plugin-icons/slack.svg" },
   typeform: { src: "/plugin-icons/typeform.svg", tinted: true },
+  vercel: { src: "/plugin-icons/vercel.svg", tinted: true },
   youtube: { src: "/plugin-icons/youtube.svg" },
 };
 
