@@ -33,6 +33,7 @@ export function nodeTypeGuide(installedPlugins: InstalledPluginRef[]) {
     description: definition.description,
     category: definition.category,
     isTrigger: definition.isTrigger,
+    triggerKind: definition.trigger?.kind,
     keyPrefix: definition.keyPrefix,
     outputs:
       definition.docs.outputs ??

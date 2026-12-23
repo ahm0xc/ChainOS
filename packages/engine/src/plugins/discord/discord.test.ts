@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { JsonValue } from "../../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
+import { noNet } from "../../test-net.ts";
 import { validateGraph } from "../../validate.ts";
 import type { InstallValues, PluginHttpRequest } from "../contract.ts";
 import { installOf, nodeOf } from "../registry.ts";
@@ -187,12 +188,12 @@ describe("discord plugin", () => {
 
   test("plugin tests name what they connected to", async () => {
     const botTest = fakeHttp([{ body: { username: "chainos-bot" } }]);
-    expect(await installOf("discord", "bot")?.test?.({ values: bot, http: botTest.http })).toBe(
-      "Connected as chainos-bot.",
-    );
+    expect(
+      await installOf("discord", "bot")?.test?.({ values: bot, http: botTest.http, net: noNet }),
+    ).toBe("Connected as chainos-bot.");
     const hookTest = fakeHttp([{ status: 404, body: { message: "Unknown Webhook" } }]);
     await expect(
-      installOf("discord", "webhook")?.test?.({ values: webhook, http: hookTest.http }),
+      installOf("discord", "webhook")?.test?.({ values: webhook, http: hookTest.http, net: noNet }),
     ).rejects.toThrow("This webhook no longer exists in Discord.");
   });
 

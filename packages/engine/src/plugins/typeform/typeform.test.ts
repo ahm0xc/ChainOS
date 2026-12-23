@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { JsonValue } from "../../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
+import { noNet } from "../../test-net.ts";
 import { defaultLimits } from "../../types.ts";
 import type { HttpFileResponse, InstallValues, PluginHttpRequest } from "../contract.ts";
 import { fileValueOf } from "../files.ts";
@@ -140,7 +141,11 @@ describe("typeform plugin", () => {
 
   test("the install test reads the account", async () => {
     const { http, requests } = fakeHttp([{ body: { alias: "Ada", email: "ada@acme.co" } }]);
-    const message = await installOf("typeform", "token")?.test?.({ values: install, http });
+    const message = await installOf("typeform", "token")?.test?.({
+      values: install,
+      http,
+      net: noNet,
+    });
     expect(message).toBe("Connected to Typeform as Ada.");
     expect(requests).toEqual([
       { url: `${base}/me`, headers: authorization, failOnErrorStatus: false },

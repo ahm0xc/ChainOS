@@ -18,6 +18,7 @@ import { FormUrls } from "./form-urls";
 import { upstreamNodeIds } from "./graph-model";
 import type { FlowEdge, FlowNode } from "./graph-model";
 import { nodeViewOf } from "./node-icons";
+import { PollNote } from "./poll-note";
 import { SchedulePreview } from "./schedule-preview";
 import { WebhookUrls } from "./webhook-urls";
 
@@ -225,6 +226,9 @@ export function NodeSettings({
       ))}
       {node.data.nodeType === "schedule_trigger" ? (
         <SchedulePreview config={node.data.config} />
+      ) : null}
+      {definition?.trigger?.kind === "poll" ? (
+        <PollNote definition={definition} config={config} />
       ) : null}
       {view.isTrigger ? null : (
         <Field>

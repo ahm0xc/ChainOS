@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { JsonValue } from "../../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
+import { noNet } from "../../test-net.ts";
 import { defaultLimits } from "../../types.ts";
 import type { InstallValues, PluginHttpRequest } from "../contract.ts";
 import { installOf, nodeOf, plugins } from "../registry.ts";
@@ -85,6 +86,7 @@ describe("revenuecat plugin", () => {
     const message = await installOf("revenuecat", "api_key")?.test?.({
       values: install,
       http,
+      net: noNet,
     });
     expect(message).toBe("Connected to the project proj1.");
     expect(requests).toEqual([

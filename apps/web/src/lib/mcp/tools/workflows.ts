@@ -1,6 +1,7 @@
 import { workflowGraphSchema } from "@repo/engine/graph";
 import type { WorkflowGraph } from "@repo/engine/graph";
-import { nextRunsOf, scheduleOf } from "@repo/engine/schedule";
+import { nodeOf } from "@repo/engine/registry";
+import { nextRunsOf, pollIntervalOf, scheduleOf } from "@repo/engine/schedule";
 import { validateGraph } from "@repo/engine/validate";
 import { z } from "zod";
 
@@ -37,9 +38,18 @@ function webhookUrls(triggers: { nodeId: string; token: string }[]) {
   }));
 }
 
+function draftPollsOf(graph: WorkflowGraph) {
+  return graph.nodes.flatMap((node) => {
+    const minutes = nodeOf(node.type)?.pollMinutes(node.config) ?? null;
+    return minutes === null
+      ? []
+      : [{ nodeId: node.id, key: node.key, kind: "poll", everyMinutes: pollIntervalOf(minutes) }];
+  });
+}
+
 function draftSchedulesOf(graph: WorkflowGraph) {
   const now = new Date();
-  return graph.nodes
+  const schedules = graph.nodes
     .filter((node) => node.type === "schedule_trigger")
     .map((node) => {
       try {
@@ -58,6 +68,7 @@ function draftSchedulesOf(graph: WorkflowGraph) {
         };
       }
     });
+  return [...schedules, ...draftPollsOf(graph)];
 }
 
 function outline(graph: WorkflowGraph) {
@@ -139,7 +150,7 @@ export const workflowTools = [
     name: "list_node_types",
     title: "List node types",
     description:
-      "Every node type a workflow in this project can use: its fields, outputs, result shape and config JSON Schema, plus how {{ expressions }} work. A plugin node is listed only when the plugin setup it needs is installed in the project; list_plugins shows the plugins that can be installed. Read this before building or editing a workflow.",
+      "Every node type a workflow in this project can use: its fields, outputs, result shape and config JSON Schema, plus how {{ expressions }} work. triggerKind is manual, schedule, form, webhook or poll; a poll trigger checks a service for new items on a timer and starts one run per new item, with that item as trigger. A plugin node is listed only when the plugin setup it needs is installed in the project; list_plugins shows the plugins that can be installed. Read this before building or editing a workflow.",
     scope: "chainos:read",
     input: z.object({ project: projectRef }),
     annotations: readOnly,
@@ -168,7 +179,7 @@ export const workflowTools = [
     name: "get_workflow",
     title: "Get a workflow",
     description:
-      "Get a workflow draft: its graph (nodes with config, connections, and annotations, which are the sticky notes and sections people see on the canvas), revision, published version, validation issues, webhook URLs, schedules, the secret names it can use and the installed plugins its nodes can pick. schedules previews the next runs of the draft; liveSchedules lists the schedules that are actually armed, which exist only while the workflow is published and on.",
+      "Get a workflow draft: its graph (nodes with config, connections, and annotations, which are the sticky notes and sections people see on the canvas), revision, published version, validation issues, webhook URLs, schedules, the secret names it can use and the installed plugins its nodes can pick. schedules previews the next runs of the draft; liveSchedules lists the schedules that are actually armed, which exist only while the workflow is published and on. liveSchedules also lists poll triggers (kind poll), which check a service for new items on a timer and start one run per new item; lastError is the error from their last check, or null.",
     scope: "chainos:read",
     input: z.object({ workflowId }),
     annotations: readOnly,
@@ -297,7 +308,7 @@ export const workflowTools = [
     name: "publish_workflow",
     title: "Publish a workflow",
     description:
-      "Publish the current draft as a new version. Webhooks, schedules and other workflows use the published version once the workflow is on. A changed schedule takes effect only after publishing. Set updateTemplate to push the published graph to this workflow's template; that needs the chainos:share permission. Templates never contain credentials. A template can only be made from a published workflow with no unpublished draft changes. Leaks that block must be fixed by moving values into secrets. Set acknowledgeWarnings only after the user has confirmed.",
+      "Publish the current draft as a new version. Webhooks, schedules, poll triggers and other workflows use the published version once the workflow is on. A changed schedule takes effect only after publishing. Set updateTemplate to push the published graph to this workflow's template; that needs the chainos:share permission. Templates never contain credentials. A template can only be made from a published workflow with no unpublished draft changes. Leaks that block must be fixed by moving values into secrets. Set acknowledgeWarnings only after the user has confirmed.",
     scope: "chainos:run",
     input: z.object({
       workflowId,
@@ -336,7 +347,7 @@ export const workflowTools = [
     name: "set_workflow_active",
     title: "Turn a workflow on or off",
     description:
-      "Turn a published workflow on, so its webhooks and schedules start runs, or off. The result lists the armed schedules with their next run time.",
+      "Turn a published workflow on, so its webhooks, schedules and poll triggers start runs, or off. A poll trigger records its starting point when it is turned on and starts runs only for items that arrive after that. The result lists the armed schedules with their next run time.",
     scope: "chainos:run",
     input: z.object({ workflowId, isActive: z.boolean() }),
     annotations: idempotent,

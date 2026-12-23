@@ -119,3 +119,15 @@ On a host that stops the process between requests, schedules need an outside cro
 ## Plugin triggers
 
 Some plugins add triggers for their own events. The [Clerk](/general/plugins/clerk/), [GitHub](/general/plugins/github/), [Google Forms](/general/plugins/google-forms/), [Notion](/general/plugins/notion/), [RevenueCat](/general/plugins/revenuecat/) and [Typeform](/general/plugins/typeform/) plugins each have one.
+
+### Polling triggers
+
+A service that cannot call a webhook gets a polling trigger instead. ChainOS checks the service on a timer, every 5 minutes unless the trigger says otherwise, and the trigger's settings show how often. The **New Email** trigger of the [iCloud Mail](/general/plugins/icloud-mail/) plugin works this way.
+
+- Each new item starts one run, with that item as `trigger`. A check that finds nothing starts no run.
+- Checking starts when the workflow is published and Active. Items from before that are skipped, and so are items that arrive while the workflow is off.
+- Changing the trigger's settings and publishing again starts over from that moment.
+- One check starts at most 20 runs and stops when the workflow's queue is full. The rest are picked up on the next check.
+- If a check fails, the next check starts from the same place, so nothing is lost. A run can occasionally start twice for the same item after a failure.
+
+Polling triggers run on the same timer as schedules, so a host that sleeps needs the cron endpoint described in [Scheduling](/self-hosted/scheduling/).

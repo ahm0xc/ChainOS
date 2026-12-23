@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { JsonValue } from "../../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
+import { noNet } from "../../test-net.ts";
 import { defaultLimits } from "../../types.ts";
 import { createPluginFiles } from "../context.ts";
 import type { HttpFileResponse, InstallValues, PluginHttpRequest } from "../contract.ts";
@@ -95,6 +96,7 @@ describe("firecrawl plugin", () => {
     const message = await installOf("firecrawl", "api_key")?.test?.({
       values: key,
       http: fake.http,
+      net: noNet,
     });
     expect(message).toBe("Connected to Firecrawl. 48,250 credits left.");
     expect(fake.requests[0]?.url).toBe("https://api.firecrawl.dev/v2/team/credit-usage");

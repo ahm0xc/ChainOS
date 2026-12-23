@@ -1,4 +1,4 @@
-import { createPluginHttp, createRedactor, sensitiveValuesOf } from "@repo/engine";
+import { createPluginHttp, createPluginNet, createRedactor, sensitiveValuesOf } from "@repo/engine";
 import type { InstallValues, InstalledPlugin } from "@repo/engine";
 import type { WorkflowGraph } from "@repo/engine/graph";
 import { installOf, installedPluginField, nodeOf } from "@repo/engine/registry";
@@ -242,14 +242,16 @@ export async function testPlugin(userId: string, input: TestPluginInput) {
   const definition = typeOrThrow(plugin, type);
   if (!definition.test) return { ok: true, message: "This kind of plugin has no test." };
   const signal = AbortSignal.timeout(testTimeoutMs);
-  const http = createPluginHttp({
+  const target = {
     pluginName: definition.plugin.name,
     hosts: definition.plugin.isCore ? null : definition.plugin.hosts,
     limits: engineLimits(),
     signal,
-  });
+  };
+  const http = createPluginHttp(target);
+  const net = createPluginNet(target);
   try {
-    const message = await definition.test({ values, http, signal });
+    const message = await definition.test({ values, http, net, signal });
     return { ok: true, message: message || "The plugin works." };
   } catch (error) {
     const raw = error instanceof Error ? error.message : String(error);

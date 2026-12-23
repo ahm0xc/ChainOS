@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { JsonValue } from "../../graph.ts";
 import type { HttpResponseOutput } from "../../http.ts";
+import { noNet } from "../../test-net.ts";
 import type { InstallValues, PluginHttpRequest } from "../contract.ts";
 import { installOf, nodeOf, plugins } from "../registry.ts";
 
@@ -176,6 +177,7 @@ describe("forms plugin", () => {
     const message = await installOf("forms", "account")?.test?.({
       values: installedValues(),
       http: http as never,
+      net: noNet,
     });
     expect(message).toBe("Connected as ada@example.com.");
   });
@@ -768,6 +770,7 @@ describe("forms plugin", () => {
       config,
       installed: installedValues(),
       http: http as never,
+      net: {} as never,
       files: {} as never,
       storage: {} as never,
       limits: {} as never,
@@ -785,6 +788,7 @@ describe("forms plugin", () => {
       config,
       installed: installedValues(),
       http: http as never,
+      net: {} as never,
       files: {} as never,
       storage: {} as never,
       limits: {} as never,

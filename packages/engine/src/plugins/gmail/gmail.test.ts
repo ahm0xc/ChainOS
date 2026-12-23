@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { JsonValue } from "../../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
+import { noNet } from "../../test-net.ts";
 import type { InstallValues, PluginHttpRequest } from "../contract.ts";
 import { installOf, nodeOf } from "../registry.ts";
 import { decodeHeader, mailboxesOf, parseMailbox } from "./mime.ts";
@@ -375,7 +376,7 @@ describe("gmail plugin", () => {
         throw new Error("Gmail does not download files.");
       },
     };
-    expect(await install?.test?.({ values: installedValues(), http })).toBe(
+    expect(await install?.test?.({ values: installedValues(), http, net: noNet })).toBe(
       "Connected as me@example.com.",
     );
   });

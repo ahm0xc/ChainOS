@@ -95,7 +95,7 @@ export const runTools = [
       "Start a run and, by default, wait for it to finish and return each step result.",
       "A run that reaches a long Wait node comes back with status waiting and waitingFor, which says what resumes it.",
       "mode draft runs the current draft (good for testing changes); mode published runs the published version.",
-      "The trigger defaults to the Manual Trigger, or the only trigger. For a Webhook Trigger, input becomes the request body. A Schedule Trigger runs at once, with { scheduledAt, firedAt, cron, timezone } as the trigger unless input is given.",
+      "The trigger defaults to the Manual Trigger, or the only trigger. For a Webhook Trigger, input becomes the request body. A Schedule Trigger runs at once, with { scheduledAt, firedAt, cron, timezone } as the trigger unless input is given. A poll trigger runs at once with its sample item as the trigger unless input is given; pass one item shaped like the node's output.",
     ].join(" "),
     scope: "chainos:run",
     input: z.object({
@@ -207,7 +207,7 @@ export const runTools = [
     name: "replay_run",
     title: "Replay a run",
     description:
-      "Start a new run with the exact trigger data of a past run, from the same trigger. Use it to retry a failed webhook, form, schedule or plugin event without waiting for the event to happen again. version same reruns the workflow as it was in that run; draft runs the current draft, to check a fix. It runs for real and counts as a run.",
+      "Start a new run with the exact trigger data of a past run, from the same trigger. Use it to retry a failed webhook, form, schedule, poll or plugin event without waiting for the event to happen again. version same reruns the workflow as it was in that run; draft runs the current draft, to check a fix. It runs for real and counts as a run.",
     scope: "chainos:run",
     input: z.object({
       runId,

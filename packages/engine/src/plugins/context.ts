@@ -1,4 +1,5 @@
 import { sendHttpRequest } from "../http.ts";
+import { openSocket } from "../socket.ts";
 import type { EngineHost, EngineLimits } from "../types.ts";
 import { corePluginId } from "./contract.ts";
 import type {
@@ -7,6 +8,7 @@ import type {
   PluginHttp,
   PluginHttpLimits,
   PluginHttpRequest,
+  PluginNet,
   PluginStorage,
 } from "./contract.ts";
 import {
@@ -22,6 +24,11 @@ import type { FileStore, FileValue } from "./files.ts";
 
 const defaultTimeoutMs = 30_000;
 const maxTimeoutMs = 120_000;
+const maxBufferedSocketBytes = 1024 * 1024;
+
+// Sockets exist for mail (IMAP 143/993, SMTP submission 465/587), so other ports stay closed
+// to keep plugins from probing arbitrary services. Port 25 is left out: it is server-to-server relay.
+export const socketPorts: readonly number[] = [143, 465, 587, 993];
 
 export function isHostAllowed(hostname: string, hosts: readonly string[]) {
   const host = hostname.toLowerCase().replace(/\.$/, "");
@@ -177,6 +184,56 @@ export function createPluginHttp(options: {
   };
 }
 
+function listOf(items: readonly (string | number)[]) {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+}
+
+export function createPluginNet(options: {
+  pluginName: string;
+  hosts: readonly string[] | null;
+  limits: EngineLimits;
+  overrides?: PluginHttpLimits;
+  signal?: AbortSignal;
+  ports?: readonly number[];
+}): PluginNet {
+  const { hosts, pluginName } = options;
+  const ports = options.ports ?? socketPorts;
+  const timeoutCapMs = options.overrides?.maxTimeoutMs ?? maxTimeoutMs;
+
+  return {
+    connect(input) {
+      const host = input.host.trim();
+      if (!host) return Promise.reject(new Error("Enter a server name to connect to."));
+      const named = (hosts ?? []).filter((pattern) => pattern !== "*");
+      if (!isHostAllowed(host, named)) {
+        const allowed = named.length > 0 ? listOf(named) : "no servers";
+        return Promise.reject(
+          new Error(
+            `The connection to ${host} was blocked because ${pluginName} may only connect to ${allowed}.`,
+          ),
+        );
+      }
+      if (!Number.isInteger(input.port) || !ports.includes(input.port)) {
+        return Promise.reject(
+          new Error(
+            `The connection to ${host} on port ${input.port} was blocked because plugins may only connect on ports ${listOf(ports)}.`,
+          ),
+        );
+      }
+      return openSocket({
+        host,
+        port: input.port,
+        tls: input.tls,
+        timeoutMs: Math.min(input.timeoutMs ?? defaultTimeoutMs, timeoutCapMs),
+        maxBufferedBytes: maxBufferedSocketBytes,
+        allowPrivateNetwork: options.limits.allowPrivateNetwork,
+        signal: options.signal,
+      });
+    },
+  };
+}
+
 export function prefixStorage(storage: PluginStorage, prefix: string | null): PluginStorage {
   if (prefix === null) return storage;
   const scoped = (key: string) => `${prefix}:${key}`;
@@ -195,14 +252,22 @@ export function createPluginContext(options: {
   signal?: AbortSignal;
 }): PluginContext {
   const isCore = options.plugin.id === corePluginId;
+  const hosts = isCore ? null : options.plugin.hosts;
   return {
     http: createPluginHttp({
       pluginName: options.plugin.name,
-      hosts: isCore ? null : options.plugin.hosts,
+      hosts,
       limits: options.limits,
       overrides: options.plugin.http,
       signal: options.signal,
       store: options.host.files,
+    }),
+    net: createPluginNet({
+      pluginName: options.plugin.name,
+      hosts,
+      limits: options.limits,
+      overrides: options.plugin.http,
+      signal: options.signal,
     }),
     files: createPluginFiles({ store: options.host.files, limits: options.limits }),
     storage: prefixStorage(options.host.storage, isCore ? null : options.plugin.id),

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { JsonValue } from "../../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
+import { noNet } from "../../test-net.ts";
 import { defaultLimits } from "../../types.ts";
 import { createPluginFiles } from "../context.ts";
 import type { InstallValues, PluginHttpRequest } from "../contract.ts";
@@ -626,14 +627,18 @@ describe("openai compatible plugin", () => {
   test("the install test counts the models", async () => {
     const install = installOf("openai-compatible", "api_key");
     const { http, requests } = fakeHttp([{ body: { data: [{ id: "a" }, { id: "b" }] } }]);
-    expect(await install?.test?.({ values: groq, http })).toBe(
+    expect(await install?.test?.({ values: groq, http, net: noNet })).toBe(
       "Connected to api.groq.com. 2 models available.",
     );
     expect(requests[0]?.url).toBe("https://api.groq.com/openai/v1/models");
     expect(requests[0]?.sameOrigin).toBe(true);
     const local = fakeHttp([{ body: { data: [{ id: "llama3.2" }] } }]);
     expect(
-      await install?.test?.({ values: { baseUrl: "http://localhost:11434/v1" }, http: local.http }),
+      await install?.test?.({
+        values: { baseUrl: "http://localhost:11434/v1" },
+        http: local.http,
+        net: noNet,
+      }),
     ).toBe("Connected to localhost:11434. 1 model available.");
     expect(local.requests[0]?.headers).toEqual({});
   });

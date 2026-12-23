@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { JsonValue } from "../../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
+import { noNet } from "../../test-net.ts";
 import { defaultLimits } from "../../types.ts";
 import { createPluginFiles } from "../context.ts";
 import type { InstallValues, PluginHttpRequest } from "../contract.ts";
@@ -605,11 +606,11 @@ describe("youtube plugin", () => {
   test("the API key install test checks the key against the API", async () => {
     const install = installOf("youtube", "api_key");
     const working = fakeHttp(() => ({ body: { items: [] } }));
-    expect(await install?.test?.({ values: { apiKey: "AIza-key" }, http: working.http })).toBe(
-      "The API key works with the YouTube Data API.",
-    );
+    expect(
+      await install?.test?.({ values: { apiKey: "AIza-key" }, http: working.http, net: noNet }),
+    ).toBe("The API key works with the YouTube Data API.");
     expect(working.requests[0]!.headers).toEqual({ "X-Goog-Api-Key": "AIza-key" });
-    await expect(install?.test?.({ values: {}, http: working.http })).rejects.toThrow(
+    await expect(install?.test?.({ values: {}, http: working.http, net: noNet })).rejects.toThrow(
       "has no API key",
     );
   });

@@ -3,7 +3,7 @@ title: Scheduling
 description: How scheduled workflows are started, and what to do on a host that sleeps.
 ---
 
-A [Schedule Trigger](/general/workflows/triggers/#schedule-trigger) runs a published, Active workflow on a timetable. The server checks for due schedules by itself, so a normal install needs nothing extra.
+A [Schedule Trigger](/general/workflows/triggers/#schedule-trigger) runs a published, Active workflow on a timetable. The same timer runs [polling triggers](/general/workflows/triggers/#polling-triggers), which check a service for new items. The server checks for due schedules by itself, so a normal install needs nothing extra.
 
 ## Hosts that sleep
 
@@ -25,7 +25,7 @@ As a crontab line:
 * * * * * curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://chainos.example.com/api/cron/tick
 ```
 
-Each call starts the schedules that are due and answers with how many it started.
+Each call starts the schedules and polling checks that are due and answers with how many runs it started.
 
 | Status | Meaning                   |
 | ------ | ------------------------- |

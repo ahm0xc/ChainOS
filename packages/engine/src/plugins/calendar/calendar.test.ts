@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { JsonValue } from "../../graph.ts";
 import type { HttpResponseOutput } from "../../http.ts";
+import { noNet } from "../../test-net.ts";
 import type { InstallValues, PluginHttpRequest } from "../contract.ts";
 import { installOf, nodeOf } from "../registry.ts";
 
@@ -652,8 +653,8 @@ describe("calendar plugin", () => {
 
     const accountInstall = installOf("calendar", "account");
     const { http } = fakeHttp(() => ({ body: { email: "ada@example.com" } }));
-    expect(await accountInstall?.test?.({ values: installedValues(), http: http as never })).toBe(
-      "Connected as ada@example.com.",
-    );
+    expect(
+      await accountInstall?.test?.({ values: installedValues(), http: http as never, net: noNet }),
+    ).toBe("Connected as ada@example.com.");
   });
 });

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { JsonValue } from "../../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
+import { noNet } from "../../test-net.ts";
 import { defaultLimits } from "../../types.ts";
 import { createPluginFiles } from "../context.ts";
 import type { HttpFileResponse, InstallValues, PluginHttpRequest } from "../contract.ts";
@@ -513,16 +514,16 @@ describe("elevenlabs plugin", () => {
     });
     const install = installOf("elevenlabs", "api_key");
     const first = fakeHttp([plan]);
-    expect(await install?.test?.({ values: key, http: first.http })).toBe(
+    expect(await install?.test?.({ values: key, http: first.http, net: noNet })).toBe(
       "Connected to ElevenLabs on the creator plan. 75,000 of 100,000 credits left.",
     );
     const scoped = fakeHttp([{ status: 403 }, { body: [] }]);
-    expect(await install?.test?.({ values: key, http: scoped.http })).toContain(
+    expect(await install?.test?.({ values: key, http: scoped.http, net: noNet })).toContain(
       "cannot read the subscription",
     );
     expect(scoped.requests[1]?.url).toBe("https://api.elevenlabs.io/v1/models");
     const rejected = fakeHttp([{ status: 401 }]);
-    await expect(install?.test?.({ values: key, http: rejected.http })).rejects.toThrow(
+    await expect(install?.test?.({ values: key, http: rejected.http, net: noNet })).rejects.toThrow(
       "did not accept",
     );
   });

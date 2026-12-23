@@ -1,3 +1,5 @@
+import { registry as builtInRegistry } from "@repo/engine/registry";
+import type { Registry } from "@repo/engine/registry";
 import { nextRunsOf, schedulePayloadOf } from "@repo/engine/schedule";
 import type { Schedule } from "@repo/engine/schedule";
 import { and, asc, count, eq, inArray, lte, min } from "drizzle-orm";
@@ -7,6 +9,7 @@ import { clampScheduleTime, isRunLimitError } from "~/lib/billing/limits";
 import { db } from "~/lib/db";
 import { billingAccount, project, run, workflow, workflowSchedule } from "~/lib/db/schema";
 
+import { firePoll } from "./polls";
 import { enqueueRun } from "./queue";
 import { runnerState } from "./state";
 import { nextWaitAt, resumeDueWaits } from "./waits";
@@ -43,7 +46,14 @@ async function hasRoomFor(workflowId: string, nodeId: string) {
   return (queued?.total ?? 0) < env.MAX_QUEUED_RUNS_PER_WORKFLOW;
 }
 
-export async function runDueSchedules(now = new Date()) {
+const checking = new Set<string>();
+
+// The scheduler passes waitForPolls false so that a slow server being checked cannot hold up schedules and waits.
+export async function runDueSchedules(
+  now = new Date(),
+  registry: Registry = builtInRegistry,
+  waitForPolls = true,
+) {
   const due = await db
     .select({
       schedule: workflowSchedule,
@@ -63,6 +73,7 @@ export async function runDueSchedules(now = new Date()) {
     .limit(batchSize);
 
   let started = 0;
+  const polls: Promise<number>[] = [];
   for (const row of due) {
     const { schedule } = row;
     const cronNext = nextRunAfter(schedule, now);
@@ -93,6 +104,24 @@ export async function runDueSchedules(now = new Date()) {
       )
       .returning({ id: workflowSchedule.id });
     if (claimed.length === 0) continue;
+    if (schedule.poll) {
+      if (checking.has(schedule.id)) continue;
+      checking.add(schedule.id);
+      const target = {
+        schedule: { ...schedule, poll: schedule.poll },
+        projectId: row.projectId,
+        snapshotId: row.snapshotId,
+      };
+      polls.push(
+        firePoll(target, registry)
+          .catch((error: unknown) => {
+            console.error(`Could not check the poll trigger ${schedule.nodeId}`, error);
+            return 0;
+          })
+          .finally(() => checking.delete(schedule.id)),
+      );
+      continue;
+    }
     if (!(await hasRoomFor(schedule.workflowId, schedule.nodeId))) continue;
 
     try {
@@ -110,6 +139,7 @@ export async function runDueSchedules(now = new Date()) {
     }
     started++;
   }
+  if (waitForPolls) for (const count of await Promise.all(polls)) started += count;
   return { started, more: due.length === batchSize };
 }
 
@@ -139,7 +169,7 @@ async function tick() {
     do {
       runnerState.scheduleAgain = false;
       const waits = await resumeDueWaits();
-      more = (await runDueSchedules()).more || waits.more;
+      more = (await runDueSchedules(new Date(), builtInRegistry, false)).more || waits.more;
     } while (more || runnerState.scheduleAgain);
     delayMs = await sleepUntilNextMs();
   } catch (error) {

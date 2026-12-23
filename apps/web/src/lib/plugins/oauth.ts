@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 
-import { createPluginHttp } from "@repo/engine";
+import { createPluginHttp, createPluginNet } from "@repo/engine";
 import type { InstallValues, OAuthDefinition } from "@repo/engine";
 import { installOf } from "@repo/engine/registry";
 import { setCookie } from "@tanstack/react-start/server";
@@ -219,12 +219,13 @@ async function exchangeCode(pending: Pending, code: string) {
   if (!definition || !oauth) throw new Error("That kind of plugin does not sign in through OAuth.");
   const provider = oauthProviderOf(oauth);
   const signal = AbortSignal.timeout(exchangeTimeoutMs);
-  const http = createPluginHttp({
+  const target = {
     pluginName: definition.plugin.name,
     hosts: definition.plugin.hosts,
     limits: engineLimits(),
     signal,
-  });
+  };
+  const http = createPluginHttp(target);
   const response = await http.request({
     method: "POST",
     url: oauth.tokenUrl,
@@ -262,7 +263,7 @@ async function exchangeCode(pending: Pending, code: string) {
         ? body.scope
         : pending.scopes.join(" "),
   };
-  const account = await oauth.account({ values, http, signal });
+  const account = await oauth.account({ values, http, net: createPluginNet(target), signal });
   return { ...values, account };
 }
 

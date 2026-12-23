@@ -24,7 +24,7 @@ Each row shows the status, the workflow, what started the run, when it started a
 | **Failed**    | A node failed, or the run hit a limit. |
 | **Canceled**  | Someone stopped it.                    |
 
-A run is started by one of: **Manual**, **Webhook**, **Schedule**, **Another workflow** or **AI agent**.
+A run is started by one of: **Manual**, **Webhook**, **Schedule**, **Form**, **Poll**, **Another workflow** or **AI agent**. **Poll** is a [polling trigger](/general/workflows/triggers/#polling-triggers) that found a new item.
 
 ## The run view
 

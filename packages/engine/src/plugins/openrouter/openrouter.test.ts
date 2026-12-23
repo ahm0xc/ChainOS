@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { JsonValue } from "../../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
+import { noNet } from "../../test-net.ts";
 import { defaultLimits } from "../../types.ts";
 import { createPluginFiles } from "../context.ts";
 import type { InstallValues, PluginHttpRequest } from "../contract.ts";
@@ -379,10 +380,12 @@ describe("openrouter plugin", () => {
     });
     const { http } = fakeHttp([reply, { status: 401 }]);
     const install = installOf("openrouter", "api_key");
-    expect(await install?.test?.({ values: key, http })).toBe(
+    expect(await install?.test?.({ values: key, http, net: noNet })).toBe(
       "Connected to the key prod. $8.50 left on its limit.",
     );
-    await expect(install?.test?.({ values: key, http })).rejects.toThrow("did not accept");
-    await expect(install?.test?.({ values: {}, http })).rejects.toThrow("no API key");
+    await expect(install?.test?.({ values: key, http, net: noNet })).rejects.toThrow(
+      "did not accept",
+    );
+    await expect(install?.test?.({ values: {}, http, net: noNet })).rejects.toThrow("no API key");
   });
 });
