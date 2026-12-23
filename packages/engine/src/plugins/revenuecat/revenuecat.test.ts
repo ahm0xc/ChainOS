@@ -480,6 +480,7 @@ describe("revenuecat event trigger", () => {
       request: { method: "POST", headers, query: {}, body: requestBody, text: "" },
       config: {},
       installed: install,
+      state: null,
     });
   }
 

@@ -394,6 +394,7 @@ describe("github event trigger", () => {
       },
       config: definition.config.parse({ repository: "octocat/hello-world", ...config }),
       installed: install,
+      state: null,
     });
   }
 

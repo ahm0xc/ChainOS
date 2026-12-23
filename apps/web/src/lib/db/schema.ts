@@ -37,6 +37,7 @@ export type TriggerActivation = {
   config: Record<string, JsonValue>;
   installedPluginId: string | null;
   state: JsonValue;
+  sealedState?: string;
 };
 
 export type PollCursor = {
