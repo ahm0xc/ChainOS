@@ -119,7 +119,7 @@ export function PlanCards({
   onChooseFree?: () => Promise<void>;
   scaleRecommended?: boolean;
 }) {
-  const [interval, setBillingInterval] = useState<BillingInterval>("year");
+  const [interval, setBillingInterval] = useState<BillingInterval>("month");
   const [pendingPlan, setPendingPlan] = useState<PlanId | null>(null);
   const [failure, setFailure] = useState<{ plan: PlanId; message: string } | null>(null);
 

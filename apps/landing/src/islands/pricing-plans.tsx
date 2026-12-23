@@ -71,7 +71,7 @@ function PlanCard({ plan, interval }: { plan: Plan; interval: BillingInterval })
 }
 
 export default function PricingPlans() {
-  const [interval, setBillingInterval] = useState<BillingInterval>("year");
+  const [interval, setBillingInterval] = useState<BillingInterval>("month");
 
   return (
     <div>
