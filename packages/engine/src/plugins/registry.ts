@@ -35,6 +35,7 @@ import { exampleOfShape } from "./output.ts";
 import type { OutputShape } from "./output.ts";
 import { revenuecatPlugin } from "./revenuecat/index.ts";
 import { sheetsPlugin } from "./sheets/index.ts";
+import { slackPlugin } from "./slack/index.ts";
 import { typeformPlugin } from "./typeform/index.ts";
 import { vercelPlugin } from "./vercel/index.ts";
 import { youtubePlugin } from "./youtube/index.ts";
@@ -282,6 +283,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   drivePlugin,
   formsPlugin,
   sheetsPlugin,
+  slackPlugin,
   calendarPlugin,
   icloudPlugin,
   openrouterPlugin,
