@@ -448,7 +448,7 @@ describe("MIME building", () => {
     );
     expect(raw).not.toContain("In-Reply-To");
     expect(raw).toContain("References: <good@example.com>\r\n");
-    expect(raw).not.toMatch(/[^\x00-\x7f]/);
+    expect(raw).not.toMatch(/\P{ASCII}/u);
     expect(() =>
       buildMessage({
         from: { name: "", email: "a@icloud.com" },
