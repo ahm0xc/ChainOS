@@ -35,6 +35,7 @@ import { exampleOfShape } from "./output.ts";
 import type { OutputShape } from "./output.ts";
 import { revenuecatPlugin } from "./revenuecat/index.ts";
 import { sheetsPlugin } from "./sheets/index.ts";
+import { shopifyPlugin } from "./shopify/index.ts";
 import { typeformPlugin } from "./typeform/index.ts";
 import { youtubePlugin } from "./youtube/index.ts";
 
@@ -293,6 +294,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   youtubePlugin,
   notionPlugin,
   typeformPlugin,
+  shopifyPlugin,
 ];
 
 export const registry = createRegistry(builtInPlugins);
