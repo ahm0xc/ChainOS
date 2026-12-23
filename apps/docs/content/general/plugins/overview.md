@@ -3,7 +3,7 @@ title: Plugins
 description: Add nodes for outside services by saving their credentials once.
 ---
 
-A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has eighteen:
+A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has nineteen:
 
 | Plugin                                                   | What it does                                                               |
 | -------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -22,6 +22,7 @@ A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS ha
 | [OpenAI Compatible](/general/plugins/openai-compatible/) | Call any server that speaks the OpenAI API, such as Ollama or Groq.        |
 | [OpenRouter](/general/plugins/openrouter/)               | Run language, vision, image and embedding models.                          |
 | [Outlook](/general/plugins/outlook/)                     | Send, read, search and organize email.                                     |
+| [Outlook Calendar](/general/plugins/outlook-calendar/)   | React to calendar changes, and manage events, RSVPs and availability.      |
 | [RevenueCat](/general/plugins/revenuecat/)               | Look up customers and subscriptions, and react to purchases.               |
 | [Typeform](/general/plugins/typeform/)                   | React to form responses, and read and manage forms and responses.          |
 | [YouTube](/general/plugins/youtube/)                     | Search YouTube and manage the videos and comments of your channel.         |

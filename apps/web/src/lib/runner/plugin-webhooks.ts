@@ -1,13 +1,13 @@
 import { createPluginContext } from "@repo/engine";
 import type { GraphNode, JsonValue } from "@repo/engine";
 import { installedPluginField, nodeOf, webhookNodesOf } from "@repo/engine/registry";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 
 import { env } from "~/env";
 import { db } from "~/lib/db";
 import { project, workflow, workflowSnapshot, workflowTrigger } from "~/lib/db/schema";
 import type { TriggerActivation } from "~/lib/db/schema";
-import { resolveInstalledPlugins } from "~/lib/plugins/service";
+import { resolveInstalledPlugins, saveRefreshedValues } from "~/lib/plugins/service";
 import { ensureTriggers } from "~/lib/workflows/triggers";
 
 import { createProjectStorage } from "./host";
@@ -46,6 +46,9 @@ async function hookContext(
     projectId,
     installedPluginId ? [installedPluginId] : [],
   );
+  const installed = installedPluginId
+    ? (installedPlugins[installedPluginId]?.values ?? null)
+    : null;
   return {
     webhook,
     context: {
@@ -56,7 +59,17 @@ async function hookContext(
         signal: AbortSignal.timeout(hookTimeoutMs),
       }),
       config: definition.config.parse(config),
-      installed: installedPluginId ? (installedPlugins[installedPluginId]?.values ?? null) : null,
+      installed,
+      saveInstalled: async (values: Record<string, string>) => {
+        if (!installedPluginId || !installed) return;
+        const replaced: Record<string, string> = {};
+        for (const name of Object.keys(values)) {
+          const current = installed[name];
+          if (current !== undefined) replaced[name] = current;
+        }
+        Object.assign(installed, values);
+        await saveRefreshedValues(projectId, installedPluginId, values, replaced);
+      },
       webhookUrl: new URL(`/api/hooks/${token}`, env.BETTER_AUTH_URL).toString(),
     },
   };
@@ -160,6 +173,43 @@ export async function syncPluginWebhooks(workflowId: string) {
   }
 
   if (failures.length > 0) throw new Error(failures.join(" "));
+}
+
+export async function renewPluginWebhooks() {
+  const rows = await db
+    .select({ row: workflowTrigger, projectId: workflow.projectId })
+    .from(workflowTrigger)
+    .innerJoin(workflow, eq(workflow.id, workflowTrigger.workflowId))
+    .where(
+      and(
+        eq(workflowTrigger.type, "webhook"),
+        isNotNull(workflowTrigger.activation),
+        eq(workflow.isActive, true),
+        isNull(workflow.deletedAt),
+      ),
+    );
+  for (const { row, projectId } of rows) {
+    const activation = row.activation;
+    if (!activation || !nodeOf(activation.nodeType)?.trigger?.webhook?.renew) continue;
+    try {
+      const found = await hookContext(
+        projectId,
+        activation.nodeType,
+        activation.config,
+        activation.installedPluginId,
+        row.token,
+      );
+      const state = await found?.webhook.renew?.({ ...found.context, state: activation.state });
+      if (state === undefined) continue;
+      // The stored activation is matched again so a workflow turned off meanwhile stays off.
+      await db
+        .update(workflowTrigger)
+        .set({ activation: { ...activation, state } })
+        .where(and(eq(workflowTrigger.id, row.id), eq(workflowTrigger.activation, activation)));
+    } catch (error) {
+      console.error(`Could not renew the webhook of ${activation.nodeType}. ${messageOf(error)}`);
+    }
+  }
 }
 
 async function triggerRowsOf(workflowId: string) {

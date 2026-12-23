@@ -13,12 +13,16 @@ export type OutlookRequest = {
   json?: JsonValue;
 };
 
+export type OutlookService = { notFound: string; invalidId: string };
+
 export type OutlookCall = {
   http: PluginHttp;
   installed: InstallValues | null | undefined;
   saveInstalled?: SaveInstalled;
   scope: string;
   signal?: AbortSignal;
+  service?: OutlookService;
+  allowMissing?: boolean;
   request: OutlookRequest;
 };
 
@@ -32,7 +36,13 @@ export const microsoftAuthorizeUrl =
   "https://login.microsoftonline.com/common/oauth2/v2.0/authorize";
 export const microsoftTokenUrl = "https://login.microsoftonline.com/common/oauth2/v2.0/token";
 
-const graphBase = "https://graph.microsoft.com/v1.0/me";
+export const graphRoot = "https://graph.microsoft.com/v1.0";
+
+const graphBase = `${graphRoot}/me`;
+const mailService: OutlookService = {
+  notFound: "Outlook could not find that message or folder.",
+  invalidId: "That is not a valid Outlook message or folder ID.",
+};
 const refreshMarginMs = 60_000;
 const retryDelayMs = 1500;
 const maxRetryDelayMs = 10_000;
@@ -146,7 +156,16 @@ function retryDelayOf(response: HttpResponseOutput) {
   return Math.min(seconds * 1000, maxRetryDelayMs);
 }
 
-export function failureOf(response: HttpResponseOutput, scope: string) {
+function isMissing(response: HttpResponseOutput) {
+  const code = errorOf(response)?.code;
+  return response.status === 404 || code === "ErrorItemNotFound" || code === "ErrorFolderNotFound";
+}
+
+export function failureOf(
+  response: HttpResponseOutput,
+  scope: string,
+  service: OutlookService = mailService,
+) {
   const error = errorOf(response);
   const code = typeof error?.code === "string" ? error.code : "";
   const detail = typeof error?.message === "string" ? error.message : null;
@@ -161,11 +180,8 @@ export function failureOf(response: HttpResponseOutput, scope: string) {
   }
   if (isRateLimit(response))
     return "Outlook is rate limiting these requests. Try again in a moment.";
-  if (response.status === 404 || code === "ErrorItemNotFound" || code === "ErrorFolderNotFound") {
-    return "Outlook could not find that message or folder.";
-  }
-  if (code === "ErrorInvalidIdMalformed")
-    return "That is not a valid Outlook message or folder ID.";
+  if (isMissing(response)) return service.notFound;
+  if (code === "ErrorInvalidIdMalformed") return service.invalidId;
   return detail
     ? `Outlook rejected the request: ${detail} (status ${response.status}).`
     : `Outlook rejected the request with status ${response.status}.`;
@@ -177,6 +193,8 @@ export async function callOutlook({
   saveInstalled,
   scope,
   signal,
+  service,
+  allowMissing,
   request,
 }: OutlookCall) {
   const method = request.method ?? "GET";
@@ -202,7 +220,8 @@ export async function callOutlook({
       await sleep(retryDelayOf(response), signal);
       continue;
     }
-    throw new Error(failureOf(response, scope));
+    if (allowMissing && isMissing(response)) return null;
+    throw new Error(failureOf(response, scope, service));
   }
 }
 

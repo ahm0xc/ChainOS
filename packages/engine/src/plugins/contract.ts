@@ -160,6 +160,7 @@ export type WebhookParseContext<TConfig> = {
 export type WebhookHookContext<TConfig> = PluginContext & {
   config: TConfig;
   installed: InstallValues | null;
+  saveInstalled?: (values: InstallValues) => Promise<void>;
   webhookUrl: string;
 };
 
@@ -173,6 +174,11 @@ export type WebhookTriggerSpec<TConfig> = {
   ) => Promise<WebhookParseResult> | WebhookParseResult;
   enable?: (context: WebhookHookContext<TConfig>) => Promise<JsonValue | void>;
   disable?: (context: WebhookHookContext<TConfig> & { state: JsonValue }) => Promise<void>;
+  // Called about once an hour while the workflow is on, for services whose webhooks expire.
+  // A returned value replaces the stored state, and returning nothing keeps it.
+  renew?: (
+    context: WebhookHookContext<TConfig> & { state: JsonValue },
+  ) => Promise<JsonValue | void>;
 };
 
 export type TriggerSpec<TConfig> =

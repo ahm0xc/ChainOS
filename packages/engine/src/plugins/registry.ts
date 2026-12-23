@@ -30,6 +30,7 @@ import { icloudPlugin } from "./icloud/index.ts";
 import { notionPlugin } from "./notion/index.ts";
 import { openaiCompatiblePlugin } from "./openai-compatible/index.ts";
 import { openrouterPlugin } from "./openrouter/index.ts";
+import { outlookCalendarPlugin } from "./outlook-calendar/index.ts";
 import { outlookPlugin } from "./outlook/index.ts";
 import { exampleOfShape } from "./output.ts";
 import type { OutputShape } from "./output.ts";
@@ -278,6 +279,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   discordPlugin,
   gmailPlugin,
   outlookPlugin,
+  outlookCalendarPlugin,
   drivePlugin,
   formsPlugin,
   sheetsPlugin,
