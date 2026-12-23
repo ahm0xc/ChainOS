@@ -30,6 +30,33 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.30",
+    date: "2026-12-23",
+    title: "Quicker actions for runs and workflows",
+    summary:
+      "Act on runs and publish workflows straight from their tables, with a safer trash action and a smoother template search.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "Each row in the runs table has an actions menu to replay the run, replay it on the latest draft, stop it while it is unfinished, open it in the editor or copy the run ID.",
+          "You can publish a workflow from its menu in the workflows table when it is unpublished or has unpublished changes.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "Moving a workflow to the trash now asks you to confirm, and the workflow disappears from the table right away.",
+          "Template search waits until you pause typing, keeps the previous results on screen while it loads and offers a retry if loading fails.",
+        ],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has no database migration.",
+    },
+  },
+  {
     version: "0.1.29",
     date: "2026-12-23",
     title: "Plugins page crash fix",
