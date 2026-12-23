@@ -23,6 +23,7 @@ A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS ha
 | [OpenRouter](/general/plugins/openrouter/)               | Run language, vision, image and embedding models.                          |
 | [Outlook](/general/plugins/outlook/)                     | Send, read, search and organize email.                                     |
 | [RevenueCat](/general/plugins/revenuecat/)               | Look up customers and subscriptions, and react to purchases.               |
+| [Todoist](/general/plugins/todoist/)                     | Add, find, update and complete tasks, and react to changes.                |
 | [Typeform](/general/plugins/typeform/)                   | React to form responses, and read and manage forms and responses.          |
 | [YouTube](/general/plugins/youtube/)                     | Search YouTube and manage the videos and comments of your channel.         |
 

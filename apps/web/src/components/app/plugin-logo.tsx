@@ -24,6 +24,7 @@ const logos: Record<string, Logo> = {
   outlook: { src: "/plugin-icons/outlook.svg" },
   revenuecat: { src: "/plugin-icons/revenuecat.svg" },
   sheets: { src: "/plugin-icons/sheets.svg" },
+  todoist: { src: "/plugin-icons/todoist.svg" },
   typeform: { src: "/plugin-icons/typeform.svg", tinted: true },
   youtube: { src: "/plugin-icons/youtube.svg" },
 };
