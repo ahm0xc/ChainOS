@@ -30,6 +30,39 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.28",
+    date: "2026-12-23",
+    title: "Nine new plugins and email polling",
+    summary:
+      "Slack, Linear, Shopify, Dropbox, Vercel, Todoist, Exa, Outlook Calendar and iCloud Mail join ChainOS, and long sticky notes now scroll on the canvas.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "A Slack plugin with triggers for events, slash commands and interactions, and nodes for messages, modals, reactions, channels, users, files, search and more. You can sign in with a bot token or use an Incoming Webhook.",
+          "A Linear plugin with an event trigger and nodes to create, update, find and archive issues, comments and projects. It accepts names, keys and emails instead of IDs, and has a raw GraphQL node.",
+          "A Shopify plugin with a trigger for orders, customers, products and more, and nodes for orders, customers, products, inventory, tags and metafields, plus a Run GraphQL node.",
+          "A Dropbox plugin with a Files Changed trigger and nodes to list, search, download, upload, copy, move, delete and share files.",
+          "A Vercel plugin with deployment and event triggers, and nodes to get, find, redeploy, promote and cancel deployments.",
+          "A Todoist plugin with an event trigger and nodes for tasks, comments, projects, sections and labels.",
+          "An Exa plugin with search, page contents, answers, agent runs and websets, plus triggers for new search results, page changes and webset events.",
+          "An Outlook Calendar plugin through Microsoft Graph, with nodes to manage events and a Calendar Event trigger.",
+          "An iCloud Mail plugin over IMAP and SMTP that can send, reply, draft, get and search mail, with a New Email trigger that checks your inbox on a schedule.",
+        ],
+      },
+      {
+        label: "Fixed",
+        items: [
+          "Long sticky notes now scroll with the mouse wheel instead of zooming the canvas, whether or not the note is selected. Holding Ctrl still zooms.",
+        ],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has one database migration that adds a column for polling triggers. It runs automatically on self-hosted installs. Back up your data before upgrading.",
+    },
+  },
+  {
     version: "0.1.27",
     date: "2026-12-22",
     title: "Run replay and bulk secrets",
