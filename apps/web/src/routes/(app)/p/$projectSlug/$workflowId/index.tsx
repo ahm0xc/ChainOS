@@ -55,7 +55,7 @@ function WorkflowEditorRoute() {
   return (
     <EditorShell projects={projects}>
       <WorkflowEditor
-        key={`${workflow.id}:${workflow.draftRevision}`}
+        key={workflow.id}
         workflow={workflow}
         connectedInstall={search.connectedInstall}
         oauthError={search.oauthError}
