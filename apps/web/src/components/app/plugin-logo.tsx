@@ -14,6 +14,7 @@ const logos: Record<string, Logo> = {
   drive: { src: "/plugin-icons/drive.svg" },
   dropbox: { src: "/plugin-icons/dropbox.svg" },
   elevenlabs: { src: "/plugin-icons/elevenlabs.svg", tinted: true },
+  exa: { src: "/plugin-icons/exa.svg", tinted: true },
   firecrawl: { src: "/plugin-icons/firecrawl.svg" },
   forms: { src: "/plugin-icons/forms.svg" },
   github: { src: "/plugin-icons/github.svg", tinted: true },

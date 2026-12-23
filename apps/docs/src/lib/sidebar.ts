@@ -71,6 +71,7 @@ const sidebar: { label: string; groups: Group[] }[] = [
           "general/plugins/discord",
           "general/plugins/dropbox",
           "general/plugins/elevenlabs",
+          "general/plugins/exa",
           "general/plugins/firecrawl",
           "general/plugins/github",
           "general/plugins/gmail",

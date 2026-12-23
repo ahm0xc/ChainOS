@@ -809,6 +809,7 @@ describe("notion event trigger", () => {
       },
       config: definition!.config.parse(config),
       installed,
+      state: null,
     });
   }
 
@@ -839,6 +840,7 @@ describe("notion event trigger", () => {
       },
       config: definition.config.parse({}),
       installed: { verificationToken: "" },
+      state: null,
     });
     expect(result).toEqual({ payload: { event: "verification", verificationToken: "secret_new" } });
     if (!("payload" in result)) throw new Error("expected a payload");
@@ -934,6 +936,7 @@ describe("notion event trigger", () => {
       },
       config: definition.config.parse({}),
       installed: { verificationToken: token },
+      state: null,
     });
     expect(forged).toMatchObject({ response: { status: 401 } });
     expect(await deliver(event, {}, { verificationToken: "" })).toMatchObject({

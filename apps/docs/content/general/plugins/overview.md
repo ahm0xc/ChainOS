@@ -3,7 +3,7 @@ title: Plugins
 description: Add nodes for outside services by saving their credentials once.
 ---
 
-A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has twenty-five:
+A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has twenty-six:
 
 | Plugin                                                   | What it does                                                               |
 | -------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -11,6 +11,7 @@ A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS ha
 | [Discord](/general/plugins/discord/)                     | Send messages to channels and members.                                     |
 | [Dropbox](/general/plugins/dropbox/)                     | Watch, read, upload, organize and share files.                             |
 | [ElevenLabs](/general/plugins/elevenlabs/)               | Turn text into speech, transcribe audio, and make sound effects and music. |
+| [Exa](/general/plugins/exa/)                             | Search the web, read pages, get answers with sources, and build lists.     |
 | [Firecrawl](/general/plugins/firecrawl/)                 | Scrape pages, search the web, and crawl whole sites.                       |
 | [GitHub](/general/plugins/github/)                       | Work with issues, pull requests, files, releases and Actions.              |
 | [Gmail](/general/plugins/gmail/)                         | Send, read, search and organize email.                                     |

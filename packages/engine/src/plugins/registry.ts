@@ -23,6 +23,7 @@ import { discordPlugin } from "./discord/index.ts";
 import { drivePlugin } from "./drive/index.ts";
 import { dropboxPlugin } from "./dropbox/index.ts";
 import { elevenlabsPlugin } from "./elevenlabs/index.ts";
+import { exaPlugin } from "./exa/index.ts";
 import { firecrawlPlugin } from "./firecrawl/index.ts";
 import { formsPlugin } from "./forms/index.ts";
 import { githubPlugin } from "./github/index.ts";
@@ -296,6 +297,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   openrouterPlugin,
   elevenlabsPlugin,
   firecrawlPlugin,
+  exaPlugin,
   openaiCompatiblePlugin,
   revenuecatPlugin,
   clerkPlugin,
