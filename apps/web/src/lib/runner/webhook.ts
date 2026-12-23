@@ -73,6 +73,7 @@ export async function handleWebhook(request: Request, token: string, mode: "live
   const [found] = await db
     .select({
       nodeId: workflowTrigger.nodeId,
+      activation: workflowTrigger.activation,
       workflowId: workflow.id,
       projectId: workflow.projectId,
       isActive: workflow.isActive,
@@ -146,6 +147,7 @@ export async function handleWebhook(request: Request, token: string, mode: "live
       },
       config,
       installed,
+      state: found.activation?.state ?? null,
     });
   } catch (error) {
     return reply(400, {

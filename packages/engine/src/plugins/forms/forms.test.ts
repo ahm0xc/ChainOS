@@ -680,6 +680,7 @@ describe("forms plugin", () => {
       },
       config,
       installed: null,
+      state: null,
     });
     expect(missingAttr).toEqual({
       response: { status: 200, headers: {}, body: { skipped: true } },
@@ -700,6 +701,7 @@ describe("forms plugin", () => {
       },
       config: badFormConfig,
       installed: null,
+      state: null,
     });
     expect(badCfgResult).toEqual({
       response: { status: 200, headers: {}, body: { skipped: true } },
@@ -722,6 +724,7 @@ describe("forms plugin", () => {
       },
       config,
       installed: null,
+      state: null,
     });
     expect(accepted).toMatchObject({
       payload: {

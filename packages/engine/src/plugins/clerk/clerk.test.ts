@@ -439,6 +439,7 @@ describe("clerk webhook", () => {
       request,
       config: definition.config.parse(config),
       installed: webhookInstall,
+      state: null,
     });
   }
 

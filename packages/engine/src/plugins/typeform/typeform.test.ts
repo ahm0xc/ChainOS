@@ -605,6 +605,7 @@ describe("typeform plugin", () => {
         request: { method: "POST", headers, query: {}, body: sent, text: raw },
         config: definition.config.parse({ formId: "form1" }),
         installed: install,
+        state: null,
       });
 
     expect(signature.startsWith("sha256=")).toBe(true);
