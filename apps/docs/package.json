@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "hamur dev --port 5692",
     "start": "hamur dev --port 5692",
-    "build": "hamur generate",
+    "build": "hamur generate --preset cloudflare-static",
+    "deploy": "bun run build && wrangler deploy --config .output/wrangler.json",
     "preview": "hamur preview --port 5692",
     "check-types": "hamur typecheck",
     "postinstall": "hamur typegen || true"
@@ -29,6 +30,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "expressive-code": "^0.44.4",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "wrangler": "^4.176.0"
   }
 }
