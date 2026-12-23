@@ -74,6 +74,20 @@ export async function createWorkflow(
   return { id, projectSlug: owner.slug };
 }
 
+export async function duplicateWorkflow(userId: string, workflowId: string) {
+  const found = await ownedWorkflow(userId, workflowId);
+  const id = uuidv7();
+  const name = `${found.workflow.name} (copy)`;
+  await db.insert(workflow).values({
+    id,
+    projectId: found.project.id,
+    name,
+    draftGraph: found.workflow.draftGraph,
+  });
+  await ensureTriggers(id, found.workflow.draftGraph);
+  return { id, name, projectSlug: found.project.slug };
+}
+
 export async function getWorkflow(userId: string, workflowId: string) {
   const found = await ownedWorkflow(userId, workflowId);
   const [[published], secrets, siblings, triggers, installedPlugins] = await Promise.all([

@@ -1,3 +1,4 @@
+import { CopyIcon } from "@solar-icons/react/outline/copy";
 import { FolderIcon } from "@solar-icons/react/outline/folder";
 import { MenuDotsIcon } from "@solar-icons/react/outline/menu-dots";
 import { PenIcon } from "@solar-icons/react/outline/pen";
@@ -34,7 +35,12 @@ import {
   TableRow,
 } from "~/components/ui/table";
 import { toast } from "~/components/ui/toast";
-import { moveWorkflow, publishWorkflow, trashWorkflow } from "~/lib/workflows/functions";
+import {
+  duplicateWorkflow,
+  moveWorkflow,
+  publishWorkflow,
+  trashWorkflow,
+} from "~/lib/workflows/functions";
 import type { listWorkflows } from "~/lib/workflows/functions";
 
 const shellRoute = getRouteApi("/(app)/_shell");
@@ -167,6 +173,23 @@ export function WorkflowsTable({
     }
   }
 
+  async function duplicate(workflow: WorkflowRow) {
+    try {
+      const copy = await duplicateWorkflow({ data: { workflowId: workflow.id } });
+      await router.invalidate();
+      notifySuccess(`Duplicated ${workflow.name}`, `${copy.name} is an unpublished draft.`, {
+        label: "Open",
+        onClick: () =>
+          void router.navigate({
+            to: "/p/$projectSlug/$workflowId",
+            params: { projectSlug: copy.projectSlug, workflowId: copy.id },
+          }),
+      });
+    } catch (error) {
+      notifyError("Couldn’t duplicate the workflow", error);
+    }
+  }
+
   async function moveToProject(workflow: WorkflowRow, projectId: string) {
     try {
       const moved = await moveWorkflow({ data: { workflowId: workflow.id, projectId } });
@@ -256,6 +279,10 @@ export function WorkflowsTable({
                     <DropdownMenuItem onClick={() => setRenaming(workflow)}>
                       <PenIcon />
                       Rename
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => duplicate(workflow)}>
+                      <CopyIcon />
+                      Duplicate
                     </DropdownMenuItem>
                     <DropdownMenuSub>
                       <DropdownMenuSubTrigger disabled={projects.length < 2}>

@@ -80,3 +80,10 @@ export const moveWorkflow = createServerFn({ method: "POST" })
     const user = await requireUser();
     return service.moveWorkflow(user.id, data.workflowId, data.projectId);
   });
+
+export const duplicateWorkflow = createServerFn({ method: "POST" })
+  .validator(workflowIdInput)
+  .handler(async ({ data }) => {
+    const user = await requireUser();
+    return service.duplicateWorkflow(user.id, data.workflowId);
+  });
