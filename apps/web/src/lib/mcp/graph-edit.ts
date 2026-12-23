@@ -1,5 +1,20 @@
-import { defaultHandle, jsonSchema, nodeKeyPattern, renameKeyReferences } from "@repo/engine/graph";
-import type { GraphNode, JsonValue, WorkflowGraph } from "@repo/engine/graph";
+import {
+  annotationColors,
+  defaultHandle,
+  jsonSchema,
+  nodeKeyPattern,
+  noteTextMax,
+  renameKeyReferences,
+  sectionTitleMax,
+} from "@repo/engine/graph";
+import type {
+  GraphAnnotation,
+  GraphNode,
+  GraphNote,
+  GraphSection,
+  JsonValue,
+  WorkflowGraph,
+} from "@repo/engine/graph";
 import {
   defaultConfigOf,
   isTriggerType,
@@ -13,7 +28,19 @@ import { z } from "zod";
 import { randomToken } from "~/lib/id";
 import { missingInstallOf } from "~/lib/plugins/availability";
 import type { InstalledKind } from "~/lib/plugins/availability";
+import {
+  annotationRect,
+  boundsOf,
+  estimatedNodeRect,
+  noteSizeFor,
+  overlaps,
+  sectionRectAround,
+  sectionSize,
+  sectionsOf,
+} from "~/lib/workflows/annotations";
+import { tidyLayout } from "~/lib/workflows/tidy-layout";
 
+const noteGap = 24;
 const columnGap = 280;
 const rowGap = 140;
 
@@ -29,6 +56,26 @@ const configInput = z
   .describe("Node settings. See list_node_types for the fields each node type takes.");
 
 const positionInput = z.object({ x: z.number(), y: z.number() });
+
+const sizeInput = z.object({
+  width: z.number().min(40).max(20_000),
+  height: z.number().min(40).max(20_000),
+});
+
+const colorInput = z.enum(annotationColors);
+
+const noteRef = z.string().min(1).describe("A note id, from get_workflow.");
+
+const sectionRef = z
+  .string()
+  .min(1)
+  .describe("A section id, or its title when only one section has that title.");
+
+const sectionNodesInput = z
+  .array(nodeRef)
+  .min(1)
+  .max(200)
+  .describe("Nodes the section should surround. The section is sized and placed to fit them.");
 
 const [firstType, ...otherTypes] = nodeDefinitions.map((definition) => definition.type);
 const nodeTypeInput = z.enum([firstType ?? "manual_trigger", ...otherTypes]);
@@ -90,6 +137,57 @@ export const graphOperation = z.discriminatedUnion("op", [
     from: nodeRef,
     handle: z.string().optional(),
     to: nodeRef,
+  }),
+  z.object({
+    op: z.literal("add_note"),
+    text: z
+      .string()
+      .max(noteTextMax)
+      .describe("What the note says, as Markdown. Notes never run; they explain the workflow."),
+    color: colorInput.optional(),
+    near: nodeRef.optional().describe("Place the note just above this node."),
+    position: positionInput.optional(),
+    size: sizeInput.optional(),
+  }),
+  z.object({
+    op: z.literal("update_note"),
+    note: noteRef,
+    text: z.string().max(noteTextMax).optional(),
+    color: colorInput.optional(),
+    position: positionInput.optional(),
+    size: sizeInput.optional(),
+  }),
+  z.object({ op: z.literal("remove_note"), note: noteRef }),
+  z.object({
+    op: z.literal("add_section"),
+    title: z
+      .string()
+      .max(sectionTitleMax)
+      .describe("Short name for this part of the workflow, such as Authentication."),
+    color: colorInput.optional(),
+    nodes: sectionNodesInput.optional(),
+    position: positionInput.optional(),
+    size: sizeInput.optional(),
+  }),
+  z.object({
+    op: z.literal("update_section"),
+    section: sectionRef,
+    title: z.string().max(sectionTitleMax).optional(),
+    color: colorInput.optional(),
+    nodes: sectionNodesInput
+      .optional()
+      .describe("Resize and move the section so it surrounds exactly these nodes."),
+    position: positionInput.optional(),
+    size: sizeInput.optional(),
+  }),
+  z.object({
+    op: z.literal("tidy"),
+  }),
+  z.object({
+    op: z.literal("remove_section"),
+    section: sectionRef.describe(
+      "A section id, or its title when only one section has that title. Its nodes are kept.",
+    ),
   }),
 ]);
 
@@ -163,6 +261,69 @@ function freePosition(graph: WorkflowGraph, after: GraphNode | null) {
   if (graph.nodes.length === 0) return { x: 0, y: 0 };
   const right = Math.max(...graph.nodes.map((node) => node.position.x));
   return { x: right + columnGap, y: 0 };
+}
+
+function annotationsOf(graph: WorkflowGraph) {
+  graph.annotations ??= [];
+  return graph.annotations;
+}
+
+function findNote(graph: WorkflowGraph, ref: string) {
+  const note = annotationsOf(graph).find(
+    (item): item is GraphNote => item.kind === "note" && item.id === ref,
+  );
+  if (!note) throw new Error(`There is no note with the id ${ref}.`);
+  return note;
+}
+
+function findSection(graph: WorkflowGraph, ref: string) {
+  const sections = annotationsOf(graph).filter(
+    (item): item is GraphSection => item.kind === "section",
+  );
+  const byId = sections.find((item) => item.id === ref);
+  if (byId) return byId;
+  const byTitle = sections.filter((item) => item.title === ref);
+  if (byTitle.length === 1) return byTitle[0]!;
+  if (byTitle.length > 1) {
+    throw new Error(`More than one section is titled ${ref}. Use the section id instead.`);
+  }
+  throw new Error(`There is no section with the id or title ${ref}.`);
+}
+
+function contentBounds(graph: WorkflowGraph) {
+  return boundsOf([
+    ...graph.nodes.map(estimatedNodeRect),
+    ...annotationsOf(graph).map(annotationRect),
+  ]);
+}
+
+function rectAroundNodes(graph: WorkflowGraph, refs: string[]) {
+  const rect = sectionRectAround(refs.map((ref) => estimatedNodeRect(findNode(graph, ref))));
+  if (!rect) throw new Error("A section needs at least one node to surround.");
+  return rect;
+}
+
+function positionNear(
+  graph: WorkflowGraph,
+  node: GraphNode,
+  size: { width: number; height: number },
+) {
+  const anchor = estimatedNodeRect(node);
+  const others = graph.nodes.filter((item) => item.id !== node.id).map(estimatedNodeRect);
+  const above = { x: anchor.x, y: anchor.y - size.height - noteGap };
+  const below = { x: anchor.x, y: anchor.y + anchor.height + noteGap };
+  const isFree = (position: { x: number; y: number }) =>
+    !others.some((rect) => overlaps({ ...position, ...size }, rect));
+  return [above, below].find(isFree) ?? above;
+}
+
+function placeAnnotation(
+  annotation: GraphAnnotation,
+  position: { x: number; y: number } | undefined,
+  size: { width: number; height: number } | undefined,
+) {
+  if (position) annotation.position = position;
+  if (size) annotation.size = size;
 }
 
 function mergeConfig(
@@ -246,7 +407,8 @@ export function applyOperations(
         const dropped = graph.edges.filter(
           (edge) => edge.source === node.id && !handles.has(edge.sourceHandle),
         );
-        graph.edges = graph.edges.filter((edge) => !dropped.includes(edge));
+        const droppedEdges = new Set(dropped);
+        graph.edges = graph.edges.filter((edge) => !droppedEdges.has(edge));
         changes.push(
           dropped.length > 0
             ? `Updated ${node.key} and removed ${dropped.length} connection(s) from outputs that no longer exist.`
@@ -262,6 +424,105 @@ export function applyOperations(
           (edge) => edge.source !== node.id && edge.target !== node.id,
         );
         changes.push(`Removed ${node.key}.`);
+        return;
+      }
+
+      if (operation.op === "add_note") {
+        const size = operation.size ?? noteSizeFor(operation.text);
+        const origin = contentBounds(graph) ?? { x: 0, y: 0 };
+        const note: GraphNote = {
+          id: randomToken(8),
+          kind: "note",
+          position:
+            operation.position ??
+            (operation.near
+              ? positionNear(graph, findNode(graph, operation.near), size)
+              : { x: origin.x, y: origin.y - size.height - 48 }),
+          size,
+          color: operation.color ?? "amber",
+          text: operation.text,
+        };
+        annotationsOf(graph).push(note);
+        changes.push(`Added a note (id ${note.id}).`);
+        return;
+      }
+
+      if (operation.op === "update_note") {
+        const note = findNote(graph, operation.note);
+        if (operation.text !== undefined) note.text = operation.text;
+        if (operation.color) note.color = operation.color;
+        placeAnnotation(note, operation.position, operation.size);
+        changes.push(`Updated the note ${note.id}.`);
+        return;
+      }
+
+      if (operation.op === "remove_note") {
+        const note = findNote(graph, operation.note);
+        graph.annotations = annotationsOf(graph).filter((item) => item.id !== note.id);
+        changes.push(`Removed the note ${note.id}.`);
+        return;
+      }
+
+      if (operation.op === "add_section") {
+        const around = operation.nodes ? rectAroundNodes(graph, operation.nodes) : null;
+        const bounds = contentBounds(graph);
+        const size = operation.size ?? around ?? sectionSize;
+        const section: GraphSection = {
+          id: randomToken(8),
+          kind: "section",
+          position:
+            operation.position ??
+            (around
+              ? { x: around.x, y: around.y }
+              : { x: bounds?.x ?? 0, y: bounds ? bounds.y + bounds.height + 64 : 0 }),
+          size: { width: size.width, height: size.height },
+          color: operation.color ?? "gray",
+          title: operation.title,
+        };
+        annotationsOf(graph).push(section);
+        changes.push(`Added the section ${section.title || "Untitled"} (id ${section.id}).`);
+        return;
+      }
+
+      if (operation.op === "update_section") {
+        const section = findSection(graph, operation.section);
+        if (operation.title !== undefined) section.title = operation.title;
+        if (operation.color) section.color = operation.color;
+        if (operation.nodes) {
+          const around = rectAroundNodes(graph, operation.nodes);
+          section.position = { x: around.x, y: around.y };
+          section.size = { width: around.width, height: around.height };
+        }
+        placeAnnotation(section, operation.position, operation.size);
+        changes.push(`Updated the section ${section.title || section.id}.`);
+        return;
+      }
+
+      if (operation.op === "remove_section") {
+        const section = findSection(graph, operation.section);
+        graph.annotations = annotationsOf(graph).filter((item) => item.id !== section.id);
+        changes.push(`Removed the section ${section.title || section.id}. Its nodes were kept.`);
+        return;
+      }
+
+      if (operation.op === "tidy") {
+        const layout = tidyLayout({
+          nodes: graph.nodes.map((node) => ({ id: node.id, ...estimatedNodeRect(node) })),
+          links: graph.edges,
+          sections: sectionsOf(graph).map((item) => ({ id: item.id, ...annotationRect(item) })),
+          notes: annotationsOf(graph)
+            .filter((item) => item.kind === "note")
+            .map((item) => ({ id: item.id, ...annotationRect(item) })),
+        });
+        for (const node of graph.nodes) node.position = layout.nodes.get(node.id) ?? node.position;
+        for (const item of annotationsOf(graph)) {
+          const frame = layout.sections.get(item.id);
+          if (frame) item.size = { width: frame.width, height: frame.height };
+          item.position = frame
+            ? { x: frame.x, y: frame.y }
+            : (layout.notes.get(item.id) ?? item.position);
+        }
+        changes.push("Tidied the layout.");
         return;
       }
 

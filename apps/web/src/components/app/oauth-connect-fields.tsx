@@ -10,13 +10,7 @@ import { Field, FieldContent, FieldDescription, FieldLabel } from "~/components/
 import { Switch } from "~/components/ui/switch";
 import { Textarea } from "~/components/ui/textarea";
 
-export function RedirectUriField({
-  redirectUri,
-  apiName,
-}: {
-  redirectUri: string;
-  apiName: string;
-}) {
+export function RedirectUriField({ redirectUri }: { redirectUri: string }) {
   return (
     <Field>
       <FieldLabel>Redirect URI</FieldLabel>
@@ -26,11 +20,7 @@ export function RedirectUriField({
           <CodeBlockCopyButton value={redirectUri} />
         </CodeBlockActions>
       </CodeBlock>
-      <FieldDescription>
-        In Google Cloud, open APIs & Services, then Credentials, create an OAuth client of type Web
-        application, and add this under Authorized redirect URIs. Enable the {apiName} in the API
-        Library too.
-      </FieldDescription>
+      <FieldDescription>Add this as a redirect URI in your OAuth app.</FieldDescription>
     </Field>
   );
 }
@@ -38,10 +28,12 @@ export function RedirectUriField({
 export function ScopeFields({
   idPrefix,
   defaultScopes,
+  requiredScopes,
   initialScopes,
 }: {
   idPrefix: string;
   defaultScopes: string[];
+  requiredScopes: string[];
   initialScopes: string | null;
 }) {
   const [custom, setCustom] = useState(initialScopes !== null);
@@ -71,7 +63,8 @@ export function ScopeFields({
             className="font-mono"
           />
           <FieldDescription>
-            One scope per line. The openid and email scopes are always added.
+            One scope per line. {requiredScopes.join(", ")}{" "}
+            {requiredScopes.length === 1 ? "is" : "are"} always added.
           </FieldDescription>
         </Field>
       ) : null}

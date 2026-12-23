@@ -39,6 +39,10 @@ A secret is an encrypted value, such as an API key, that workflows read as `secr
 
 A plugin adds nodes for an outside service. Installing one saves a named set of credentials in a project, and the plugin's nodes then appear in that project's workflows. See [Plugins](/general/plugins/overview/).
 
+## Template
+
+A template is a portable copy of a published workflow, without credentials, secret values or run history. See [Templates](/general/workflows/templates/).
+
 ## Storage
 
 Storage is a key-value store that each project has. The Storage node reads and writes it, so a workflow can remember a value between runs. See [Storage](/general/projects/storage/).

@@ -143,7 +143,7 @@ function OptionsInput({
   disabled: boolean;
   onChange: (options: string[]) => void;
 }) {
-  const [draft, setDraft] = useState(options.join(", "));
+  const [draft, setDraft] = useState(() => options.join(", "));
   const parsed = parseOptions(draft);
   const inSync =
     parsed.length === options.length && parsed.every((option, at) => option === options[at]);
@@ -372,7 +372,7 @@ function PairsField({
             placeholder={keyPlaceholder}
             disabled={disabled}
             spellCheck={false}
-            className={`w-2/5 ${monoText}`}
+            className={`w-2/5 shrink-0 ${monoText}`}
             onChange={(event) => update(index, { key: event.target.value })}
           />
           {scope ? (
@@ -382,6 +382,7 @@ function PairsField({
               placeholder={valuePlaceholder}
               disabled={disabled}
               scope={scope}
+              className="min-w-0 flex-1"
               onChange={(value) => update(index, { value })}
             />
           ) : (
@@ -391,7 +392,7 @@ function PairsField({
               placeholder={valuePlaceholder}
               disabled={disabled}
               spellCheck={false}
-              className={monoText}
+              className={`min-w-0 flex-1 ${monoText}`}
               onChange={(event) => update(index, { value: event.target.value })}
             />
           )}
@@ -533,6 +534,7 @@ export function ConfigField({
   disabled,
   scope,
   onChange,
+  onConnectPlugin,
 }: {
   spec: FieldSpec;
   nodeId: string;
@@ -542,6 +544,7 @@ export function ConfigField({
   disabled: boolean;
   scope: ScopeSource | null;
   onChange: (name: string, value: JsonValue) => void;
+  onConnectPlugin?: (plugin: string, install: string, label: string) => void;
 }) {
   const id = `${nodeId}-${spec.name}`;
   const value = config[spec.name];
@@ -628,20 +631,32 @@ export function ConfigField({
     );
     const current = textOf(value);
     if (matching.length === 0) {
-      help = `Add a ${spec.label} plugin on the project’s Plugins page first.`;
-    } else if (current && !matching.some((item) => item.id === current)) {
-      help = "The plugin this node used was deleted. Choose another one.";
+      control = (
+        <Button
+          id={id}
+          type="button"
+          variant="secondary"
+          disabled={disabled}
+          onClick={() => onConnectPlugin?.(spec.plugin, spec.install, spec.label)}
+        >
+          Connect {spec.label}
+        </Button>
+      );
+    } else {
+      if (current && !matching.some((item) => item.id === current)) {
+        help = "The plugin this node used was deleted. Choose another one.";
+      }
+      control = (
+        <OptionSelect
+          id={id}
+          value={current}
+          placeholder="Choose a plugin"
+          options={matching.map((item) => ({ value: item.id, label: item.name }))}
+          disabled={disabled}
+          onChange={set}
+        />
+      );
     }
-    control = (
-      <OptionSelect
-        id={id}
-        value={current}
-        placeholder={matching.length > 0 ? "Choose a plugin" : "No plugins yet"}
-        options={matching.map((item) => ({ value: item.id, label: item.name }))}
-        disabled={disabled || matching.length === 0}
-        onChange={set}
-      />
-    );
   } else {
     control = (
       <OptionSelect

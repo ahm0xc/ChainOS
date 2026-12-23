@@ -13,14 +13,17 @@ export const Route = createFileRoute("/(app)/_shell/settings")({
 const tabs = [
   { value: "general", label: "General", to: "/settings" },
   { value: "account", label: "Account", to: "/settings/account" },
+  { value: "billing", label: "Billing", to: "/settings/billing" },
   { value: "trash", label: "Trash", to: "/settings/trash" },
 ] as const;
 
 function SettingsFrame({ children }: { children: ReactNode }) {
   const navigate = Route.useNavigate();
+  const { billing } = Route.useRouteContext();
+  const visibleTabs = tabs.filter((tab) => tab.value !== "billing" || billing.enabled);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const section = pathname.replace(/\/$/, "").split("/")[2];
-  const active = tabs.find((tab) => tab.value === section) ?? tabs[0];
+  const active = visibleTabs.find((tab) => tab.value === section) ?? visibleTabs[0];
 
   return (
     <>
@@ -28,7 +31,7 @@ function SettingsFrame({ children }: { children: ReactNode }) {
       <Tabs
         value={active.value}
         onValueChange={(value) => {
-          const next = tabs.find((tab) => tab.value === value);
+          const next = visibleTabs.find((tab) => tab.value === value);
           if (next) {
             void navigate({ to: next.to });
           }
@@ -36,7 +39,7 @@ function SettingsFrame({ children }: { children: ReactNode }) {
         className="mx-auto w-full max-w-[1120px] px-5 pt-1"
       >
         <TabsList variant="line">
-          {tabs.map((tab) => (
+          {visibleTabs.map((tab) => (
             <TabsTrigger key={tab.value} value={tab.value}>
               {tab.label}
             </TabsTrigger>

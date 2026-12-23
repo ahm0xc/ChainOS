@@ -3,7 +3,7 @@ import type { z } from "zod";
 import type { Evaluate } from "../expressions.ts";
 import type { GraphNode, JsonValue } from "../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../http.ts";
-import type { EngineHost, EngineLimits, WebhookResponse } from "../types.ts";
+import type { EngineHost, EngineLimits, WaitRequest, WebhookResponse } from "../types.ts";
 import type { FileValue } from "./files.ts";
 import type { OutputShape } from "./output.ts";
 
@@ -56,7 +56,7 @@ export type InstalledPlugin = {
   values: InstallValues;
 };
 
-export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "PROPFIND" | "REPORT";
 
 export type PluginHttpRequest = {
   method?: HttpMethod;
@@ -69,6 +69,7 @@ export type PluginHttpRequest = {
   timeoutMs?: number;
   retries?: number;
   failOnErrorStatus?: boolean;
+  sameOrigin?: boolean;
 };
 
 export type HttpFileResponse = HttpResponseOutput & { file: FileValue | null };
@@ -102,11 +103,14 @@ export type NodeContext<TConfig> = PluginContext & {
   node: GraphNode;
   config: TConfig;
   installed: InstallValues | null;
+  saveInstalled: (values: InstallValues) => Promise<void>;
   triggerPayload: JsonValue;
   evaluate: Evaluate;
   runCode: (code: string) => Promise<JsonValue>;
   host: EngineHost;
   setInput: (input: JsonValue) => void;
+  resumed: { payload: JsonValue; state: JsonValue; startedAt: number } | null;
+  suspend: (request: WaitRequest, state?: JsonValue) => never;
 };
 
 export type ConfigSchema = z.ZodObject;
@@ -122,10 +126,13 @@ type NodeBase<TConfig extends ConfigSchema> = {
   fields: FieldSpec[];
   install?: string;
   templates?: "resolve" | "raw";
+  suspends?: boolean;
   docs?: NodeDocs;
   output?: OutputShape | ((config: z.output<TConfig>) => OutputShape);
+  sample?: JsonValue | ((config: z.output<TConfig>) => JsonValue);
   outputs?: (config: z.output<TConfig>) => OutputHandle[];
   validate?: (config: Record<string, JsonValue>) => string | null;
+  upgrade?: (config: Record<string, JsonValue>) => Record<string, JsonValue>;
 };
 
 export type ActionDefinition<TConfig extends ConfigSchema = ConfigSchema> = NodeBase<TConfig> & {
@@ -188,7 +195,10 @@ export type InstallTestContext = {
 };
 
 export type OAuthDefinition = {
+  provider?: string;
   apiName: string;
+  missingRefreshTokenHelp?: string;
+  storesRequestedScopes?: boolean;
   authorizeUrl: string;
   tokenUrl: string;
   defaultScopes: string[];
@@ -200,6 +210,7 @@ export type OAuthDefinition = {
 export type InstallDefinition = {
   label: string;
   description?: string;
+  setupGuide: string;
   fields: InstallFieldSpec[];
   oauth?: OAuthDefinition;
   test?: (context: InstallTestContext) => Promise<string | void>;

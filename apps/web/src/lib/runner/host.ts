@@ -5,6 +5,7 @@ import { createRunFiles } from "~/lib/binary-data/run-files";
 import { db } from "~/lib/db";
 import { run, storageEntry, workflow, workflowSnapshot } from "~/lib/db/schema";
 import { uuidv7 } from "~/lib/id";
+import { saveRefreshedValues } from "~/lib/plugins/service";
 import { maxStoredValueBytes } from "~/lib/storage/schemas";
 
 import { respondToHeldRequest } from "./held-requests";
@@ -23,7 +24,7 @@ export type RunContext = {
 type ExecuteChild = (
   row: RunRow,
   parent: RunContext,
-) => Promise<{ output: JsonValue; error: string | null }>;
+) => Promise<{ output: JsonValue; error: string | null; waiting?: boolean }>;
 
 function entryKey(projectId: string, key: string) {
   return and(eq(storageEntry.projectId, projectId), eq(storageEntry.key, key));
@@ -133,11 +134,14 @@ export function createHost(context: RunContext, executeChild: ExecuteChild): Eng
         .returning();
       if (!child) throw new Error("Could not start the workflow.");
       const result = await executeChild(child, { ...context, signal: signal ?? context.signal });
+      if (result.waiting) return { waitingRunId: child.id };
       if (result.error) throw new Error(`${target.name} failed: ${result.error}`);
-      return result.output;
+      return { output: result.output };
     },
     respond(response) {
       respondToHeldRequest(context.rootRunId, response);
     },
+    saveInstalledPlugin: (id, values, replaced) =>
+      saveRefreshedValues(projectId, id, values, replaced),
   };
 }

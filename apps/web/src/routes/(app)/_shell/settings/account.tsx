@@ -4,7 +4,7 @@ import { LockPasswordIcon as LockPasswordBoldIcon } from "@solar-icons/react/bol
 import { ShieldKeyholeIcon as ShieldKeyholeBoldIcon } from "@solar-icons/react/bold/shield-keyhole";
 import { UserCircleIcon as UserCircleBoldIcon } from "@solar-icons/react/bold/user-circle";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import type { FormEvent, ReactNode } from "react";
 
 import { ConfirmDialog } from "~/components/app/confirm-dialog";
@@ -12,8 +12,9 @@ import { notifyError, notifySuccess } from "~/components/app/notify";
 import { PageBody } from "~/components/app/page";
 import { TimeAgo } from "~/components/app/time-ago";
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
+import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar";
 import { Badge } from "~/components/ui/badge";
-import { GithubIcon } from "~/components/ui/brand-icons";
+import { GithubIcon, GoogleIcon } from "~/components/ui/brand-icons";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
@@ -27,18 +28,22 @@ import {
   TrayRow,
   TrayTitle,
 } from "~/components/ui/tray";
+import { avatarFileTypes, avatarUrlOf, squareAvatarOf } from "~/lib/account/avatar";
 import { deviceLabelOf } from "~/lib/account/device";
 import {
   changeEmail,
   changePassword,
-  disconnectGithub,
+  disconnectSocial,
   getAccount,
+  removeAvatar,
   revokeOtherSessions,
   revokeSession,
   setPassword,
   updateName,
+  uploadAvatar,
 } from "~/lib/account/functions";
 import { passwordLimits } from "~/lib/account/schemas";
+import type { SocialProvider } from "~/lib/account/schemas";
 import { authClient } from "~/lib/auth/client";
 
 type AccountSearch = { error?: string };
@@ -92,6 +97,76 @@ function FieldRow({
   );
 }
 
+function PictureRow({ account }: { account: Account }) {
+  const refresh = useAccountRefresh();
+  const [pending, startTransition] = useTransition();
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  function upload(file: File | undefined) {
+    if (inputRef.current) inputRef.current.value = "";
+    if (!file) return;
+    startTransition(async () => {
+      try {
+        const picture = await squareAvatarOf(file).catch(() => {
+          throw new Error("Use a PNG, JPEG or WebP picture.");
+        });
+        const data = new FormData();
+        data.set("file", picture, "avatar");
+        await uploadAvatar({ data });
+        await refresh();
+        notifySuccess("Picture saved");
+      } catch (error) {
+        notifyError("Couldn’t save your picture", error);
+      }
+    });
+  }
+
+  function remove() {
+    startTransition(async () => {
+      try {
+        await removeAvatar();
+        await refresh();
+        notifySuccess("Picture removed");
+      } catch (error) {
+        notifyError("Couldn’t remove your picture", error);
+      }
+    });
+  }
+
+  return (
+    <FieldRow id="account-picture" label="Picture" help="A PNG, JPEG or WebP image.">
+      <div className="flex items-center justify-end gap-2">
+        <Avatar size="lg" className="mr-1">
+          <AvatarImage src={avatarUrlOf(account)} alt="" />
+          <AvatarFallback>{account.name.trim().charAt(0).toUpperCase()}</AvatarFallback>
+        </Avatar>
+        <input
+          ref={inputRef}
+          id="account-picture"
+          type="file"
+          accept={avatarFileTypes}
+          aria-describedby="account-picture-help"
+          className="sr-only"
+          onChange={(event) => upload(event.target.files?.[0])}
+        />
+        {account.image && (
+          <Button type="button" variant="ghost" disabled={pending} onClick={remove}>
+            Remove
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={pending}
+          onClick={() => inputRef.current?.click()}
+        >
+          Upload
+        </Button>
+      </div>
+    </FieldRow>
+  );
+}
+
 function ProfileCard({ account }: { account: Account }) {
   const refresh = useAccountRefresh();
   const [pending, startTransition] = useTransition();
@@ -124,6 +199,7 @@ function ProfileCard({ account }: { account: Account }) {
       </TrayHeader>
       <TrayPanel>
         <form onSubmit={save} className="flex flex-col">
+          {account.avatarUploads && <PictureRow account={account} />}
           <FieldRow id="account-name" label="Name">
             <Input
               id="account-name"
@@ -211,6 +287,113 @@ function EmailCard({ account }: { account: Account }) {
             </Button>
           </TrayFooter>
         </form>
+      </TrayPanel>
+    </Tray>
+  );
+}
+
+function EmailCodeCard({ account }: { account: Account }) {
+  const refresh = useAccountRefresh();
+  const [pending, startTransition] = useTransition();
+  const [newEmail, setNewEmail] = useState<string>();
+
+  function sendCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const email = String(new FormData(event.currentTarget).get("email")).trim().toLowerCase();
+    if (email === account.email.toLowerCase()) {
+      notifyError("That’s already your email", new Error("Enter a different address."));
+      return;
+    }
+    startTransition(async () => {
+      const { error } = await authClient.emailOtp.requestEmailChange({ newEmail: email });
+      if (error) {
+        notifyError("Couldn’t send your code", new Error(error.message));
+        return;
+      }
+      setNewEmail(email);
+    });
+  }
+
+  function confirm(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!newEmail) return;
+    const otp = String(new FormData(event.currentTarget).get("code")).trim();
+    startTransition(async () => {
+      const { error } = await authClient.emailOtp.changeEmail({ newEmail, otp });
+      if (error) {
+        notifyError("Couldn’t change your email", new Error(error.message));
+        return;
+      }
+      await refresh();
+      notifySuccess("Email changed", `Sign in with ${newEmail} from now on.`);
+    });
+  }
+
+  return (
+    <Tray>
+      <TrayHeader>
+        <LetterBoldIcon />
+        <TrayTitle>Email</TrayTitle>
+        <TrayDescription>The address you sign in with.</TrayDescription>
+      </TrayHeader>
+      <TrayPanel>
+        {newEmail ? (
+          <form key="code" onSubmit={confirm} className="flex flex-col">
+            <FieldRow
+              id="account-email-code"
+              label="Code"
+              help={`If ${newEmail} is free to use, we sent a six-digit code to it.`}
+            >
+              <Input
+                id="account-email-code"
+                name="code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                aria-describedby="account-email-code-help"
+                autoFocus
+                required
+              />
+            </FieldRow>
+            <TrayFooter>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={pending}
+                onClick={() => setNewEmail(undefined)}
+              >
+                Use a different email
+              </Button>
+              <Button type="submit" variant="secondary" disabled={pending}>
+                Confirm email
+              </Button>
+            </TrayFooter>
+          </form>
+        ) : (
+          <form key="email" onSubmit={sendCode} className="flex flex-col">
+            <FieldRow
+              id="account-email"
+              label="Email"
+              help="We email a code to the new address to confirm it."
+            >
+              <Input
+                id="account-email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                defaultValue={account.email}
+                aria-describedby="account-email-help"
+                required
+              />
+            </FieldRow>
+            <TrayFooter>
+              <Button type="submit" variant="secondary" disabled={pending}>
+                Send code
+              </Button>
+            </TrayFooter>
+          </form>
+        )}
       </TrayPanel>
     </Tray>
   );
@@ -318,31 +501,82 @@ function PasswordCard({ account }: { account: Account }) {
   );
 }
 
-function SignInMethodsCard({ account }: { account: Account }) {
+const socialMethods = [
+  { provider: "github", label: "GitHub", Icon: GithubIcon },
+  { provider: "google", label: "Google", Icon: GoogleIcon },
+] as const;
+
+function SocialMethodRow({
+  provider,
+  label,
+  Icon,
+  state,
+}: {
+  provider: SocialProvider;
+  label: string;
+  Icon: typeof GithubIcon;
+  state: Account[SocialProvider];
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
   function connect() {
     startTransition(async () => {
       const { error } = await authClient.linkSocial({
-        provider: "github",
+        provider,
         callbackURL: "/settings/account",
         errorCallbackURL: "/settings/account",
       });
-      if (error) notifyError("Couldn’t connect GitHub", new Error(error.message));
+      if (error) notifyError(`Couldn’t connect ${label}`, new Error(error.message));
     });
   }
 
   async function disconnect() {
     try {
-      await disconnectGithub();
+      await disconnectSocial({ data: { provider } });
       await router.invalidate();
-      notifySuccess("GitHub disconnected");
+      notifySuccess(`${label} disconnected`);
     } catch (error) {
-      notifyError("Couldn’t disconnect GitHub", error);
+      notifyError(`Couldn’t disconnect ${label}`, error);
     }
   }
 
+  return (
+    <TrayRow className="flex-row items-center gap-3 py-3">
+      <Icon className="text-fg-secondary size-4 shrink-0" />
+      <div className="flex min-w-0 grow flex-col">
+        <span className="text-fg-primary text-[13px]/5 font-medium tracking-[-0.01em]">
+          {label}
+        </span>
+        <span className="text-fg-tertiary text-[12.5px]/[18px]">
+          {state.linked
+            ? `Connected. You can sign in with ${label}.`
+            : `Connect a ${label} account that uses the same email.`}
+        </span>
+      </div>
+      {state.linked ? (
+        <ConfirmDialog
+          trigger={
+            <Button variant="secondary" size="sm">
+              Disconnect
+            </Button>
+          }
+          title={`Disconnect ${label}?`}
+          description={`You will no longer be able to sign in with ${label}. Your other sign-in method keeps working.`}
+          confirmLabel="Disconnect"
+          cancelLabel="Keep connected"
+          onConfirm={disconnect}
+        />
+      ) : (
+        <Button variant="secondary" size="sm" disabled={pending} onClick={connect}>
+          Connect
+        </Button>
+      )}
+    </TrayRow>
+  );
+}
+
+function SignInMethodsCard({ account }: { account: Account }) {
   return (
     <Tray>
       <TrayHeader>
@@ -351,37 +585,11 @@ function SignInMethodsCard({ account }: { account: Account }) {
         <TrayDescription>Other ways to get into this account.</TrayDescription>
       </TrayHeader>
       <TrayPanel>
-        <TrayRow className="flex-row items-center gap-3 py-3">
-          <GithubIcon className="text-fg-secondary size-4 shrink-0" />
-          <div className="flex min-w-0 grow flex-col">
-            <span className="text-fg-primary text-[13px]/5 font-medium tracking-[-0.01em]">
-              GitHub
-            </span>
-            <span className="text-fg-tertiary text-[12.5px]/[18px]">
-              {account.github.linked
-                ? "Connected. You can sign in with GitHub."
-                : "Connect a GitHub account that uses the same email."}
-            </span>
-          </div>
-          {account.github.linked ? (
-            <ConfirmDialog
-              trigger={
-                <Button variant="secondary" size="sm">
-                  Disconnect
-                </Button>
-              }
-              title="Disconnect GitHub?"
-              description="You will no longer be able to sign in with GitHub. Your password keeps working."
-              confirmLabel="Disconnect"
-              cancelLabel="Keep connected"
-              onConfirm={disconnect}
-            />
-          ) : (
-            <Button variant="secondary" size="sm" disabled={pending} onClick={connect}>
-              Connect
-            </Button>
-          )}
-        </TrayRow>
+        {socialMethods
+          .filter(({ provider }) => account[provider].available || account[provider].linked)
+          .map((method) => (
+            <SocialMethodRow key={method.provider} {...method} state={account[method.provider]} />
+          ))}
       </TrayPanel>
     </Tray>
   );
@@ -460,11 +668,11 @@ function SessionsCard({ account }: { account: Account }) {
 function LinkErrorAlert({ code }: { code: string }) {
   return (
     <Alert variant="destructive">
-      <AlertTitle>Couldn’t connect GitHub</AlertTitle>
+      <AlertTitle>Couldn’t connect your account</AlertTitle>
       <AlertDescription>
         {/email/i.test(code)
-          ? "That GitHub account uses a different email address than this account. Change your email here to match it, then connect again."
-          : "GitHub didn’t finish connecting. Try again in a moment."}
+          ? "That account uses a different email address than this account. Change your email here to match it, then connect again."
+          : "The sign-in provider didn’t finish connecting. Try again in a moment."}
       </AlertDescription>
     </Alert>
   );
@@ -478,11 +686,17 @@ function AccountSettings() {
     <PageBody className="max-w-[720px]">
       {error && <LinkErrorAlert code={error} />}
       <ProfileCard account={account} />
-      <EmailCard key={account.email} account={account} />
-      <PasswordCard key={String(account.hasPassword)} account={account} />
-      {(account.github.available || account.github.linked) && (
-        <SignInMethodsCard account={account} />
+      {account.passwordSignIn ? (
+        <EmailCard key={account.email} account={account} />
+      ) : (
+        <EmailCodeCard key={account.email} account={account} />
       )}
+      {account.passwordSignIn && (
+        <PasswordCard key={String(account.hasPassword)} account={account} />
+      )}
+      {socialMethods.some(
+        ({ provider }) => account[provider].available || account[provider].linked,
+      ) && <SignInMethodsCard account={account} />}
       <SessionsCard account={account} />
     </PageBody>
   );

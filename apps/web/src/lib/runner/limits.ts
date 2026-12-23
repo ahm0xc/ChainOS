@@ -10,6 +10,7 @@ export function engineLimits(): EngineLimits {
     sandboxMemoryBytes: env.SANDBOX_MEMORY_MB * 1024 * 1024,
     codeTimeoutMs: env.CODE_TIMEOUT_SECONDS * 1000,
     maxLoopIterations: env.MAX_LOOP_ITERATIONS,
+    maxWaitMs: env.MAX_WAIT_DAYS * 24 * 60 * 60_000,
     maxFileBytes: binaryDataConfig().maxFileBytes,
     allowPrivateNetwork: env.ALLOW_PRIVATE_NETWORK === "true",
   };

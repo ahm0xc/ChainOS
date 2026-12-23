@@ -1,3 +1,4 @@
+import type { WaitRequest } from "@repo/engine";
 import type { JsonValue, WorkflowGraph } from "@repo/engine/graph";
 import { sql } from "drizzle-orm";
 import {
@@ -10,6 +11,10 @@ import {
 } from "drizzle-orm/sqlite-core";
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
+import { billingIntervals, planIds } from "../billing/plans";
+import { templateCategories } from "../templates/categories";
+import type { TemplateCategory } from "../templates/categories";
+import type { TemplateRequirementNotes, TemplateRequirements } from "../templates/sanitize";
 import { user } from "./auth-schema";
 
 export * from "./auth-schema";
@@ -35,7 +40,14 @@ export type TriggerActivation = {
 };
 
 export const runTriggers = ["manual", "webhook", "schedule", "workflow", "mcp", "form"] as const;
-export const runStatuses = ["queued", "running", "success", "error", "canceled"] as const;
+export const runStatuses = [
+  "queued",
+  "running",
+  "waiting",
+  "success",
+  "error",
+  "canceled",
+] as const;
 export const stepStatuses = ["success", "error"] as const;
 
 export type RunTrigger = (typeof runTriggers)[number];
@@ -160,6 +172,8 @@ export const run = sqliteTable(
     createdAt: createdAt(),
     startedAt: integer("started_at", { mode: "timestamp_ms" }),
     finishedAt: integer("finished_at", { mode: "timestamp_ms" }),
+    waitUntil: integer("wait_until", { mode: "timestamp_ms" }),
+    outcomeEncrypted: text("outcome_encrypted"),
   },
   (table) => [
     index("run_workflow_idx").on(table.workflowId, table.id),
@@ -167,8 +181,23 @@ export const run = sqliteTable(
     index("run_unfinished_idx")
       .on(table.status, table.id)
       .where(sql`${table.status} in ('queued', 'running')`),
+    index("run_waiting_idx")
+      .on(table.waitUntil)
+      .where(sql`${table.status} = 'waiting'`),
+    index("run_parent_idx").on(table.parentRunId),
   ],
 );
+
+export const runCheckpoint = sqliteTable("run_checkpoint", {
+  runId: text("run_id")
+    .primaryKey()
+    .references(() => run.id, { onDelete: "cascade" }),
+  nodeId: text("node_id").notNull(),
+  wait: text("wait", { mode: "json" }).$type<WaitRequest>().notNull(),
+  stateEncrypted: text("state_encrypted").notNull(),
+  payload: text("payload", { mode: "json" }).$type<JsonValue>(),
+  createdAt: createdAt(),
+});
 
 export const runStep = sqliteTable(
   "run_step",
@@ -245,6 +274,116 @@ export const userSettings = sqliteTable("user_settings", {
   mcpActivityLog: integer("mcp_activity_log", { mode: "boolean" }).default(true).notNull(),
   updatedAt: updatedAt(),
 });
+
+export const billingAccount = sqliteTable("billing_account", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  plan: text("plan", { enum: planIds }).default("free").notNull(),
+  interval: text("interval", { enum: billingIntervals }),
+  polarSubscriptionId: text("polar_subscription_id"),
+  subscriptionStatus: text("subscription_status"),
+  currentPeriodEnd: integer("current_period_end", { mode: "timestamp_ms" }),
+  syncedAt: integer("synced_at", { mode: "timestamp_ms" }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const billingUsage = sqliteTable(
+  "billing_usage",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    period: text("period").notNull(),
+    runs: integer("runs").default(0).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.period] })],
+);
+
+export const billingUsageEvent = sqliteTable(
+  "billing_usage_event",
+  {
+    runId: text("run_id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (table) => [index("billing_usage_event_created_idx").on(table.createdAt)],
+);
+
+export const templateReviewStatuses = ["none", "pending", "approved", "rejected"] as const;
+
+export type TemplateReviewStatus = (typeof templateReviewStatuses)[number];
+
+export { templateCategories };
+export type { TemplateCategory };
+
+export const template = sqliteTable(
+  "template",
+  {
+    id: text("id").primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    workflowId: text("workflow_id").references(() => workflow.id, { onDelete: "set null" }),
+    token: text("token").notNull().unique(),
+    name: text("name").notNull(),
+    summary: text("summary").notNull(),
+    description: text("description").default("").notNull(),
+    category: text("category"),
+    creatorName: text("creator_name").notNull(),
+    requirementNotes: text("requirement_notes", { mode: "json" })
+      .$type<TemplateRequirementNotes>()
+      .notNull(),
+    isShared: integer("is_shared", { mode: "boolean" }).default(true).notNull(),
+    wantsListing: integer("wants_listing", { mode: "boolean" }).default(false).notNull(),
+    importCount: integer("import_count").default(0).notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    uniqueIndex("template_workflow_idx")
+      .on(table.workflowId)
+      .where(sql`${table.workflowId} is not null`),
+    index("template_owner_idx").on(table.ownerId),
+    index("template_directory_idx").on(table.isShared, table.wantsListing, table.updatedAt),
+  ],
+);
+
+export const templateVersion = sqliteTable(
+  "template_version",
+  {
+    id: text("id").primaryKey(),
+    templateId: text("template_id")
+      .notNull()
+      .references(() => template.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    graph: text("graph", { mode: "json" }).$type<WorkflowGraph>().notNull(),
+    requirements: text("requirements", { mode: "json" }).$type<TemplateRequirements>().notNull(),
+    name: text("name").notNull(),
+    summary: text("summary").notNull(),
+    description: text("description").default("").notNull(),
+    category: text("category"),
+    creatorName: text("creator_name").notNull(),
+    requirementNotes: text("requirement_notes", { mode: "json" })
+      .$type<TemplateRequirementNotes>()
+      .notNull(),
+    sourceHash: text("source_hash").notNull(),
+    reviewStatus: text("review_status", { enum: templateReviewStatuses }).default("none").notNull(),
+    reviewNote: text("review_note"),
+    reviewEmailedAt: integer("review_emailed_at", { mode: "timestamp_ms" }),
+    reviewedAt: integer("reviewed_at", { mode: "timestamp_ms" }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex("template_version_template_version_idx").on(table.templateId, table.version),
+    index("template_version_pending_idx")
+      .on(table.reviewStatus, table.createdAt)
+      .where(sql`${table.reviewStatus} = 'pending'`),
+  ],
+);
 
 export const mcpActivityStatuses = ["success", "error"] as const;
 

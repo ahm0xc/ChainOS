@@ -27,6 +27,9 @@ export const scheduleFrequencies = ["minutes", "hours", "days", "weeks", "cron"]
 export const minuteSteps = ["1", "2", "5", "10", "15", "20", "30"] as const;
 export const hourSteps = ["1", "2", "3", "4", "6", "8", "12"] as const;
 
+export const waitResumeModes = ["interval", "time", "webhook", "form"] as const;
+export const waitUnits = ["seconds", "minutes", "hours", "days"] as const;
+
 export const coreConfigSchemas = {
   manual_trigger: z.object({
     input: z.string().default("{}"),
@@ -86,7 +89,18 @@ export const coreConfigSchemas = {
     items: z.string().default(""),
   }),
   wait: z.object({
-    seconds: z.string().default("5"),
+    resume: z.enum(waitResumeModes).default("interval"),
+    amount: z.string().default("5"),
+    unit: z.enum(waitUnits).default("seconds"),
+    dateTime: z.string().default(""),
+    method: z.enum(["ANY", ...httpMethods]).default("ANY"),
+    limitAmount: z.string().default(""),
+    limitUnit: z.enum(waitUnits).default("hours"),
+    title: z.string().default("Continue the workflow"),
+    description: z.string().default(""),
+    fields: z.array(formFieldSchema).max(20).default([]),
+    completionTitle: z.string().default("Thank you"),
+    completionMessage: z.string().default("Your response has been recorded."),
   }),
   respond_webhook: z.object({
     status: z.string().default("200"),

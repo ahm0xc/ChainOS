@@ -4,6 +4,7 @@ import type { RunStatus, RunTrigger } from "~/lib/db/schema";
 const statusLabels: Record<RunStatus, string> = {
   queued: "Queued",
   running: "Running",
+  waiting: "Waiting",
   success: "Succeeded",
   error: "Failed",
   canceled: "Canceled",
@@ -12,6 +13,7 @@ const statusLabels: Record<RunStatus, string> = {
 const statusVariants = {
   queued: "warning",
   running: "info",
+  waiting: "warning",
   success: "success",
   error: "destructive",
   canceled: "secondary",

@@ -4,18 +4,19 @@ import { installedPluginField, nodeOf } from "@repo/engine/registry";
 import { and, count, eq } from "drizzle-orm";
 
 import { env } from "~/env";
+import { isRunLimitError } from "~/lib/billing/limits";
 import { db } from "~/lib/db";
 import { project, run, workflow, workflowSnapshot, workflowTrigger } from "~/lib/db/schema";
 import { uuidv7 } from "~/lib/id";
 import { resolveInstalledPlugins } from "~/lib/plugins/service";
 
-import { hasTestListener, holdRequest, takeTestListener } from "./held-requests";
+import { finishHeldRequest, hasTestListener, holdRequest, takeTestListener } from "./held-requests";
 import { enqueueRunWithId } from "./queue";
 import { upsertSnapshot } from "./snapshots";
 
 const holdTimeoutMs = 30_000;
 
-function reply(status: number, body: JsonValue, headers: Record<string, string> = {}) {
+export function reply(status: number, body: JsonValue, headers: Record<string, string> = {}) {
   return Response.json(body, { status, headers });
 }
 
@@ -23,7 +24,7 @@ function notFound() {
   return reply(404, { error: "No webhook is listening at this address." });
 }
 
-async function readLimited(request: Request, limitBytes: number) {
+export async function readLimited(request: Request, limitBytes: number) {
   if (Number(request.headers.get("content-length") ?? 0) > limitBytes) return null;
   if (!request.body) return "";
   const reader = request.body.getReader();
@@ -42,7 +43,7 @@ async function readLimited(request: Request, limitBytes: number) {
   return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
-function parseBody(text: string, contentType: string): JsonValue {
+export function parseBody(text: string, contentType: string): JsonValue {
   if (!text) return null;
   if (contentType.includes("application/x-www-form-urlencoded")) {
     return Object.fromEntries(new URLSearchParams(text));
@@ -178,14 +179,21 @@ export async function handleWebhook(request: Request, token: string, mode: "live
 
   const runId = uuidv7();
   const held = webhook.respondsLater?.(config) ? holdRequest(runId, holdTimeoutMs) : null;
-  await enqueueRunWithId(runId, {
-    workflowId: found.workflowId,
-    projectId: found.projectId,
-    snapshotId,
-    trigger: "webhook",
-    triggerNodeId: node.id,
-    input: payload,
-  });
+  try {
+    await enqueueRunWithId(runId, {
+      workflowId: found.workflowId,
+      projectId: found.projectId,
+      snapshotId,
+      trigger: "webhook",
+      triggerNodeId: node.id,
+      input: payload,
+    });
+  } catch (error) {
+    if (!isRunLimitError(error)) throw error;
+    finishHeldRequest(runId, "canceled");
+    testListener?.("");
+    return reply(429, { error: "This workflow has used all the runs its plan allows this month." });
+  }
   testListener?.(runId);
 
   if (!held) {

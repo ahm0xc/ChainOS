@@ -12,6 +12,12 @@ export const createWorkflowInput = z.object({
 
 export const workflowIdInput = z.object({ workflowId: z.string() });
 
+export const publishWorkflowInput = z.object({
+  workflowId: z.string(),
+  updateTemplate: z.boolean().optional(),
+  acknowledgeWarnings: z.boolean().optional(),
+});
+
 export const saveDraftInput = z.object({
   workflowId: z.string(),
   revision: z.number().int(),

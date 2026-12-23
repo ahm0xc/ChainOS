@@ -19,6 +19,11 @@ export const startRunInput = z.object({
   input: jsonSchema.optional(),
 });
 
+export const replayRunInput = z.object({
+  runId: z.string(),
+  mode: z.enum(["same", "draft"]),
+});
+
 export const listenForTestWebhookInput = z.object({
   workflowId: z.string(),
   nodeId: z.string(),
@@ -26,5 +31,28 @@ export const listenForTestWebhookInput = z.object({
 
 export const nodeSamplesInput = z.object({ workflowId: z.string() });
 
+export const nodeTestScopeSchema = z.object({
+  trigger: jsonSchema,
+  nodes: z.record(z.string(), jsonSchema),
+  loop: z.object({ item: jsonSchema, index: z.number().int().min(0) }).nullable(),
+});
+
+export const nodeTestScopeInput = z.object({
+  workflowId: z.string(),
+  nodeId: z.string(),
+  from: z.enum(["mock", "run"]),
+  runId: z.string().optional(),
+});
+
+export const testNodeInput = z.object({
+  workflowId: z.string(),
+  nodeId: z.string(),
+  scope: nodeTestScopeSchema,
+  config: z.record(z.string(), jsonSchema).optional(),
+});
+
 export type ListRunsInput = z.infer<typeof listRunsInput>;
 export type StartRunInput = z.infer<typeof startRunInput>;
+export type ReplayRunInput = z.infer<typeof replayRunInput>;
+export type NodeTestScopeInput = z.infer<typeof nodeTestScopeInput>;
+export type TestNodeInput = z.infer<typeof testNodeInput>;

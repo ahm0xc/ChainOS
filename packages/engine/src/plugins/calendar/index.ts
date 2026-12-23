@@ -31,6 +31,7 @@ import {
   eventOutput,
   eventsOutput,
 } from "./outputs.ts";
+import { calendarSamples } from "./samples.ts";
 import {
   calendarEntryOf,
   calendarOf,
@@ -153,8 +154,8 @@ export const calendarPlugin = definePlugin({
   installs: {
     account: {
       label: "Google Calendar account",
-      description:
-        "Connects one Google account through a Google Cloud project you own. Create an OAuth client of type Web application, enable the Google Calendar API, add the redirect URI shown below, then paste the client ID and client secret.",
+      description: "Search and manage events, calendars and availability in one Google account.",
+      setupGuide: "/general/plugins/google-calendar/#set-up",
       fields: [
         {
           kind: "text",
@@ -187,6 +188,7 @@ export const calendarPlugin = definePlugin({
           "{ calendars, count, hasMore }. Each calendar is { id, summary, description, location, timeZone, primary, accessRole, backgroundColor, foregroundColor, selected, hidden }.",
       },
       output: calendarsOutput,
+      sample: calendarSamples.list_calendars,
       config: z.object({
         minAccessRole: z.enum(accessRoles).default("any"),
         showHidden: z.enum(choices).default("no"),
@@ -257,6 +259,7 @@ export const calendarPlugin = definePlugin({
         result: "{ id, summary, description, location, timeZone } of the created calendar.",
       },
       output: calendarOutput,
+      sample: calendarSamples.create_calendar,
       config: z.object({
         summary: z.json().default(""),
         description: z.json().default(""),
@@ -324,6 +327,7 @@ export const calendarPlugin = definePlugin({
         result: `{ events, count, hasMore, nextPageToken, summary, timeZone }. Each event is ${eventDocs}`,
       },
       output: eventsOutput,
+      sample: calendarSamples.list_events,
       config: z.object({
         calendarId: z.json().default("primary"),
         query: z.json().default(""),
@@ -464,6 +468,7 @@ export const calendarPlugin = definePlugin({
       install: "account",
       docs: { result: eventDocs },
       output: eventOutput,
+      sample: calendarSamples.event,
       config: z.object({
         calendarId: z.json().default("primary"),
         eventId: z.json().default(""),
@@ -502,6 +507,7 @@ export const calendarPlugin = definePlugin({
       install: "account",
       docs: { result: eventDocs },
       output: eventOutput,
+      sample: calendarSamples.event,
       config: z.object({
         calendarId: z.json().default("primary"),
         summary: z.json().default(""),
@@ -683,6 +689,7 @@ export const calendarPlugin = definePlugin({
       install: "account",
       docs: { result: eventDocs },
       output: eventOutput,
+      sample: calendarSamples.quick_add_event,
       config: z.object({
         calendarId: z.json().default("primary"),
         text: z.json().default(""),
@@ -724,6 +731,7 @@ export const calendarPlugin = definePlugin({
       install: "account",
       docs: { result: `${eventDocs} Fields you leave empty keep their current value.` },
       output: eventOutput,
+      sample: calendarSamples.event,
       config: z.object({
         calendarId: z.json().default("primary"),
         eventId: z.json().default(""),
@@ -971,6 +979,7 @@ export const calendarPlugin = definePlugin({
       install: "account",
       docs: { result: "{ deleted, calendarId, eventId }." },
       output: deleteEventOutput,
+      sample: calendarSamples.delete_event,
       config: z.object({
         calendarId: z.json().default("primary"),
         eventId: z.json().default(""),
@@ -1002,6 +1011,7 @@ export const calendarPlugin = definePlugin({
       install: "account",
       docs: { result: eventDocs },
       output: eventOutput,
+      sample: calendarSamples.respond_to_event,
       config: z.object({
         calendarId: z.json().default("primary"),
         eventId: z.json().default(""),
@@ -1088,6 +1098,7 @@ export const calendarPlugin = definePlugin({
           "{ timeMin, timeMax, available, busyCount, calendars }. Each calendar is { calendarId, busy: [{ start, end }], errors }.",
       },
       output: availabilityOutput,
+      sample: calendarSamples.check_availability,
       config: z.object({
         calendars: z.json().default("primary"),
         timeMin: z.json().default(""),

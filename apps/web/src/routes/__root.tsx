@@ -5,6 +5,7 @@ import { TooltipProvider } from "~/components/ui/tooltip";
 import { useSounds } from "~/hooks/use-sounds";
 import { themeInitScript } from "~/hooks/use-theme";
 import type { AppSessionCache } from "~/lib/auth/app-session";
+import { sentinelAttribute, sentinelEnabled } from "~/lib/auth/sentinel";
 
 import globalsCss from "../globals.css?url";
 
@@ -41,7 +42,12 @@ function RootDocument({ children }: { children: React.ReactNode }) {
   useSounds();
 
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
+    <html
+      lang="en"
+      className="dark"
+      suppressHydrationWarning
+      {...(sentinelEnabled() && { [sentinelAttribute]: "" })}
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <HeadContent />

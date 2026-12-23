@@ -41,7 +41,27 @@ Changing `ENCRYPTION_KEY` makes every saved secret and plugin credential unreada
 
 With both set, the sign-in page shows **Continue with GitHub**. In the GitHub OAuth app, set the callback URL to your address followed by `/api/auth/callback/github`.
 
-Email and password sign-in always works.
+Without email codes, email and password sign-in also works.
+
+## Sign in with Google
+
+| Variable               | What it does                            |
+| ---------------------- | --------------------------------------- |
+| `GOOGLE_CLIENT_ID`     | The client id of a Google OAuth client. |
+| `GOOGLE_CLIENT_SECRET` | Its client secret.                      |
+
+With both set, the sign-in and sign-up pages show **Continue with Google**, and the account settings let people connect a Google account that uses the same email. In the Google Cloud console, create an OAuth client of type **Web application** and add your address followed by `/api/auth/callback/google` as an authorized redirect URI. If either variable is missing, Google sign-in stays off.
+
+## Sign in with an email code
+
+| Variable         | What it does                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------ |
+| `RESEND_API_KEY` | The API key of your [Resend](https://resend.com) account.                                  |
+| `RESEND_FROM`    | The sender, on a domain you have verified in Resend, such as `ChainOS <auth@example.com>`. |
+
+With both set, the sign-in and sign-up pages ask for an email address and send a six-digit code to it. The code is valid for 5 minutes. Email and password sign-in is turned off, and the password section of the account settings is hidden. Changing the email in the account settings needs a code sent to the new address. A new address signs up the first time it enters a valid code. Leave both empty to keep email and password sign-in.
+
+If one of the two is missing, the code sign-in stays off and the password sign-in is used.
 
 ## Several accounts in one browser
 
@@ -59,6 +79,16 @@ An account that was already signed in when you turned this on joins the list the
 
 The second setting has no effect while `MULTI_SESSION` is `false`. Turning the feature off again keeps everyone signed in to the account they have open. The other accounts in a browser can no longer be reached from the menu, and their sessions end when they expire.
 
+## Better Auth Infrastructure
+
+| Variable              | What it does                                                                              |
+| --------------------- | ----------------------------------------------------------------------------------------- |
+| `BETTER_AUTH_API_KEY` | An API key from the [Better Auth dashboard](https://better-auth.com/dashboard). Optional. |
+
+With the key set, ChainOS connects to [Better Auth Infrastructure](https://better-auth.com/docs/infrastructure/getting-started). You can then see and manage users and sessions, and read sign-in activity and audit logs, from the Better Auth dashboard. Sign-in events are sent to Better Auth, and the dashboard can reach the user and session data of your instance.
+
+Leave it empty to keep this off. ChainOS then sends nothing to Better Auth, and the APIs the dashboard uses are not served.
+
 ## Database
 
 | Variable              | Default                          | What it does                                             |
@@ -75,15 +105,17 @@ With `AUTO_MIGRATE=false`, a new version does not change the database by itself,
 
 ## Limits
 
-| Variable                       | Default | Range       | What it limits                                        |
-| ------------------------------ | ------- | ----------- | ----------------------------------------------------- |
-| `MAX_CONCURRENT_RUNS`          | `3`     | 1 to 32     | Runs in progress at once. The rest wait in the queue. |
-| `MAX_QUEUED_RUNS_PER_WORKFLOW` | `100`   | 1 to 10000  | Queued runs for one workflow.                         |
-| `RUN_TIMEOUT_MINUTES`          | `15`    | 1 to 120    | How long one run may take.                            |
-| `CODE_TIMEOUT_SECONDS`         | `10`    | 1 to 120    | How long one Code node or expression may take.        |
-| `SANDBOX_MEMORY_MB`            | `32`    | 16 to 512   | Memory for the code sandbox of one run.               |
-| `MAX_LOOP_ITERATIONS`          | `1000`  | 1 to 100000 | Passes of one Loop node.                              |
-| `WEBHOOK_BODY_LIMIT_KB`        | `1024`  | 1 to 10240  | The size of a webhook request body.                   |
+| Variable                        | Default | Range       | What it limits                                        |
+| ------------------------------- | ------- | ----------- | ----------------------------------------------------- |
+| `MAX_CONCURRENT_RUNS`           | `3`     | 1 to 32     | Runs in progress at once. The rest wait in the queue. |
+| `MAX_QUEUED_RUNS_PER_WORKFLOW`  | `100`   | 1 to 10000  | Queued runs for one workflow.                         |
+| `MAX_WAITING_RUNS_PER_WORKFLOW` | `1000`  | 1 to 100000 | Runs of one workflow paused at a Wait node.           |
+| `MAX_WAIT_DAYS`                 | `365`   | 1 to 3650   | The longest one Wait node may pause a run.            |
+| `RUN_TIMEOUT_MINUTES`           | `15`    | 1 to 120    | How long one run may take.                            |
+| `CODE_TIMEOUT_SECONDS`          | `10`    | 1 to 120    | How long one Code node or expression may take.        |
+| `SANDBOX_MEMORY_MB`             | `32`    | 16 to 512   | Memory for the code sandbox of one run.               |
+| `MAX_LOOP_ITERATIONS`           | `1000`  | 1 to 100000 | Passes of one Loop node.                              |
+| `WEBHOOK_BODY_LIMIT_KB`         | `1024`  | 1 to 10240  | The size of a webhook request body.                   |
 
 Memory use grows with `MAX_CONCURRENT_RUNS` times `SANDBOX_MEMORY_MB`. Lower the first to 1 on a board with 512 MB of memory.
 
@@ -113,7 +145,7 @@ A file is kept only while its run is in progress. It is deleted when the run end
 
 When ChainOS starts, it tries the folder or the bucket. If that fails, the log says why, and nodes that handle files fail with the same reason until it is fixed. Check the log after you change these settings.
 
-Two things stay at 5 MB in every mode: a file read as text, and the files attached to one OpenRouter request.
+Three things stay at 5 MB in every mode: a file read as text, the files attached to one OpenRouter request, and the audio sent to ElevenLabs.
 
 ### In memory
 
@@ -134,7 +166,9 @@ Make sure the disk has room for the files of every run in progress. On a Raspber
 
 ### In an S3-compatible store
 
-This works with AWS S3, Cloudflare R2, and stores you host yourself, such as Garage or MinIO. Create a bucket and an access key that can read, write, list and delete in it. ChainOS keeps everything under `chainos/` in the bucket.
+This works with AWS S3, Cloudflare R2, and stores you host yourself, such as Garage or MinIO. Create a bucket and an access key that can read, write, list and delete in it. ChainOS keeps its files at the top level of the bucket, so give it a bucket of its own.
+
+With this mode on, people can also upload a profile picture in Settings → Account. Pictures are kept under `avatars/` and are shown through signed links that expire, so the bucket can stay private.
 
 For AWS S3:
 
@@ -172,7 +206,7 @@ Files are sent in parts of 5 MB, so a large file needs about 10 MB of memory whi
 
 By default a workflow cannot call `localhost`, private address ranges such as `192.168.x.x` and `10.x.x.x`, or names that end in `.internal`. This stops a workflow, or someone who can trigger one, from reaching services that were never meant to be public.
 
-Set it to `true` when your workflows need to call services on your own network, such as a home server.
+Set it to `true` when your workflows need to call services on your own network, such as a home server, or a model running in Ollama or LM Studio for the [OpenAI Compatible](/general/plugins/openai-compatible/) plugin.
 
 ## Scheduler
 
@@ -190,3 +224,13 @@ Only change these on a host that stops the process between requests. See [Schedu
 | `UPDATE_CHECK` | `true`  | Checks GitHub for a new version and shows a notice in the sidebar. |
 
 When someone has ChainOS open, the server asks GitHub for the latest release, at most once every 12 hours per browser. It sends no data about your install. Set it to `false` on a server that cannot reach the internet or should not contact GitHub. See [Upgrading](/self-hosted/upgrading/#find-out-about-new-versions).
+
+## Template directory
+
+| Variable                 | Default                   | What it does                                           |
+| ------------------------ | ------------------------- | ------------------------------------------------------ |
+| `TEMPLATE_DIRECTORY_URL` | `https://app.chainos.run` | The ChainOS Cloud address Browse reads templates from. |
+
+On a self-hosted instance, Browse loads the public directory from ChainOS Cloud. The request sends no instance, user or project details. Share links and template files still work if the directory is off or Cloud cannot be reached.
+
+Set `TEMPLATE_DIRECTORY_URL` to another Cloud address if you need to, or to an empty value to turn the directory off. Listing a template in the directory is done from ChainOS Cloud: download the template file, import it into a Cloud account and submit it there. See [Templates](/general/workflows/templates/).

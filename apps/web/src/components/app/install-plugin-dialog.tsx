@@ -1,5 +1,7 @@
-import { installs } from "@repo/engine/registry";
+import { installOf, installs } from "@repo/engine/registry";
 import type { RegisteredPlugin } from "@repo/engine/registry";
+import { ImportIcon } from "@solar-icons/react/outline/import";
+import { SquareArrowRightUpIcon } from "@solar-icons/react/outline/square-arrow-right-up";
 import { useRouter } from "@tanstack/react-router";
 import { useState, useTransition } from "react";
 import type { FormEvent } from "react";
@@ -10,7 +12,7 @@ import {
   ScopeFields,
   customScopesOf,
 } from "~/components/app/oauth-connect-fields";
-import { PluginLogo } from "~/components/app/plugin-logo";
+import { PluginGlyph, PluginLogo } from "~/components/app/plugin-logo";
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
@@ -21,10 +23,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "~/components/ui/dropdown-menu";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
+import { TrayPanel, TrayRow } from "~/components/ui/tray";
 import { createPlugin, startPluginOAuth, testPlugin } from "~/lib/plugins/functions";
+import { oauthProviderOf } from "~/lib/plugins/oauth-provider";
+import { setupGuideUrlOf } from "~/lib/plugins/setup-guide";
 
 function valuesOf(form: HTMLFormElement, fieldNames: string[]) {
   const data = new FormData(form);
@@ -33,6 +44,10 @@ function valuesOf(form: HTMLFormElement, fieldNames: string[]) {
   );
 }
 
+const credentialFieldNames = ["clientId", "clientSecret"];
+
+type ImportSource = { id: string; name: string; account: string | null };
+
 function freeNameOf(label: string, takenNames: string[]) {
   if (!takenNames.includes(label)) return label;
   let count = 2;
@@ -40,29 +55,71 @@ function freeNameOf(label: string, takenNames: string[]) {
   return `${label} ${count}`;
 }
 
+export type InstalledPluginResult = {
+  id: string;
+  plugin: string;
+  type: string;
+  name: string;
+};
+
 export function InstallPluginDialog({
   projectId,
   plugin,
+  installedPlugins,
   takenNames,
   redirectUri,
   open,
   onOpenChange,
+  initialType,
+  onInstalled,
+  returnTo,
 }: {
   projectId: string;
   plugin: RegisteredPlugin;
+  installedPlugins: (ImportSource & { plugin: string; type: string })[];
   takenNames: string[];
   redirectUri: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  initialType?: string;
+  onInstalled?: (installed: InstalledPluginResult) => void;
+  returnTo?: string;
 }) {
   const router = useRouter();
   const choices = installs.filter((item) => item.plugin.id === plugin.id);
-  const [choice, setChoice] = useState(choices[0]?.name ?? "");
+  const [choice, setChoice] = useState(
+    () => choices.find((item) => item.name === initialType)?.name ?? choices[0]?.name ?? "",
+  );
+  const [importSourceId, setImportSourceId] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const selected = choices.find((item) => item.name === choice) ?? choices[0];
 
   if (!selected) return null;
   const fieldNames = selected.fields.map((field) => field.name);
+  const importSources = selected.oauth
+    ? installedPlugins.filter((item) => {
+        const oauth = installOf(item.plugin, item.type)?.oauth;
+        return (
+          oauth?.authorizeUrl === selected.oauth?.authorizeUrl &&
+          oauth?.tokenUrl === selected.oauth?.tokenUrl
+        );
+      })
+    : [];
+  const canImport =
+    importSources.length > 0 && credentialFieldNames.every((name) => fieldNames.includes(name));
+  const importSource = canImport
+    ? importSources.find((item) => item.id === importSourceId)
+    : undefined;
+
+  function changeOpen(next: boolean) {
+    if (!next) setImportSourceId(null);
+    onOpenChange(next);
+  }
+
+  function changeChoice(value: string) {
+    setChoice(value);
+    setImportSourceId(null);
+  }
 
   function test(form: HTMLFormElement | null) {
     if (!form || !selected) return;
@@ -89,7 +146,12 @@ export function InstallPluginDialog({
       notifyError("The plugin needs a name", new Error("Name it, then add it again."));
       return;
     }
-    const values = valuesOf(form, fieldNames);
+    const values = valuesOf(
+      form,
+      importSource
+        ? fieldNames.filter((fieldName) => !credentialFieldNames.includes(fieldName))
+        : fieldNames,
+    );
     if (selected.oauth) {
       startTransition(async () => {
         try {
@@ -99,8 +161,10 @@ export function InstallPluginDialog({
               plugin: plugin.id,
               type: selected.name,
               name,
-              values,
+              ...(importSource ? { importFrom: importSource.id } : {}),
+              ...(importSource && Object.keys(values).length === 0 ? {} : { values }),
               customScopes: customScopesOf(form),
+              ...(returnTo ? { returnTo } : {}),
             },
           });
           window.location.assign(url);
@@ -112,10 +176,11 @@ export function InstallPluginDialog({
     }
     startTransition(async () => {
       try {
-        await createPlugin({
+        const created = await createPlugin({
           data: { projectId, plugin: plugin.id, type: selected.name, name, values },
         });
         onOpenChange(false);
+        onInstalled?.({ id: created.id, plugin: plugin.id, type: selected.name, name });
         await router.invalidate();
         notifySuccess(
           `Added ${name}`,
@@ -128,16 +193,28 @@ export function InstallPluginDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent>
         <form onSubmit={install} className="grid gap-4" noValidate>
           <DialogHeader>
             <PluginLogo plugin={plugin} className="mb-1 size-10 rounded-[10px]" />
             <DialogTitle>Add {plugin.name}</DialogTitle>
             <DialogDescription>{selected.description ?? plugin.description}</DialogDescription>
+            <Button
+              variant="link"
+              size="xs"
+              className="w-fit px-0"
+              nativeButton={false}
+              render={
+                <a href={setupGuideUrlOf(selected.setupGuide)} target="_blank" rel="noreferrer" />
+              }
+            >
+              How to set up {selected.label}
+              <SquareArrowRightUpIcon />
+            </Button>
           </DialogHeader>
           {choices.length > 1 ? (
-            <Tabs value={selected.name} onValueChange={(value) => setChoice(String(value))}>
+            <Tabs value={selected.name} onValueChange={(value) => changeChoice(String(value))}>
               <TabsList className="w-full">
                 {choices.map((item) => (
                   <TabsTrigger key={item.name} value={item.name} className="grow">
@@ -148,9 +225,7 @@ export function InstallPluginDialog({
             </Tabs>
           ) : null}
           <FieldGroup key={selected.name}>
-            {selected.oauth ? (
-              <RedirectUriField redirectUri={redirectUri} apiName={selected.oauth.apiName} />
-            ) : null}
+            {selected.oauth ? <RedirectUriField redirectUri={redirectUri} /> : null}
             <Field>
               <FieldLabel htmlFor="plugin-name">Name</FieldLabel>
               <Input
@@ -162,28 +237,88 @@ export function InstallPluginDialog({
               />
               <FieldDescription>How it appears when you pick it in a node.</FieldDescription>
             </Field>
-            {selected.fields.map((field) => (
-              <Field key={field.name}>
-                <FieldLabel htmlFor={`plugin-${field.name}`}>
-                  {field.optional ? `${field.label} (optional)` : field.label}
-                </FieldLabel>
-                <Input
-                  id={`plugin-${field.name}`}
-                  name={`value-${field.name}`}
-                  type={field.kind === "secret" ? "password" : "text"}
-                  placeholder={field.placeholder}
-                  maxLength={8192}
-                  autoComplete="off"
-                  spellCheck={false}
-                  className={field.kind === "secret" ? undefined : "font-mono"}
-                />
-                {field.help ? <FieldDescription>{field.help}</FieldDescription> : null}
-              </Field>
-            ))}
+            {selected.fields.map((field) => {
+              if (importSource && credentialFieldNames.includes(field.name)) {
+                if (field.name !== "clientId") return null;
+                return (
+                  <TrayPanel key="imported-credentials">
+                    <TrayRow className="flex-row items-center gap-3 py-2.5">
+                      <p className="text-fg-secondary min-w-0 grow text-[13px]/5">
+                        Client ID and client secret are imported from{" "}
+                        <span className="text-fg-primary font-medium">{importSource.name}</span>
+                        {importSource.account ? ` (${importSource.account})` : ""}.
+                      </p>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setImportSourceId(null)}
+                      >
+                        Stop importing
+                      </Button>
+                    </TrayRow>
+                  </TrayPanel>
+                );
+              }
+              return (
+                <Field key={field.name}>
+                  {canImport && field.name === "clientId" ? (
+                    <div className="flex items-center justify-between gap-2">
+                      <FieldLabel htmlFor={`plugin-${field.name}`}>
+                        {field.optional ? `${field.label} (optional)` : field.label}
+                      </FieldLabel>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          render={<Button type="button" variant="secondary" size="sm" />}
+                        >
+                          <ImportIcon />
+                          Import from
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-64">
+                          {importSources.map((source) => (
+                            <DropdownMenuItem
+                              key={source.id}
+                              onClick={() => setImportSourceId(source.id)}
+                            >
+                              <PluginGlyph
+                                plugin={installOf(source.plugin, source.type)?.plugin ?? null}
+                                className="size-4"
+                              />
+                              <span className="truncate">{source.name}</span>
+                              {source.account ? (
+                                <span className="text-fg-tertiary ml-auto truncate text-[12.5px]/[18px]">
+                                  {source.account}
+                                </span>
+                              ) : null}
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  ) : (
+                    <FieldLabel htmlFor={`plugin-${field.name}`}>
+                      {field.optional ? `${field.label} (optional)` : field.label}
+                    </FieldLabel>
+                  )}
+                  <Input
+                    id={`plugin-${field.name}`}
+                    name={`value-${field.name}`}
+                    type={field.kind === "secret" ? "password" : "text"}
+                    placeholder={field.placeholder}
+                    maxLength={8192}
+                    autoComplete="off"
+                    spellCheck={false}
+                    className={field.kind === "secret" ? undefined : "font-mono"}
+                  />
+                  {field.help ? <FieldDescription>{field.help}</FieldDescription> : null}
+                </Field>
+              );
+            })}
             {selected.oauth ? (
               <ScopeFields
                 idPrefix="plugin"
                 defaultScopes={selected.oauth.defaultScopes}
+                requiredScopes={selected.oauth.requiredScopes}
                 initialScopes={null}
               />
             ) : null}
@@ -201,7 +336,7 @@ export function InstallPluginDialog({
               </Button>
             ) : null}
             <Button type="submit" disabled={pending}>
-              {selected.oauth ? "Connect with Google" : "Add plugin"}
+              {selected.oauth ? `Connect with ${oauthProviderOf(selected.oauth)}` : "Add plugin"}
             </Button>
           </DialogFooter>
         </form>

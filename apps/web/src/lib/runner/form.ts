@@ -4,6 +4,7 @@ import { nodeOf } from "@repo/engine/registry";
 import { and, count, eq } from "drizzle-orm";
 
 import { env } from "~/env";
+import { isRunLimitError } from "~/lib/billing/limits";
 import { db } from "~/lib/db";
 import { project, run, workflow, workflowSnapshot, workflowTrigger } from "~/lib/db/schema";
 import { uuidv7 } from "~/lib/id";
@@ -86,7 +87,7 @@ function safeRedirectUrl(value: string) {
   }
 }
 
-function fieldsOf(config: { fields: FormField[] }): FormField[] {
+export function fieldsOf(config: { fields: FormField[] }): FormField[] {
   return config.fields
     .map((field) => ({ ...field, name: field.name.trim() }))
     .filter((field) => field.name.length > 0 && !reservedFieldNames.has(field.name));
@@ -161,7 +162,7 @@ function missingError(field: FormField) {
   return `${field.label.trim() || field.name} is required.`;
 }
 
-function valuesPayload(
+export function valuesPayload(
   fields: FormField[],
   values: Record<string, unknown>,
   fieldErrors: Record<string, string>,
@@ -265,14 +266,20 @@ export async function submitForm(
       : (found.publishedSnapshotId as string);
 
   const runId = uuidv7();
-  await enqueueRunWithId(runId, {
-    workflowId: found.workflowId,
-    projectId: found.projectId,
-    snapshotId,
-    trigger: "form",
-    triggerNodeId: found.nodeId,
-    input: payload,
-  });
+  try {
+    await enqueueRunWithId(runId, {
+      workflowId: found.workflowId,
+      projectId: found.projectId,
+      snapshotId,
+      trigger: "form",
+      triggerNodeId: found.nodeId,
+      input: payload,
+    });
+  } catch (error) {
+    if (!isRunLimitError(error)) throw error;
+    testListener?.("");
+    return { ok: false, status: 429, error: error.message, fieldErrors: {} };
+  }
   testListener?.(runId);
 
   return {

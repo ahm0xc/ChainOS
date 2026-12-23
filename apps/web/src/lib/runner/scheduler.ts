@@ -3,11 +3,13 @@ import type { Schedule } from "@repo/engine/schedule";
 import { and, asc, count, eq, inArray, lte, min } from "drizzle-orm";
 
 import { env } from "~/env";
+import { clampScheduleTime, isRunLimitError } from "~/lib/billing/limits";
 import { db } from "~/lib/db";
-import { project, run, workflow, workflowSchedule } from "~/lib/db/schema";
+import { billingAccount, project, run, workflow, workflowSchedule } from "~/lib/db/schema";
 
 import { enqueueRun } from "./queue";
 import { runnerState } from "./state";
+import { nextWaitAt, resumeDueWaits } from "./waits";
 
 const longestSleepMs = 30_000;
 const batchSize = 100;
@@ -50,10 +52,12 @@ export async function runDueSchedules(now = new Date()) {
       isActive: workflow.isActive,
       workflowDeletedAt: workflow.deletedAt,
       projectDeletedAt: project.deletedAt,
+      plan: billingAccount.plan,
     })
     .from(workflowSchedule)
     .innerJoin(workflow, eq(workflow.id, workflowSchedule.workflowId))
     .innerJoin(project, eq(project.id, workflow.projectId))
+    .leftJoin(billingAccount, eq(billingAccount.userId, project.ownerId))
     .where(lte(workflowSchedule.nextRunAt, now))
     .orderBy(asc(workflowSchedule.nextRunAt))
     .limit(batchSize);
@@ -61,7 +65,9 @@ export async function runDueSchedules(now = new Date()) {
   let started = 0;
   for (const row of due) {
     const { schedule } = row;
-    const nextRunAt = nextRunAfter(schedule, now);
+    const cronNext = nextRunAfter(schedule, now);
+    const nextRunAt =
+      cronNext && clampScheduleTime(schedule, cronNext, schedule.nextRunAt, row.plan);
     if (
       !row.snapshotId ||
       !row.isActive ||
@@ -81,20 +87,27 @@ export async function runDueSchedules(now = new Date()) {
         and(
           eq(workflowSchedule.id, schedule.id),
           eq(workflowSchedule.nextRunAt, schedule.nextRunAt),
+          eq(workflowSchedule.cron, schedule.cron),
+          eq(workflowSchedule.timezone, schedule.timezone),
         ),
       )
       .returning({ id: workflowSchedule.id });
     if (claimed.length === 0) continue;
     if (!(await hasRoomFor(schedule.workflowId, schedule.nodeId))) continue;
 
-    await enqueueRun({
-      workflowId: schedule.workflowId,
-      projectId: row.projectId,
-      snapshotId: row.snapshotId,
-      trigger: "schedule",
-      triggerNodeId: schedule.nodeId,
-      input: schedulePayloadOf(schedule, schedule.nextRunAt, now),
-    });
+    try {
+      await enqueueRun({
+        workflowId: schedule.workflowId,
+        projectId: row.projectId,
+        snapshotId: row.snapshotId,
+        trigger: "schedule",
+        triggerNodeId: schedule.nodeId,
+        input: schedulePayloadOf(schedule, schedule.nextRunAt, now),
+      });
+    } catch (error) {
+      if (isRunLimitError(error)) continue;
+      throw error;
+    }
     started++;
   }
   return { started, more: due.length === batchSize };
@@ -102,8 +115,9 @@ export async function runDueSchedules(now = new Date()) {
 
 async function sleepUntilNextMs() {
   const [soonest] = await db.select({ at: min(workflowSchedule.nextRunAt) }).from(workflowSchedule);
-  if (!soonest?.at) return longestSleepMs;
-  return Math.min(Math.max(soonest.at.getTime() - Date.now(), 0), longestSleepMs);
+  const times = [soonest?.at, await nextWaitAt()].flatMap((at) => (at ? [at.getTime()] : []));
+  if (times.length === 0) return longestSleepMs;
+  return Math.min(Math.max(Math.min(...times) - Date.now(), 0), longestSleepMs);
 }
 
 function arm(delayMs: number) {
@@ -124,7 +138,8 @@ async function tick() {
     let more = false;
     do {
       runnerState.scheduleAgain = false;
-      more = (await runDueSchedules()).more;
+      const waits = await resumeDueWaits();
+      more = (await runDueSchedules()).more || waits.more;
     } while (more || runnerState.scheduleAgain);
     delayMs = await sleepUntilNextMs();
   } catch (error) {

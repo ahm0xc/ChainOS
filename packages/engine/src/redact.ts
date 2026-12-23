@@ -2,11 +2,35 @@ import type { JsonValue } from "./graph.ts";
 
 const placeholder = "[secret]";
 
+function nestedValuesOf(value: string): string[] {
+  if (!value.trimStart().startsWith("{")) return [];
+  try {
+    const parsed = JSON.parse(value) as JsonValue;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return [];
+    return Object.values(parsed).flatMap((item) =>
+      typeof item === "string" || typeof item === "number" ? [String(item)] : [],
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function sensitiveValuesOf(values: string[]) {
+  return values.flatMap((value) => [value, ...nestedValuesOf(value)]);
+}
+
 export function createRedactor(sensitive: string[]) {
-  const values = [...new Set(sensitive)]
-    .filter((value) => value.length >= 4)
-    .sort((a, b) => b.length - a.length);
-  const escaped = values.map((value) => JSON.stringify(value).slice(1, -1));
+  let values: string[] = [];
+  let escaped: string[] = [];
+
+  function add(more: string[]) {
+    values = [...new Set([...values, ...more])]
+      .filter((value) => value.length >= 4)
+      .sort((a, b) => b.length - a.length);
+    escaped = values.map((value) => JSON.stringify(value).slice(1, -1));
+  }
+
+  add(sensitive);
 
   function text(source: string) {
     let output = source;
@@ -26,5 +50,5 @@ export function createRedactor(sensitive: string[]) {
     return changed ? (JSON.parse(serialized) as JsonValue) : value;
   }
 
-  return { text, json };
+  return { text, json, add };
 }

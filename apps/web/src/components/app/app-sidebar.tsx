@@ -1,5 +1,8 @@
 import { Book2Icon as Book2BoldIcon } from "@solar-icons/react/bold/book-2";
+import { CardIcon as CardBoldIcon } from "@solar-icons/react/bold/card";
+import { ClipboardCheckIcon as ClipboardCheckBoldIcon } from "@solar-icons/react/bold/clipboard-check";
 import { FolderIcon as FolderBoldIcon } from "@solar-icons/react/bold/folder";
+import { GraphUpIcon as GraphUpBoldIcon } from "@solar-icons/react/bold/graph-up";
 import { HelpIcon as HelpBoldIcon } from "@solar-icons/react/bold/help";
 import { Home2Icon as Home2BoldIcon } from "@solar-icons/react/bold/home-2";
 import { Logout2Icon as Logout2BoldIcon } from "@solar-icons/react/bold/logout-2";
@@ -13,18 +16,20 @@ import { StarsIcon as StarsBoldIcon } from "@solar-icons/react/bold/stars";
 import { SunIcon as SunBoldIcon } from "@solar-icons/react/bold/sun";
 import { UserCircleIcon as UserCircleBoldIcon } from "@solar-icons/react/bold/user-circle";
 import { UsersGroupRoundedIcon as UsersGroupRoundedBoldIcon } from "@solar-icons/react/bold/users-group-rounded";
-import { WidgetIcon as WidgetBoldIcon } from "@solar-icons/react/bold/widget";
+import { Widget2Icon as Widget2BoldIcon } from "@solar-icons/react/bold/widget-2";
 import { WorkflowIcon as WorkflowBoldIcon } from "@solar-icons/react/bold/workflow";
 import type { Icon } from "@solar-icons/react/lib/types";
 import { AddIcon } from "@solar-icons/react/outline/add";
 import { ChevronsUpDownIcon } from "@solar-icons/react/outline/chevrons-up-down";
-import { Link, useRouter, useRouterState } from "@tanstack/react-router";
-import { useState } from "react";
+import { Link, useRouteContext, useRouter, useRouterState } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 
 import { NewProjectDialog } from "~/components/app/new-project-dialog";
 import { NewWorkflowDialog } from "~/components/app/new-workflow-dialog";
 import { UpdateNotice } from "~/components/app/update-notice";
-import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar";
+import { UserAvatar } from "~/components/app/user-avatar";
+import { takeAfterLoginPath } from "~/components/templates/after-login";
+import { Avatar, AvatarFallback } from "~/components/ui/avatar";
 import { Button } from "~/components/ui/button";
 import { ChainosLogo } from "~/components/ui/chainos-logo";
 import {
@@ -53,24 +58,31 @@ import {
 } from "~/components/ui/sidebar";
 import { toast } from "~/components/ui/toast";
 import { useCreateWorkflow } from "~/hooks/use-create-workflow";
+import { useGoToShortcuts } from "~/hooks/use-go-to-shortcuts";
 import { setTheme, useTheme } from "~/hooks/use-theme";
 import type { Theme } from "~/hooks/use-theme";
+import { avatarUrlOf } from "~/lib/account/avatar";
 import type { DeviceAccount, DeviceAccounts } from "~/lib/auth/accounts";
 import { authClient } from "~/lib/auth/client";
 import { signOutAccount, switchToAccount } from "~/lib/auth/functions";
 
 type NavItem = {
   title: string;
-  to: "/" | "/projects" | "/workflows" | "/runs";
+  to: "/" | "/projects" | "/workflows" | "/templates" | "/runs" | "/review-templates";
   icon: Icon;
   exact?: boolean;
 };
 
 const navItems: NavItem[] = [
   { title: "Overview", to: "/", icon: Home2BoldIcon, exact: true },
-  { title: "Projects", to: "/projects", icon: WidgetBoldIcon },
+  { title: "Projects", to: "/projects", icon: FolderBoldIcon },
   { title: "Workflows", to: "/workflows", icon: WorkflowBoldIcon },
+  { title: "Templates", to: "/templates", icon: Widget2BoldIcon },
   { title: "Runs", to: "/runs", icon: PlayBoldIcon },
+];
+
+const adminNavItems: NavItem[] = [
+  { title: "Review templates", to: "/review-templates", icon: ClipboardCheckBoldIcon },
 ];
 
 const themeOptions: {
@@ -87,6 +99,7 @@ type AppSidebarUser = {
   id: string;
   name: string;
   email: string;
+  image?: string | null;
 };
 
 type AppSidebarProject = {
@@ -95,27 +108,16 @@ type AppSidebarProject = {
   slug: string;
 };
 
-function avatarUrlOf(userId: string) {
-  return `https://api.dicebear.com/11.x/disco/svg?seed=${encodeURIComponent(userId)}`;
-}
-
-function initialsOf(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("");
-}
-
 function MainNav() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const isAdmin = useRouteContext({ from: "/(app)", select: (context) => context.isAdmin });
+  const items = isAdmin ? [...navItems, ...adminNavItems] : navItems;
 
   return (
     <SidebarGroup>
       <SidebarGroupContent>
         <SidebarMenu>
-          {navItems.map((item) => {
+          {items.map((item) => {
             const isActive = item.exact ? pathname === item.to : pathname.startsWith(item.to);
             return (
               <SidebarMenuItem key={item.to}>
@@ -134,6 +136,10 @@ function MainNav() {
 
 function FooterNav() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const billingEnabled = useRouteContext({
+    from: "/(app)",
+    select: (context) => context.billing.enabled,
+  });
 
   return (
     <SidebarGroup className="mt-auto">
@@ -149,6 +155,17 @@ function FooterNav() {
               <span>Connect</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
+          {billingEnabled && (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                isActive={pathname.startsWith("/usage")}
+                render={<Link to="/usage" />}
+              >
+                <GraphUpBoldIcon />
+                <span>Usage</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
           <SidebarMenuItem>
             <SidebarMenuButton
               isActive={pathname.startsWith("/settings")}
@@ -217,10 +234,7 @@ function AccountSwitcher({ user, accounts }: { user: AppSidebarUser; accounts: D
         >
           {[user, ...accounts.others].map((account) => (
             <DropdownMenuRadioItem key={account.id} value={account.id} size="lg">
-              <Avatar>
-                <AvatarImage src={avatarUrlOf(account.id)} alt="" />
-                <AvatarFallback>{initialsOf(account.name)}</AvatarFallback>
-              </Avatar>
+              <UserAvatar name={account.name} src={avatarUrlOf(account)} />
               <div className="flex min-w-0 flex-col">
                 <span className="truncate text-[13px]/4">{account.name}</span>
                 <span className="text-fg-muted truncate text-[11px]/3.5">{account.email}</span>
@@ -251,6 +265,10 @@ function AccountSwitcher({ user, accounts }: { user: AppSidebarUser; accounts: D
 
 function UserNav({ user, accounts }: { user: AppSidebarUser; accounts: DeviceAccounts | null }) {
   const router = useRouter();
+  const billingEnabled = useRouteContext({
+    from: "/(app)",
+    select: (context) => context.billing.enabled,
+  });
   const others = accounts?.others ?? [];
 
   async function signOutLastAccount() {
@@ -276,10 +294,7 @@ function UserNav({ user, accounts }: { user: AppSidebarUser; accounts: DeviceAcc
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger render={<SidebarMenuButton size="lg" />}>
-            <Avatar>
-              <AvatarImage src={avatarUrlOf(user.id)} alt={user.name} />
-              <AvatarFallback>{initialsOf(user.name)}</AvatarFallback>
-            </Avatar>
+            <UserAvatar name={user.name} src={avatarUrlOf(user)} />
             <div className="flex min-w-0 grow flex-col">
               <span className="text-fg-primary truncate text-[13px]/4 font-medium tracking-[-0.01em]">
                 {user.name}
@@ -322,6 +337,12 @@ function UserNav({ user, accounts }: { user: AppSidebarUser; accounts: DeviceAcc
               <UserCircleBoldIcon />
               Account
             </DropdownMenuItem>
+            {billingEnabled && (
+              <DropdownMenuItem render={<Link to="/settings/billing" />}>
+                <CardBoldIcon />
+                Billing
+              </DropdownMenuItem>
+            )}
             <ThemeSwitcher />
             {accounts && <AccountSwitcher user={user} accounts={accounts} />}
             <DropdownMenuSeparator />
@@ -354,9 +375,15 @@ export function AppSidebar({
   const [workflowOpen, setWorkflowOpen] = useState(false);
   const [projectOpen, setProjectOpen] = useState(false);
   const { create } = useCreateWorkflow();
+  useGoToShortcuts();
   const currentProject = projects.find(
     (project) => pathname === `/p/${project.slug}` || pathname.startsWith(`/p/${project.slug}/`),
   );
+
+  useEffect(() => {
+    const next = takeAfterLoginPath();
+    if (next) window.location.assign(next);
+  }, []);
 
   return (
     <>

@@ -13,9 +13,9 @@ const redactedFields: Record<string, string[]> = {
 };
 
 function redactArguments(tool: string, args: Record<string, unknown>) {
-  const hidden = redactedFields[tool] ?? [];
+  const hidden = new Set(redactedFields[tool]);
   const visible = Object.fromEntries(
-    Object.entries(args).map(([name, value]) => [name, hidden.includes(name) ? "[hidden]" : value]),
+    Object.entries(args).map(([name, value]) => [name, hidden.has(name) ? "[hidden]" : value]),
   );
   const text = JSON.stringify(visible);
   if (text.length <= maxArgumentChars) return JSON.parse(text);

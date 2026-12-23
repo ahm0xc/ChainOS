@@ -30,6 +30,377 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.27",
+    date: "2026-12-22",
+    title: "Run replay and bulk secrets",
+    summary:
+      "You can replay a past run, add many secrets at once by pasting a .env file, and the plugin logos and theme switching are fixed.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "Replay for past runs. A Replay menu on the run page starts a new run with the same input, on the version the run used or on the current version. Agents get a replay_run tool that can wait for the new run to finish.",
+          "Bulk secrets. Paste the contents of a .env file into the secrets form and ChainOS turns it into rows, handling export prefixes, quotes and multi-line values. You can save up to 200 secrets at once, and names that will replace an existing secret are flagged first.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "The Outlook and Firecrawl plugins use their official logos, and the iCloud plugin is now named iCloud Calendar and shows the full-colour iCloud logo.",
+          "Billing, node tests and checkout now show an error when something fails instead of failing silently, and toasts keep their default buttons when a custom action is added.",
+        ],
+      },
+      {
+        label: "Fixed",
+        items: [
+          "The theme now follows your system light or dark setting live, without a reload, when you have not picked a theme.",
+          "Several smaller issues in the editor, the sign-in form and the OAuth consent page, found in a code health pass.",
+        ],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has no database migration.",
+    },
+  },
+  {
+    version: "0.1.26",
+    date: "2026-12-22",
+    title: "Outlook, Firecrawl and iCloud Calendar plugins",
+    summary:
+      "Three new plugins, setup guides for every plugin, a workflow that turns itself on when you first publish it, and faster page loads.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "An Outlook plugin that works through Microsoft Graph. It can send, reply, draft, get, search and update messages and list folders. You sign in with a Microsoft account, and it keeps you signed in when Microsoft rotates its refresh token.",
+          "A Firecrawl plugin with nodes to scrape a page, extract structured data, search the web, map a site, crawl it and check or cancel a crawl, plus a node that reads your credit usage.",
+          "An iCloud Calendar plugin over CalDAV. It can list calendars and list, get, create, update and delete events, with recurring events expanded and time zones handled. You sign in with your Apple Account email and an app-specific password.",
+          "Step-by-step setup guides for every plugin. They show in the install plugin dialog, in the docs and through the MCP plugins tool, and a shared page covers the Google Cloud setup that all Google plugins need.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "A workflow now turns on automatically the first time you publish it from the editor. If a plugin webhook cannot be set up, the workflow stays off and a warning tells you why.",
+          "Pages load and switch faster. Your session is cached for 60 seconds, the overview loads in one request, and page skeletons show immediately while the rest of the app loads in the background.",
+          "The MCP setup snippets for Claude Code, Codex, OpenCode and Cursor name the server ChainOS instead of chainos.",
+        ],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has no database migration.",
+    },
+  },
+  {
+    version: "0.1.25",
+    date: "2026-12-21",
+    title: "Workflow list controls and infinite template directory",
+    summary:
+      "You can turn a workflow on or off and rename it from the workflows list, and the template directory loads more templates as you scroll.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "A switch in the workflows list to turn a workflow on or off without opening it.",
+          "A Draft badge in the workflows list for workflows that are not published or have changes that are not published yet.",
+          "A Rename action in the workflow actions menu.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "The template directory loads the next templates as you scroll instead of using a Load more button. It shows placeholder cards while loading and a Try again button if loading fails.",
+          "The logo on a public template page links to the home page.",
+        ],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has no database migration.",
+    },
+  },
+  {
+    version: "0.1.24",
+    date: "2026-12-20",
+    title: "Profile pictures and a new template page",
+    summary:
+      "You can upload a profile picture, and templates show who made them with a redesigned detail page.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "Profile pictures. Upload or remove a picture in Settings → Account. It is cropped to 256px in your browser and shows in the sidebar and the account switcher. This needs files stored in an S3-compatible bucket.",
+          "Creator avatars and a plugin stack on template cards, so you can see who made a template and which plugins it uses at a glance.",
+          "A facts sidebar on the template page with the creator, last update, category, version and number of imports.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "The template page has a new layout with a larger title, the plugin stack and a Use this template button. Template cards have larger titles and rounder corners.",
+          "A shared template link opens the same page whether it comes from a shared link or the directory. A signed-out visitor who opens a template inside the app is sent to its public page instead of the sign-in page.",
+          "S3-compatible storage now keeps files at the top level of the bucket instead of under chainos/, so give ChainOS a bucket of its own.",
+        ],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has no database migration. If you store run files in S3, ChainOS no longer reads the chainos/ folder, so files left there by earlier runs are not cleaned up. You can delete that folder.",
+    },
+  },
+  {
+    version: "0.1.23",
+    date: "2026-12-20",
+    title: "Resumable Wait nodes",
+    summary:
+      "A Wait node can now pause a run for days until a set time, a webhook call or a form submission, and there are two new plugins: ElevenLabs and OpenAI Compatible.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "Resumable Wait nodes. Pause a run after a time interval, at a set time, on a webhook call or on a form submission. A run that waits longer than 60 seconds is saved and frees its slot, so it survives a restart.",
+          "Resume addresses. Every run has run.resumeUrl and run.resumeFormUrl, so a node can send the address in an email or a message before the Wait.",
+          "Waiting runs in the run view. A waiting run shows as Waiting and can be resumed early or stopped. Agents get a resume_run tool, and wait_for_run now returns when a run pauses.",
+          "MAX_WAIT_DAYS and MAX_WAITING_RUNS_PER_WORKFLOW settings for self-hosted instances. They default to 365 days and 1000 runs.",
+          "An ElevenLabs plugin with text to speech, speech to text, sound effects, voice changer, voice isolator, music and dialogue nodes, plus nodes to list voices and models and to read your subscription.",
+          "An OpenAI Compatible plugin for any service that speaks the OpenAI API, such as Ollama or LM Studio. It has chat, image, embedding, transcription, speech, models and custom request nodes.",
+          "A create-template skill that guides an agent through building, testing and sharing a workflow template over MCP.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "The Wait node is no longer limited to 5 minutes. It pauses for as long as the server allows, 365 days by default.",
+          "The time limit of a run counts only the time it is working, not the time it waits.",
+          "A workflow started by Run Workflow can wait too. The workflow that called it waits with it and gets the result when it ends.",
+          "OpenAI Compatible only sends requests to the address you set, so your key is never forwarded after a redirect to another site. Extra header values are hidden in run history and plugin test errors.",
+        ],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has one database migration. It adds a table for paused runs, two optional columns on runs and two indexes, so your data is untouched. Nothing to do when you upgrade.",
+    },
+  },
+  {
+    version: "0.1.22",
+    date: "2026-12-19",
+    title: "Template review for admins",
+    summary:
+      "Admins get a review queue for submitted templates, and sign-in gets extra protection against abuse when Better Auth Infrastructure is connected.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "A Review templates page for admins. Search the queue, filter by request and category, and open a submission to preview its canvas, try it by importing it, and approve or reject it.",
+          "Admin roles. Accounts now have a role, and an admin sees Review templates in the sidebar. Ban and impersonation fields are stored for later use.",
+          "Sign-in protection when BETTER_AUTH_API_KEY is set. It challenges credential stuffing, repeated attempts, bots and suspicious IP addresses, and logs impossible travel and compromised passwords. Without the key nothing changes.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: ["The review queue shows only the newest pending version of each template."],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has one database migration. It only adds optional columns for roles and bans to the user and session tables, so your data is untouched. No account becomes an admin until you grant the role.",
+    },
+  },
+  {
+    version: "0.1.21",
+    date: "2026-12-19",
+    title: "Notes and sections in the workflow editor",
+    summary:
+      "Annotate your workflows with notes and group steps into sections right on the canvas.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "Notes and sections in the workflow editor. Add a note to explain a step, or draw a section around related steps and move them together. Sections can be nested.",
+          "Agents can add and edit notes and sections through edit_workflow. Note text is flagged as untrusted so agents do not follow instructions hidden in it.",
+          "Notes and sections are kept in templates and workflow versions, and are checked for leaked secrets when you share a template.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "Tidy layout now keeps notes and sections in place, preserves run order and keeps empty sections sized.",
+          "Notes and sections have a limit on count and size.",
+        ],
+      },
+      {
+        label: "Fixed",
+        items: [
+          "Dragging or nudging a section with the keyboard now moves its steps only once.",
+          "Selected notes and sections now layer correctly above other items.",
+        ],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has no database migration. Nothing to do when you upgrade.",
+    },
+  },
+  {
+    version: "0.1.20",
+    date: "2026-12-19",
+    title: "Undo and redo in the workflow editor",
+    summary:
+      "Step back and forward through your edits in the workflow editor, and connect an optional Better Auth Infrastructure dashboard.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "Undo and redo shortcuts in the workflow editor. Edits to nodes and connections are grouped into history, and your node and connection selection comes back with each step.",
+          "Optional Better Auth Infrastructure support. Set BETTER_AUTH_API_KEY to turn it on. Without it nothing changes.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "Projects now use a folder icon in the sidebar, the Move to project menu and the command palette.",
+          "Markdown in agent replies and descriptions is rendered with a lighter library. The output looks the same.",
+        ],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has no database migration. Nothing to do when you upgrade.",
+    },
+  },
+  {
+    version: "0.1.19",
+    date: "2026-12-19",
+    title: "Workflow templates and node testing",
+    summary:
+      "Share a published workflow as a template that others can import, and test a single node without running the whole workflow.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "Workflow templates. Share a published workflow with a link, a template file or the public directory. Templates never include credentials, secret values or run history.",
+          "Import a template from a share link, the directory or a file. It arrives as an unpublished draft that is off, with empty slots for the plugins and secrets it needs.",
+          "A leak check before a template is saved. A value that matches a saved secret blocks the save, and a pasted token or a webhook URL shows a warning.",
+          "A Browse page that reads the public template directory from ChainOS Cloud. Set TEMPLATE_DIRECTORY_URL to empty to turn it off.",
+          "A Test node button in the node settings panel. Run one node on its own with example data, the output of a past run, or input you type.",
+          "Agent tools to share and manage templates, and to test a single node. Sharing needs the new Share workflows as public templates permission, which is off unless you allow it.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "Test results for loop nodes explain what ran, and warnings from a test are shown with the result.",
+        ],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has one database migration. It only adds two new tables for templates, so your data is untouched. Connected agents keep the permissions they have and do not get the new sharing permission unless you allow it.",
+    },
+  },
+  {
+    version: "0.1.18",
+    date: "2026-12-19",
+    title: "Password visibility toggle",
+    summary:
+      "The sign-in and sign-up pages can show the password you type. The Linux installer now needs Node.js 24.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "A show or hide button on the password field of the sign-in and sign-up pages.",
+          "Three tables that hold plan and usage data for ChainOS Cloud. Self-hosted installs do not use them and have nothing to set up.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "The Linux installer requires Node.js 24 or newer. The Docker image already ships it.",
+          "The Run history card in Settings is now called Workflow.",
+        ],
+      },
+      {
+        label: "Fixed",
+        items: ["Continue with Google uses the official multicolor Google icon."],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has two database migrations. They only add new tables and one empty column, so your data is untouched. If you installed on Linux with the installer, upgrade Node.js to version 24 or newer first.",
+    },
+  },
+  {
+    version: "0.1.17",
+    date: "2026-12-18",
+    title: "Google sign-in",
+    summary:
+      "Self-hosted installs can now offer Continue with Google on the sign-in and sign-up pages. It turns on when you add a Google OAuth client id and secret.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "Continue with Google on the sign-in and sign-up pages, enabled by setting GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.",
+          "Account settings can connect or disconnect a Google account that uses the same email.",
+          "Import from in the plugin setup dialog reuses the OAuth client id and secret of a Google plugin already connected in the project. The secret never reaches the browser.",
+          "Go to shortcuts: press g then o, p, w, r, c or s to jump to Overview, Projects, Workflows, Runs, Connect or Settings.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "Disconnecting GitHub or Google is allowed when you still have another way to sign in, such as an email code, a password or the other provider.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "0.1.16",
+    date: "2026-12-18",
+    title: "Email code sign-in",
+    summary:
+      "Self-hosted installs can now sign users in with a six-digit code sent by email. It turns on when you add a Resend API key and sender address.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "Sign in and sign up with a six-digit code emailed to the address, enabled by setting RESEND_API_KEY and RESEND_FROM.",
+          "Changing your account email in Account settings now requires a code sent to the new address.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "When email codes are enabled, password sign-in is turned off and the sign-in and sign-up pages use the code instead.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "0.1.15",
+    date: "2026-12-18",
+    title: "Google Calendar and Google Forms",
+    summary:
+      "Two new Google plugins let workflows manage your calendar events and Google Forms. Storage values can now be edited in place, and self-hosted installs have guides for Render, Railway and ServerOS.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "A Google Calendar plugin with triggers for new and updated events, and nodes to list, create, update and delete events and check free and busy times.",
+          "A Google Forms plugin that creates and updates forms, reads responses with question titles, and starts a workflow when a response arrives or a form changes.",
+          "Storage values can be edited from the Storage tab, and new keys can be added there too.",
+          "Self-hosted install guides for Render, Railway and ServerOS, shown as cards on the installation page.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: ["Storage keys can be up to 200 characters long."],
+      },
+    ],
+  },
+  {
     version: "0.1.14",
     date: "2026-12-17",
     title: "Parallel workflow branches and account settings",

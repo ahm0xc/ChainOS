@@ -5,10 +5,10 @@ import { runPrefixOf } from "./blob-store";
 import type { BlobStore, StoredRun } from "./blob-store";
 import type { S3Config } from "./config";
 
-const keyPrefix = "chainos/";
 // The smallest part S3 accepts, to keep memory low on small boards. Up to two parts are held at once.
 const partBytes = 5 * 1024 * 1024;
 const maxListPages = 20;
+const signedUrlSeconds = 2 * 24 * 60 * 60;
 
 function baseUrlOf(config: S3Config) {
   if (!config.endpoint) return `https://${config.bucket}.s3.${config.region}.amazonaws.com`;
@@ -44,7 +44,7 @@ export function createS3Store(config: S3Config): BlobStore {
   const base = baseUrlOf(config);
 
   function objectUrl(key: string, query = "") {
-    const path = `${keyPrefix}${key}`.split("/").map(encodeURIComponent).join("/");
+    const path = key.split("/").map(encodeURIComponent).join("/");
     return `${base}/${path}${query ? `?${query}` : ""}`;
   }
 
@@ -111,11 +111,11 @@ export function createS3Store(config: S3Config): BlobStore {
     const keys: string[] = [];
     let token: string | null = null;
     for (let page = 0; page < maxListPages; page++) {
-      const query = new URLSearchParams({ "list-type": "2", prefix: `${keyPrefix}${prefix}` });
+      const query = new URLSearchParams({ "list-type": "2", prefix });
       if (token) query.set("continuation-token", token);
       const xml = await (await send(`${base}?${query.toString()}`)).text();
       for (const match of xml.matchAll(/<Key>([^<]*)<\/Key>/g)) {
-        if (match[1]?.startsWith(keyPrefix)) keys.push(match[1].slice(keyPrefix.length));
+        if (match[1]) keys.push(match[1]);
       }
       token = tagOf(xml, "NextContinuationToken");
       if (!token) break;
@@ -144,6 +144,22 @@ export function createS3Store(config: S3Config): BlobStore {
         return null;
       }
       return response.body ?? new Response(new Uint8Array()).body;
+    },
+    // Signed from the start of the day, so the address stays the same all day and browsers can keep the file.
+    async signedUrl(key, mimeType) {
+      const query = new URLSearchParams({
+        "X-Amz-Expires": String(signedUrlSeconds),
+        "response-content-type": mimeType,
+      });
+      const datetime = `${new Date().toISOString().slice(0, 10).replace(/-/g, "")}T000000Z`;
+      const signed = await client.sign(objectUrl(key, query.toString()), {
+        aws: { signQuery: true, datetime },
+      });
+      return signed.url;
+    },
+    async remove(key) {
+      const response = await send(objectUrl(key), { method: "DELETE" }, true);
+      await response.body?.cancel();
     },
     async deleteRun(run) {
       for (const key of await keysUnder(`${runPrefixOf(run)}/`)) {

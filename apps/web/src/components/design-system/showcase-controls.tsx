@@ -40,6 +40,9 @@ import {
 import { Kbd, KbdGroup } from "~/components/ui/kbd";
 import { Label } from "~/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select";
+import { PasswordInput } from "~/components/ui/password-input";
+import { ProgressRing } from "~/components/ui/progress-ring";
+import { ScribbleNote } from "~/components/ui/scribble-note";
 import {
   Select,
   SelectContent,
@@ -292,6 +295,10 @@ function ControlShowcases() {
         </InputGroup>
       </Showcase>
 
+      <Showcase title="Password input" align="stretch" className="justify-center">
+        <PasswordInput aria-label="Password" defaultValue="correct horse battery" />
+      </Showcase>
+
       <Showcase title="Textarea" align="stretch" className="justify-center">
         <div className="flex flex-col gap-2">
           <Label htmlFor="ds-note">Deploy note</Label>
@@ -460,6 +467,32 @@ function ControlShowcases() {
           <Badge variant="secondary" className="h-[18px] rounded-[5px] px-1.5">
             7
           </Badge>
+        </div>
+      </Showcase>
+
+      <Showcase title="Progress ring">
+        <div className="flex items-center gap-6">
+          {[
+            { value: 42, label: "Runs" },
+            { value: 86, label: "Workflows" },
+            { value: 100, label: "Concurrent" },
+          ].map((ring) => (
+            <div key={ring.label} className="flex flex-col items-center gap-2">
+              <ProgressRing value={ring.value} size={72} thickness={7}>
+                <span className="text-fg-primary text-[13px]/5 font-medium tabular-nums">
+                  {ring.value}%
+                </span>
+              </ProgressRing>
+              <span className="text-fg-tertiary text-[12px]/4">{ring.label}</span>
+            </div>
+          ))}
+        </div>
+      </Showcase>
+
+      <Showcase title="Scribble note">
+        <div className="flex items-center gap-1">
+          <Badge variant="secondary">Yearly</Badge>
+          <ScribbleNote>2 months free</ScribbleNote>
         </div>
       </Showcase>
 

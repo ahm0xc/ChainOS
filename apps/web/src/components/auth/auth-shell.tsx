@@ -1,37 +1,45 @@
-import { useState } from "react";
+import { useState, useTransition } from "react";
 
+import { AuthActionContext } from "~/components/auth/auth-form";
 import { LastUsedBadge } from "~/components/auth/last-used-badge";
-import { GithubIcon } from "~/components/ui/brand-icons";
+import { GithubIcon, GoogleIcon } from "~/components/ui/brand-icons";
 import { Button } from "~/components/ui/button";
 import { ChainosLogo } from "~/components/ui/chainos-logo";
 import { FieldSeparator } from "~/components/ui/field";
 import { Spinner } from "~/components/ui/spinner";
 import { authClient } from "~/lib/auth/client";
 
+const socialButtons = [
+  { provider: "github", label: "GitHub", Icon: GithubIcon },
+  { provider: "google", label: "Google", Icon: GoogleIcon },
+] as const;
+
+type SocialProvider = (typeof socialButtons)[number]["provider"];
+
 function AuthShell({
   title,
   description,
   children,
   footer,
-  github,
+  providers,
   lastMethod,
 }: {
   title: string;
   description: string;
   children: React.ReactNode;
   footer: React.ReactNode;
-  github: boolean;
+  providers: Record<SocialProvider, boolean>;
   lastMethod?: string | null;
 }) {
-  const [githubPending, setGithubPending] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const [pendingProvider, setPendingProvider] = useState<SocialProvider | null>(null);
+  const busy = pending || pendingProvider !== null;
+  const enabled = socialButtons.filter(({ provider }) => providers[provider]);
 
-  async function continueWithGithub() {
-    setGithubPending(true);
-    const { error } = await authClient.signIn.social({
-      provider: "github",
-      callbackURL: "/",
-    });
-    if (error) setGithubPending(false);
+  async function continueWith(provider: SocialProvider) {
+    setPendingProvider(provider);
+    const { error } = await authClient.signIn.social({ provider, callbackURL: "/" });
+    if (error) setPendingProvider(null);
   }
 
   return (
@@ -48,25 +56,29 @@ function AuthShell({
             </p>
           </div>
         </div>
-        {children}
-        {github && (
+        <AuthActionContext value={{ pending, busy, startTransition }}>{children}</AuthActionContext>
+        {enabled.length > 0 && (
           <>
             <FieldSeparator>or</FieldSeparator>
-            <div className="relative">
-              {lastMethod === "github" && <LastUsedBadge />}
-              <Button
-                variant="secondary"
-                className="w-full"
-                disabled={githubPending}
-                onClick={continueWithGithub}
-              >
-                {githubPending ? (
-                  <Spinner data-icon="inline-start" className="text-current" />
-                ) : (
-                  <GithubIcon data-icon="inline-start" />
-                )}
-                Continue with GitHub
-              </Button>
+            <div className="flex flex-col gap-2">
+              {enabled.map(({ provider, label, Icon }) => (
+                <div key={provider} className="relative">
+                  {lastMethod === provider && <LastUsedBadge />}
+                  <Button
+                    variant="secondary"
+                    className="w-full"
+                    disabled={busy}
+                    onClick={() => continueWith(provider)}
+                  >
+                    {pendingProvider === provider ? (
+                      <Spinner data-icon="inline-start" className="text-current" />
+                    ) : (
+                      <Icon data-icon="inline-start" />
+                    )}
+                    Continue with {label}
+                  </Button>
+                </div>
+              ))}
             </div>
           </>
         )}

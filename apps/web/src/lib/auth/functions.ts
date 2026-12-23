@@ -2,13 +2,17 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { z } from "zod";
 
-import { auth, socialProviders } from "~/lib/auth";
+import { auth, signInMethods } from "~/lib/auth";
 import {
   canAddAccount,
   listDeviceAccounts,
   signOutCurrentAccount,
   switchAccount,
 } from "~/lib/auth/accounts";
+import { isAdminUser } from "~/lib/auth/session";
+import { billingEnabled } from "~/lib/billing/config";
+import { getBillingAccount } from "~/lib/billing/service";
+import { uploadedAvatarUrlOf } from "~/lib/binary-data/avatar-files";
 
 export const getSession = createServerFn({ method: "GET" }).handler(() =>
   auth.api.getSession({ headers: getRequestHeaders() }),
@@ -18,10 +22,20 @@ export const getAppSession = createServerFn({ method: "GET" }).handler(async () 
   const headers = getRequestHeaders();
   const session = await auth.api.getSession({ headers });
   if (!session) return null;
-  return { user: session.user, accounts: await listDeviceAccounts(headers, session.user.id) };
+  const [image, accounts, billing] = await Promise.all([
+    uploadedAvatarUrlOf(session.user),
+    listDeviceAccounts(headers, session.user.id),
+    billingEnabled ? getBillingAccount(session.user.id) : null,
+  ]);
+  return {
+    user: { ...session.user, image },
+    accounts,
+    isAdmin: isAdminUser(session.user),
+    billing: { enabled: billingEnabled, chosen: !billingEnabled || billing !== null },
+  };
 });
 
-export const getSocialProviders = createServerFn({ method: "GET" }).handler(() => socialProviders);
+export const getSignInMethods = createServerFn({ method: "GET" }).handler(() => signInMethods);
 
 export const getCanAddAccount = createServerFn({ method: "GET" }).handler(() =>
   canAddAccount(getRequestHeaders()),

@@ -66,6 +66,7 @@ import {
   workflowRunOutput,
   writeFileOutput,
 } from "./outputs.ts";
+import { githubSamples } from "./samples.ts";
 import { shapeOf } from "./shape.ts";
 import {
   actionNamesOf,
@@ -262,7 +263,8 @@ export const githubPlugin = definePlugin({
     token: {
       label: "GitHub account",
       description:
-        "In GitHub, open Settings, then Developer settings, then Personal access tokens, and create a token for the repositories your workflows use. A fine-grained token needs Read and write on Issues, Pull requests, Contents and Actions for the nodes you use, and on Webhooks for the GitHub Event trigger. A classic token needs the repo scope.",
+        "Work with issues, pull requests, files, releases and Actions in your repositories.",
+      setupGuide: "/general/plugins/github/#set-up",
       fields: [
         {
           kind: "secret",
@@ -296,6 +298,7 @@ export const githubPlugin = definePlugin({
           "{ event, action, id, repository, sender, data, payload }. event is the GitHub event name such as push, issues or pull_request, and action is what happened, such as opened or closed, or null for events without one. data is the event in the same form the GitHub actions return, for example data.issue.number, data.pullRequest.title or data.commits. payload is the full GitHub payload. Runs only while the workflow is published and on. Turning the workflow on adds a webhook to the repository and turning it off removes it, so the token needs the Webhooks permission (classic tokens: admin:repo_hook). GitHub can deliver an event twice, so use id to skip repeats. After replacing the access token, turn the workflow off and on again.",
       },
       output: (config) => eventOutput(config.events),
+      sample: githubSamples.event,
       config: z.object({
         repository: z.json().default(""),
         events: z.enum(eventPresets).default("all"),
@@ -412,6 +415,7 @@ export const githubPlugin = definePlugin({
       install: "token",
       docs: { result: `An issue with ${issueDocs}.` },
       output: issueOutput,
+      sample: githubSamples.issue,
       config: z.object(numberConfig),
       fields: [repositoryField, issueField],
       validate: requireIssue,
@@ -436,6 +440,7 @@ export const githubPlugin = definePlugin({
         result: `${listDocs} Each item is an issue as returned by Get Issue. Pull requests are left out.`,
       },
       output: issueListOutput,
+      sample: githubSamples.issueList,
       config: z.object({
         repository: z.json().default(""),
         state: z.enum(listStates).default("open"),
@@ -492,6 +497,7 @@ export const githubPlugin = definePlugin({
       install: "token",
       docs: { result: `The new issue with ${issueDocs}.` },
       output: issueOutput,
+      sample: githubSamples.issue,
       config: z.object({
         repository: z.json().default(""),
         title: z.json().default(""),
@@ -545,6 +551,7 @@ export const githubPlugin = definePlugin({
         result: `The issue after the change, with ${issueDocs}. Empty fields stay as they are. Labels and assignees replace the ones the issue has.`,
       },
       output: issueOutput,
+      sample: githubSamples.issue,
       config: z.object({
         ...numberConfig,
         title: z.json().default(""),
@@ -620,6 +627,7 @@ export const githubPlugin = definePlugin({
           "{ count, items }. items are all labels now on the issue or pull request, each with id, name, color and description. A label that does not exist yet is created.",
       },
       output: labelListOutput,
+      sample: githubSamples.labelList,
       config: z.object({ ...numberConfig, labels: z.json().default("") }),
       fields: [
         repositoryField,
@@ -654,6 +662,7 @@ export const githubPlugin = definePlugin({
           "{ removed, count, items }. removed is false when the issue did not have the label. items are the labels that remain when one was removed.",
       },
       output: removeLabelOutput,
+      sample: githubSamples.removeLabel,
       config: z.object({ ...numberConfig, label: z.json().default("") }),
       fields: [
         repositoryField,
@@ -684,6 +693,7 @@ export const githubPlugin = definePlugin({
       install: "token",
       docs: { result: `The new comment with ${commentDocs}.` },
       output: commentOutput,
+      sample: githubSamples.comment,
       config: z.object({ ...numberConfig, body: z.json().default("") }),
       fields: [
         repositoryField,
@@ -724,6 +734,7 @@ export const githubPlugin = definePlugin({
         result: `${listDocs} Each item has ${commentDocs}. Review comments on lines of code are not included.`,
       },
       output: commentListOutput,
+      sample: githubSamples.commentList,
       config: z.object({ ...numberConfig, limit: limitConfig }),
       fields: [repositoryField, issueOrPullField, limitField],
       validate: requireIssue,
@@ -749,6 +760,7 @@ export const githubPlugin = definePlugin({
         result: `A pull request with ${pullDocs}. mergeable is null while GitHub is still working it out.`,
       },
       output: pullOutput,
+      sample: githubSamples.pull,
       config: z.object(numberConfig),
       fields: [repositoryField, pullField],
       validate: requirePull,
@@ -773,6 +785,7 @@ export const githubPlugin = definePlugin({
         result: `${listDocs} Each item is a pull request as returned by Get Pull Request, without merged, mergeable, additions, deletions and changedFiles.`,
       },
       output: pullListOutput,
+      sample: githubSamples.pullList,
       config: z.object({
         repository: z.json().default(""),
         state: z.enum(listStates).default("open"),
@@ -830,6 +843,7 @@ export const githubPlugin = definePlugin({
       install: "token",
       docs: { result: `The new pull request with ${pullDocs}.` },
       output: pullOutput,
+      sample: githubSamples.pull,
       config: z.object({
         repository: z.json().default(""),
         title: z.json().default(""),
@@ -902,6 +916,7 @@ export const githubPlugin = definePlugin({
         result: `The pull request after the change, with ${pullDocs}. Empty fields stay as they are.`,
       },
       output: pullOutput,
+      sample: githubSamples.pull,
       config: z.object({
         ...numberConfig,
         title: z.json().default(""),
@@ -965,6 +980,7 @@ export const githubPlugin = definePlugin({
         result: `${listDocs} Each item has filename, status, additions, deletions, changes, patch, blobUrl and rawUrl. status is added, modified, removed or renamed. patch is missing for binary and very large files.`,
       },
       output: changedFileListOutput,
+      sample: githubSamples.changedFileList,
       config: z.object({ ...numberConfig, limit: limitConfig }),
       fields: [repositoryField, pullField, limitField],
       validate: requirePull,
@@ -990,6 +1006,7 @@ export const githubPlugin = definePlugin({
         result: `The pull request with ${pullDocs}. requestedReviewers and requestedTeams list who has been asked.`,
       },
       output: reviewRequestOutput,
+      sample: githubSamples.reviewRequest,
       config: z.object({
         ...numberConfig,
         reviewers: z.json().default(""),
@@ -1050,6 +1067,7 @@ export const githubPlugin = definePlugin({
           "The review with id, state, body, htmlUrl, user { login }, commitId and submittedAt. state is APPROVED, CHANGES_REQUESTED or COMMENTED. GitHub does not let the author of a pull request approve it.",
       },
       output: reviewOutput,
+      sample: githubSamples.review,
       config: z.object({
         ...numberConfig,
         event: z.enum(reviewEvents).default("COMMENT"),
@@ -1108,6 +1126,7 @@ export const githubPlugin = definePlugin({
           "{ merged, sha, message }. sha is the commit the merge made. The node fails when the pull request has conflicts, is a draft or is held back by a branch rule. A merge cannot be undone from here.",
       },
       output: mergeOutput,
+      sample: githubSamples.merge,
       config: z.object({
         ...numberConfig,
         method: z.enum(mergeMethods).default("merge"),
@@ -1183,6 +1202,7 @@ export const githubPlugin = definePlugin({
           "A repository with id, name, fullName, description, private, htmlUrl, defaultBranch, owner { login }, language, topics, stargazersCount, forksCount, openIssuesCount, archived, createdAt, updatedAt and pushedAt.",
       },
       output: repositoryOutput,
+      sample: githubSamples.repository,
       config: z.object({ repository: z.json().default("") }),
       fields: [repositoryField],
       validate: requireRepository,
@@ -1207,6 +1227,7 @@ export const githubPlugin = definePlugin({
         result: `${listDocs} Each item has name, protected and commit { sha }.`,
       },
       output: branchListOutput,
+      sample: githubSamples.branchList,
       config: z.object({ repository: z.json().default(""), limit: limitConfig }),
       fields: [repositoryField, limitField],
       validate: requireRepository,
@@ -1232,6 +1253,7 @@ export const githubPlugin = definePlugin({
         result: `${listDocs} Each item has sha, htmlUrl, commit { message, author { name, email, date } }, author { login } and parents.`,
       },
       output: commitListOutput,
+      sample: githubSamples.commitList,
       config: z.object({
         repository: z.json().default(""),
         branch: z.json().default(""),
@@ -1308,6 +1330,7 @@ export const githubPlugin = definePlugin({
           "{ path, name, sha, size, content, htmlUrl, downloadUrl }. content is the text of the file. Files over 1 MB and folders cannot be read. sha identifies this version of the file.",
       },
       output: fileOutput,
+      sample: githubSamples.file,
       config: z.object({
         repository: z.json().default(""),
         path: z.json().default(""),
@@ -1369,6 +1392,7 @@ export const githubPlugin = definePlugin({
           "{ created, path, sha, htmlUrl, commit { sha, message, htmlUrl } }. created is true when the file did not exist before. The file is replaced as a whole, so read it first with Get File to change only part of it. Up to 1 MB of text.",
       },
       output: writeFileOutput,
+      sample: githubSamples.writtenFile,
       config: z.object({
         repository: z.json().default(""),
         path: z.json().default(""),
@@ -1445,6 +1469,7 @@ export const githubPlugin = definePlugin({
         result: `${listDocs} Each item has ${releaseDocs}. Drafts show only when the token may write to the repository.`,
       },
       output: releaseListOutput,
+      sample: githubSamples.releaseList,
       config: z.object({ repository: z.json().default(""), limit: limitConfig }),
       fields: [repositoryField, limitField],
       validate: requireRepository,
@@ -1470,6 +1495,7 @@ export const githubPlugin = definePlugin({
         result: `The new release with ${releaseDocs}. A tag that does not exist yet is created on the target.`,
       },
       output: releaseOutput,
+      sample: githubSamples.release,
       config: z.object({
         repository: z.json().default(""),
         tag: z.json().default(""),
@@ -1554,6 +1580,7 @@ export const githubPlugin = definePlugin({
           "{ started, workflow, ref }. GitHub starts the run in the background and does not say which run it is, so use List Workflow Runs afterwards to find it.",
       },
       output: runWorkflowOutput,
+      sample: githubSamples.runWorkflow,
       config: z.object({
         repository: z.json().default(""),
         workflow: z.json().default(""),
@@ -1625,6 +1652,7 @@ export const githubPlugin = definePlugin({
         result: `${listDocs} Each item is a run with ${runDocs}. conclusion is null until the run has finished.`,
       },
       output: workflowRunListOutput,
+      sample: githubSamples.workflowRunList,
       config: z.object({
         repository: z.json().default(""),
         workflow: z.json().default(""),
@@ -1691,6 +1719,7 @@ export const githubPlugin = definePlugin({
         result: `A run with ${runDocs}. status is queued, in_progress or completed. conclusion is success, failure, cancelled, skipped or timed_out once the run has finished, and null before that.`,
       },
       output: workflowRunOutput,
+      sample: githubSamples.workflowRun,
       config: z.object(runConfig),
       fields: [repositoryField, runField],
       validate: requireRun,
@@ -1716,6 +1745,7 @@ export const githubPlugin = definePlugin({
           "{ rerun, runId }. The run keeps its ID and gets a new attempt. Use Get Workflow Run to follow it.",
       },
       output: rerunOutput,
+      sample: githubSamples.rerun,
       config: z.object({ ...runConfig, failedOnly: z.enum(choices).default("no") }),
       fields: [
         repositoryField,
@@ -1754,6 +1784,7 @@ export const githubPlugin = definePlugin({
           "{ cancelled, runId }. GitHub stops the jobs shortly after. The node fails when the run has already finished.",
       },
       output: cancelOutput,
+      sample: githubSamples.cancel,
       config: z.object(runConfig),
       fields: [repositoryField, runField],
       validate: requireRun,

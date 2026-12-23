@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 
+import { historyDaysOf } from "~/lib/billing/limits";
 import { sweepRunFiles } from "~/lib/binary-data/run-files";
 import { db } from "~/lib/db";
 import { project, run, user, workflow, workflowSnapshot } from "~/lib/db/schema";
@@ -22,6 +23,9 @@ export async function runMaintenance() {
   const owners = await db.select({ id: user.id }).from(user);
   for (const owner of owners) {
     const settings = await settingsOf(owner.id);
+    const planDays = await historyDaysOf(owner.id);
+    const runRetentionDays =
+      planDays === null ? settings.runRetentionDays : Math.min(settings.runRetentionDays, planDays);
     const ownedProjects = db
       .select({ id: project.id })
       .from(project)
@@ -33,7 +37,7 @@ export async function runMaintenance() {
         and(
           inArray(run.projectId, ownedProjects),
           inArray(run.status, finished),
-          lt(run.createdAt, new Date(Date.now() - settings.runRetentionDays * day)),
+          lt(run.createdAt, new Date(Date.now() - runRetentionDays * day)),
         ),
       );
 

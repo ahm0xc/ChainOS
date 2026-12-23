@@ -97,6 +97,11 @@ async function runAction(
     node: { id: "n1", type, key: "n1", position: { x: 0, y: 0 }, config, onError: "stop" },
     config: definition.config.parse(config),
     installed,
+    saveInstalled: async () => {},
+    resumed: null,
+    suspend: () => {
+      throw new Error("Slack actions do not suspend.");
+    },
     triggerPayload: null,
     evaluate: async () => null,
     runCode: async () => null,
@@ -107,7 +112,7 @@ async function runAction(
         delete: async () => {},
         increment: async () => 1,
       },
-      runWorkflow: async () => null,
+      runWorkflow: async () => ({ output: null }),
       respond: () => {},
     },
     http,

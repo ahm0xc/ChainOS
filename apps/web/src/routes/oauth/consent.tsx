@@ -28,12 +28,12 @@ export const Route = createFileRoute("/oauth/consent")({
     client_id: typeof search.client_id === "string" ? search.client_id : undefined,
     scope: typeof search.scope === "string" ? search.scope : undefined,
   }),
+  loaderDeps: ({ search }) => search,
   beforeLoad: async () => {
     const session = await getSession();
     if (!session) throw redirect({ to: "/login" });
     return { email: session.user.email };
   },
-  loaderDeps: ({ search }) => search,
   loader: async ({ deps, context }) => {
     const requested = (deps.scope ?? "").split(" ").filter(Boolean);
     const client = deps.client_id
@@ -49,7 +49,9 @@ function Consent() {
   const [pending, startTransition] = useTransition();
   const mcpRequested = requested.filter(isMcpScope);
   const otherRequested = requested.filter((scope) => !isMcpScope(scope));
-  const chosen = useRef(new Set<McpScope>(mcpRequested));
+  const chosen = useRef(
+    new Set<McpScope>(mcpRequested.filter((scope) => scope !== "chainos:share")),
+  );
   const appName = client?.name || "An app";
 
   function decide(accept: boolean) {
@@ -109,7 +111,7 @@ function Consent() {
               <TrayRow key={scope} className="flex-row items-start gap-3">
                 <Checkbox
                   id={`scope-${scope}`}
-                  defaultChecked
+                  defaultChecked={scope !== "chainos:share"}
                   disabled={required}
                   className="mt-0.5"
                   onCheckedChange={(checked) => {

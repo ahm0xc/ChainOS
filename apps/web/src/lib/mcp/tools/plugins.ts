@@ -5,6 +5,7 @@ import { resolveProject } from "~/lib/mcp/context";
 import { defineTool } from "~/lib/mcp/define-tool";
 import { pluginNameSchema } from "~/lib/plugins/schemas";
 import * as plugins from "~/lib/plugins/service";
+import { setupGuideUrlOf } from "~/lib/plugins/setup-guide";
 
 import { additive, destructive, idempotent, projectRef, readOnly } from "./shared";
 
@@ -99,6 +100,7 @@ export const pluginTools = [
             type: setup.name,
             label: setup.label,
             description: setup.description,
+            setupGuide: setupGuideUrlOf(setup.setupGuide),
             canBeChecked: Boolean(setup.test),
             connectsInApp: Boolean(setup.oauth),
             fields: setup.fields.map((field) => ({
@@ -141,7 +143,7 @@ export const pluginTools = [
       const setup = setupOf(args.plugin, args.type);
       if (setup.oauth) {
         throw new Error(
-          `${setup.label} signs in through Google in the browser, so it cannot be installed from here. Ask the user to open the project’s Plugins page and add it there.`,
+          `${setup.label} signs in through the browser, so it cannot be installed from here. Ask the user to open the project’s Plugins page and add it there.`,
         );
       }
       const target = {

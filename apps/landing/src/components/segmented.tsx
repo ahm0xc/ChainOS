@@ -11,6 +11,7 @@ function SegmentLabel<T extends string>({ item }: { item: SegmentedItem<T> }) {
           width={14}
           height={14}
           alt=""
+          loading="lazy"
           className={`hidden size-3.5 sm:block ${item.invert ? "invert" : ""}`}
         />
       ) : null}

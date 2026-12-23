@@ -31,6 +31,7 @@ import {
   summaryOf,
 } from "./files.ts";
 import { downloadOutput, fileOutput, searchOutput, shareOutput } from "./outputs.ts";
+import { driveSamples } from "./samples.ts";
 import { uploadInChunks } from "./upload.ts";
 
 const defaultScope = "https://www.googleapis.com/auth/drive";
@@ -100,8 +101,8 @@ export const drivePlugin = definePlugin({
   installs: {
     account: {
       label: "Google Drive account",
-      description:
-        "Connects one Google account through a Google Cloud project you own. Create an OAuth client of type Web application, enable the Google Drive API, add the redirect URI shown below, then paste the client ID and client secret.",
+      description: "Search, read, upload and share files in one Google Drive.",
+      setupGuide: "/general/plugins/google-drive/#set-up",
       fields: [
         {
           kind: "text",
@@ -134,6 +135,7 @@ export const drivePlugin = definePlugin({
           "{ files, count, hasMore }. Each file is { id, name, mimeType, isFolder, size, parents, trashed, starred, shared, driveId, owners, createdTime, modifiedTime, webViewLink, md5Checksum }.",
       },
       output: searchOutput,
+      sample: driveSamples.search_files,
       config: z.object({
         query: z.json().default(""),
         folderId: z.json().default(""),
@@ -207,6 +209,7 @@ export const drivePlugin = definePlugin({
       install: "account",
       docs: { result: driveFileDocs },
       output: fileOutput,
+      sample: driveSamples.get_file,
       config: z.object({ fileId: z.json().default("") }),
       fields: [fileIdField],
       validate: (config) => (isBlank(config.fileId) ? "Enter a file ID." : null),
@@ -231,6 +234,7 @@ export const drivePlugin = definePlugin({
           "{ id, name, mimeType, size, file } where file is a file that other nodes accept. With text output, { id, name, mimeType, size, text } instead, for text up to 5 MB.",
       },
       output: downloadOutput,
+      sample: driveSamples.download_file,
       config: z.object({
         fileId: z.json().default(""),
         returnAs: z.enum(["file", "text"]).default("file"),
@@ -336,6 +340,7 @@ export const drivePlugin = definePlugin({
       install: "account",
       docs: { result: `${driveFileDocs} Text content up to 5 MB, or a file from another node.` },
       output: fileOutput,
+      sample: driveSamples.create_file,
       config: z.object({
         name: z.json().default(""),
         content: z.json().default(""),
@@ -432,6 +437,7 @@ export const drivePlugin = definePlugin({
       install: "account",
       docs: { result: `${driveFileDocs} Text content up to 5 MB, or a file from another node.` },
       output: fileOutput,
+      sample: driveSamples.update_file_content,
       config: z.object({
         fileId: z.json().default(""),
         content: z.json().default(""),
@@ -478,6 +484,7 @@ export const drivePlugin = definePlugin({
       install: "account",
       docs: { result: driveFileDocs },
       output: fileOutput,
+      sample: driveSamples.create_folder,
       config: z.object({ name: z.json().default(""), folderId: z.json().default("") }),
       fields: [
         {
@@ -517,6 +524,7 @@ export const drivePlugin = definePlugin({
       install: "account",
       docs: { result: driveFileDocs },
       output: fileOutput,
+      sample: driveSamples.copy_file,
       config: z.object({
         fileId: z.json().default(""),
         name: z.json().default(""),
@@ -563,6 +571,7 @@ export const drivePlugin = definePlugin({
         result: `${driveFileDocs} Trash only moves the file to Trash, where Drive deletes it after 30 days.`,
       },
       output: fileOutput,
+      sample: driveSamples.update_file,
       config: z.object({
         fileId: z.json().default(""),
         action: z.enum(updateActions).default("rename"),
@@ -658,6 +667,7 @@ export const drivePlugin = definePlugin({
           "Add: { id, type, role, emailAddress, displayName, domain, link } of the new access. List: { permissions, count }. Remove: { removed, permissionId }.",
       },
       output: shareOutput,
+      sample: driveSamples.share_file,
       config: z.object({
         fileId: z.json().default(""),
         action: z.enum(shareActions).default("add_user"),

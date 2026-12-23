@@ -3,30 +3,35 @@ title: Plugins
 description: Add nodes for outside services by saving their credentials once.
 ---
 
-A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has fourteen:
+A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has nineteen:
 
-| Plugin                                               | What it does                                                        |
-| ---------------------------------------------------- | ------------------------------------------------------------------- |
-| [Clerk](/general/plugins/clerk/)                     | Manage users, organizations and invitations, and react to sign-ups. |
-| [Discord](/general/plugins/discord/)                 | Send messages to channels and members.                              |
-| [GitHub](/general/plugins/github/)                   | Work with issues, pull requests, files, releases and Actions.       |
-| [Gmail](/general/plugins/gmail/)                     | Send, read, search and organize email.                              |
-| [Google Calendar](/general/plugins/google-calendar/) | Search and manage events, calendars, RSVPs and availability.        |
-| [Google Drive](/general/plugins/google-drive/)       | Search, read, upload, organize and share files.                     |
-| [Google Forms](/general/plugins/google-forms/)       | Create and update forms, read responses, and react to changes.      |
-| [Google Sheets](/general/plugins/google-sheets/)     | Read, add, update and clear rows in spreadsheets.                   |
-| [Notion](/general/plugins/notion/)                   | Update pages and databases, add blocks, and react to changes.       |
-| [OpenRouter](/general/plugins/openrouter/)           | Run language, vision, image and embedding models.                   |
-| [RevenueCat](/general/plugins/revenuecat/)           | Look up customers and subscriptions, and react to purchases.        |
-| [Slack](/general/plugins/slack/)                     | Send messages, manage channels, users, files, and react to events.  |
-| [Typeform](/general/plugins/typeform/)               | React to form responses, and read and manage forms and responses.   |
-| [YouTube](/general/plugins/youtube/)                 | Search YouTube and manage the videos and comments of your channel.  |
+| Plugin                                                   | What it does                                                               |
+| -------------------------------------------------------- | -------------------------------------------------------------------------- |
+| [Clerk](/general/plugins/clerk/)                         | Manage users, organizations and invitations, and react to sign-ups.        |
+| [Discord](/general/plugins/discord/)                     | Send messages to channels and members.                                     |
+| [ElevenLabs](/general/plugins/elevenlabs/)               | Turn text into speech, transcribe audio, and make sound effects and music. |
+| [Firecrawl](/general/plugins/firecrawl/)                 | Scrape pages, search the web, and crawl whole sites.                       |
+| [GitHub](/general/plugins/github/)                       | Work with issues, pull requests, files, releases and Actions.              |
+| [Gmail](/general/plugins/gmail/)                         | Send, read, search and organize email.                                     |
+| [Google Calendar](/general/plugins/google-calendar/)     | Search and manage events, calendars, RSVPs and availability.               |
+| [Google Drive](/general/plugins/google-drive/)           | Search, read, upload, organize and share files.                            |
+| [Google Forms](/general/plugins/google-forms/)           | Create and update forms, read responses, and react to changes.             |
+| [Google Sheets](/general/plugins/google-sheets/)         | Read, add, update and clear rows in spreadsheets.                          |
+| [iCloud](/general/plugins/icloud/)                       | List calendars, and search and manage iCloud Calendar events.              |
+| [Notion](/general/plugins/notion/)                       | Update pages and databases, add blocks, and react to changes.              |
+| [OpenAI Compatible](/general/plugins/openai-compatible/) | Call any server that speaks the OpenAI API, such as Ollama or Groq.        |
+| [OpenRouter](/general/plugins/openrouter/)               | Run language, vision, image and embedding models.                          |
+| [Outlook](/general/plugins/outlook/)                     | Send, read, search and organize email.                                     |
+| [RevenueCat](/general/plugins/revenuecat/)               | Look up customers and subscriptions, and react to purchases.               |
+| [Slack](/general/plugins/slack/)                         | Send messages, manage channels, users, files, and react to events.         |
+| [Typeform](/general/plugins/typeform/)                   | React to form responses, and read and manage forms and responses.          |
+| [YouTube](/general/plugins/youtube/)                     | Search YouTube and manage the videos and comments of your channel.         |
 
 ## Install a plugin
 
 Plugins are installed in a project. Open the project, go to the **Plugins** tab and choose the **+** on a plugin's card.
 
-An install is a named set of credentials. Fill in the fields the plugin asks for, then choose **Add plugin**. **Test** checks the credentials against the service first.
+An install is a named set of credentials. The dialog says what the plugin is for and links to **How to set up** it, which opens the plugin's page here with the steps to get the credentials. Fill in the fields the plugin asks for, then choose **Add plugin**. **Test** checks the credentials against the service first.
 
 Once a plugin is installed, its nodes appear in the node picker of that project's workflows.
 
@@ -44,31 +49,22 @@ Nothing is picked for you, and a workflow cannot be published while a plugin nod
 
 ## Google plugins
 
-Gmail, Google Calendar, Google Drive, Google Forms, Google Sheets and the YouTube account install sign in with Google. You bring your own Google OAuth client:
-
-1. In Google Cloud, create an OAuth client of type **Web application**.
-2. Turn on the API the plugin needs, such as the Gmail API.
-3. Add the **Redirect URI** that the install dialog shows. It is your ChainOS address followed by `/api/plugins/oauth/callback`.
-4. Paste the **Client ID** and **Client secret** into the dialog and choose **Connect with Google**.
-
-::caution
-While a Google app is in **Testing**, Google ends the connection after 7 days. Choose **Reconnect** on the installed plugin to sign in again, or publish the app in Google Cloud.
-::
+Gmail, Google Calendar, Google Drive, Google Forms, Google Sheets and the YouTube account install sign in with Google. You bring your own Google OAuth client, which you create once and reuse for all of them. [Google Cloud setup](/general/plugins/google-cloud/) walks through it step by step. Each plugin's own page then tells you which API to turn on.
 
 ### Scopes
 
-Each plugin asks for a default scope, shown in the dialog. Turn on **Use custom scopes** to ask for different ones, one on each line. Every node stays available, and a node whose scope you left out fails with a message when it runs.
+Each plugin asks for a default scope, listed on its page. Turn on **Use custom scopes** to ask for different ones, one on each line. Every node stays available, and a node whose scope you left out fails with a message when it runs.
 
 ## Manage an install
 
 Each installed plugin has these actions on the **Plugins** tab:
 
-| Action        | What it does                                                                        |
-| ------------- | ----------------------------------------------------------------------------------- |
-| **Test**      | Checks the saved credentials against the service.                                   |
-| **Reconnect** | Signs in with Google again, to renew access or change scopes. Google installs only. |
-| **Rename**    | Changes the name. Nodes keep using the install under its new name.                  |
-| **Remove**    | Deletes the install and its saved values.                                           |
+| Action        | What it does                                                                          |
+| ------------- | ------------------------------------------------------------------------------------- |
+| **Test**      | Checks the saved credentials against the service.                                     |
+| **Reconnect** | Signs in again, to renew access or change scopes. Google and Microsoft installs only. |
+| **Rename**    | Changes the name. Nodes keep using the install under its new name.                    |
+| **Remove**    | Deletes the install and its saved values.                                             |
 
 Saved values are never shown again, and they cannot be edited. To change a token, add a new install and point your nodes at it.
 
@@ -78,7 +74,7 @@ Saved values are never shown again, and they cannot be edited. To change a token
 
 Credentials are encrypted in the database the same way as [secrets](/general/projects/secrets/#how-secrets-are-stored), and they are hidden in run history.
 
-Each plugin can only call the addresses of its own service.
+Each plugin can only call the addresses of its own service. OpenAI Compatible calls the base URL saved in its install instead, and downloads generated images from the links that server returns.
 
 ## Files
 

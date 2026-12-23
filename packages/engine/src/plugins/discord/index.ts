@@ -214,6 +214,13 @@ const messageOutput = out.object(
   "The message Discord created.",
 );
 
+const messageSample = {
+  id: "1329134578021347328",
+  channelId: "1192837465019283746",
+  content: "New order from Jane Doe: 2 items, total $42.00",
+  timestamp: "2026-01-15T09:30:00.418000+00:00",
+};
+
 function validateMessage(config: Record<string, JsonValue>) {
   return isBlank(config.content) && isBlank(config.embeds) ? "Enter a message or an embed." : null;
 }
@@ -227,8 +234,8 @@ export const discordPlugin = definePlugin({
   installs: {
     webhook: {
       label: "Discord webhook",
-      description:
-        "Posts to one channel. In Discord, open the channel settings, choose Integrations, then Webhooks, and copy the webhook URL.",
+      description: "Posts messages to one channel.",
+      setupGuide: "/general/plugins/discord/#set-up-a-webhook",
       fields: [
         {
           kind: "secret",
@@ -250,8 +257,8 @@ export const discordPlugin = definePlugin({
     },
     bot: {
       label: "Discord bot",
-      description:
-        "Posts to any channel the bot can see, and can message members directly. Create an application in the Discord Developer Portal, add a bot, copy its token and invite it to your server.",
+      description: "Posts to any channel the bot can see, and messages members directly.",
+      setupGuide: "/general/plugins/discord/#set-up-a-bot",
       fields: [{ kind: "secret", name: "token", label: "Bot token" }],
       test: async ({ values, http, signal }) => {
         const body = await callDiscord({
@@ -275,6 +282,7 @@ export const discordPlugin = definePlugin({
         result: `${messageDocs} username and avatarUrl replace the webhook's name and picture for this message.`,
       },
       output: messageOutput,
+      sample: messageSample,
       config: z.object({
         ...messageConfig,
         username: z.json().default(""),
@@ -327,6 +335,7 @@ export const discordPlugin = definePlugin({
         result: `${messageDocs} channelId is the numeric ID of a channel or thread the bot can post in, passed as text.`,
       },
       output: messageOutput,
+      sample: messageSample,
       config: z.object({ channelId: z.json().default(""), ...messageConfig }),
       fields: [
         {
@@ -366,6 +375,7 @@ export const discordPlugin = definePlugin({
         result: `${messageDocs} userId is the numeric ID of a member who shares a server with the bot, passed as text.`,
       },
       output: messageOutput,
+      sample: messageSample,
       config: z.object({ userId: z.json().default(""), ...messageConfig }),
       fields: [
         {

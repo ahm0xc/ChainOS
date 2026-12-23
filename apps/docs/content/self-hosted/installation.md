@@ -3,25 +3,28 @@ title: Installation
 description: Get ChainOS running with Docker, or as a service on Linux.
 ---
 
-ChainOS runs on 64-bit x86 and 64-bit ARM. Pick the install that fits your machine. Both download a release, so nothing is compiled on your server.
+ChainOS runs on 64-bit x86 and 64-bit ARM. Pick where you want to run it, and follow its guide.
 
-::tabs
+::cards
 
-:::tab{label="Docker"}
-```sh
-curl -fsSLO https://github.com/ahm0xc/ChainOS/releases/latest/download/docker-compose.yml
-docker compose up -d
-```
-
-The database and the generated secrets live in the `chainos-data` volume.
+:::card{title="Docker" icon="docker-light.svg" iconDark="docker-dark.svg" href="/self-hosted/docker/"}
+The simplest upgrade path, if you already use Docker.
 :::
 
-:::tab{label="Linux"}
-```sh
-curl -fsSL https://chainos.run/install.sh | sudo sh
-```
+:::card{title="Linux" icon="linux.svg" href="/self-hosted/linux/"}
+A systemd service without Docker, for small boards.
+:::
 
-This needs Node.js 22 or newer and systemd. It asks whether ChainOS should run as your account or as an isolated system user, then installs it as a `chainos` service.
+:::card{title="ServerOS" icon="serveros.png" href="/self-hosted/serveros/"}
+Deploy from the ServerOS Marketplace, with a domain and HTTPS.
+:::
+
+:::card{title="Railway" icon="railway-light.svg" iconDark="railway-dark.svg" href="/self-hosted/railway/"}
+A hosted server with HTTPS and a volume, managed in Railway.
+:::
+
+:::card{title="Render" icon="render-light.svg" iconDark="render-dark.svg" href="/self-hosted/render/"}
+A hosted server with HTTPS and no machine to manage.
 :::
 
 ::

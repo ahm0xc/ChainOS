@@ -1,3 +1,25 @@
+import { AppLink } from "./app-link.tsx";
+
+const linkPattern = /(\[[^\]]+\]\([^)]+\))/;
+const linkParts = /^\[([^\]]+)\]\(([^)]+)\)$/;
+
+function Links({ text }: { text: string }) {
+  return text.split(linkPattern).map((part, index) => {
+    const link = linkParts.exec(part);
+    if (!link) return part;
+    const [, label = "", href = ""] = link;
+    return (
+      <AppLink
+        key={index}
+        href={href}
+        className="text-ink underline decoration-[var(--color-faint)] underline-offset-[3px] transition-colors hover:decoration-[var(--color-ink)]"
+      >
+        {label}
+      </AppLink>
+    );
+  });
+}
+
 export function RichText({ text }: { text: string }) {
   return text.split("`").map((part, index) =>
     index % 2 === 1 ? (
@@ -8,7 +30,7 @@ export function RichText({ text }: { text: string }) {
         {part}
       </code>
     ) : (
-      part
+      <Links key={index} text={part} />
     ),
   );
 }

@@ -21,11 +21,17 @@ import { corePluginId } from "./contract.ts";
 import { corePlugin } from "./core/index.ts";
 import { discordPlugin } from "./discord/index.ts";
 import { drivePlugin } from "./drive/index.ts";
+import { elevenlabsPlugin } from "./elevenlabs/index.ts";
+import { firecrawlPlugin } from "./firecrawl/index.ts";
 import { formsPlugin } from "./forms/index.ts";
 import { githubPlugin } from "./github/index.ts";
 import { gmailPlugin } from "./gmail/index.ts";
+import { icloudPlugin } from "./icloud/index.ts";
 import { notionPlugin } from "./notion/index.ts";
+import { openaiCompatiblePlugin } from "./openai-compatible/index.ts";
 import { openrouterPlugin } from "./openrouter/index.ts";
+import { outlookPlugin } from "./outlook/index.ts";
+import { exampleOfShape } from "./output.ts";
 import type { OutputShape } from "./output.ts";
 import { revenuecatPlugin } from "./revenuecat/index.ts";
 import { sheetsPlugin } from "./sheets/index.ts";
@@ -62,6 +68,7 @@ export type RegisteredNode = {
   fields: FieldSpec[];
   install: RegisteredInstall | null;
   templates: "resolve" | "raw";
+  suspends: boolean;
   docs: NodeDocs;
   isTrigger: boolean;
   trigger: {
@@ -70,7 +77,9 @@ export type RegisteredNode = {
   } | null;
   outputs: (config: Record<string, JsonValue>) => OutputHandle[];
   outputShape: (config: Record<string, JsonValue>) => OutputShape | null;
+  sampleOutput: (config: Record<string, JsonValue>) => JsonValue;
   validate: (config: Record<string, JsonValue>) => string | null;
+  upgrade: (config: Record<string, JsonValue>) => Record<string, JsonValue>;
   run: ActionDefinition["run"] | null;
 };
 
@@ -109,10 +118,26 @@ function registerNode(
     : definition.fields;
   const outputs = definition.outputs;
   const output = definition.output;
+  const sample = definition.sample;
   const trigger =
     isTrigger && "kind" in definition
       ? { kind: definition.kind, webhook: definition.kind === "webhook" ? definition : null }
       : null;
+  function shapeOf(config: Record<string, JsonValue>) {
+    if (!output) return null;
+    if (typeof output !== "function") return output;
+    const parsed = definition.config.safeParse(config);
+    return parsed.success ? output(parsed.data) : output(definition.config.parse({}));
+  }
+  function sampleOf(config: Record<string, JsonValue>): JsonValue {
+    if (sample === undefined) {
+      const shape = shapeOf(config);
+      return shape ? exampleOfShape(shape) : null;
+    }
+    if (typeof sample !== "function") return sample;
+    const parsed = definition.config.safeParse(config);
+    return parsed.success ? sample(parsed.data) : sample(definition.config.parse({}));
+  }
   return {
     type,
     name,
@@ -127,6 +152,7 @@ function registerNode(
     fields,
     install,
     templates: definition.templates ?? "resolve",
+    suspends: definition.suspends ?? false,
     docs: definition.docs ?? {},
     isTrigger,
     trigger,
@@ -135,13 +161,10 @@ function registerNode(
       const parsed = definition.config.safeParse(config);
       return parsed.success ? outputs(parsed.data) : outputs(definition.config.parse({}));
     },
-    outputShape: (config) => {
-      if (!output) return null;
-      if (typeof output !== "function") return output;
-      const parsed = definition.config.safeParse(config);
-      return parsed.success ? output(parsed.data) : output(definition.config.parse({}));
-    },
+    outputShape: shapeOf,
+    sampleOutput: sampleOf,
     validate: (config) => definition.validate?.(config) ?? null,
+    upgrade: (config) => definition.upgrade?.(config) ?? config,
     run: "run" in definition ? definition.run : null,
   };
 }
@@ -193,8 +216,17 @@ export function createRegistry(plugins: readonly AnyPlugin[]) {
     return definition.install ? { [installedPluginField]: "", ...config } : config;
   }
 
+  function shownConfigOf(type: string, config: Record<string, JsonValue>) {
+    const upgraded = nodeOf(type)?.upgrade(config) ?? config;
+    return { ...defaultConfigOf(type), ...upgraded };
+  }
+
   function outputHandlesOf(type: string, config: Record<string, JsonValue>): OutputHandle[] {
     return nodeOf(type)?.outputs(config) ?? [{ id: defaultHandle, label: null }];
+  }
+
+  function sampleOutputOf(type: string, config: Record<string, JsonValue>): JsonValue {
+    return nodeOf(type)?.sampleOutput(config) ?? null;
   }
 
   function installOf(pluginId: string, name: string) {
@@ -229,7 +261,9 @@ export function createRegistry(plugins: readonly AnyPlugin[]) {
     nodeOf,
     isTriggerType,
     defaultConfigOf,
+    shownConfigOf,
     outputHandlesOf,
+    sampleOutputOf,
     installOf,
     triggerNodesOf,
     webhookNodesOf,
@@ -244,12 +278,17 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   corePlugin,
   discordPlugin,
   gmailPlugin,
+  outlookPlugin,
   drivePlugin,
   formsPlugin,
   sheetsPlugin,
   slackPlugin,
   calendarPlugin,
+  icloudPlugin,
   openrouterPlugin,
+  elevenlabsPlugin,
+  firecrawlPlugin,
+  openaiCompatiblePlugin,
   revenuecatPlugin,
   clerkPlugin,
   githubPlugin,
@@ -267,7 +306,9 @@ export const {
   nodeOf,
   isTriggerType,
   defaultConfigOf,
+  shownConfigOf,
   outputHandlesOf,
+  sampleOutputOf,
   installOf,
   triggerNodesOf,
   webhookNodesOf,

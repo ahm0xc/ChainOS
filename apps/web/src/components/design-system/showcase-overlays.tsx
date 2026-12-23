@@ -1,3 +1,4 @@
+import { FolderIcon as FolderBoldIcon } from "@solar-icons/react/bold/folder";
 import { GlobeIcon as GlobeBoldIcon } from "@solar-icons/react/bold/globe";
 import { Logout2Icon as Logout2BoldIcon } from "@solar-icons/react/bold/logout-2";
 import { MoonIcon as MoonBoldIcon } from "@solar-icons/react/bold/moon";
@@ -6,7 +7,6 @@ import { ServerIcon as ServerBoldIcon } from "@solar-icons/react/bold/server";
 import { SettingsIcon as SettingsBoldIcon } from "@solar-icons/react/bold/settings";
 import { UserIcon as UserBoldIcon } from "@solar-icons/react/bold/user";
 import { UsersGroupRoundedIcon as UsersGroupRoundedBoldIcon } from "@solar-icons/react/bold/users-group-rounded";
-import { WidgetIcon as WidgetBoldIcon } from "@solar-icons/react/bold/widget";
 import { AddIcon } from "@solar-icons/react/outline/add";
 import { CopyIcon } from "@solar-icons/react/outline/copy";
 import { PenIcon } from "@solar-icons/react/outline/pen";
@@ -396,7 +396,7 @@ function OverlayShowcases() {
             <CommandEmpty>Nothing matches that.</CommandEmpty>
             <CommandGroup heading="Go to">
               <CommandItem>
-                <WidgetBoldIcon />
+                <FolderBoldIcon />
                 Projects
                 <CommandShortcut>G P</CommandShortcut>
               </CommandItem>

@@ -5,38 +5,85 @@ description: Create and update pages and database entries, read and add blocks, 
 
 The Notion plugin reads and changes pages, databases and blocks in a Notion workspace, and starts workflows from Notion events.
 
-## Install
+## Set up
 
 Notion has two kinds of install. Actions use the first, and the trigger uses the second.
 
-| Install              | Field                           | Where to find it                                                  |
-| -------------------- | ------------------------------- | ----------------------------------------------------------------- |
-| **Notion workspace** | **Internal integration secret** | On your internal integration in Notion. Starts with `ntn_`.       |
-| **Notion webhook**   | **Verification token**          | Sent by Notion when you create a webhook subscription. See below. |
+### Set up an integration
 
-To create the integration, open Notion's settings, go to **Connections**, choose **Develop or manage integrations** and create an internal integration. Give it these capabilities:
+::steps
+
+:::step{title="Create an internal integration"}
+In Notion, open **Settings**, go to **Connections** and choose **Develop or manage integrations**. You can also open [notion.so/profile/integrations](https://www.notion.so/profile/integrations). Choose **New integration**, enter a name such as `ChainOS`, pick the workspace and set the type to **Internal**.
+
+::::note
+You need to be a workspace owner to create an integration.
+::::
+
+:::
+
+:::step{title="Choose its capabilities"}
+Open the integration's **Capabilities** and tick:
 
 - **Read content**, **Update content** and **Insert content**.
 - **Read user information including email addresses**, if your workflows look people up by email.
+:::
 
-::caution
-An integration only sees pages and databases that are shared with it. Open each one in Notion, choose **•••**, then **Connections**, and add the integration. Pages inside a shared page are shared too.
+:::step{title="Copy the secret"}
+Copy the **Internal Integration Secret**. It starts with `ntn_`.
+:::
+
+:::step{title="Share your pages with it"}
+Open each page or database your workflows use in Notion, choose **•••**, then **Connections**, and add the integration. Pages inside a shared page are shared too.
+
+::::caution
+An integration only sees pages and databases that are shared with it. A node on anything else fails with a not-found message.
+::::
+
+:::
+
+:::step{title="Add it in ChainOS"}
+In ChainOS, open your project, go to the **Plugins** tab and choose the **+** on **Notion**. Keep the **Notion workspace** tab. Paste the secret into **Internal integration secret**, choose **Test**, then **Add plugin**.
+
+::::note
+A Notion personal access token also works for most nodes. Notion does not let it read other users, so **Get User**, **Get Many Users** and people given by email need an integration secret.
+::::
+
+:::
+
 ::
 
-A Notion personal access token also works for most nodes. Notion does not let it read other users, so **Get User**, **Get Many Users** and people given by email need an integration secret.
+### Set up a webhook
+
+Do this only for the **Notion Event** trigger. Notion only lets you create webhook subscriptions by hand, and each trigger needs its own subscription. Notion must be able to reach your ChainOS [public address](/self-hosted/public-address/).
+
+::steps
+
+:::step{title="Add a webhook install with no token"}
+In ChainOS, open your project, go to the **Plugins** tab and choose the **+** on **Notion**. Keep the **Notion webhook** tab. Leave **Verification token** empty and choose **Add plugin**.
+:::
+
+:::step{title="Start the trigger"}
+Add a **Notion Event** trigger to a workflow, pick that install, then publish the workflow and turn it on. Copy the trigger's **Production URL**.
+:::
+
+:::step{title="Create the subscription in Notion"}
+Open your integration in Notion, go to **Webhooks** and choose **Create a subscription**. Paste the URL and choose the events to send.
+:::
+
+:::step{title="Find the verification token"}
+Notion sends a token. It shows up as a run of the workflow, in the trigger's output under `verificationToken`. That run stops after the trigger. Paste the token into Notion's **Verify** dialog.
+:::
+
+:::step{title="Add the token in ChainOS"}
+Add a second **Notion webhook** install with that token, pick it in the trigger and publish again. The webhook URL stays the same.
+:::
+
+::
 
 ## Trigger: Notion Event
 
-Starts a workflow when Notion sends an event. Notion only lets you create webhook subscriptions by hand, and each trigger needs its own subscription:
-
-1. Install a **Notion webhook** with the token left empty.
-2. Add a **Notion Event** trigger to a workflow, pick that install, then publish the workflow and turn it on.
-3. In Notion, open your integration, go to **Webhooks** and create a subscription with the trigger's **Production URL**. Choose the events to send.
-4. Notion sends a verification token. It shows up as a run of the workflow, in the trigger's output under `verificationToken`. That run stops after the trigger.
-5. Paste the token into Notion's **Verify** dialog.
-6. Install a second **Notion webhook** with that token, pick it in the trigger and publish again. The webhook URL stays the same.
-
-Notion must be able to reach your ChainOS [public address](/self-hosted/public-address/).
+Starts a workflow when Notion sends an event. Create the subscription in Notion first. See [Set up a webhook](#set-up-a-webhook).
 
 | Field                  | Notes                                                                                                                                                        |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |

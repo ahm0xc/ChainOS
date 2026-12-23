@@ -5,6 +5,7 @@ import {
   changeEmailInput,
   changePasswordInput,
   revokeSessionInput,
+  socialProviderInput,
   setPasswordInput,
   updateNameInput,
 } from "./schemas";
@@ -18,6 +19,18 @@ export const updateName = createServerFn({ method: "POST" })
   .validator(updateNameInput)
   .handler(({ data }) => service.updateName(getRequestHeaders(), data.name));
 
+export const uploadAvatar = createServerFn({ method: "POST" })
+  .validator((data: FormData) => {
+    const file = data instanceof FormData ? data.get("file") : null;
+    if (!(file instanceof File)) throw new Error("Choose a picture to upload.");
+    return file;
+  })
+  .handler(({ data }) => service.uploadAvatar(getRequestHeaders(), data));
+
+export const removeAvatar = createServerFn({ method: "POST" }).handler(() =>
+  service.removeAvatar(getRequestHeaders()),
+);
+
 export const changeEmail = createServerFn({ method: "POST" })
   .validator(changeEmailInput)
   .handler(({ data }) => service.changeEmail(getRequestHeaders(), data));
@@ -30,9 +43,9 @@ export const setPassword = createServerFn({ method: "POST" })
   .validator(setPasswordInput)
   .handler(({ data }) => service.setPassword(getRequestHeaders(), data.newPassword));
 
-export const disconnectGithub = createServerFn({ method: "POST" }).handler(() =>
-  service.disconnectGithub(getRequestHeaders()),
-);
+export const disconnectSocial = createServerFn({ method: "POST" })
+  .validator(socialProviderInput)
+  .handler(({ data }) => service.disconnectSocial(getRequestHeaders(), data.provider));
 
 export const revokeSession = createServerFn({ method: "POST" })
   .validator(revokeSessionInput)

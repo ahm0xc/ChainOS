@@ -1,26 +1,52 @@
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
-import { useTransition } from "react";
+import type { FormEvent } from "react";
 
+import { AuthForm, AuthSubmitButton, useAuthAction } from "~/components/auth/auth-form";
 import { AuthShell } from "~/components/auth/auth-shell";
-import { Button } from "~/components/ui/button";
+import { EmailOtpForm } from "~/components/auth/email-otp-form";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
-import { Spinner } from "~/components/ui/spinner";
+import { PasswordInput } from "~/components/ui/password-input";
 import { toast } from "~/components/ui/toast";
 import { authClient, followOAuthRedirect } from "~/lib/auth/client";
-import { getSocialProviders } from "~/lib/auth/functions";
+import { getSignInMethods } from "~/lib/auth/functions";
 
 export const Route = createFileRoute("/(auth)/signup")({
-  loader: () => getSocialProviders(),
+  loader: () => getSignInMethods(),
   component: Signup,
 });
 
 function Signup() {
-  const { github } = Route.useLoaderData();
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
+  const { emailOtp, github, google } = Route.useLoaderData();
+  return (
+    <AuthShell
+      providers={{ github, google }}
+      title="Create your Chainos account"
+      description="It only takes a moment."
+      footer={
+        <>
+          Already have an account?{" "}
+          <Link
+            to="/login"
+            search={(previous) => previous}
+            className="text-brand-strong underline-offset-4 hover:underline"
+          >
+            Sign in
+          </Link>
+        </>
+      }
+    >
+      {emailOtp ? <EmailOtpForm mode="sign-up" /> : <PasswordForm />}
+    </AuthShell>
+  );
+}
 
-  function signUp(formData: FormData) {
+function PasswordForm() {
+  const router = useRouter();
+  const { startTransition } = useAuthAction();
+
+  function signUp(event: FormEvent<HTMLFormElement>) {
+    const formData = new FormData(event.currentTarget);
     startTransition(async () => {
       const { data, error } = await authClient.signUp.email({
         name: String(formData.get("name")),
@@ -41,51 +67,29 @@ function Signup() {
   }
 
   return (
-    <AuthShell
-      github={github}
-      title="Create your Chainos account"
-      description="It only takes a moment."
-      footer={
-        <>
-          Already have an account?{" "}
-          <Link
-            to="/login"
-            search={(previous) => previous}
-            className="text-brand-strong underline-offset-4 hover:underline"
-          >
-            Sign in
-          </Link>
-        </>
-      }
-    >
-      <form action={signUp}>
-        <FieldGroup>
-          <Field>
-            <FieldLabel htmlFor="name">Name</FieldLabel>
-            <Input id="name" name="name" autoComplete="name" required />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="email">Email</FieldLabel>
-            <Input id="email" name="email" type="email" autoComplete="email" required />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="password">Password</FieldLabel>
-            <Input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              minLength={8}
-              required
-            />
-            <FieldDescription>At least 8 characters.</FieldDescription>
-          </Field>
-          <Button type="submit" disabled={pending}>
-            {pending && <Spinner data-icon="inline-start" className="text-current" />}
-            {pending ? "Creating account" : "Create account"}
-          </Button>
-        </FieldGroup>
-      </form>
-    </AuthShell>
+    <AuthForm onSubmit={signUp}>
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="name">Name</FieldLabel>
+          <Input id="name" name="name" autoComplete="name" required />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="email">Email</FieldLabel>
+          <Input id="email" name="email" type="email" autoComplete="email" required />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="password">Password</FieldLabel>
+          <PasswordInput
+            id="password"
+            name="password"
+            autoComplete="new-password"
+            minLength={8}
+            required
+          />
+          <FieldDescription>At least 8 characters.</FieldDescription>
+        </Field>
+        <AuthSubmitButton pendingLabel="Creating account">Create account</AuthSubmitButton>
+      </FieldGroup>
+    </AuthForm>
   );
 }

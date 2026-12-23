@@ -12,8 +12,10 @@ import { auth } from "~/lib/auth";
 import { decryptSecret, encryptSecret } from "~/lib/crypto";
 import { db } from "~/lib/db";
 import { project } from "~/lib/db/schema";
+import { sameOriginReturnPath, withReturnQuery } from "~/lib/return-path";
 import { engineLimits } from "~/lib/runner/limits";
 
+import { oauthProviderOf } from "./oauth-provider";
 import type { StartPluginOAuthInput } from "./schemas";
 import {
   assertPluginNameFree,
@@ -35,6 +37,7 @@ type Pending = {
   scopes: string[];
   verifier: string;
   expiresAt: number;
+  returnTo: string | null;
 };
 
 const cookieName = "chainos_plugin_oauth";
@@ -74,6 +77,32 @@ function base64url(bytes: Buffer) {
   return bytes.toString("base64url");
 }
 
+async function importedCredentials(
+  userId: string,
+  projectId: string,
+  plugin: string,
+  type: string,
+  sourceId: string,
+) {
+  const source = await findOwnedPlugin(userId, sourceId);
+  const sourceOAuth = installOf(source.plugin, source.type)?.oauth;
+  const targetOAuth = installOf(plugin, type)?.oauth;
+  const sameProvider =
+    sourceOAuth &&
+    targetOAuth &&
+    sourceOAuth.authorizeUrl === targetOAuth.authorizeUrl &&
+    sourceOAuth.tokenUrl === targetOAuth.tokenUrl;
+  if (source.projectId !== projectId || !sameProvider) {
+    throw new Error("That plugin's credentials can't be used here.");
+  }
+  const clientId = source.values.clientId?.trim() ?? "";
+  const clientSecret = source.values.clientSecret?.trim() ?? "";
+  if (!clientId || !clientSecret) {
+    throw new Error("That plugin has no client ID and client secret to import.");
+  }
+  return { clientId, clientSecret };
+}
+
 export async function beginPluginOAuth(userId: string, input: StartPluginOAuthInput) {
   let projectId: string;
   let installedPluginId: string | null = null;
@@ -95,11 +124,14 @@ export async function beginPluginOAuth(userId: string, input: StartPluginOAuthIn
     plugin = input.plugin;
     type = input.type;
     name = input.name;
-    values = startValuesOf(plugin, type, input.values);
+    const imported = input.importFrom
+      ? await importedCredentials(userId, projectId, plugin, type, input.importFrom)
+      : {};
+    values = startValuesOf(plugin, type, { ...input.values, ...imported });
     await assertPluginNameFree(projectId, name);
   }
   const oauth = installOf(plugin, type)?.oauth;
-  if (!oauth) throw new Error("That kind of plugin does not connect through Google.");
+  if (!oauth) throw new Error("That kind of plugin does not sign in through OAuth.");
   const clientId = values.clientId?.trim() ?? "";
   const clientSecret = values.clientSecret?.trim() ?? "";
   if (!clientId || !clientSecret) throw new Error("Enter the client ID and the client secret.");
@@ -119,6 +151,7 @@ export async function beginPluginOAuth(userId: string, input: StartPluginOAuthIn
     scopes,
     verifier,
     expiresAt: Date.now() + pendingLifetimeSeconds * 1000,
+    returnTo: sameOriginReturnPath(input.returnTo),
   };
   setCookie(cookieName, encryptSecret(JSON.stringify(pending)), {
     httpOnly: true,
@@ -183,8 +216,8 @@ async function pluginsPageOf(projectId: string) {
 async function exchangeCode(pending: Pending, code: string) {
   const definition = installOf(pending.plugin, pending.type);
   const oauth = definition?.oauth;
-  if (!definition || !oauth)
-    throw new Error("That kind of plugin does not connect through Google.");
+  if (!definition || !oauth) throw new Error("That kind of plugin does not sign in through OAuth.");
+  const provider = oauthProviderOf(oauth);
   const signal = AbortSignal.timeout(exchangeTimeoutMs);
   const http = createPluginHttp({
     pluginName: definition.plugin.name,
@@ -212,18 +245,22 @@ async function exchangeCode(pending: Pending, code: string) {
       : {};
   if (response.status >= 400) {
     const detail = typeof body.error_description === "string" ? ` ${body.error_description}` : "";
-    throw new Error(`Google did not accept the connection.${detail}`);
+    throw new Error(`${provider} did not accept the connection.${detail}`);
   }
   if (typeof body.refresh_token !== "string" || !body.refresh_token) {
     throw new Error(
-      "Google did not return a refresh token. Remove this app at myaccount.google.com/permissions, then connect again.",
+      oauth.missingRefreshTokenHelp ??
+        "Google did not return a refresh token. Remove this app at myaccount.google.com/permissions, then connect again.",
     );
   }
   const values: InstallValues = {
     clientId: pending.clientId,
     clientSecret: pending.clientSecret,
     refreshToken: body.refresh_token,
-    scopes: typeof body.scope === "string" ? body.scope : pending.scopes.join(" "),
+    scopes:
+      typeof body.scope === "string" && !oauth.storesRequestedScopes
+        ? body.scope
+        : pending.scopes.join(" "),
   };
   const account = await oauth.account({ values, http, signal });
   return { ...values, account };
@@ -235,29 +272,36 @@ export async function finishPluginOAuth(request: Request) {
   if (!pending) {
     return redirect("/?oauthError=The+connection+expired.+Start+again+from+Plugins.");
   }
-  const page = await pluginsPageOf(pending.projectId);
-  const fail = (message: string) => redirect(`${page}?oauthError=${encodeURIComponent(message)}`);
+  const fallback = await pluginsPageOf(pending.projectId);
+  const page = sameOriginReturnPath(pending.returnTo) ?? fallback;
+  const fail = (message: string) =>
+    redirect(
+      withReturnQuery(page, { oauthError: message }) ??
+        `${fallback}?oauthError=${encodeURIComponent(message)}`,
+    );
 
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session || session.user.id !== pending.userId) {
     return fail("You were signed out or signed in as someone else. Start again from Plugins.");
   }
+  const oauth = installOf(pending.plugin, pending.type)?.oauth;
+  const provider = oauth ? oauthProviderOf(oauth) : "Google";
   const denied = query.get("error");
   if (denied) {
     return fail(
       denied === "access_denied"
-        ? "Google access was not allowed, so nothing was added."
-        : `Google stopped the connection: ${denied}.`,
+        ? `${provider} access was not allowed, so nothing was added.`
+        : `${provider} stopped the connection: ${query.get("error_description") ?? denied}.`,
     );
   }
   const code = query.get("code");
-  if (!code) return fail("Google did not send back a code. Start again from Plugins.");
+  if (!code) return fail(`${provider} did not send back a code. Start again from Plugins.`);
 
   try {
     const values = await exchangeCode(pending, code);
     if (pending.installedPluginId) await findOwnedPlugin(pending.userId, pending.installedPluginId);
     else await ownedProject(pending.userId, pending.projectId);
-    await saveConnectedPlugin({
+    const saved = await saveConnectedPlugin({
       projectId: pending.projectId,
       installedPluginId: pending.installedPluginId,
       plugin: pending.plugin,
@@ -265,7 +309,13 @@ export async function finishPluginOAuth(request: Request) {
       name: pending.name,
       values,
     });
-    return redirect(`${page}?connected=${encodeURIComponent(pending.name)}`);
+    const successQuery: Record<string, string> = pending.returnTo
+      ? { connectedInstall: saved.id }
+      : { connected: pending.name };
+    return redirect(
+      withReturnQuery(page, successQuery) ??
+        `${fallback}?connected=${encodeURIComponent(pending.name)}`,
+    );
   } catch (error) {
     return fail(messageOf(error));
   }

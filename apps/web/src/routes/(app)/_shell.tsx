@@ -4,6 +4,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { AppSidebar } from "~/components/app/app-sidebar";
 import { PendingOutlet } from "~/components/app/pending-outlet";
 import { SidebarInset, SidebarProvider } from "~/components/ui/sidebar";
+import { useWarmRoutes } from "~/hooks/use-warm-routes";
 import { listProjects } from "~/lib/projects/functions";
 
 export const Route = createFileRoute("/(app)/_shell")({
@@ -20,6 +21,7 @@ function Shell({
   children: ReactNode;
 }) {
   const { user, accounts } = Route.useRouteContext();
+  useWarmRoutes();
 
   return (
     <SidebarProvider>

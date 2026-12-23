@@ -2,9 +2,13 @@ import { jsonSchema } from "@repo/engine/graph";
 import { isTriggerType } from "@repo/engine/registry";
 import { z } from "zod";
 
+import { ownedWorkflow } from "~/lib/access";
 import { runStatuses } from "~/lib/db/schema";
 import { resolveProject, truncateJson } from "~/lib/mcp/context";
 import { defineTool } from "~/lib/mcp/define-tool";
+import { assertCanChangeTestConfig, nodeTestSourceOf } from "~/lib/mcp/node-test-args";
+import * as nodeTest from "~/lib/runs/node-test";
+import type { NodeTestScopeResult } from "~/lib/runs/node-test-scope";
 import * as runs from "~/lib/runs/service";
 import { getWorkflow } from "~/lib/workflows/service";
 
@@ -22,11 +26,51 @@ const maxChars = z
     "Longest step input or output to return, in characters. Longer values come back cut, with their size.",
   );
 
+const nodeRef = z.string().min(1).describe("Node id or key in the workflow draft.");
+
+const testFrom = z
+  .enum(["mock", "run"])
+  .optional()
+  .describe(
+    "mock uses example values for the trigger and earlier nodes. run uses what they really produced in a past run. Defaults to run when runId is given, else mock.",
+  );
+
+const testRunId = z
+  .string()
+  .min(1)
+  .optional()
+  .describe(
+    "The past run to take values from. Giving it means from run; it cannot be combined with from mock. With from run and no runId, the newest finished run is used.",
+  );
+
+async function draftNodeOf(userId: string, workflowId: string, ref: string) {
+  const found = await ownedWorkflow(userId, workflowId);
+  const node = found.workflow.draftGraph.nodes.find((item) => item.id === ref || item.key === ref);
+  if (!node)
+    throw new Error(
+      `The node ${ref} is not in the workflow draft. Use get_workflow to see the nodes.`,
+    );
+  return node;
+}
+
+function truncatedScope(scope: NodeTestScopeResult["scope"], limit: number) {
+  return {
+    trigger: truncateJson(scope.trigger, limit),
+    nodes: Object.fromEntries(
+      Object.entries(scope.nodes).map(([key, value]) => [key, truncateJson(value, limit)]),
+    ),
+    loop: scope.loop
+      ? { item: truncateJson(scope.loop.item, limit), index: scope.loop.index }
+      : null,
+  };
+}
+
 async function runReport(userId: string, id: string, limit: number) {
   const found = await runs.getRun(userId, id);
   const keyOf = new Map(found.graph.nodes.map((node) => [node.id, node.key]));
   return {
     run: found.run,
+    waitingFor: await runs.getRunWait(userId, id),
     workflowName: found.workflowName,
     projectSlug: found.projectSlug,
     version: found.version,
@@ -49,6 +93,7 @@ export const runTools = [
     title: "Run a workflow",
     description: [
       "Start a run and, by default, wait for it to finish and return each step result.",
+      "A run that reaches a long Wait node comes back with status waiting and waitingFor, which says what resumes it.",
       "mode draft runs the current draft (good for testing changes); mode published runs the published version.",
       "The trigger defaults to the Manual Trigger, or the only trigger. For a Webhook Trigger, input becomes the request body. A Schedule Trigger runs at once, with { scheduledAt, firedAt, cron, timezone } as the trigger unless input is given.",
     ].join(" "),
@@ -145,7 +190,7 @@ export const runTools = [
     name: "wait_for_run",
     title: "Wait for a run",
     description:
-      "Wait up to the given seconds for a queued or running run to finish, then return it.",
+      "Wait up to the given seconds for a queued or running run to finish or to pause at a Wait node, then return it.",
     scope: "chainos:read",
     input: z.object({
       runId,
@@ -159,15 +204,160 @@ export const runTools = [
     },
   }),
   defineTool({
+    name: "replay_run",
+    title: "Replay a run",
+    description:
+      "Start a new run with the exact trigger data of a past run, from the same trigger. Use it to retry a failed webhook, form, schedule or plugin event without waiting for the event to happen again. version same reruns the workflow as it was in that run; draft runs the current draft, to check a fix. It runs for real and counts as a run.",
+    scope: "chainos:run",
+    input: z.object({
+      runId,
+      version: z
+        .enum(["same", "draft"])
+        .default("draft")
+        .describe("same is the workflow copy the past run used. draft is the current draft."),
+      waitSeconds: z
+        .number()
+        .int()
+        .min(0)
+        .max(120)
+        .default(30)
+        .describe("How long to wait for the new run to finish. 0 returns at once."),
+      maxChars,
+    }),
+    annotations: additive,
+    run: async (context, args) => {
+      const started = await runs.replayRun(
+        context.userId,
+        { runId: args.runId, mode: args.version },
+        "mcp",
+      );
+      const finished =
+        args.waitSeconds > 0
+          ? await runs.waitForRun(context.userId, started.runId, args.waitSeconds * 1000)
+          : false;
+      return {
+        replayOf: args.runId,
+        finished,
+        ...(await runReport(context.userId, started.runId, args.maxChars)),
+      };
+    },
+  }),
+  defineTool({
+    name: "resume_run",
+    title: "Resume a waiting run",
+    description:
+      "Resume a run that is paused at a Wait node now, without waiting for its time, webhook call or form. The Wait node reports resumedBy manual.",
+    scope: "chainos:run",
+    input: z.object({ runId }),
+    annotations: idempotent,
+    run: async (context, args) => {
+      await runs.resumeRunNow(context.userId, args.runId);
+      return { resumed: true, runId: args.runId };
+    },
+  }),
+  defineTool({
     name: "cancel_run",
     title: "Cancel a run",
-    description: "Stop a queued or running run.",
+    description: "Stop a queued, running or waiting run.",
     scope: "chainos:run",
     input: z.object({ runId }),
     annotations: idempotent,
     run: async (context, args) => {
       await runs.stopRun(context.userId, args.runId);
       return { canceled: true, runId: args.runId };
+    },
+  }),
+  defineTool({
+    name: "get_node_test_input",
+    title: "Get a node's test input",
+    description: [
+      "Build the data one node would read when it runs: trigger, nodes.<key> (the outputs of earlier nodes) and loop ({ item, index } inside a Loop each branch, else null).",
+      "from mock gives example values. from run takes what the trigger and earlier nodes produced in a past run (runId, or the newest finished run), which is the way to reproduce a failure. Passing runId alone means from run.",
+      "Warnings say which values are examples, cut or hidden. Edit the result and pass parts of it to test_node as trigger, nodes or loop.",
+    ].join(" "),
+    scope: "chainos:read",
+    input: z.object({ workflowId, node: nodeRef, from: testFrom, runId: testRunId, maxChars }),
+    annotations: readOnly,
+    run: async (context, args) => {
+      const from = nodeTestSourceOf(args);
+      const node = await draftNodeOf(context.userId, args.workflowId, args.node);
+      const built = await nodeTest.getNodeTestScope(context.userId, {
+        workflowId: args.workflowId,
+        nodeId: node.id,
+        from,
+        runId: args.runId,
+      });
+      return {
+        node: node.key,
+        scope: truncatedScope(built.scope, args.maxChars),
+        warnings: built.warnings,
+      };
+    },
+  }),
+  defineTool({
+    name: "test_node",
+    title: "Test one node",
+    description: [
+      "Run only this node of the workflow draft and return its input, output and the outputs it continued on.",
+      "It runs for real: HTTP calls, messages and storage writes really happen. It does not create a run and is free; it does not count toward usage.",
+      "The node reads the same data as get_node_test_input builds (from mock, or from a past run when from is run or runId is given). trigger and loop replace those values, nodes replaces the outputs of the nodes it names, and config changes settings for this test only, key by key, without saving them; config needs the chainos:write scope.",
+      "Use it to check a node before running the whole workflow, and with from run to reproduce and fix a failure.",
+    ].join(" "),
+    scope: "chainos:run",
+    input: z.object({
+      workflowId,
+      node: nodeRef,
+      from: testFrom,
+      runId: testRunId,
+      trigger: jsonSchema.optional().describe("Replaces the trigger value."),
+      nodes: z
+        .record(z.string(), jsonSchema)
+        .optional()
+        .describe("Outputs of earlier nodes by node key, each replacing the built value."),
+      loop: z
+        .object({ item: jsonSchema, index: z.number().int().min(0) })
+        .nullable()
+        .optional()
+        .describe("Replaces the current loop pass."),
+      config: z
+        .record(z.string(), jsonSchema)
+        .optional()
+        .describe(
+          "Settings to use for this test only, merged over the node's saved settings. Needs the chainos:write scope; without it, leave this out to test the saved settings.",
+        ),
+      maxChars,
+    }),
+    annotations: additive,
+    run: async (context, args) => {
+      assertCanChangeTestConfig(context.scopes, args.config);
+      const from = nodeTestSourceOf(args);
+      const node = await draftNodeOf(context.userId, args.workflowId, args.node);
+      const built = await nodeTest.getNodeTestScope(context.userId, {
+        workflowId: args.workflowId,
+        nodeId: node.id,
+        from,
+        runId: args.runId,
+      });
+      const result = await nodeTest.testNode(context.userId, {
+        workflowId: args.workflowId,
+        nodeId: node.id,
+        scope: {
+          trigger: args.trigger === undefined ? built.scope.trigger : args.trigger,
+          nodes: { ...built.scope.nodes, ...args.nodes },
+          loop: args.loop === undefined ? built.scope.loop : args.loop,
+        },
+        config: args.config ? { ...node.config, ...args.config } : undefined,
+      });
+      return {
+        node: node.key,
+        status: result.status,
+        error: result.error,
+        handles: result.handles,
+        durationMs: result.durationMs,
+        input: truncateJson(result.input, args.maxChars),
+        output: truncateJson(result.output, args.maxChars),
+        warnings: [...built.warnings, ...result.warnings],
+      };
     },
   }),
 ];

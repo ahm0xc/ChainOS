@@ -1,13 +1,17 @@
-import { createEnv } from "@t3-oss/env-core";
-import { z } from "zod";
+import { defineEnv } from "hamur";
 
-export const env = createEnv({
-  clientPrefix: "VITE_",
-  client: {
-    VITE_DOCS_URL: z.url().default("https://docs.chainos.run"),
-    VITE_UMAMI_WEBSITE_ID: z.string().optional(),
-    VITE_UMAMI_SCRIPT_URL: z.url().optional(),
+function url(raw: string | undefined) {
+  if (!raw) return "";
+  return new URL(raw).href.replace(/\/$/, "");
+}
+
+export default defineEnv({
+  VITE_DOCS_URL: {
+    public: true,
+    static: true,
+    schema: url,
+    default: "https://docs.chainos.run",
   },
-  runtimeEnv: import.meta.env,
-  emptyStringAsUndefined: true,
+  VITE_UMAMI_WEBSITE_ID: { public: true, static: true, default: "" },
+  VITE_UMAMI_SCRIPT_URL: { public: true, static: true, schema: url, default: "" },
 });

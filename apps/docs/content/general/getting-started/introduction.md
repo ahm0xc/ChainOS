@@ -31,7 +31,7 @@ ChainOS also runs an [MCP server](/general/agents/connect/). A coding agent such
 ## Where to run it
 
 - **Self-hosted.** Run ChainOS on your own machine today. See the [Self-hosted](/self-hosted/overview/) docs.
-- **Cloud.** A hosted version is planned. See the [Cloud](/cloud/overview/) docs.
+- **Cloud.** Use the hosted version at [app.chainos.run](https://app.chainos.run), with nothing to install. See the [Cloud](/cloud/overview/) docs.
 
 These General docs apply to both.
 

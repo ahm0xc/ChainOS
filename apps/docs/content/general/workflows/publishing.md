@@ -55,3 +55,5 @@ Running the draft from the editor does not make all of these checks, so a draft 
 1. Edit the draft. The live version is not affected.
 2. Run the draft from the editor until it does what you want.
 3. Choose **Publish**. Triggers use the new version from then on.
+
+To share the published workflow as a template, see [Templates](/general/workflows/templates/).

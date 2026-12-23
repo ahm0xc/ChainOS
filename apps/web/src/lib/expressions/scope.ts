@@ -6,16 +6,11 @@ import { isTriggerType, nodeOf } from "@repo/engine/registry";
 
 import { shapeOfCode, shapeOfExpression } from "./analyze";
 import type { ExpressionScope, ScopeFunction } from "./analyze";
+import { availableTo, enclosingLoopOf, upstreamOf } from "./graph-scope";
+import type { ScopeEdge, ScopeNode } from "./graph-scope";
 import type { NodeSample } from "./samples";
 
-export type ScopeNode = {
-  id: string;
-  key: string;
-  type: string;
-  config: Record<string, JsonValue>;
-};
-
-export type ScopeEdge = { source: string; sourceHandle?: string | null; target: string };
+export type { ScopeEdge, ScopeNode } from "./graph-scope";
 
 export type ScopeInput = {
   nodeId: string;
@@ -63,35 +58,6 @@ function soleExpression(text: JsonValue | undefined) {
   return parts.length === 1 && only?.kind === "expression" ? only.value : null;
 }
 
-function reachableFrom(starts: string[], edges: ScopeEdge[]) {
-  const seen = new Set<string>(starts);
-  const stack = [...starts];
-  while (stack.length > 0) {
-    const current = stack.pop()!;
-    for (const edge of edges) {
-      if (edge.source !== current || seen.has(edge.target)) continue;
-      seen.add(edge.target);
-      stack.push(edge.target);
-    }
-  }
-  return seen;
-}
-
-function upstreamOf(nodeId: string, edges: ScopeEdge[]) {
-  const seen = new Set<string>();
-  const stack = [nodeId];
-  while (stack.length > 0) {
-    const current = stack.pop()!;
-    for (const edge of edges) {
-      if (edge.target !== current || seen.has(edge.source)) continue;
-      seen.add(edge.source);
-      stack.push(edge.source);
-    }
-  }
-  seen.delete(nodeId);
-  return seen;
-}
-
 function withDescription(shape: OutputShape, description: string): OutputShape {
   return shape.description ? shape : { ...shape, description };
 }
@@ -136,48 +102,21 @@ export function createScopeBuilder(input: Omit<ScopeInput, "nodeId">) {
     );
   }
 
-  function loopsBefore(upstream: Set<string>) {
-    return nodes
-      .filter((node) => node.type === "loop" && upstream.has(node.id))
-      .map((node) => {
-        const starts = edges
-          .filter((edge) => edge.source === node.id && edge.sourceHandle === "each")
-          .map((edge) => edge.target);
-        return { node, body: reachableFrom(starts, edges) };
-      });
-  }
-
-  // A node after a loop's Done output can read what the nodes inside the loop
-  // returned on the last pass, although no connection leads from them to it.
-  function availableTo(nodeId: string, upstream: Set<string>) {
-    const after = reachableFrom([nodeId], edges);
-    const available = new Set(upstream);
-    for (const loop of loopsBefore(upstream)) {
-      for (const id of loop.body) {
-        if (!after.has(id)) available.add(id);
-      }
-    }
-    return available;
-  }
-
   function loopShape(nodeId: string, upstream: Set<string>): OutputShape | null {
-    const loops = loopsBefore(upstream)
-      .filter((loop) => loop.body.has(nodeId))
-      .sort((a, b) => a.body.size - b.body.size);
-    const [inner] = loops;
+    const inner = enclosingLoopOf(nodeId, nodes, edges, upstream);
     if (!inner) return null;
-    const observed = samples[inner.node.id]?.input?.fields?.items;
-    const expression = soleExpression(inner.node.config.items);
+    const observed = samples[inner.id]?.input?.fields?.items;
+    const expression = soleExpression(inner.config.items);
     const list =
       observed?.type === "list"
         ? observed
         : expression
-          ? shapeOfExpression(expression, scopeOf(inner.node.id))
+          ? shapeOfExpression(expression, scopeOf(inner.id))
           : unknownShape;
     const item = list.type === "list" ? (list.items ?? unknownShape) : unknownShape;
     return {
       type: "object",
-      description: `The current pass of the loop ${inner.node.key}.`,
+      description: `The current pass of the loop ${inner.key}.`,
       fields: {
         item: withDescription(item, "The item this pass of the loop is working on."),
         index: {
@@ -207,7 +146,7 @@ export function createScopeBuilder(input: Omit<ScopeInput, "nodeId">) {
     if (building.has(nodeId)) return { roots: {}, functions: helperFunctions, unreachable: {} };
     building.add(nodeId);
     const upstream = upstreamOf(nodeId, edges);
-    const available = availableTo(nodeId, upstream);
+    const available = availableTo(nodeId, nodes, edges, upstream);
     const self = byId.get(nodeId);
     const outputs: Record<string, OutputShape> = {};
     const unreachable: Record<string, string> = {};

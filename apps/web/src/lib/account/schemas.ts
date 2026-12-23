@@ -23,7 +23,10 @@ export const changePasswordInput = z.object({
 
 export const setPasswordInput = z.object({ newPassword });
 
+export const socialProviderInput = z.object({ provider: z.enum(["github", "google"]) });
+
 export const revokeSessionInput = z.object({ sessionId: z.string().min(1) });
 
+export type SocialProvider = z.infer<typeof socialProviderInput>["provider"];
 export type ChangeEmailInput = z.infer<typeof changeEmailInput>;
 export type ChangePasswordInput = z.infer<typeof changePasswordInput>;

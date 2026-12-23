@@ -23,6 +23,7 @@ import {
   keyInfoOutput,
   modelsOutput,
 } from "./outputs.ts";
+import { openrouterSamples } from "./samples.ts";
 
 const maxImages = 10;
 const maxModelResults = 500;
@@ -106,7 +107,8 @@ export const openrouterPlugin = definePlugin({
     api_key: {
       label: "OpenRouter API key",
       description:
-        "Create a key at openrouter.ai/settings/keys. Usage is billed to your OpenRouter account, and you can set a spending limit on the key.",
+        "Run language, vision, image and embedding models through OpenRouter. Billed to your OpenRouter account.",
+      setupGuide: "/general/plugins/openrouter/#set-up",
       fields: [
         { kind: "secret", name: "apiKey", label: "API key", placeholder: "sk-or-v1-..." },
         {
@@ -149,6 +151,7 @@ export const openrouterPlugin = definePlugin({
           "{ text, json, model, finishReason, id, reasoning, usage }. text is the answer. json is the parsed answer when Output is JSON. model is the model that answered, which can be a fallback. usage is { promptTokens, completionTokens, totalTokens, cost } with cost in US dollars.",
       },
       output: chatOutput,
+      sample: openrouterSamples.chat,
       config: z.object({
         model: z.json().default(""),
         fallbackModels: z.json().default(""),
@@ -402,6 +405,7 @@ export const openrouterPlugin = definePlugin({
           "{ embeddings, embedding, count, dimensions, model, usage }. embeddings holds one vector per input text, in order. embedding is the first vector.",
       },
       output: embeddingOutput,
+      sample: openrouterSamples.create_embedding,
       config: z.object({
         model: z.json().default(""),
         input: z.json().default(""),
@@ -471,6 +475,7 @@ export const openrouterPlugin = definePlugin({
           "{ count, total, models }. Each model is { id, name, contextLength, inputModalities, outputModalities, pricing } where pricing is the US dollar price per token as { prompt, completion }. Use an id as the model of another node.",
       },
       output: modelsOutput,
+      sample: openrouterSamples.list_models,
       config: z.object({
         kind: z.enum(modelKinds).default("text"),
         search: z.json().default(""),
@@ -563,6 +568,7 @@ export const openrouterPlugin = definePlugin({
           "{ label, usage, limit, limitRemaining, isFreeTier }. Amounts are in US dollars. limit and limitRemaining are null when the key has no spending limit.",
       },
       output: keyInfoOutput,
+      sample: openrouterSamples.get_key_info,
       config: z.object({}),
       fields: [],
       run: async ({ installed, http }) => {

@@ -5,14 +5,64 @@ description: Send messages to Discord channels and members.
 
 The Discord plugin posts messages, either through a channel webhook or as a bot.
 
-## Install
-
-| Install             | Field           | Where to find it                                                                      |
-| ------------------- | --------------- | ------------------------------------------------------------------------------------- |
-| **Discord webhook** | **Webhook URL** | In Discord, open the channel's settings, then Integrations, then Webhooks.            |
-| **Discord bot**     | **Bot token**   | In the Discord Developer Portal, create an application, add a bot and copy its token. |
+## Set up
 
 A webhook posts to one channel and takes a minute to set up. A bot can post to any channel of a server it has been invited to, and can message members directly.
+
+### Set up a webhook
+
+::steps
+
+:::step{title="Open the channel's webhooks"}
+In Discord, hover the channel and choose the gear icon (**Edit Channel**), then **Integrations**, then **Webhooks**. You need the **Manage Webhooks** permission.
+:::
+
+:::step{title="Create the webhook"}
+Choose **New Webhook**, then open it to name it and set its picture. Choose **Copy Webhook URL**. It starts with `https://discord.com/api/webhooks/`.
+
+::::danger
+Anyone with this URL can post to the channel. Keep it secret. To revoke it, delete the webhook in Discord.
+::::
+
+:::
+
+:::step{title="Add it in ChainOS"}
+In ChainOS, open your project, go to the **Plugins** tab and choose the **+** on **Discord**. Keep the **Discord webhook** tab. Paste the URL into **Webhook URL**, choose **Test**, then **Add plugin**.
+:::
+
+::
+
+### Set up a bot
+
+::steps
+
+:::step{title="Create an application"}
+Open the [Discord Developer Portal](https://discord.com/developers/applications), choose **New Application**, name it and choose **Create**.
+:::
+
+:::step{title="Copy the bot token"}
+In the sidebar, choose **Bot**, then **Reset Token**, and confirm. Copy the token.
+
+::::danger
+Discord shows the token only once. Anyone with it can act as your bot.
+::::
+
+:::
+
+:::step{title="Invite the bot to your server"}
+In the sidebar, choose **OAuth2**. Under **OAuth2 URL Generator**, tick the **bot** scope, then tick **View Channels** and **Send Messages** under **Bot Permissions**. Open the **Generated URL**, pick your server and choose **Authorize**.
+
+::::note
+The bot also needs access to the channel it posts in. Check the channel's permissions if a message is refused.
+::::
+
+:::
+
+:::step{title="Add it in ChainOS"}
+In ChainOS, open your project, go to the **Plugins** tab and choose the **+** on **Discord**. Keep the **Discord bot** tab. Paste the token into **Bot token**, choose **Test**, then **Add plugin**.
+:::
+
+::
 
 ## Actions
 

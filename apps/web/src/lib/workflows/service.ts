@@ -4,6 +4,7 @@ import { validateGraph } from "@repo/engine/validate";
 import { and, desc, eq, inArray, isNull, max, ne, sql } from "drizzle-orm";
 
 import { ownedProject, ownedProjectBySlug, ownedWorkflow } from "~/lib/access";
+import { activateWorkflow } from "~/lib/billing/limits";
 import { db } from "~/lib/db";
 import { installedPlugin, project, run, secret, workflow, workflowSnapshot } from "~/lib/db/schema";
 import type { RunStatus } from "~/lib/db/schema";
@@ -16,14 +17,18 @@ import { graphHash, upsertSnapshot } from "~/lib/runner/snapshots";
 import type { CreateWorkflowInput, SaveDraftInput } from "./schemas";
 import { ensureTriggers, listTriggers, pruneTriggers } from "./triggers";
 
-export async function listWorkflows(userId: string, projectSlug?: string) {
+export async function listWorkflows(userId: string, projectSlug?: string, limit?: number) {
   const scope = projectSlug ? await ownedProjectBySlug(userId, projectSlug) : null;
-  const rows = await db
+  const query = db
     .select({
       id: workflow.id,
       name: workflow.name,
       isActive: workflow.isActive,
       isPublished: sql<number>`${workflow.publishedSnapshotId} is not null`,
+      draftGraph: workflow.draftGraph,
+      publishedHash: sql<
+        string | null
+      >`(select s.hash from workflow_snapshot s where s.id = ${workflow.publishedSnapshotId})`,
       updatedAt: workflow.updatedAt,
       projectSlug: project.slug,
       projectName: project.name,
@@ -43,9 +48,11 @@ export async function listWorkflows(userId: string, projectSlug?: string) {
       ),
     )
     .orderBy(desc(workflow.updatedAt));
-  return rows.map((row) => ({
+  const rows = await (limit ? query.limit(limit) : query);
+  return rows.map(({ draftGraph, publishedHash, ...row }) => ({
     ...row,
     isPublished: Boolean(row.isPublished),
+    hasUnpublishedChanges: publishedHash !== null && graphHash(draftGraph) !== publishedHash,
     updatedAt: row.updatedAt.getTime(),
   }));
 }
@@ -69,32 +76,36 @@ export async function createWorkflow(
 
 export async function getWorkflow(userId: string, workflowId: string) {
   const found = await ownedWorkflow(userId, workflowId);
-  const [published] = found.workflow.publishedSnapshotId
-    ? await db
-        .select({
-          snapshotId: workflowSnapshot.id,
-          version: workflowSnapshot.version,
-          hash: workflowSnapshot.hash,
-        })
-        .from(workflowSnapshot)
-        .where(eq(workflowSnapshot.id, found.workflow.publishedSnapshotId))
-    : [];
-  const secrets = await db
-    .select({ name: secret.name })
-    .from(secret)
-    .where(eq(secret.projectId, found.project.id))
-    .orderBy(secret.name);
-  const siblings = await db
-    .select({ id: workflow.id, name: workflow.name })
-    .from(workflow)
-    .where(
-      and(
-        eq(workflow.projectId, found.project.id),
-        isNull(workflow.deletedAt),
-        ne(workflow.id, found.workflow.id),
-      ),
-    )
-    .orderBy(workflow.name);
+  const [[published], secrets, siblings, triggers, installedPlugins] = await Promise.all([
+    found.workflow.publishedSnapshotId
+      ? db
+          .select({
+            snapshotId: workflowSnapshot.id,
+            version: workflowSnapshot.version,
+            hash: workflowSnapshot.hash,
+          })
+          .from(workflowSnapshot)
+          .where(eq(workflowSnapshot.id, found.workflow.publishedSnapshotId))
+      : [],
+    db
+      .select({ name: secret.name })
+      .from(secret)
+      .where(eq(secret.projectId, found.project.id))
+      .orderBy(secret.name),
+    db
+      .select({ id: workflow.id, name: workflow.name })
+      .from(workflow)
+      .where(
+        and(
+          eq(workflow.projectId, found.project.id),
+          isNull(workflow.deletedAt),
+          ne(workflow.id, found.workflow.id),
+        ),
+      )
+      .orderBy(workflow.name),
+    ensureTriggers(found.workflow.id, found.workflow.draftGraph),
+    installedPluginOptionsOf(found.project.id),
+  ]);
   return {
     id: found.workflow.id,
     name: found.workflow.name,
@@ -108,9 +119,9 @@ export async function getWorkflow(userId: string, workflowId: string) {
       slug: found.project.slug,
       name: found.project.name,
     },
-    triggers: await ensureTriggers(found.workflow.id, found.workflow.draftGraph),
+    triggers,
     secretNames: secrets.map((row) => row.name),
-    installedPlugins: await installedPluginOptionsOf(found.project.id),
+    installedPlugins,
     workflows: siblings,
   };
 }
@@ -138,8 +149,20 @@ export async function renameWorkflow(userId: string, workflowId: string, name: s
   return { name };
 }
 
-export async function publishWorkflow(userId: string, workflowId: string) {
+export async function publishWorkflow(
+  userId: string,
+  workflowId: string,
+  options?: {
+    updateTemplate?: boolean;
+    acknowledgeWarnings?: boolean;
+    activateOnFirstPublish?: boolean;
+  },
+) {
   const found = await ownedWorkflow(userId, workflowId);
+  const activating =
+    options?.activateOnFirstPublish === true &&
+    !found.workflow.publishedSnapshotId &&
+    !found.workflow.isActive;
   const graph = found.workflow.draftGraph;
   const [issue] = validateGraph(graph);
   if (issue) throw new Error(issue.message);
@@ -158,15 +181,59 @@ export async function publishWorkflow(userId: string, workflowId: string) {
     .update(workflow)
     .set({ publishedSnapshotId: snapshot.id })
     .where(eq(workflow.id, found.workflow.id));
+
+  let isActive = found.workflow.isActive;
+  let activationError: string | undefined;
+  if (activating) {
+    try {
+      await activateWorkflow(found.project.ownerId, found.workflow.id);
+      isActive = true;
+    } catch (error) {
+      activationError = activationMessage(error);
+    }
+  }
   await syncSchedules(found.workflow.id);
-  await syncPluginWebhooks(found.workflow.id);
+  try {
+    await syncPluginWebhooks(found.workflow.id);
+  } catch (error) {
+    if (!activating || !isActive) throw error;
+    isActive = false;
+    activationError = activationMessage(error);
+    await db.update(workflow).set({ isActive: false }).where(eq(workflow.id, found.workflow.id));
+    await syncSchedules(found.workflow.id);
+    await syncPluginWebhooks(found.workflow.id).catch(() => {});
+  }
   await pruneTriggers(found.workflow.id, graph);
+
+  let templateVersion: number | null = null;
+  let templateError: string | undefined;
+  if (options?.updateTemplate) {
+    try {
+      const { addTemplateVersionAfterPublish } = await import("~/lib/templates/service");
+      templateVersion = await addTemplateVersionAfterPublish(
+        userId,
+        found.workflow.id,
+        options.acknowledgeWarnings,
+      );
+    } catch (error) {
+      templateError = error instanceof Error ? error.message : "Could not update the template.";
+    }
+  }
+
   return {
     snapshotId: snapshot.id,
     version,
     hash: snapshot.hash,
     triggers: await listTriggers(found.workflow.id),
+    templateVersion,
+    isActive,
+    ...(templateError ? { templateError } : {}),
+    ...(activationError ? { activationError } : {}),
   };
+}
+
+function activationMessage(error: unknown) {
+  return error instanceof Error ? error.message : "Could not turn the workflow on.";
 }
 
 export async function setWorkflowActive(userId: string, workflowId: string, isActive: boolean) {
@@ -174,7 +241,11 @@ export async function setWorkflowActive(userId: string, workflowId: string, isAc
   if (isActive && !found.workflow.publishedSnapshotId) {
     throw new Error("Publish the workflow before turning it on.");
   }
-  await db.update(workflow).set({ isActive }).where(eq(workflow.id, found.workflow.id));
+  if (isActive && !found.workflow.isActive) {
+    await activateWorkflow(found.project.ownerId, found.workflow.id);
+  } else {
+    await db.update(workflow).set({ isActive }).where(eq(workflow.id, found.workflow.id));
+  }
   await syncSchedules(found.workflow.id);
   try {
     await syncPluginWebhooks(found.workflow.id);

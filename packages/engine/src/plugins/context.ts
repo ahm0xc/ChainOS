@@ -27,6 +27,7 @@ export function isHostAllowed(hostname: string, hosts: readonly string[]) {
   const host = hostname.toLowerCase().replace(/\.$/, "");
   return hosts.some((pattern) => {
     const rule = pattern.toLowerCase();
+    if (rule === "*") return true;
     if (rule.startsWith("*.")) return host.endsWith(rule.slice(1));
     return host === rule;
   });
@@ -102,7 +103,18 @@ export function createPluginHttp(options: {
     for (const [key, value] of Object.entries(input.query ?? {})) {
       target.searchParams.append(key, value);
     }
-    allowHost(target);
+    const origin = target.origin;
+    const allow = input.sameOrigin
+      ? (url: URL) => {
+          if (url.origin !== origin) {
+            throw new Error(
+              `The request to ${target.host} was redirected to ${url.host}, which ${pluginName} does not follow.`,
+            );
+          }
+          allowHost(url);
+        }
+      : allowHost;
+    allow(target);
     const headers = { ...input.headers };
     let body: string | Uint8Array | null = input.bodyBytes ?? input.body ?? null;
     if (input.json !== undefined) {
@@ -131,7 +143,7 @@ export function createPluginHttp(options: {
       failOnErrorStatus: input.failOnErrorStatus ?? true,
       maxResponseBytes: options.limits.maxHttpResponseBytes,
       allowPrivateNetwork: options.limits.allowPrivateNetwork,
-      allowHost,
+      allowHost: allow,
       signal: options.signal,
     });
   }

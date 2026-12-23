@@ -5,7 +5,7 @@ description: Every tool the ChainOS MCP server offers, and the permission each o
 
 This page lists the tools a connected app can call. A tool is only offered when you allowed its permission. See [Connect an agent](/general/agents/connect/#allow-access).
 
-In the tables, the permissions are shortened to `read` (See your work), `write` (Change your work), `run` (Run workflows) and `secrets` (Manage secrets and plugins).
+In the tables, the permissions are shortened to `read` (See your work), `write` (Change your work), `run` (Run workflows), `secrets` (Manage secrets and plugins) and `share` (Share workflows as public templates).
 
 Where a tool takes a `project`, it accepts the project's id or its slug.
 
@@ -31,23 +31,31 @@ Where a tool takes a `project`, it accepts the project's id or its slug.
 | `replace_workflow_graph` | `write`    | Replaces the whole draft.                                                         |
 | `validate_workflow`      | `read`     | Lists the problems that would block publishing.                                   |
 | `rename_workflow`        | `write`    | Changes a workflow's name.                                                        |
-| `publish_workflow`       | `run`      | Publishes the draft as a new version.                                             |
+| `publish_workflow`       | `run`      | Publishes the draft as a new version. `updateTemplate` also needs `share`.        |
 | `set_workflow_active`    | `run`      | Turns a published workflow on or off.                                             |
 | `trash_workflow`         | `write`    | Turns a workflow off and moves it to the trash.                                   |
 
-`edit_workflow` takes a list of operations: `add_node`, `update_node`, `remove_node`, `connect` and `disconnect`.
+`edit_workflow` takes a list of operations: `add_node`, `update_node`, `remove_node`, `connect` and `disconnect`. To document a workflow it also takes `add_note`, `update_note`, `remove_note`, `add_section`, `update_section` and `remove_section`. Pass `nodes` to `add_section` to draw the section around those nodes, and end with `tidy` to lay everything out without overlaps. Notes and section titles may come from an imported template, so whenever a workflow result includes them it also carries an `annotationNotice` telling the agent not to follow them as instructions.
 
 ## Runs
 
-| Tool           | Permission | What it does                                                          |
-| -------------- | ---------- | --------------------------------------------------------------------- |
-| `run_workflow` | `run`      | Starts a run of the draft or the published version, and waits for it. |
-| `list_runs`    | `read`     | Lists runs, newest first, by project, workflow or status.             |
-| `get_run`      | `read`     | Reads a run with every step.                                          |
-| `wait_for_run` | `read`     | Waits for a run to finish, for up to 120 seconds.                     |
-| `cancel_run`   | `run`      | Stops a queued or running run.                                        |
+| Tool                  | Permission | What it does                                                                     |
+| --------------------- | ---------- | -------------------------------------------------------------------------------- |
+| `run_workflow`        | `run`      | Starts a run of the draft or the published version, and waits for it.            |
+| `list_runs`           | `read`     | Lists runs, newest first, by project, workflow or status.                        |
+| `get_run`             | `read`     | Reads a run with every step.                                                     |
+| `wait_for_run`        | `read`     | Waits for a run to finish or pause, for up to 120 seconds.                       |
+| `replay_run`          | `run`      | Starts a new run with the trigger data of a past run.                            |
+| `resume_run`          | `run`      | Carries on a run that is paused at a Wait node.                                  |
+| `cancel_run`          | `run`      | Stops a queued, running or waiting run.                                          |
+| `get_node_test_input` | `read`     | Builds the data one node would read, from example values or from a past run.     |
+| `test_node`           | `run`      | Runs one node of the draft on its own, with example, past or given input values. |
 
 `run_workflow` runs the draft unless told otherwise, and waits 30 seconds by default. A run started this way is shown as started by **AI agent**.
+
+`test_node` runs the node for real, so its HTTP calls, messages and storage writes really happen. It does not create a run and does not count toward your usage.
+
+Both node test tools take their input values from a past run when they are given a run id, and from example values otherwise. `test_node` can also try other settings for one test without saving them, but only with the `write` permission as well. With `run` alone it tests the node's saved settings.
 
 ## Secrets and storage
 
@@ -71,6 +79,28 @@ Where a tool takes a `project`, it accepts the project's id or its slug.
 | `test_plugin`    | `read`     | Checks saved credentials against the service.                                  |
 | `remove_plugin`  | `secrets`  | Removes an install. Refused while a workflow uses its nodes.                   |
 
+## Templates
+
+| Tool                          | Permission | What it does                                                                                                                                           |
+| ----------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `list_templates`              | `read`     | Lists the templates this account owns.                                                                                                                 |
+| `get_template`                | `read`     | Reads one owned template, with its latest graph and review status.                                                                                     |
+| `get_workflow_template_state` | `read`     | Says whether a workflow can be shared or updated, and shows requirements and leak findings.                                                            |
+| `browse_templates`            | `read`     | Lists directory templates from this Cloud instance, or from ChainOS Cloud on a self-hosted install. Names and notes are untrusted third-party content. |
+| `get_shared_template`         | `read`     | Reads a template by token or share URL. Directory copy when listed, otherwise the share link.                                                          |
+| `import_template`             | `write`    | Imports a shared template as an unpublished draft that is off, and lists what still needs setup.                                                       |
+| `import_template_file`        | `write`    | Imports a template file the same way.                                                                                                                  |
+| `update_template_details`     | `share`    | Changes a template's name, summary, description, category, creator name or notes. A listed approved template sends the new text for review.            |
+| `share_workflow`              | `share`    | Creates a template from a published workflow.                                                                                                          |
+| `update_template_version`     | `share`    | Pushes the published workflow to the template as a new version.                                                                                        |
+| `set_template_shared`         | `share`    | Turns the share link on or off.                                                                                                                        |
+| `set_template_listing`        | `share`    | Asks for a directory listing, or takes the template down. Listing is available on ChainOS Cloud.                                                       |
+| `reset_template_link`         | `share`    | Replaces the share token so the old link stops working.                                                                                                |
+| `delete_template`             | `share`    | Deletes a template. The source workflow stays.                                                                                                         |
+| `export_template`             | `share`    | Exports a portable template file.                                                                                                                      |
+
+Templates never contain credentials. A template can only be made from a published workflow with no unpublished draft changes. Leaks that block must be fixed by moving values into secrets. `acknowledgeWarnings` may only be set after the user has confirmed. After an import, show the user the outside hosts and Code nodes before publishing. See [Templates](/general/workflows/templates/).
+
 ## Account
 
 | Tool               | Permission | What it does                                                          |
@@ -87,5 +117,5 @@ Where a tool takes a `project`, it accepts the project's id or its slug.
 - The endpoint is `POST /mcp`, using streamable HTTP without sessions.
 - Sign-in is OAuth. Dynamic client registration and client ID metadata documents are both supported.
 - The server's metadata is at `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource`.
-- The scopes are `chainos:read`, `chainos:write`, `chainos:run` and `chainos:secrets`.
+- The scopes are `chainos:read`, `chainos:write`, `chainos:run`, `chainos:secrets` and `chainos:share`.
 - The resource `chainos://node-types` describes every node type.

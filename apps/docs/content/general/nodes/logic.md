@@ -61,14 +61,45 @@ Loops can be nested. A loop stops with an error after 1000 passes by default. Se
 
 ## Wait
 
-Pauses the run.
+Pauses the run, then carries on from the same place.
 
-| Field       | Default | Notes                         |
-| ----------- | ------- | ----------------------------- |
-| **Seconds** | `5`     | 0 to 300, which is 5 minutes. |
+| Field      | Default                 | Notes                                                       |
+| ---------- | ----------------------- | ----------------------------------------------------------- |
+| **Resume** | `After a time interval` | What ends the pause. Each choice has its own fields, below. |
+
+| Resume                    | Fields                                                   | The run carries on when                          |
+| ------------------------- | -------------------------------------------------------- | ------------------------------------------------ |
+| **After a time interval** | **Wait for** and **Unit**                                | The time has passed.                             |
+| **At a set time**         | **Date and time**, such as `2027-01-31T09:00:00Z`        | That moment arrives. A past time does not pause. |
+| **On a webhook call**     | **Method**, **Give up after**                            | Something calls the run's resume address.        |
+| **On a form submission**  | The form's title, fields and messages, **Give up after** | Someone submits the run's form.                  |
 
 ```json
-{ "waitedSeconds": 5 }
+{ "resumedBy": "time", "waitedSeconds": 7200 }
 ```
 
-A waiting run still counts toward the number of runs that can be in progress at once.
+`resumedBy` is `time`, `webhook`, `form`, `timeout` or `manual`. After a webhook call the result also holds `method`, `headers`, `query` and `body`. After a form it holds the submitted values by field name.
+
+### Resume addresses
+
+Every run has its own two addresses, which any node can read:
+
+```text
+{{ run.resumeUrl }}
+{{ run.resumeFormUrl }}
+```
+
+Send one from a node before the Wait, for example in an email or a chat message. Anyone with the address can resume that run, so treat it like a password. It works only while the run is paused at a Wait node of the matching kind.
+
+### Long pauses
+
+A pause of up to 60 seconds holds the run in place. A longer one saves the run and frees its slot, so it does not count toward the runs in progress at once and survives a restart. The run shows as **Waiting** and can be resumed early or stopped from the [run view](/general/workflows/runs/).
+
+- **Give up after** left empty waits as long as the server allows, which is 365 days by default.
+- When the limit passes, the run carries on with `resumedBy` set to `timeout`.
+- The time limit of a run counts only the time it is working, not the time it waits.
+- A workflow started by [Run Workflow](/general/nodes/run-workflow/) can wait too. The workflow that called it waits with it and gets the result when it ends.
+- When a Wait sits on one of several branches, the other branches carry on until they have nothing left to do, and then the run pauses. A run waits for one thing at a time, so two branches that each wait are waited for one after the other. A timed wait still ends at its own time.
+- Nodes before the Wait do not run again when the run carries on.
+
+See [Limits](/general/reference/limits/).

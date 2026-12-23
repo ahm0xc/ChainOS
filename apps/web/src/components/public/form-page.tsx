@@ -144,21 +144,18 @@ export function FormPageView({
     setFieldErrors({});
     try {
       const outcome = await submit(values);
-      if (outcome.ok) {
-        if (outcome.redirectUrl && isHttpUrl(outcome.redirectUrl)) {
-          window.location.assign(outcome.redirectUrl);
-          return;
-        }
-        setDone({ title: outcome.completionTitle, message: outcome.completionMessage });
-      } else {
+      if (!outcome.ok) {
         setError(outcome.error);
         setFieldErrors(outcome.fieldErrors);
+      } else if (outcome.redirectUrl && isHttpUrl(outcome.redirectUrl)) {
+        window.location.assign(outcome.redirectUrl);
+      } else {
+        setDone({ title: outcome.completionTitle, message: outcome.completionMessage });
       }
     } catch {
       setError("Something went wrong while submitting. Try again.");
-    } finally {
-      setSubmitting(false);
     }
+    setSubmitting(false);
   }
 
   if (done) {

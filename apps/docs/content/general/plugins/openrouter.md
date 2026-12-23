@@ -5,13 +5,33 @@ description: Run language, vision, image and embedding models from many provider
 
 The OpenRouter plugin runs AI models from many providers through one account. Usage is billed to your OpenRouter account.
 
-## Install
+## Set up
 
-| Install                | Field                   | Notes                                                                   |
-| ---------------------- | ----------------------- | ----------------------------------------------------------------------- |
-| **OpenRouter API key** | **API key**             | From openrouter.ai, under Settings, then Keys. Starts with `sk-or-v1-`. |
-|                        | **Site URL (optional)** | Shown on OpenRouter's rankings.                                         |
-|                        | **App name (optional)** | Shown on OpenRouter's rankings.                                         |
+::steps
+
+:::step{title="Open the keys page"}
+Sign in at [openrouter.ai](https://openrouter.ai) and open the [Keys page](https://openrouter.ai/settings/keys). Add credits under **Credits** if you want to use paid models.
+:::
+
+:::step{title="Create a key"}
+Choose **Create Key**, enter a **Name** such as `ChainOS` and set a **Credit limit**, so a runaway workflow cannot spend more than that. Choose **Create** and copy the key. It starts with `sk-or-v1-`.
+
+::::danger
+OpenRouter shows the key only once.
+::::
+
+:::
+
+:::step{title="Add it in ChainOS"}
+In ChainOS, open your project, go to the **Plugins** tab and choose the **+** on **OpenRouter**. Paste the key into **API key**. **Site URL** and **App name** are optional and make your app appear in OpenRouter's rankings. Choose **Test**, then **Add plugin**. **Test** reports the key's name and what is left of its credit limit.
+
+::::note
+Usage is billed to your OpenRouter account.
+::::
+
+:::
+
+::
 
 ## Actions
 

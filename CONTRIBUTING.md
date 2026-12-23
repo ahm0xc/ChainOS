@@ -27,7 +27,7 @@ ChainOS is a Bun monorepo run with Turborepo.
 
 ## Setting up
 
-You need [Bun](https://bun.sh) 1.4 or newer and Node.js 22 or newer.
+You need [Bun](https://bun.sh) 1.5 or newer and Node.js 24 or newer.
 
 ```sh
 git clone https://github.com/ahm0xc/ChainOS.git

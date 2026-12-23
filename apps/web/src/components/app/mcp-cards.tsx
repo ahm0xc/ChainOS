@@ -69,14 +69,14 @@ function clientSetups(serverUrl: string) {
     {
       id: "claude-code",
       label: "Claude Code",
-      snippet: `claude mcp add --transport http chainos ${serverUrl}`,
+      snippet: `claude mcp add --transport http ChainOS ${serverUrl}`,
       hint: "Run this, then use /mcp in Claude Code to sign in.",
     },
     {
       id: "codex",
       label: "Codex",
-      snippet: `codex mcp add chainos --url ${serverUrl}`,
-      hint: "Run this, then codex mcp login chainos to sign in.",
+      snippet: `codex mcp add ChainOS --url ${serverUrl}`,
+      hint: "Run this, then codex mcp login ChainOS to sign in.",
     },
     {
       id: "opencode",
@@ -84,24 +84,24 @@ function clientSetups(serverUrl: string) {
       snippet: JSON.stringify(
         {
           $schema: "https://opencode.ai/config.json",
-          mcp: { servers: { chainos: { type: "remote", url: serverUrl } } },
+          mcp: { servers: { ChainOS: { type: "remote", url: serverUrl } } },
         },
         null,
         2,
       ),
-      hint: "Put this in opencode.json, then run opencode mcp auth chainos.",
+      hint: "Put this in opencode.json, then run opencode mcp auth ChainOS.",
     },
     {
       id: "cursor",
       label: "Cursor",
-      snippet: JSON.stringify({ mcpServers: { chainos: { url: serverUrl } } }, null, 2),
-      hint: "Put this in .cursor/mcp.json, then press Connect next to chainos in Cursor settings.",
+      snippet: JSON.stringify({ mcpServers: { ChainOS: { url: serverUrl } } }, null, 2),
+      hint: "Put this in .cursor/mcp.json, then press Connect next to ChainOS in Cursor settings.",
     },
     {
       id: "other",
       label: "Other apps",
       snippet: serverUrl,
-      hint: "Add a remote MCP server with this URL. The app opens Chainos so you can sign in and allow it.",
+      hint: "Add a remote MCP server with this URL. The app opens ChainOS so you can sign in and allow it.",
     },
   ];
 }

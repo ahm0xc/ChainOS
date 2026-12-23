@@ -1,6 +1,9 @@
 import type { JsonValue } from "@repo/engine/graph";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
+import { billableOwnerOf, insertBillableRun, sendsUsageEvents } from "~/lib/billing/limits";
+import { kickUsageEvents } from "~/lib/billing/usage-events";
+import { deleteRunFiles } from "~/lib/binary-data/run-files";
 import { db } from "~/lib/db";
 import { run } from "~/lib/db/schema";
 import type { RunTrigger } from "~/lib/db/schema";
@@ -10,6 +13,7 @@ import { toRunView } from "~/lib/runs/views";
 import { publishRunEvent } from "./events";
 import { armTestListener, finishHeldRequest } from "./held-requests";
 import { runnerState } from "./state";
+import { deleteCheckpoint, wakeParent } from "./waits";
 import { kickWorker } from "./worker";
 
 export type EnqueueInput = {
@@ -23,7 +27,8 @@ export type EnqueueInput = {
 };
 
 export async function enqueueRunWithId(id: string, input: EnqueueInput) {
-  await db.insert(run).values({
+  const owner = input.parentRunId ? null : await billableOwnerOf(input.projectId);
+  const values = {
     id,
     workflowId: input.workflowId,
     projectId: input.projectId,
@@ -32,8 +37,11 @@ export async function enqueueRunWithId(id: string, input: EnqueueInput) {
     triggerNodeId: input.triggerNodeId,
     parentRunId: input.parentRunId,
     input: input.input,
-  });
+  };
+  if (owner) await insertBillableRun(owner, values);
+  else await db.insert(run).values(values);
   kickWorker();
+  if (owner && sendsUsageEvents(owner)) kickUsageEvents();
   return id;
 }
 
@@ -49,12 +57,25 @@ export async function cancelRun(runId: string): Promise<void> {
   }
   const [canceled] = await db
     .update(run)
-    .set({ status: "canceled", finishedAt: new Date() })
-    .where(and(eq(run.id, runId), eq(run.status, "queued")))
+    .set({ status: "canceled", finishedAt: new Date(), waitUntil: null })
+    .where(and(eq(run.id, runId), inArray(run.status, ["queued", "waiting"])))
     .returning();
   if (!canceled) return;
   publishRunEvent(runId, { type: "finished", run: toRunView(canceled) });
   finishHeldRequest(runId, "canceled");
+  await deleteCheckpoint(runId);
+  const children = await db
+    .select({ id: run.id })
+    .from(run)
+    .where(and(eq(run.parentRunId, runId), inArray(run.status, ["queued", "running", "waiting"])));
+  for (const child of children) await cancelRun(child.id);
+  if (canceled.parentRunId) {
+    await wakeParent(canceled);
+  } else {
+    await deleteRunFiles({ projectId: canceled.projectId, runId }).catch((error: unknown) => {
+      console.error(`Could not delete the files of run ${runId}`, error);
+    });
+  }
 }
 
 export async function waitForTestWebhook(token: string, timeoutMs: number): Promise<string | null> {

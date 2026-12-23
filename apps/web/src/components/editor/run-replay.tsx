@@ -1,33 +1,46 @@
 import { CheckCircleIcon as CheckCircleBoldIcon } from "@solar-icons/react/bold/check-circle";
 import { CloseCircleIcon as CloseCircleBoldIcon } from "@solar-icons/react/bold/close-circle";
+import { PlayIcon as PlayBoldIcon } from "@solar-icons/react/bold/play";
 import { StopIcon as StopBoldIcon } from "@solar-icons/react/bold/stop";
+import { AltArrowDownIcon } from "@solar-icons/react/outline/alt-arrow-down";
 import { ArrowLeftIcon } from "@solar-icons/react/outline/arrow-left";
 import { PenIcon } from "@solar-icons/react/outline/pen";
-import { Link } from "@tanstack/react-router";
-import { ReactFlowProvider, useEdgesState, useNodesState } from "@xyflow/react";
+import { RestartIcon } from "@solar-icons/react/outline/restart";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { ReactFlowProvider, useEdgesState } from "@xyflow/react";
 import { useState } from "react";
 
 import { NodeGlyph } from "~/components/app/plugin-logo";
 import { RunStatusBadge } from "~/components/app/run-status";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "~/components/ui/dropdown-menu";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "~/components/ui/resizable";
 import { Separator } from "~/components/ui/separator";
 import { Spinner } from "~/components/ui/spinner";
 import { toast } from "~/components/ui/toast";
 import { useRunStream } from "~/hooks/use-run-stream";
+import { useRunWait } from "~/hooks/use-run-wait";
 import type { RunTrigger } from "~/lib/db/schema";
 import { durationOf, formatDateTime, formatDuration } from "~/lib/format";
 import type { getRun } from "~/lib/runs/functions";
-import { stopRun } from "~/lib/runs/functions";
+import { replayRun, resumeRun, stopRun } from "~/lib/runs/functions";
 import { isFinished } from "~/lib/runs/types";
 import type { StepView } from "~/lib/runs/types";
 
-import { toFlowEdges, toFlowNodes } from "./graph-model";
+import { toFlowEdges } from "./graph-model";
 import type { FlowEdge, FlowNode } from "./graph-model";
 import { nodeViewOf } from "./node-icons";
 import { nodeStatusesOf, stepsOfNode } from "./run-state";
+import { RunWaitNotice } from "./run-wait";
 import { ErrorBlock, JsonBlock, StepDetails } from "./step-details";
+import { useCanvasNodes } from "./use-canvas-nodes";
 import { WorkflowCanvas } from "./workflow-canvas";
 
 export type ReplayRun = Awaited<ReturnType<typeof getRun>>;
@@ -94,7 +107,7 @@ function StepRow({
 }
 
 function Replay({ data }: { data: ReplayRun }) {
-  const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(toFlowNodes(data.graph));
+  const { nodes, setNodes, canvasNodes, onCanvasNodesChange } = useCanvasNodes(data.graph);
   const [edges, , onEdgesChange] = useEdgesState<FlowEdge>(toFlowEdges(data.graph));
   const [pickedStepId, setPickedStepId] = useState<string | null>(null);
   const stream = useRunStream(data.run.id, {
@@ -105,11 +118,15 @@ function Replay({ data }: { data: ReplayRun }) {
   const run = stream.run ?? data.run;
   const steps = stream.steps;
   const finished = isFinished(run.status);
-  const statuses = nodeStatusesOf(steps, stream.runningNodeIds);
+  const wait = useRunWait(run.id, run.status);
+  const waiting = run.status === "waiting";
+  const statuses = nodeStatusesOf(steps, stream.runningNodeIds, wait?.nodeId);
   const selectedNode = nodes.find((node) => node.selected);
   const nodeSteps = selectedNode ? stepsOfNode(steps, selectedNode.id) : [];
   const activeStep = nodeSteps.find((step) => step.id === pickedStepId) ?? nodeSteps[0];
   const params = { projectSlug: data.projectSlug, workflowId: run.workflowId };
+  const navigate = useNavigate();
+  const [replaying, setReplaying] = useState(false);
 
   function selectStep(step: StepView) {
     setPickedStepId(step.id);
@@ -122,6 +139,24 @@ function Replay({ data }: { data: ReplayRun }) {
     );
   }
 
+  async function replay(mode: "same" | "draft") {
+    setReplaying(true);
+    try {
+      const started = await replayRun({ data: { runId: run.id, mode } });
+      await navigate({
+        to: "/p/$projectSlug/$workflowId/runs/$runId",
+        params: { ...params, runId: started.runId },
+      });
+    } catch (error) {
+      setReplaying(false);
+      toast.add({
+        type: "error",
+        title: "Couldn’t replay the run",
+        description: error instanceof Error ? error.message : "Something went wrong.",
+      });
+    }
+  }
+
   async function stop() {
     try {
       await stopRun({ data: { runId: run.id } });
@@ -129,6 +164,18 @@ function Replay({ data }: { data: ReplayRun }) {
       toast.add({
         type: "error",
         title: "Couldn’t stop the run",
+        description: error instanceof Error ? error.message : "Something went wrong.",
+      });
+    }
+  }
+
+  async function resume() {
+    try {
+      await resumeRun({ data: { runId: run.id } });
+    } catch (error) {
+      toast.add({
+        type: "error",
+        title: "Couldn’t resume the run",
         description: error instanceof Error ? error.message : "Something went wrong.",
       });
     }
@@ -179,12 +226,45 @@ function Replay({ data }: { data: ReplayRun }) {
           </span>
         </div>
         <div className="ms-auto flex shrink-0 items-center gap-2">
+          {wait && wait.kind !== "workflow" ? (
+            <Button variant="secondary" onClick={() => void resume()}>
+              <PlayBoldIcon data-icon="inline-start" />
+              Resume now
+            </Button>
+          ) : null}
           {finished ? null : (
             <Button variant="secondary" onClick={() => void stop()}>
               <StopBoldIcon data-icon="inline-start" />
               Stop
             </Button>
           )}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button variant="secondary" disabled={replaying}>
+                  {replaying ? (
+                    <Spinner data-icon="inline-start" className="text-current" />
+                  ) : (
+                    <RestartIcon data-icon="inline-start" />
+                  )}
+                  Replay
+                  <AltArrowDownIcon data-icon="inline-end" className="size-3" />
+                </Button>
+              }
+            />
+            <DropdownMenuContent align="end" className="min-w-64">
+              <DropdownMenuGroup>
+                <DropdownMenuItem onClick={() => void replay("same")}>
+                  {data.version === null
+                    ? "With this run’s draft copy"
+                    : `With version ${data.version}, as this run used`}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => void replay("draft")}>
+                  With the current draft
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <Button
             nativeButton={false}
             render={<Link to="/p/$projectSlug/$workflowId" params={params} />}
@@ -198,7 +278,7 @@ function Replay({ data }: { data: ReplayRun }) {
         <ResizablePanel id="canvas" minSize={320}>
           <div className="relative size-full">
             <WorkflowCanvas
-              nodes={nodes}
+              nodes={canvasNodes}
               edges={edges}
               context={{
                 readOnly: true,
@@ -206,7 +286,7 @@ function Replay({ data }: { data: ReplayRun }) {
                 statuses,
                 onPickNode: () => {},
               }}
-              onNodesChange={onNodesChange}
+              onNodesChange={onCanvasNodesChange}
               onEdgesChange={onEdgesChange}
             />
           </div>
@@ -226,7 +306,7 @@ function Replay({ data }: { data: ReplayRun }) {
                 <span className="text-fg-muted text-[12px]/4 font-medium tabular-nums">
                   {steps.length}
                 </span>
-                {finished ? null : <Spinner className="size-3.5" />}
+                {finished || waiting ? null : <Spinner className="size-3.5" />}
               </h2>
               {steps.length > 0 ? (
                 <ol className="flex min-h-0 flex-col gap-px overflow-y-auto px-1.5 pb-2">
@@ -273,15 +353,18 @@ function Replay({ data }: { data: ReplayRun }) {
                     <p className="text-fg-tertiary text-[12.5px]/[18px] tracking-[-0.005em]">
                       {statuses.get(selectedNode.id) === "running"
                         ? "This node is running."
-                        : finished
-                          ? "This node did not run."
-                          : "This node has not run yet."}
+                        : statuses.get(selectedNode.id) === "waiting"
+                          ? "The run is paused at this node."
+                          : finished
+                            ? "This node did not run."
+                            : "This node has not run yet."}
                     </p>
                   )}
                 </>
               ) : (
                 <>
                   {run.error ? <ErrorBlock message={run.error.message} /> : null}
+                  {wait ? <RunWaitNotice wait={wait} /> : null}
                   <JsonBlock title="Trigger input" value={data.input} />
                   <p className="text-fg-tertiary text-[12.5px]/[18px] tracking-[-0.005em]">
                     Select a node or a step to see what it received and returned.

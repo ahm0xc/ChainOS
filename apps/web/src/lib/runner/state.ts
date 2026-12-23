@@ -19,6 +19,7 @@ type RunnerState = {
   held: Map<string, (outcome: HeldOutcome) => void>;
   testListeners: Map<string, (runId: string) => void>;
   maintenanceTimer: ReturnType<typeof setInterval> | null;
+  reviewSweepTimer: ReturnType<typeof setInterval> | null;
   schedulerTimer: ReturnType<typeof setTimeout> | null;
   scheduling: boolean;
   scheduleAgain: boolean;
@@ -38,6 +39,7 @@ export const runnerState: RunnerState = (holder.__chainosRunner ??= {
   held: new Map(),
   testListeners: new Map(),
   maintenanceTimer: null,
+  reviewSweepTimer: null,
   schedulerTimer: null,
   scheduling: false,
   scheduleAgain: false,
