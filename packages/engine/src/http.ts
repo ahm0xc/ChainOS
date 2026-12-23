@@ -1,5 +1,6 @@
 import type { JsonValue } from "./graph.ts";
 import { assertPublicUrl } from "./network-guard.ts";
+import { pinnedFetch } from "./pinned-fetch.ts";
 import { sleep } from "./sleep.ts";
 
 export type HttpRequestInput = {
@@ -71,12 +72,12 @@ async function sendOnce(input: HttpRequestInput, signal: AbortSignal): Promise<H
   for (let hop = 0; hop <= maxRedirects; hop++) {
     input.allowHost?.(url);
     await assertPublicUrl(url, input.allowPrivateNetwork);
-    const response = await fetch(url, {
+    const response = await pinnedFetch(url, {
       method,
       headers: input.headers,
       body: method === "GET" ? undefined : bodyOf(body),
-      redirect: "manual",
       signal,
+      allowPrivateNetwork: input.allowPrivateNetwork,
     });
     const location = response.headers.get("location");
     if (response.status >= 300 && response.status < 400 && location) {

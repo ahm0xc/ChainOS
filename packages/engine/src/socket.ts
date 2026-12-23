@@ -1,10 +1,9 @@
-import { lookup } from "node:dns/promises";
 import { connect as connectTcp, isIP } from "node:net";
 import type { Socket } from "node:net";
 import { checkServerIdentity, connect as connectTls } from "node:tls";
 import type { PeerCertificate, TLSSocket } from "node:tls";
 
-import { isPrivateAddress } from "./network-guard.ts";
+import { resolveAllowedAddress } from "./network-guard.ts";
 import type { PluginSocket } from "./plugins/contract.ts";
 
 export type OpenSocketInput = {
@@ -27,32 +26,6 @@ function secondsOf(ms: number) {
 
 function messageOf(error: unknown) {
   return error instanceof Error ? error.message : String(error);
-}
-
-async function resolveAddress(host: string, allowPrivateNetwork: boolean) {
-  const blocked = `The connection to ${host} was blocked because it is a private or local address.`;
-  if (isIP(host)) {
-    if (!allowPrivateNetwork && isPrivateAddress(host)) throw new Error(blocked);
-    return host;
-  }
-  if (
-    !allowPrivateNetwork &&
-    (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".internal"))
-  ) {
-    throw new Error(blocked);
-  }
-  let addresses: { address: string; family: number }[];
-  try {
-    addresses = await lookup(host, { all: true });
-  } catch {
-    throw new Error(`Could not find the address of ${host}.`);
-  }
-  const first = addresses.find((entry) => entry.family === 4) ?? addresses[0];
-  if (!first) throw new Error(`Could not find the address of ${host}.`);
-  if (!allowPrivateNetwork && addresses.some((entry) => isPrivateAddress(entry.address))) {
-    throw new Error(blocked);
-  }
-  return first.address;
 }
 
 function tlsOptions(host: string, ca: string | undefined) {
@@ -272,7 +245,7 @@ export async function openSocket(input: OpenSocketInput): Promise<PluginSocket> 
     .replace(/^\[|\]$/g, "")
     .replace(/\.$/, "");
   if (input.signal?.aborted) throw input.signal.reason;
-  const address = await resolveAddress(host, input.allowPrivateNetwork);
+  const { address } = await resolveAllowedAddress(host, input.allowPrivateNetwork);
   if (input.signal?.aborted) throw input.signal.reason;
   const describe = { host, port: input.port, timeoutMs: input.timeoutMs, signal: input.signal };
   const raw = input.tls
