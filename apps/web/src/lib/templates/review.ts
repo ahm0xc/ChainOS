@@ -7,6 +7,7 @@ import { template, templateVersion, user } from "~/lib/db/schema";
 import { missingNodeTypesOf } from "./compatibility";
 import { latestPendingPerTemplate } from "./review-selection";
 import type { DecideTemplateReviewInput } from "./schemas";
+import { forgetDirectoryIndex } from "./service";
 
 async function approvedVersionsOf(templateIds: string[]) {
   const approved = new Map<string, number>();
@@ -128,6 +129,23 @@ export async function decideTemplateReview(input: DecideTemplateReviewInput) {
           lt(templateVersion.version, row.version),
         ),
       );
+    if (input.decision !== "approved") return;
+    const [listed] = await tx
+      .select({ id: templateVersion.id })
+      .from(templateVersion)
+      .where(
+        and(
+          eq(templateVersion.templateId, row.templateId),
+          eq(templateVersion.reviewStatus, "approved"),
+        ),
+      )
+      .orderBy(desc(templateVersion.version))
+      .limit(1);
+    await tx
+      .update(template)
+      .set({ listedVersionId: listed?.id ?? null })
+      .where(eq(template.id, row.templateId));
   });
+  forgetDirectoryIndex();
   return { decision: input.decision };
 }

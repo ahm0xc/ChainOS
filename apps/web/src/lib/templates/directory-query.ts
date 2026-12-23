@@ -1,8 +1,7 @@
-import { infiniteQueryOptions } from "@tanstack/react-query";
+import { queryOptions } from "@tanstack/react-query";
 
-import type { TemplateCategory } from "./categories";
 import { isTemplateCategory } from "./categories";
-import { listDirectory } from "./functions";
+import { getDirectoryIndex } from "./functions";
 
 export const directoryQueryMaxLength = 160;
 
@@ -14,18 +13,10 @@ export function directoryInputOf(search: { category?: unknown; q?: unknown }) {
   };
 }
 
-export function directoryQueryOptions(category?: TemplateCategory, query?: string) {
-  return infiniteQueryOptions({
-    queryKey: ["template-directory", category ?? null, query ?? null],
-    queryFn: async ({ pageParam }) => {
-      const next = await listDirectory({ data: { category, query, cursor: pageParam } });
-      if (pageParam && next.status !== "ok") {
-        throw new Error("The template directory could not be reached.");
-      }
-      return next;
-    },
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => last.nextCursor ?? undefined,
+export function directoryIndexQueryOptions() {
+  return queryOptions({
+    queryKey: ["template-directory"],
+    queryFn: () => getDirectoryIndex(),
     staleTime: 60_000,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,

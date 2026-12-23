@@ -17,8 +17,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { Tray, TrayDescription, TrayHeader, TrayPanel, TrayTitle } from "~/components/ui/tray";
 import type { listProjects } from "~/lib/projects/functions";
 import { isTemplateCategory } from "~/lib/templates/categories";
-import { directoryInputOf, directoryQueryOptions } from "~/lib/templates/directory-query";
-import type { listDirectory } from "~/lib/templates/functions";
+import { directoryIndexQueryOptions } from "~/lib/templates/directory-query";
+import type { getDirectoryIndex } from "~/lib/templates/functions";
 import { listMyTemplates } from "~/lib/templates/functions";
 
 const shellRoute = getRouteApi("/(app)/_shell");
@@ -37,15 +37,12 @@ export const Route = createFileRoute("/(app)/_shell/templates/")({
   }),
   loaderDeps: ({ search }) => ({ tab: search.tab }),
   shouldReload: ({ cause }) => cause !== "stay",
-  loader: async ({ deps, location, context }) => {
+  loader: async ({ deps, context }) => {
     if (deps.tab === "mine") {
       return { tab: "mine" as const, templates: await listMyTemplates() };
     }
-    const input = directoryInputOf(location.search as Partial<TemplatesSearch>);
-    const directory = await context.queryClient.ensureInfiniteQueryData(
-      directoryQueryOptions(input.category, input.query),
-    );
-    return { tab: "browse" as const, input, page: directory.pages[0] };
+    const index = await context.queryClient.ensureQueryData(directoryIndexQueryOptions());
+    return { tab: "browse" as const, index };
   },
   component: TemplatesPage,
   pendingComponent: TemplatesPending,
@@ -117,11 +114,7 @@ function TemplatesView({
   query?: string;
   data?:
     | { tab: "mine"; templates: TemplateRow[] }
-    | {
-        tab: "browse";
-        input: { category?: string; query?: string };
-        page: Awaited<ReturnType<typeof listDirectory>>;
-      };
+    | { tab: "browse"; index: Awaited<ReturnType<typeof getDirectoryIndex>> };
   projects?: Awaited<ReturnType<typeof listProjects>>;
   onTabChange?: (tab: "browse" | "mine") => void;
   onCategoryChange?: (category: string) => void;
@@ -145,8 +138,7 @@ function TemplatesView({
           </TabsList>
           <TabsContent value="browse">
             <TemplateBrowse
-              initialPage={data?.tab === "browse" ? data.page : undefined}
-              initialInput={data?.tab === "browse" ? data.input : undefined}
+              initialIndex={data?.tab === "browse" ? data.index : undefined}
               pending={!data}
               query={query}
               category={category}

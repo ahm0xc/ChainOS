@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
-import { parseDirectoryListResponse, parseDirectoryPayloadResponse } from "./directory-parse";
+import {
+  parseDirectoryIndexResponse,
+  parseDirectoryListResponse,
+  parseDirectoryPayloadResponse,
+} from "./directory-parse";
 
 const requirements = {
   plugins: [],
@@ -68,5 +72,36 @@ describe("parseDirectoryPayloadResponse", () => {
   test("rejects an untrusted payload", () => {
     expect(() => parseDirectoryPayloadResponse({ ...payload, format: "other" })).toThrow();
     expect(() => parseDirectoryPayloadResponse({ ...payload, graph: { nodes: "nope" } })).toThrow();
+  });
+});
+
+describe("parseDirectoryIndexResponse", () => {
+  const card = {
+    token: "tok_1",
+    name: payload.name,
+    summary: payload.summary,
+    category: payload.category,
+    creatorName: payload.creatorName,
+    creatorId: "user_1",
+    creatorImage: null,
+    plugins: ["discord"],
+    importCount: payload.importCount,
+    updatedAt: 1,
+  };
+
+  test("accepts the whole directory as cards", () => {
+    expect(parseDirectoryIndexResponse({ items: [card] }).items).toHaveLength(1);
+  });
+
+  test("leaves out the description and graph details", () => {
+    const parsed = parseDirectoryIndexResponse({
+      items: [{ ...card, description: "Long text", requirements }],
+    });
+    expect(Object.keys(parsed.items[0] ?? {})).not.toContain("description");
+    expect(Object.keys(parsed.items[0] ?? {})).not.toContain("requirements");
+  });
+
+  test("rejects a list without items", () => {
+    expect(() => parseDirectoryIndexResponse({ nextCursor: null })).toThrow();
   });
 });

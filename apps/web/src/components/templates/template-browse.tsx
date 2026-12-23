@@ -1,9 +1,8 @@
 import { Widget2Icon as Widget2BoldIcon } from "@solar-icons/react/bold/widget-2";
 import { MagnifierIcon } from "@solar-icons/react/outline/magnifier";
-import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { cn } from "cn";
-import { useEffect, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 
 import { PluginStack } from "~/components/app/plugin-stack";
 import { UserAvatar } from "~/components/app/user-avatar";
@@ -22,21 +21,24 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { useDebouncedValue } from "~/hooks/use-debounced-value";
 import { avatarUrlOf } from "~/lib/account/avatar";
 import {
+  directoryIndexQueryOptions,
   directoryInputOf,
   directoryQueryMaxLength,
-  directoryQueryOptions,
 } from "~/lib/templates/directory-query";
-import type { listDirectory } from "~/lib/templates/functions";
+import {
+  directoryHaystackOf,
+  directorySearchTermsOf,
+  matchesDirectoryTerms,
+} from "~/lib/templates/directory-search";
+import type { getDirectoryIndex } from "~/lib/templates/functions";
 
-import { categoryLabelOf, pluginOf, templateCategories, uniquePlugins } from "./template-meta";
+import { categoryLabelOf, pluginOf, templateCategories } from "./template-meta";
 
-type DirectoryPage = Awaited<ReturnType<typeof listDirectory>>;
-type DirectoryItem = DirectoryPage["items"][number];
-type DirectoryStatus = DirectoryPage["status"];
+type DirectoryIndex = Awaited<ReturnType<typeof getDirectoryIndex>>;
+type DirectoryItem = DirectoryIndex["items"][number];
+type DirectoryStatus = DirectoryIndex["status"];
 
 function TemplateCard({ item }: { item: DirectoryItem }) {
-  const pluginsNeeded = uniquePlugins(item.requirements);
-
   return (
     <Link
       to="/templates/browse/$token"
@@ -56,10 +58,7 @@ function TemplateCard({ item }: { item: DirectoryItem }) {
           </p>
         </div>
         <div className="flex items-center justify-between gap-3">
-          <PluginStack
-            plugins={pluginsNeeded.map((plugin) => pluginOf(plugin.plugin))}
-            className="grow"
-          />
+          <PluginStack plugins={item.plugins.map((plugin) => pluginOf(plugin))} className="grow" />
           <UserAvatar
             name={item.creatorName}
             src={avatarUrlOf({ id: item.creatorId, image: item.creatorImage })}
@@ -72,23 +71,22 @@ function TemplateCard({ item }: { item: DirectoryItem }) {
   );
 }
 
-const searchDelayMs = 350;
+const urlDelayMs = 300;
+const revealStep = 30;
 
 function sameSearch(a?: string, b?: string) {
   return (a ?? "").trim() === (b ?? "").trim();
 }
 
 export function TemplateBrowse({
-  initialPage,
-  initialInput,
+  initialIndex,
   pending = false,
   query,
   category,
   onCategoryChange,
   onQueryChange,
 }: {
-  initialPage?: DirectoryPage;
-  initialInput?: { category?: string; query?: string };
+  initialIndex?: DirectoryIndex;
   pending?: boolean;
   query?: string;
   category?: string;
@@ -96,49 +94,48 @@ export function TemplateBrowse({
   onQueryChange: (query: string) => void;
 }) {
   const [draft, setDraft] = useState(query ?? "");
-  const debouncedDraft = useDebouncedValue(draft, searchDelayMs);
+  const urlQuery = useDebouncedValue(draft, urlDelayMs);
+  const deferredDraft = useDeferredValue(draft);
   const writtenQuery = useRef(query ?? "");
   const queryChange = useRef(onQueryChange);
   const sentinel = useRef<HTMLDivElement>(null);
-  const input = directoryInputOf({ category, q: debouncedDraft });
-  const initialMatches =
-    initialPage !== undefined &&
-    initialInput !== undefined &&
-    initialInput.category === input.category &&
-    initialInput.query === input.query;
+  const input = directoryInputOf({ category, q: deferredDraft });
+  const filterKey = `${input.category ?? ""}\n${input.query ?? ""}`;
+  const [revealed, setRevealed] = useState({ key: filterKey, count: revealStep });
+  const revealedCount = revealed.key === filterKey ? revealed.count : revealStep;
 
-  const {
-    data,
-    hasNextPage,
-    isError,
-    isFetching,
-    isFetchingNextPage,
-    isFetchNextPageError,
-    isPlaceholderData,
-    fetchNextPage,
-    refetch,
-  } = useInfiniteQuery({
-    ...directoryQueryOptions(input.category, input.query),
-    initialData: initialMatches ? { pages: [initialPage], pageParams: [undefined] } : undefined,
-    placeholderData: keepPreviousData,
+  const { data, isError, isFetching, refetch } = useQuery({
+    ...directoryIndexQueryOptions(),
+    initialData: initialIndex,
     enabled: !pending,
   });
-  const page = data?.pages[0];
-  const status: DirectoryStatus | undefined = page?.status;
-  const items = data?.pages.flatMap((entry) => entry.items) ?? [];
-  const searching = isPlaceholderData || !sameSearch(draft, debouncedDraft);
-  const canAutoLoad =
-    hasNextPage && !isFetchingNextPage && !isFetchNextPageError && !isPlaceholderData;
+  const status: DirectoryStatus | undefined = data?.status;
+  const searchable = useMemo(
+    () => (data?.items ?? []).map((item) => ({ item, haystack: directoryHaystackOf(item) })),
+    [data],
+  );
+  const matches = useMemo(() => {
+    const terms = directorySearchTermsOf(input.query);
+    return searchable
+      .filter(
+        (entry) =>
+          (!input.category || entry.item.category === input.category) &&
+          matchesDirectoryTerms(entry.haystack, terms),
+      )
+      .map((entry) => entry.item);
+  }, [searchable, input.category, input.query]);
+  const items = matches.slice(0, revealedCount);
+  const hasMore = matches.length > revealedCount;
 
   useEffect(() => {
     queryChange.current = onQueryChange;
   });
 
   useEffect(() => {
-    if (sameSearch(debouncedDraft, writtenQuery.current)) return;
-    writtenQuery.current = debouncedDraft;
-    queryChange.current(debouncedDraft);
-  }, [debouncedDraft]);
+    if (sameSearch(urlQuery, writtenQuery.current)) return;
+    writtenQuery.current = urlQuery;
+    queryChange.current(urlQuery);
+  }, [urlQuery]);
 
   useEffect(() => {
     if (sameSearch(query, writtenQuery.current)) return;
@@ -148,16 +145,17 @@ export function TemplateBrowse({
 
   useEffect(() => {
     const node = sentinel.current;
-    if (!node || !canAutoLoad) return;
+    if (!node || !hasMore) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) void fetchNextPage();
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        setRevealed({ key: filterKey, count: revealedCount + revealStep });
       },
       { rootMargin: "600px 0px" },
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [canAutoLoad, fetchNextPage, items.length]);
+  }, [hasMore, filterKey, revealedCount]);
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
@@ -190,7 +188,7 @@ export function TemplateBrowse({
           ))}
         </NativeSelect>
       </div>
-      {!page && isError ? (
+      {!data && isError ? (
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -204,14 +202,14 @@ export function TemplateBrowse({
           </Button>
         </Empty>
       ) : null}
-      {!page && !isError ? (
+      {!data && !isError ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {["a", "b", "c"].map((key) => (
             <Skeleton key={key} className="h-44 rounded-[21px]" />
           ))}
         </div>
       ) : null}
-      {page && status === "off" ? (
+      {status === "off" ? (
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -225,7 +223,7 @@ export function TemplateBrowse({
           </EmptyHeader>
         </Empty>
       ) : null}
-      {page && status === "unreachable" ? (
+      {status === "unreachable" ? (
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -238,11 +236,8 @@ export function TemplateBrowse({
           </EmptyHeader>
         </Empty>
       ) : null}
-      {page && status === "ok" && items.length === 0 ? (
-        <Empty
-          aria-busy={searching}
-          className={cn("transition-opacity duration-150", searching && "opacity-60")}
-        >
+      {status === "ok" && items.length === 0 ? (
+        <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <Widget2BoldIcon />
@@ -261,37 +256,13 @@ export function TemplateBrowse({
         </Empty>
       ) : null}
       {items.length > 0 ? (
-        <div
-          aria-busy={searching}
-          className={cn(
-            "grid gap-3 transition-opacity duration-150 sm:grid-cols-2 lg:grid-cols-3",
-            searching && "opacity-60",
-          )}
-        >
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((item) => (
             <TemplateCard key={item.token} item={item} />
           ))}
         </div>
       ) : null}
-      {hasNextPage && !isFetchNextPageError ? (
-        <div ref={sentinel} aria-hidden className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {["a", "b", "c"].map((key) => (
-            <Skeleton key={key} className="h-44 rounded-[21px]" />
-          ))}
-        </div>
-      ) : null}
-      {isFetchNextPageError ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="text-fg-secondary">More templates could not be loaded.</span>
-          <Button
-            variant="secondary"
-            disabled={isFetchingNextPage}
-            onClick={() => void fetchNextPage()}
-          >
-            Try again
-          </Button>
-        </div>
-      ) : null}
+      {hasMore ? <div ref={sentinel} aria-hidden className="h-px" /> : null}
     </div>
   );
 }
