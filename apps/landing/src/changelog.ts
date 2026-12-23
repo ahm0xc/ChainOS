@@ -30,6 +30,37 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.31",
+    date: "2026-12-24",
+    title: "Editable secrets and safer HTTP requests",
+    summary:
+      "View and edit saved secrets, duplicate workflows, search templates faster and send HTTP requests that cannot be redirected by DNS tricks.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "You can show and edit the value of a saved secret from the project secrets tray.",
+          "Each workflow in the workflows table has a Duplicate action that copies its draft into a new workflow in the same project.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: ["Template search in the directory is much faster and filters results as you type."],
+      },
+      {
+        label: "Fixed",
+        items: [
+          "HTTP requests now connect to the exact address that passed the network check, so a DNS change between the check and the request can no longer reach a blocked host.",
+          "The workflow editor no longer reloads and falls out of sync after you connect a plugin.",
+        ],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has one database migration that adds a column and rebuilds an index for the template directory. It runs automatically on self-hosted installs. Back up your data before upgrading.",
+    },
+  },
+  {
     version: "0.1.30",
     date: "2026-12-23",
     title: "Quicker actions for runs and workflows",
