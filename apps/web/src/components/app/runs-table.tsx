@@ -1,10 +1,22 @@
+import { CopyIcon } from "@solar-icons/react/outline/copy";
+import { MenuDotsIcon } from "@solar-icons/react/outline/menu-dots";
+import { PenIcon } from "@solar-icons/react/outline/pen";
+import { RestartIcon } from "@solar-icons/react/outline/restart";
+import { StopCircleIcon } from "@solar-icons/react/outline/stop-circle";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useState, useTransition } from "react";
 
-import { notifyError } from "~/components/app/notify";
+import { notifyError, notifySuccess } from "~/components/app/notify";
 import { RunStatusBadge, runTriggerLabel } from "~/components/app/run-status";
 import { TimeAgo } from "~/components/app/time-ago";
 import { Button } from "~/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "~/components/ui/dropdown-menu";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Spinner } from "~/components/ui/spinner";
 import {
@@ -17,7 +29,8 @@ import {
 } from "~/components/ui/table";
 import type { RunStatus } from "~/lib/db/schema";
 import { durationOf, formatDuration } from "~/lib/format";
-import { listRuns } from "~/lib/runs/functions";
+import { listRuns, replayRun, stopRun } from "~/lib/runs/functions";
+import { isFinished } from "~/lib/runs/types";
 
 export type RunsPage = Awaited<ReturnType<typeof listRuns>>;
 export type RunRow = RunsPage["runs"][number];
@@ -40,6 +53,9 @@ function RunsTableHead({ showProject }: { showProject: boolean }) {
         <TableHead>Trigger</TableHead>
         <TableHead>Started</TableHead>
         <TableHead className="text-right">Duration</TableHead>
+        <TableHead className="w-10">
+          <span className="sr-only">Actions</span>
+        </TableHead>
       </TableRow>
     </TableHeader>
   );
@@ -80,10 +96,91 @@ export function RunsTableSkeleton({
             <TableCell>
               <Skeleton className="ml-auto h-3 w-10" />
             </TableCell>
+            <TableCell />
           </TableRow>
         ))}
       </TableBody>
     </Table>
+  );
+}
+
+function RunActions({ run }: { run: RunRow }) {
+  const router = useRouter();
+  const params = { projectSlug: run.projectSlug, workflowId: run.workflowId };
+  const running = !isFinished(run.status);
+
+  async function replay(mode: "same" | "draft") {
+    try {
+      const started = await replayRun({ data: { runId: run.id, mode } });
+      await router.navigate({
+        to: "/p/$projectSlug/$workflowId/runs/$runId",
+        params: { ...params, runId: started.runId },
+      });
+    } catch (error) {
+      notifyError("Couldn’t replay the run", error);
+    }
+  }
+
+  async function stop() {
+    try {
+      await stopRun({ data: { runId: run.id } });
+      notifySuccess("Run stopped");
+      await router.invalidate();
+    } catch (error) {
+      notifyError("Couldn’t stop the run", error);
+    }
+  }
+
+  async function copyId() {
+    try {
+      await navigator.clipboard.writeText(run.id);
+      notifySuccess("Run ID copied");
+    } catch (error) {
+      notifyError("Couldn’t copy the run ID", error);
+    }
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Actions for ${run.workflowName} run`}
+          />
+        }
+      >
+        <MenuDotsIcon />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuItem onClick={() => replay("same")}>
+          <RestartIcon />
+          Replay
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => replay("draft")}>
+          <RestartIcon />
+          Replay on latest draft
+        </DropdownMenuItem>
+        {running && (
+          <DropdownMenuItem onClick={stop}>
+            <StopCircleIcon />
+            Stop run
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onClick={() => router.navigate({ to: "/p/$projectSlug/$workflowId", params })}
+        >
+          <PenIcon />
+          Open in editor
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={copyId}>
+          <CopyIcon />
+          Copy run ID
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -137,6 +234,9 @@ export function RunsTable({
               </TableCell>
               <TableCell className="text-right font-mono text-[12px]/5 tabular-nums">
                 {formatDuration(durationOf(run.startedAt, run.finishedAt))}
+              </TableCell>
+              <TableCell className="py-0 text-right" onClick={(event) => event.stopPropagation()}>
+                <RunActions run={run} />
               </TableCell>
             </TableRow>
           );
