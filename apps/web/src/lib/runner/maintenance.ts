@@ -7,6 +7,7 @@ import { project, run, user, workflow, workflowSnapshot } from "~/lib/db/schema"
 import { pruneActivity } from "~/lib/mcp/activity";
 import { settingsOf } from "~/lib/settings/queries";
 
+import { renewPluginWebhooks } from "./plugin-webhooks";
 import { runnerState } from "./state";
 
 const day = 24 * 60 * 60 * 1000;
@@ -17,6 +18,12 @@ export async function runMaintenance() {
   await sweepRunFiles().catch((error: unknown) => {
     console.error(
       `Could not clear leftover files. ${error instanceof Error ? error.message : String(error)}`,
+    );
+  });
+
+  await renewPluginWebhooks().catch((error: unknown) => {
+    console.error(
+      `Could not renew plugin webhooks. ${error instanceof Error ? error.message : String(error)}`,
     );
   });
 

@@ -24,6 +24,7 @@ const logos: Record<string, Logo> = {
   "openai-compatible": { src: "/plugin-icons/openai-compatible.svg", tinted: true },
   openrouter: { src: "/plugin-icons/openrouter.svg", tinted: true },
   outlook: { src: "/plugin-icons/outlook.svg" },
+  "outlook-calendar": { src: "/plugin-icons/outlook-calendar.svg" },
   revenuecat: { src: "/plugin-icons/revenuecat.svg" },
   sheets: { src: "/plugin-icons/sheets.svg" },
   slack: { src: "/plugin-icons/slack.svg" },
