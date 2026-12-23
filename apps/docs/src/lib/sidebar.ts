@@ -86,6 +86,7 @@ const sidebar: { label: string; groups: Group[] }[] = [
           "general/plugins/outlook",
           "general/plugins/revenuecat",
           "general/plugins/slack",
+          "general/plugins/todoist",
           "general/plugins/typeform",
           "general/plugins/vercel",
           "general/plugins/youtube",

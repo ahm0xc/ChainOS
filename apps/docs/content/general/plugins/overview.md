@@ -3,35 +3,40 @@ title: Plugins
 description: Add nodes for outside services by saving their credentials once.
 ---
 
-A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has twenty-two:
+A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has twenty-three:
 
 | Plugin | What it does |
 | ------ | ------------ |
 
-| Plugin                                                   | What it does                                                               |
-| -------------------------------------------------------- | -------------------------------------------------------------------------- |
-| [Clerk](/general/plugins/clerk/)                         | Manage users, organizations and invitations, and react to sign-ups.        |
-| [Discord](/general/plugins/discord/)                     | Send messages to channels and members.                                     |
-| [Dropbox](/general/plugins/dropbox/)                     | Watch, read, upload, organize and share files.                             |
-| [ElevenLabs](/general/plugins/elevenlabs/)               | Turn text into speech, transcribe audio, and make sound effects and music. |
-| [Firecrawl](/general/plugins/firecrawl/)                 | Scrape pages, search the web, and crawl whole sites.                       |
-| [GitHub](/general/plugins/github/)                       | Work with issues, pull requests, files, releases and Actions.              |
-| [Gmail](/general/plugins/gmail/)                         | Send, read, search and organize email.                                     |
-| [Google Calendar](/general/plugins/google-calendar/)     | Search and manage events, calendars, RSVPs and availability.               |
-| [Google Drive](/general/plugins/google-drive/)           | Search, read, upload, organize and share files.                            |
-| [Google Forms](/general/plugins/google-forms/)           | Create and update forms, read responses, and react to changes.             |
-| [Google Sheets](/general/plugins/google-sheets/)         | Read, add, update and clear rows in spreadsheets.                          |
-| [iCloud](/general/plugins/icloud/)                       | List calendars, and search and manage iCloud Calendar events.              |
-| [Linear](/general/plugins/linear/)                       | Create, update and search issues, and react to issue changes.              |
-| [Notion](/general/plugins/notion/)                       | Update pages and databases, add blocks, and react to changes.              |
-| [OpenAI Compatible](/general/plugins/openai-compatible/) | Call any server that speaks the OpenAI API, such as Ollama or Groq.        |
-| [OpenRouter](/general/plugins/openrouter/)               | Run language, vision, image and embedding models.                          |
-| [Outlook](/general/plugins/outlook/)                     | Send, read, search and organize email.                                     |
-| [RevenueCat](/general/plugins/revenuecat/)               | Look up customers and subscriptions, and react to purchases.               |
-| [Slack](/general/plugins/slack/)                         | Send messages, manage channels, users, files, and react to events.         |
-| [Typeform](/general/plugins/typeform/)                   | React to form responses, and read and manage forms and responses.          |
-| [Vercel](/general/plugins/vercel/)                       | React to deployments and events, and redeploy, promote and cancel.         |
-| [YouTube](/general/plugins/youtube/)                     | Search YouTube and manage the videos and comments of your channel.         |
+| Plugin                                                                                 | What it does                                                               |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| [Clerk](/general/plugins/clerk/)                                                       | Manage users, organizations and invitations, and react to sign-ups.        |
+| [Discord](/general/plugins/discord/)                                                   | Send messages to channels and members.                                     |
+| [Dropbox](/general/plugins/dropbox/)                                                   | Watch, read, upload, organize and share files.                             |
+| [ElevenLabs](/general/plugins/elevenlabs/)                                             | Turn text into speech, transcribe audio, and make sound effects and music. |
+| [Firecrawl](/general/plugins/firecrawl/)                                               | Scrape pages, search the web, and crawl whole sites.                       |
+| [GitHub](/general/plugins/github/)                                                     | Work with issues, pull requests, files, releases and Actions.              |
+| [Gmail](/general/plugins/gmail/)                                                       | Send, read, search and organize email.                                     |
+| [Google Calendar](/general/plugins/google-calendar/)                                   | Search and manage events, calendars, RSVPs and availability.               |
+| [Google Drive](/general/plugins/google-drive/)                                         | Search, read, upload, organize and share files.                            |
+| [Google Forms](/general/plugins/google-forms/)                                         | Create and update forms, read responses, and react to changes.             |
+| [Google Sheets](/general/plugins/google-sheets/)                                       | Read, add, update and clear rows in spreadsheets.                          |
+| [iCloud](/general/plugins/icloud/)                                                     | List calendars, and search and manage iCloud Calendar events.              |
+| [Linear](/general/plugins/linear/)                                                     | Create, update and search issues, and react to issue changes.              |
+| [Notion](/general/plugins/notion/)                                                     | Update pages and databases, add blocks, and react to changes.              |
+| [OpenAI Compatible](/general/plugins/openai-compatible/)                               | Call any server that speaks the OpenAI API, such as Ollama or Groq.        |
+| [OpenRouter](/general/plugins/openrouter/)                                             | Run language, vision, image and embedding models.                          |
+| [Outlook](/general/plugins/outlook/)                                                   | Send, read, search and organize email.                                     |
+| [RevenueCat](/general/plugins/revenuecat/)                                             | Look up customers and subscriptions, and react to purchases.               |
+| A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has two: |
+
+| Plugin                                 | What it does                                                       |
+| -------------------------------------- | ------------------------------------------------------------------ |
+| [Slack](/general/plugins/slack/)       | Send messages, manage channels, users, files, and react to events. |
+| [Todoist](/general/plugins/todoist/)   | Add, find, update and complete tasks, and react to changes.        |
+| [Typeform](/general/plugins/typeform/) | React to form responses, and read and manage forms and responses.  |
+| [Vercel](/general/plugins/vercel/)     | React to deployments and events, and redeploy, promote and cancel. |
+| [YouTube](/general/plugins/youtube/)   | Search YouTube and manage the videos and comments of your channel. |
 
 ## Install a plugin
 

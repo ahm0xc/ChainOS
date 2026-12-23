@@ -38,6 +38,7 @@ import type { OutputShape } from "./output.ts";
 import { revenuecatPlugin } from "./revenuecat/index.ts";
 import { sheetsPlugin } from "./sheets/index.ts";
 import { slackPlugin } from "./slack/index.ts";
+import { todoistPlugin } from "./todoist/index.ts";
 import { typeformPlugin } from "./typeform/index.ts";
 import { vercelPlugin } from "./vercel/index.ts";
 import { youtubePlugin } from "./youtube/index.ts";
@@ -301,6 +302,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   typeformPlugin,
   vercelPlugin,
   linearPlugin,
+  todoistPlugin,
 ];
 
 export const registry = createRegistry(builtInPlugins);
