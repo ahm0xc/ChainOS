@@ -80,6 +80,7 @@ const sidebar: { label: string; groups: Group[] }[] = [
           "general/plugins/google-forms",
           "general/plugins/google-sheets",
           "general/plugins/icloud",
+          "general/plugins/icloud-mail",
           "general/plugins/linear",
           "general/plugins/notion",
           "general/plugins/openai-compatible",

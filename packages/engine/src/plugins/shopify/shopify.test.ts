@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 
 import type { JsonValue } from "../../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
+import { noNet } from "../../test-net.ts";
 import { defaultLimits } from "../../types.ts";
 import type { HttpFileResponse, InstallValues, PluginHttpRequest } from "../contract.ts";
 import { installOf, nodeOf, plugins } from "../registry.ts";
@@ -1028,7 +1029,11 @@ describe("install test", () => {
         },
       }),
     ]);
-    const message = await installOf("shopify", "store")!.test!({ values: legacyInstall, http });
+    const message = await installOf("shopify", "store")!.test!({
+      values: legacyInstall,
+      http,
+      net: noNet,
+    });
     expect(message).toBe(
       "Connected to My Store. The app has these scopes: read_orders, write_orders.",
     );

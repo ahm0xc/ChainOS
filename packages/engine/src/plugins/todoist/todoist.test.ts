@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { JsonValue } from "../../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
+import { noNet } from "../../test-net.ts";
 import { defaultLimits } from "../../types.ts";
 import type {
   HttpFileResponse,
@@ -165,7 +166,11 @@ describe("todoist plugin", () => {
 
   test("the account test reads who the token belongs to", async () => {
     const { http, requests } = fakeHttp([{ body: { email: "ada@acme.co", full_name: "Ada" } }]);
-    const message = await installOf("todoist", "token")?.test?.({ values: install, http });
+    const message = await installOf("todoist", "token")?.test?.({
+      values: install,
+      http,
+      net: noNet,
+    });
     expect(message).toBe("Connected to Todoist as ada@acme.co.");
     expect(requests[0]).toMatchObject({
       url: `${base}/user`,
@@ -180,7 +185,7 @@ describe("todoist plugin", () => {
       { body: { access_token: "access-1" } },
       { body: { email: "ada@acme.co" } },
     ]);
-    expect(await oauth?.account({ values, http: connected.http })).toBe("ada@acme.co");
+    expect(await oauth?.account({ values, http: connected.http, net: noNet })).toBe("ada@acme.co");
     expect(connected.requests[0]).toMatchObject({
       method: "POST",
       url: "https://api.todoist.com/oauth/access_token",
@@ -188,13 +193,15 @@ describe("todoist plugin", () => {
     expect(connected.requests[0]?.body).toContain("grant_type=refresh_token");
     expect(connected.requests[1]?.headers).toEqual({ Authorization: "Bearer access-1" });
     const refused = fakeHttp([{ status: 400, body: { error: "invalid_grant" } }]);
-    expect(await oauth?.account({ values, http: refused.http })).toBe("Todoist account");
+    expect(await oauth?.account({ values, http: refused.http, net: noNet })).toBe(
+      "Todoist account",
+    );
     expect(refused.requests).toHaveLength(1);
   });
 
   test("the app test does not call Todoist", async () => {
     const { http, requests } = fakeHttp([]);
-    const message = await installOf("todoist", "app")?.test?.({ values: app, http });
+    const message = await installOf("todoist", "app")?.test?.({ values: app, http, net: noNet });
     expect(message).toContain("Connected as ada@acme.co.");
     expect(requests).toHaveLength(0);
   });

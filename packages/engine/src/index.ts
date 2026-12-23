@@ -8,7 +8,9 @@ export {
   createPluginContext,
   createPluginFiles,
   createPluginHttp,
+  createPluginNet,
   isHostAllowed,
+  socketPorts,
 } from "./plugins/context.ts";
 export { createRedactor, sensitiveValuesOf } from "./redact.ts";
 export { validateGraph } from "./validate.ts";

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { JsonValue } from "../../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
+import { noNet } from "../../test-net.ts";
 import { defaultLimits } from "../../types.ts";
 import { createPluginFiles } from "../context.ts";
 import type { HttpFileResponse, InstallValues, PluginHttpRequest } from "../contract.ts";
@@ -107,7 +108,11 @@ describe("exa plugin", () => {
 
   test("the install test lists monitors with the key", async () => {
     const fake = fakeHttp([{ body: { data: [], hasMore: false } }]);
-    const message = await installOf("exa", "api_key")?.test?.({ values: key, http: fake.http });
+    const message = await installOf("exa", "api_key")?.test?.({
+      values: key,
+      http: fake.http,
+      net: noNet,
+    });
     expect(message).toBe("Connected to Exa.");
     expect(fake.requests).toEqual([
       { url: "https://api.exa.ai/monitors?limit=1", headers: auth, failOnErrorStatus: false },
@@ -119,12 +124,12 @@ describe("exa plugin", () => {
       { status: 401, body: { requestId: "r", error: "Invalid API key", tag: "INVALID_API_KEY" } },
     ]);
     await expect(
-      installOf("exa", "api_key")!.test!({ values: key, http: fake.http }),
+      installOf("exa", "api_key")!.test!({ values: key, http: fake.http, net: noNet }),
     ).rejects.toThrow("Exa did not accept the API key");
     const forbidden = fakeHttp([{ status: 403, body: { tag: "FEATURE_DISABLED" } }]);
-    expect(await installOf("exa", "api_key")!.test!({ values: key, http: forbidden.http })).toBe(
-      "Connected to Exa.",
-    );
+    expect(
+      await installOf("exa", "api_key")!.test!({ values: key, http: forbidden.http, net: noNet }),
+    ).toBe("Connected to Exa.");
   });
 
   test("search sends the query, filters and contents options", async () => {

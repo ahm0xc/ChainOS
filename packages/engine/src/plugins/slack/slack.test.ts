@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { JsonValue } from "../../graph.ts";
 import type { HttpResponseOutput } from "../../http.ts";
+import { noNet } from "../../test-net.ts";
 import { defaultLimits } from "../../types.ts";
 import { createPluginFiles } from "../context.ts";
 import type { InstallValues, PluginHttpRequest } from "../contract.ts";
@@ -98,6 +99,7 @@ async function runAction(
     config: definition.config.parse(config),
     installed,
     saveInstalled: async () => {},
+    net: noNet,
     resumed: null,
     suspend: () => {
       throw new Error("Slack actions do not suspend.");
@@ -152,16 +154,20 @@ describe("slack plugin", () => {
         ? { body: { ok: true, team: "Acme", user: "chainos-bot" } }
         : undefined,
     );
-    expect(await installOf("slack", "bot")?.test?.({ values: botValues, http })).toBe(
+    expect(await installOf("slack", "bot")?.test?.({ values: botValues, http, net: noNet })).toBe(
       "Connected to Acme as chainos-bot. Signing secret is saved.",
     );
 
-    expect(await installOf("slack", "webhook")?.test?.({ values: webhookValues, http })).toBe(
-      "The Slack incoming webhook URL has the right format.",
-    );
+    expect(
+      await installOf("slack", "webhook")?.test?.({ values: webhookValues, http, net: noNet }),
+    ).toBe("The Slack incoming webhook URL has the right format.");
 
     await expect(
-      installOf("slack", "webhook")?.test?.({ values: { url: "https://example.com/hook" }, http }),
+      installOf("slack", "webhook")?.test?.({
+        values: { url: "https://example.com/hook" },
+        http,
+        net: noNet,
+      }),
     ).rejects.toThrow("not a Slack incoming webhook");
   });
 

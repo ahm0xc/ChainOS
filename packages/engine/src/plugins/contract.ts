@@ -91,8 +91,27 @@ export type PluginFiles = {
 
 export type PluginStorage = EngineHost["storage"];
 
+export type PluginSocket = {
+  read: () => Promise<Uint8Array | null>;
+  write: (data: Uint8Array | string) => Promise<void>;
+  startTls: () => Promise<void>;
+  close: () => void;
+};
+
+export type PluginSocketRequest = {
+  host: string;
+  port: number;
+  tls: boolean;
+  timeoutMs?: number;
+};
+
+export type PluginNet = {
+  connect: (input: PluginSocketRequest) => Promise<PluginSocket>;
+};
+
 export type PluginContext = {
   http: PluginHttp;
+  net: PluginNet;
   files: PluginFiles;
   storage: PluginStorage;
   limits: EngineLimits;
@@ -182,11 +201,30 @@ export type WebhookTriggerSpec<TConfig> = {
   ) => Promise<JsonValue | void>;
 };
 
+export type PollResult = { items: JsonValue[]; state: JsonValue };
+
+export type PollContext<TConfig> = PluginContext & {
+  config: TConfig;
+  installed: InstallValues | null;
+  state: JsonValue;
+  limit: number;
+};
+
+// A poll trigger is checked on a timer while its workflow is published and on. Each item starts one run.
+// state is null on the first check, which should record where to start from and return no items.
+// Return at most limit items, oldest first, with the state that comes right after the last one returned.
+export type PollTriggerSpec<TConfig> = {
+  kind: "poll";
+  everyMinutes?: (config: TConfig) => number;
+  poll: (context: PollContext<TConfig>) => Promise<PollResult>;
+};
+
 export type TriggerSpec<TConfig> =
   | { kind: "manual" }
   | { kind: "schedule" }
   | { kind: "form" }
-  | WebhookTriggerSpec<TConfig>;
+  | WebhookTriggerSpec<TConfig>
+  | PollTriggerSpec<TConfig>;
 
 export type TriggerKind = TriggerSpec<unknown>["kind"];
 
@@ -198,6 +236,7 @@ export type PluginHttpLimits = { maxTimeoutMs?: number };
 export type InstallTestContext = {
   values: InstallValues;
   http: PluginHttp;
+  net: PluginNet;
   signal?: AbortSignal;
 };
 

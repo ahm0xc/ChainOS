@@ -20,6 +20,7 @@ const logos: Record<string, Logo> = {
   github: { src: "/plugin-icons/github.svg", tinted: true },
   gmail: { src: "/plugin-icons/gmail.svg" },
   icloud: { src: "/plugin-icons/icloud.svg" },
+  "icloud-mail": { src: "/plugin-icons/icloud-mail.svg" },
   linear: { src: "/plugin-icons/linear.svg", tinted: true },
   notion: { src: "/plugin-icons/notion.svg" },
   "openai-compatible": { src: "/plugin-icons/openai-compatible.svg", tinted: true },

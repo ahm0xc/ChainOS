@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { JsonValue } from "../../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
+import { noNet } from "../../test-net.ts";
 import { defaultLimits } from "../../types.ts";
 import type { InstallValues, PluginHttpRequest } from "../contract.ts";
 import { installOf, nodeOf, plugins } from "../registry.ts";
@@ -81,7 +82,7 @@ describe("github plugin", () => {
   test("the install test names the account and sends the GitHub headers", async () => {
     const { http, requests } = fakeHttp([{ body: { login: "octocat" } }]);
     const test = installOf("github", "token")?.test;
-    expect(await test?.({ values: { token: "Bearer ghp_abc" }, http })).toBe(
+    expect(await test?.({ values: { token: "Bearer ghp_abc" }, http, net: noNet })).toBe(
       "Connected as octocat.",
     );
     expect(requests[0]).toEqual({

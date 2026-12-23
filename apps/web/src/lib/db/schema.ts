@@ -40,7 +40,21 @@ export type TriggerActivation = {
   sealedState?: string;
 };
 
-export const runTriggers = ["manual", "webhook", "schedule", "workflow", "mcp", "form"] as const;
+export type PollCursor = {
+  key: string;
+  state: JsonValue;
+  error: string | null;
+};
+
+export const runTriggers = [
+  "manual",
+  "webhook",
+  "schedule",
+  "workflow",
+  "mcp",
+  "form",
+  "poll",
+] as const;
 export const runStatuses = [
   "queued",
   "running",
@@ -141,6 +155,7 @@ export const workflowSchedule = sqliteTable(
     timezone: text("timezone").notNull(),
     nextRunAt: integer("next_run_at", { mode: "timestamp_ms" }).notNull(),
     lastRunAt: integer("last_run_at", { mode: "timestamp_ms" }),
+    poll: text("poll", { mode: "json" }).$type<PollCursor>(),
     createdAt: createdAt(),
   },
   (table) => [

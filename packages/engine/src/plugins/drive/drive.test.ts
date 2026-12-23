@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { JsonValue } from "../../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
+import { noNet } from "../../test-net.ts";
 import { defaultLimits } from "../../types.ts";
 import type { EngineLimits } from "../../types.ts";
 import { createPluginFiles } from "../context.ts";
@@ -532,8 +533,8 @@ describe("drive plugin", () => {
     const { http } = fakeHttp((request) =>
       request.url.includes("openidconnect") ? { body: { email: "me@example.com" } } : {},
     );
-    expect(await installOf("drive", "account")?.test?.({ values: installedValues(), http })).toBe(
-      "Connected as me@example.com.",
-    );
+    expect(
+      await installOf("drive", "account")?.test?.({ values: installedValues(), http, net: noNet }),
+    ).toBe("Connected as me@example.com.");
   });
 });

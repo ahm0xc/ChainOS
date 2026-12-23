@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { JsonValue } from "../../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
+import { noNet } from "../../test-net.ts";
 import { defaultLimits } from "../../types.ts";
 import type { HttpFileResponse, InstallValues, PluginHttpRequest } from "../contract.ts";
 import { installOf, nodeOf, plugins } from "../registry.ts";
@@ -150,7 +151,7 @@ describe("linear plugin", () => {
         organization: { name: "Acme" },
       }),
     ]);
-    const message = await installOf("linear", "key")?.test?.({ values: install, http });
+    const message = await installOf("linear", "key")?.test?.({ values: install, http, net: noNet });
     expect(message).toBe("Connected to Linear as Jane Doe in Acme.");
     expect(requests[0]).toMatchObject({
       method: "POST",

@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { executeWorkflow } from "../../execute.ts";
 import type { JsonValue } from "../../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
+import { noNet } from "../../test-net.ts";
 import { defaultLimits } from "../../types.ts";
 import type { EngineHost } from "../../types.ts";
 import type { InstallValues, PluginHttpRequest } from "../contract.ts";
@@ -165,7 +166,7 @@ describe("notion plugin", () => {
       { body: { object: "user", type: "bot", name: "Chainos", bot: { workspace_name: "Acme" } } },
     ]);
     const check = installOf("notion", "token")?.test;
-    expect(await check?.({ values: { token: "Bearer ntn_abc" }, http })).toBe(
+    expect(await check?.({ values: { token: "Bearer ntn_abc" }, http, net: noNet })).toBe(
       "Connected to Acme as Chainos.",
     );
     expect(requests[0]).toEqual({

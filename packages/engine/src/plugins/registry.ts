@@ -13,6 +13,7 @@ import type {
   NodeDocs,
   OutputHandle,
   PluginHttpLimits,
+  PollTriggerSpec,
   TriggerDefinition,
   TriggerKind,
   WebhookTriggerSpec,
@@ -28,6 +29,7 @@ import { firecrawlPlugin } from "./firecrawl/index.ts";
 import { formsPlugin } from "./forms/index.ts";
 import { githubPlugin } from "./github/index.ts";
 import { gmailPlugin } from "./gmail/index.ts";
+import { icloudMailPlugin } from "./icloud-mail/index.ts";
 import { icloudPlugin } from "./icloud/index.ts";
 import { linearPlugin } from "./linear/index.ts";
 import { notionPlugin } from "./notion/index.ts";
@@ -81,7 +83,9 @@ export type RegisteredNode = {
   trigger: {
     kind: TriggerKind;
     webhook: WebhookTriggerSpec<Record<string, unknown>> | null;
+    poll: PollTriggerSpec<Record<string, unknown>> | null;
   } | null;
+  pollMinutes: (config: Record<string, JsonValue>) => number | null;
   outputs: (config: Record<string, JsonValue>) => OutputHandle[];
   outputShape: (config: Record<string, JsonValue>) => OutputShape | null;
   sampleOutput: (config: Record<string, JsonValue>) => JsonValue;
@@ -91,6 +95,8 @@ export type RegisteredNode = {
 };
 
 export const installedPluginField = "plugin";
+
+export const defaultPollMinutes = 5;
 
 export function nodeTypeOf(pluginId: string, name: string) {
   return pluginId === corePluginId ? name : `${pluginId}.${name}`;
@@ -128,8 +134,20 @@ function registerNode(
   const sample = definition.sample;
   const trigger =
     isTrigger && "kind" in definition
-      ? { kind: definition.kind, webhook: definition.kind === "webhook" ? definition : null }
+      ? {
+          kind: definition.kind,
+          webhook: definition.kind === "webhook" ? definition : null,
+          poll: definition.kind === "poll" ? definition : null,
+        }
       : null;
+  function pollMinutesOf(config: Record<string, JsonValue>) {
+    const poll = trigger?.poll;
+    if (!poll) return null;
+    if (!poll.everyMinutes) return defaultPollMinutes;
+    const parsed = definition.config.safeParse(config);
+    const minutes = poll.everyMinutes(parsed.success ? parsed.data : definition.config.parse({}));
+    return Number.isFinite(minutes) ? Math.max(1, Math.round(minutes)) : defaultPollMinutes;
+  }
   function shapeOf(config: Record<string, JsonValue>) {
     if (!output) return null;
     if (typeof output !== "function") return output;
@@ -163,6 +181,7 @@ function registerNode(
     docs: definition.docs ?? {},
     isTrigger,
     trigger,
+    pollMinutes: pollMinutesOf,
     outputs: (config) => {
       if (!outputs) return [{ id: defaultHandle, label: null }];
       const parsed = definition.config.safeParse(config);
@@ -252,6 +271,10 @@ export function createRegistry(plugins: readonly AnyPlugin[]) {
     return graph.nodes.filter((node) => nodeOf(node.type)?.trigger?.kind === "form");
   }
 
+  function pollNodesOf(graph: WorkflowGraph) {
+    return graph.nodes.filter((node) => nodeOf(node.type)?.trigger?.kind === "poll");
+  }
+
   function installedPluginIdsOf(graph: WorkflowGraph) {
     const ids = new Set<string>();
     for (const node of graph.nodes) {
@@ -275,6 +298,7 @@ export function createRegistry(plugins: readonly AnyPlugin[]) {
     triggerNodesOf,
     webhookNodesOf,
     formNodesOf,
+    pollNodesOf,
     installedPluginIdsOf,
   };
 }
@@ -294,6 +318,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   slackPlugin,
   calendarPlugin,
   icloudPlugin,
+  icloudMailPlugin,
   openrouterPlugin,
   elevenlabsPlugin,
   firecrawlPlugin,
@@ -327,5 +352,6 @@ export const {
   triggerNodesOf,
   webhookNodesOf,
   formNodesOf,
+  pollNodesOf,
   installedPluginIdsOf,
 } = registry;

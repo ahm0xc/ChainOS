@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { JsonValue } from "../../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
+import { noNet } from "../../test-net.ts";
 import { defaultLimits } from "../../types.ts";
 import type { InstallValues, PluginHttpRequest } from "../contract.ts";
 import { installOf, nodeOf, plugins } from "../registry.ts";
@@ -108,10 +109,10 @@ describe("clerk plugin", () => {
   test("the install test checks the key and names the instance kind", async () => {
     const { http, requests } = fakeHttp([{ body: { total_count: 1 } }, { body: {} }]);
     const test = installOf("clerk", "api_key")?.test;
-    expect(await test?.({ values: install, http })).toBe(
+    expect(await test?.({ values: install, http, net: noNet })).toBe(
       "Connected to a development instance with 1 user.",
     );
-    expect(await test?.({ values: { secretKey: "Bearer sk_live_abc" }, http })).toBe(
+    expect(await test?.({ values: { secretKey: "Bearer sk_live_abc" }, http, net: noNet })).toBe(
       "Connected to a production instance with 0 users.",
     );
     expect(requests[0]).toEqual({
@@ -520,10 +521,10 @@ describe("clerk webhook", () => {
   test("the install test checks the format of the signing secret", async () => {
     const { http } = fakeHttp([]);
     const test = installOf("clerk", "webhook")?.test;
-    expect(await test?.({ values: webhookInstall, http })).toContain("right format");
-    await expect(test?.({ values: { signingSecret: "whsec_!!!" }, http })).rejects.toThrow(
-      "signing secret is not valid",
-    );
-    await expect(test?.({ values: {}, http })).rejects.toThrow("no signing secret");
+    expect(await test?.({ values: webhookInstall, http, net: noNet })).toContain("right format");
+    await expect(
+      test?.({ values: { signingSecret: "whsec_!!!" }, http, net: noNet }),
+    ).rejects.toThrow("signing secret is not valid");
+    await expect(test?.({ values: {}, http, net: noNet })).rejects.toThrow("no signing secret");
   });
 });

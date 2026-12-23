@@ -92,3 +92,27 @@ export function schedulePayloadOf(schedule: Schedule, scheduledAt: Date, firedAt
     timezone: schedule.timezone,
   };
 }
+
+const minuteSteps = [30, 20, 15, 12, 10, 6, 5, 4, 3, 2, 1];
+const hourSteps = [12, 8, 6, 4, 3, 2, 1];
+
+export function pollIntervalOf(everyMinutes: number) {
+  if (everyMinutes >= 24 * 60) return 24 * 60;
+  if (everyMinutes >= 60) return (hourSteps.find((step) => step <= everyMinutes / 60) ?? 1) * 60;
+  return minuteSteps.find((step) => step <= everyMinutes) ?? 1;
+}
+
+export function pollScheduleOf(everyMinutes: number): Schedule {
+  const minutes = pollIntervalOf(everyMinutes);
+  const cron =
+    minutes === 24 * 60
+      ? "0 0 * * *"
+      : minutes >= 60
+        ? minutes === 60
+          ? "0 * * * *"
+          : `0 */${minutes / 60} * * *`
+        : minutes === 1
+          ? "* * * * *"
+          : `*/${minutes} * * * *`;
+  return { cron, timezone: "UTC" };
+}
