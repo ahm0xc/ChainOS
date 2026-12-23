@@ -67,9 +67,9 @@ export function requiredProject(value: JsonValue | undefined) {
 
 // A deployment is named by its ID or by its address, and Vercel looks both up in one place.
 export function deploymentOf(value: JsonValue | undefined) {
-  const text = requiredText(value, "a deployment ID or URL")
+  const [text] = requiredText(value, "a deployment ID or URL")
     .replace(/^https?:\/\//i, "")
-    .replace(/[/?#].*$/, "");
+    .split(/[/?#]/, 1);
   if (!text) throw new Error("Enter a deployment ID or URL.");
   return text;
 }

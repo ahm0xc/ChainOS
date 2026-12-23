@@ -16,7 +16,8 @@ export function bodyOf(body: JsonValue, format: MessageFormat) {
 }
 
 export function replySubjectOf(subject: string) {
-  return /^re:/i.test(subject.trim()) ? subject.trim() : `Re: ${subject.trim()}`;
+  const line = subject.replace(/[\r\n]+/g, " ").trim();
+  return /^re:/i.test(line) ? line : `Re: ${line}`;
 }
 
 function filesIn(value: JsonValue) {

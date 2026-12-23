@@ -8,7 +8,7 @@ import { isRunLimitError } from "~/lib/billing/limits";
 import { db } from "~/lib/db";
 import { project, run, workflow, workflowSnapshot, workflowTrigger } from "~/lib/db/schema";
 import { uuidv7 } from "~/lib/id";
-import { resolveInstalledPlugins } from "~/lib/plugins/service";
+import { installedValuesOf } from "~/lib/plugins/service";
 
 import { finishHeldRequest, hasTestListener, holdRequest, takeTestListener } from "./held-requests";
 import { activationStateOf } from "./plugin-webhooks";
@@ -56,14 +56,32 @@ export function parseBody(text: string, contentType: string): JsonValue {
   }
 }
 
-function responseOf(status: number, headers: Record<string, string>, body: JsonValue) {
+const blockedHeaders = [
+  "set-cookie",
+  "clear-site-data",
+  "service-worker-allowed",
+  "strict-transport-security",
+];
+
+const sandboxPolicy =
+  "sandbox allow-downloads allow-forms allow-modals allow-popups allow-presentation allow-scripts allow-top-navigation-by-user-activation";
+
+// These replies are written by workflows but served from the app's own address. The sandbox gives an
+// HTML reply an origin of its own, so its scripts cannot act as whoever is signed in here.
+function safeHeadersOf(headers: Record<string, string>) {
+  const safe = new Headers(headers);
+  for (const name of blockedHeaders) safe.delete(name);
+  safe.append("Content-Security-Policy", sandboxPolicy);
+  safe.set("X-Content-Type-Options", "nosniff");
+  return safe;
+}
+
+export function responseOf(status: number, authored: Record<string, string>, body: JsonValue) {
+  const headers = safeHeadersOf(authored);
   if (body === null || body === "") return new Response(null, { status, headers });
   if (typeof body === "string") {
-    const hasType = Object.keys(headers).some((key) => key.toLowerCase() === "content-type");
-    return new Response(body, {
-      status,
-      headers: hasType ? headers : { ...headers, "Content-Type": "text/plain; charset=utf-8" },
-    });
+    if (!headers.has("content-type")) headers.set("Content-Type", "text/plain; charset=utf-8");
+    return new Response(body, { status, headers });
   }
   return Response.json(body, { status, headers });
 }
@@ -126,15 +144,10 @@ export async function handleWebhook(request: Request, token: string, mode: "live
   let installed: Record<string, string> | null = null;
   if (definition.install) {
     const installedPluginId = String(node.config[installedPluginField] ?? "");
-    const installedPlugins = await resolveInstalledPlugins(
-      found.projectId,
-      installedPluginId ? [installedPluginId] : [],
-    );
-    const resolved = installedPlugins[installedPluginId];
-    if (!resolved) {
+    installed = await installedValuesOf(found.projectId, definition.install, installedPluginId);
+    if (!installed) {
       return reply(503, { error: "This webhook has no plugin. Choose one in the workflow." });
     }
-    installed = resolved.values;
   }
   let parsed: WebhookParseResult;
   try {

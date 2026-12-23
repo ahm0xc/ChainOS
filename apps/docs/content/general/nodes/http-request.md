@@ -63,5 +63,5 @@ By default a `4xx` or `5xx` response fails the node. Set **On a 4xx or 5xx statu
 
 - A response larger than 5 MB is not read, and the node fails.
 - The response is returned as text or JSON. To download a file, use a plugin node such as Google Drive's Download File.
-- The node follows up to 5 redirects.
+- The node follows up to 5 redirects. When one leads to another host, `Authorization` and your own headers, such as an API key, are not sent along.
 - Addresses on your private network are blocked unless you [allow them](/self-hosted/configuration/#private-network).

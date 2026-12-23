@@ -137,6 +137,7 @@ export function propertyOf(
   value: string,
   params: Record<string, string> = {},
 ): IcsProperty {
+  if (/[\r\n]/.test(value)) throw new Error(`${name} must be on one line.`);
   const head = Object.entries(params)
     .map(([key, item]) => paramOf(key, item))
     .join("");

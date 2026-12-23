@@ -2,7 +2,7 @@ import { textOf } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
 import type { EngineLimits } from "../../types.ts";
 import type { PluginFiles } from "../contract.ts";
-import { isFileValue } from "../files.ts";
+import { isFileValue, mimeHeaderOf } from "../files.ts";
 import type { FileValue } from "../files.ts";
 
 const multipartOverheadBytes = 64 * 1024;
@@ -33,7 +33,7 @@ export function formDataOf(
     ([name, value]) =>
       `--${boundary}\r\nContent-Disposition: form-data; name="${escapedOf(name)}"\r\n\r\n${value}\r\n`,
   );
-  const head = `${parts.join("")}--${boundary}\r\nContent-Disposition: form-data; name="${escapedOf(file.field)}"; filename="${escapedOf(file.name)}"\r\nContent-Type: ${file.mimeType}\r\n\r\n`;
+  const head = `${parts.join("")}--${boundary}\r\nContent-Disposition: form-data; name="${escapedOf(file.field)}"; filename="${escapedOf(file.name)}"\r\nContent-Type: ${mimeHeaderOf(file.mimeType)}\r\n\r\n`;
   const tail = `\r\n--${boundary}--\r\n`;
   return {
     contentType: `multipart/form-data; boundary=${boundary}`,

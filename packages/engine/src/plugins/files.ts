@@ -47,6 +47,10 @@ export function isFileValue(value: JsonValue | undefined): value is FileValue {
   );
 }
 
+export function mimeHeaderOf(mimeType: string) {
+  return /^[\x20-\x7e]+$/.test(mimeType) ? mimeType : "application/octet-stream";
+}
+
 export function isInlineFile(file: FileValue): file is InlineFile {
   return "base64" in file && typeof file.base64 === "string";
 }

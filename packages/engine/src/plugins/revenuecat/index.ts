@@ -5,6 +5,7 @@ import type { JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec } from "../contract.ts";
 import { pairSchema } from "../core/schemas.ts";
+import { newWebhookSecret, savedSecretOf } from "../webhook-secret.ts";
 import {
   callRevenueCat,
   isRecord,
@@ -227,8 +228,8 @@ export const revenuecatPlugin = definePlugin({
           ? "Enter at least one event type."
           : null,
       method: () => "POST",
-      parse: async ({ request, installed }) => {
-        const expected = await webhookHeaderOf(secretKeyOf(installed));
+      parse: async ({ request, installed, state }) => {
+        const expected = savedSecretOf(state) ?? (await webhookHeaderOf(secretKeyOf(installed)));
         if (!isAuthorized(request.headers.authorization, expected)) {
           return {
             response: {
@@ -242,6 +243,7 @@ export const revenuecatPlugin = definePlugin({
       },
       enable: async ({ config, installed, http, signal, webhookUrl }) => {
         const appId = textOf(config.appId).trim();
+        const secret = newWebhookSecret();
         const suffix = new URL(webhookUrl).pathname.split("/").pop()?.slice(0, 8) ?? "";
         const body = await callRevenueCat({
           http,
@@ -254,7 +256,7 @@ export const revenuecatPlugin = definePlugin({
             json: {
               name: `Chainos ${suffix}`.trim(),
               url: webhookUrl,
-              authorization_header: await webhookHeaderOf(secretKeyOf(installed)),
+              authorization_header: secret,
               environment: config.environment === "both" ? null : config.environment,
               event_types: eventTypesOf(config.events, config.customEvents),
               ...(appId ? { app_id: appId } : {}),
@@ -263,7 +265,7 @@ export const revenuecatPlugin = definePlugin({
         });
         const integrationId = isRecord(body) ? stringOf(body.id) : null;
         if (!integrationId) throw new Error("RevenueCat did not return the webhook it created.");
-        return { integrationId };
+        return { integrationId, secret };
       },
       disable: async ({ installed, http, signal, state }) => {
         const integrationId = isRecord(state) ? stringOf(state.integrationId) : null;

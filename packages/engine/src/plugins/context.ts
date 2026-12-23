@@ -40,6 +40,16 @@ export function isHostAllowed(hostname: string, hosts: readonly string[]) {
   });
 }
 
+// The URL parser drops dot segments even when they are percent-encoded, so an ID of ".." would
+// point an authenticated request at a different endpoint.
+function hasDotSegment(url: string) {
+  const path = url
+    .replace(/[\t\n\r]/g, "")
+    .replace(/^[^:/?#]+:[\\/]*/, "")
+    .split(/[?#]/, 1)[0]!;
+  return path.split(/[\\/]/).some((segment) => /^(?:\.|%2e){1,2}$/i.test(segment));
+}
+
 function tooLarge(name: string, maxBytes: number) {
   return `${name || "The file"} is larger than ${megabytesOf(maxBytes)} MB, which is the most a file can be here.`;
 }
@@ -101,6 +111,11 @@ export function createPluginHttp(options: {
   }
 
   async function send(input: PluginHttpRequest, responseType: "text" | "bytes" | "stream") {
+    if (hosts && hasDotSegment(input.url)) {
+      throw new Error(
+        `The request was not sent because an ID or name in its address is only dots, which ${pluginName} does not use.`,
+      );
+    }
     let target: URL;
     try {
       target = new URL(input.url);

@@ -20,7 +20,7 @@ export type RawMessage = {
 const lineBreak = "\r\n";
 const maxRecipients = 100;
 const maxEncodedWordBytes = 45;
-const emailPattern = /^[^\s@<>(),;:"[\]\\]+@[^\s@<>(),;:"[\]\\]+\.[^\s@<>(),;:"[\]\\]+$/;
+const emailPattern = /^[^\s@<>(),;:"[\]\\]+@[^\s@<>(),;:"[\]\\.]+(?:\.[^\s@<>(),;:"[\]\\.]+)+$/;
 
 function hasLineBreak(value: string) {
   return /[\r\n]/.test(value);

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { JsonValue } from "../../graph.ts";
+import type { GraphNode, JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec } from "../contract.ts";
 import { accountOf, googleAuthorizeUrl, googleTokenUrl, isRecord } from "../google/api.ts";
@@ -35,7 +35,7 @@ import {
   valuesPath,
   wholeNumberOf,
 } from "./sheet.ts";
-import type { SheetInfo, Spreadsheet } from "./sheet.ts";
+import type { OwnFormulas, SheetInfo, Spreadsheet } from "./sheet.ts";
 import { appendTo, updateIn } from "./write.ts";
 import type { Target } from "./write.ts";
 
@@ -60,7 +60,7 @@ const rowFields = {
   columns: z.array(pairSchema).default([]),
   data: z.json().default(""),
   unknownColumns: z.enum(["add", "ignore", "error"]).default("add"),
-  cellFormat: z.enum(["user_entered", "raw"]).default("user_entered"),
+  cellFormat: z.enum(["user_entered", "formulas", "raw"]).default("user_entered"),
 };
 
 const spreadsheetField: FieldSpec = {
@@ -109,10 +109,10 @@ const columnsField: FieldSpec = {
 };
 
 const dataField: FieldSpec = {
-  kind: "textarea",
+  kind: "code",
+  language: "json",
   name: "data",
   label: "Row data",
-  rows: 6,
   placeholder: '{{ trigger.body.rows }}  or  { "Name": "Ada", "Email": "ada@example.com" }',
   showWhen: { field: "mapping", equals: ["json"] },
 };
@@ -134,9 +134,10 @@ const cellFormatField: FieldSpec = {
   label: "Cell format",
   options: [
     { value: "user_entered", label: "As if typed in Sheets" },
+    { value: "formulas", label: "As if typed, formulas from data too" },
     { value: "raw", label: "Exactly as given" },
   ],
-  help: "As if typed turns 3.5 into a number, 2026-01-31 into a date and =SUM(A:A) into a formula. Exactly as given stores everything as it is.",
+  help: "As if typed turns 3.5 into a number, 2026-01-31 into a date and a formula written here, such as =SUM(A:A), into a formula. A formula that comes from data is kept as text unless you allow it, because it could send the contents of the sheet elsewhere. Exactly as given stores everything as it is.",
 };
 
 const matchByField: FieldSpec = {
@@ -204,8 +205,27 @@ function sheetNamesOf(value: JsonValue) {
   return names;
 }
 
+function ownFormulasOf(
+  source: Record<string, JsonValue>,
+  config: z.output<z.ZodObject<typeof rowFields>>,
+): OwnFormulas {
+  if (config.mapping === "json") {
+    const text = typeof source.data === "string" ? source.data : "";
+    return (value) => text.includes(JSON.stringify(value));
+  }
+  const pairs = Array.isArray(source.columns) ? source.columns : [];
+  const written = new Set(
+    config.columns.flatMap(({ value }, index) => {
+      const pair = pairs[index];
+      const text = isRecord(pair) ? pair.value : null;
+      return typeof text === "string" && /^\s*[=+-]/.test(text) ? [value] : [];
+    }),
+  );
+  return (value) => written.has(value);
+}
+
 async function targetOf(
-  context: CallContext,
+  context: CallContext & { node: GraphNode },
   config: z.output<z.ZodObject<typeof rowFields>>,
 ): Promise<Target> {
   const call = callOf(context, writeScope);
@@ -217,6 +237,7 @@ async function targetOf(
     headerRow: headerRowOf(config.headerRow),
     unknownColumns: config.unknownColumns,
     cellFormat: config.cellFormat,
+    ownFormulas: ownFormulasOf(context.node.config, config),
   };
 }
 

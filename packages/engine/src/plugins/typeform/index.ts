@@ -4,6 +4,7 @@ import { textOf } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec, InstallValues, PluginHttp, WebhookParseResult } from "../contract.ts";
+import { newWebhookSecret, savedSecretOf } from "../webhook-secret.ts";
 import {
   apiBaseOf,
   apiHosts,
@@ -248,8 +249,9 @@ export const typeformPlugin = definePlugin({
       ],
       validate: requireForm,
       method: () => "POST",
-      parse: async ({ request, installed }) => {
-        const rejection = await rejectionOf(request, tokenOf(installed));
+      parse: async ({ request, installed, state }) => {
+        const secret = savedSecretOf(state) ?? (await webhookSecretOf(tokenOf(installed)));
+        const rejection = await rejectionOf(request, secret);
         if (rejection) return answerOf(401, { error: rejection });
         const payload = eventPayloadOf(request.body);
         return payload ? { payload } : answerOf(200, { skipped: true });
@@ -257,6 +259,7 @@ export const typeformPlugin = definePlugin({
       enable: async ({ config, installed, http, signal, webhookUrl }) => {
         const formId = formIdOf(config.formId);
         const tag = webhookTagOf(webhookUrl);
+        const secret = newWebhookSecret();
         await callTypeform({
           http,
           values: installed,
@@ -270,12 +273,12 @@ export const typeformPlugin = definePlugin({
               url: webhookUrl,
               enabled: true,
               verify_ssl: true,
-              secret: await webhookSecretOf(tokenOf(installed)),
+              secret,
               event_types: eventTypesOf(config.responses),
             },
           },
         });
-        return { formId, tag };
+        return { formId, tag, secret };
       },
       disable: async ({ installed, http, signal, state }) => {
         const formId = isRecord(state) ? stringOf(state.formId) : null;

@@ -156,7 +156,8 @@ async function discoveredHrefOf(call: DavCall, url: string, body: string, proper
   const response = await sendDav(call, { method: "PROPFIND", url, depth: "0", body });
   for (const entry of entriesOf(response)) {
     const href = childOf(propOf(entry, property), "href")?.text.trim();
-    if (href) return new URL(href, url).toString();
+    const found = href ? new URL(href, url) : null;
+    if (found?.protocol === "https:") return found.toString();
   }
   throw new Error(
     `iCloud did not return a calendar account for this Apple Account. ${reinstallHint}`,

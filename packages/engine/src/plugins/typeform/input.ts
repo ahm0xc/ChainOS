@@ -12,6 +12,9 @@ const idPattern = /^[A-Za-z0-9_-]+$/;
 
 const formUrlPattern = /typeform\.com\/(?:to|form)\/([A-Za-z0-9_-]+)/i;
 
+const fileUrlPattern =
+  /^\/(?:forms\/[\w-]+\/responses\/[\w-]+\/fields\/[\w-]+\/files|responses\/files\/[\w-]+)\/[^/]+$/;
+
 export function isBlank(value: JsonValue | undefined) {
   return value === undefined || value === null || (typeof value === "string" && !value.trim());
 }
@@ -95,6 +98,9 @@ export function fileUrlOf(value: JsonValue | undefined) {
     throw new Error(
       "The file URL must be the one Typeform gives in a file upload answer, which starts with https://api.typeform.com.",
     );
+  }
+  if (!fileUrlPattern.test(url.pathname)) {
+    throw new Error(`${text} is not the address of a file from a file upload answer.`);
   }
   return url;
 }

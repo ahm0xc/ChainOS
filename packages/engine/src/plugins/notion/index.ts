@@ -53,6 +53,7 @@ import {
   eventPayloadOf,
   eventPresets,
   isInContainer,
+  isSame,
   isVerificationPayload,
   isWantedEvent,
   rejectionOf,
@@ -207,10 +208,10 @@ function contentFields(withNone: boolean): FieldSpec[] {
       showWhen: { field: "contentType", equals: ["text"] },
     },
     {
-      kind: "textarea",
+      kind: "code",
+      language: "json",
       name: "blocksJson",
       label: "Blocks (JSON)",
-      rows: 6,
       placeholder:
         '[{ "type": "paragraph", "paragraph": { "rich_text": [{ "text": { "content": "Hello" } }] } }]',
       help: "A list of Notion block objects, as the Notion API takes them.",
@@ -236,10 +237,10 @@ const propertiesFields: FieldSpec[] = [
     help: "The property name, then its value. Separate several options, people, relations or file links with commas. People can be user IDs or emails. Dates take 2026-12-31, 2026-12-31T09:00 or start/end. Checkboxes take yes or no. An empty value clears the property.",
   },
   {
-    kind: "textarea",
+    kind: "code",
+    language: "json",
     name: "propertiesJson",
     label: "Properties (JSON)",
-    rows: 3,
     placeholder: '{ "Priority": { "select": { "name": "High" } } }',
     help: "Optional. Property values as the Notion API takes them, for types the list above cannot set. These win over the list.",
   },
@@ -694,7 +695,14 @@ export const notionPlugin = definePlugin({
         const token = verificationTokenOf(installed);
         const verification = verificationOf(request.body);
         if (verification !== null) {
-          if (token && token === verification) return answerOf(200, { ok: true });
+          if (token) {
+            return isSame(verification, token)
+              ? answerOf(200, { ok: true })
+              : answerOf(401, {
+                  error:
+                    "This Notion webhook plugin already has another verification token. Clear the token in the plugin to verify a new subscription.",
+                });
+          }
           return { payload: { event: verificationEvent, verificationToken: verification } };
         }
         if (!token) {
@@ -1074,10 +1082,10 @@ export const notionPlugin = definePlugin({
           showWhen: { field: "filterMode", equals: ["conditions"] },
         },
         {
-          kind: "textarea",
+          kind: "code",
+          language: "json",
           name: "filterJson",
           label: "Filter (JSON)",
-          rows: 5,
           placeholder: '{ "property": "Done", "checkbox": { "equals": true } }',
           help: "A filter object as the Notion API takes it, including and and or groups.",
           showWhen: { field: "filterMode", equals: ["json"] },

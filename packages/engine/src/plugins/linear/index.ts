@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec, WebhookParseResult } from "../contract.ts";
+import { newWebhookSecret, savedSecretOf } from "../webhook-secret.ts";
 import {
   apiHost,
   callLinear,
@@ -71,6 +72,7 @@ import {
 import {
   eventPayloadOf,
   eventPresets,
+  isStale,
   isWanted,
   rejectionOf,
   resourceTypesOf,
@@ -312,15 +314,20 @@ export const linearPlugin = definePlugin({
           ? "Enter at least one event type."
           : null,
       method: () => "POST",
-      parse: async ({ request, config, installed }) => {
-        const rejection = await rejectionOf(request, keyOf(installed));
+      parse: async ({ request, config, installed, state }) => {
+        const secret = savedSecretOf(state) ?? (await webhookSecretOf(keyOf(installed)));
+        const rejection = await rejectionOf(request, secret);
         if (rejection) return answerOf(401, { error: rejection });
+        if (isStale(request.body)) {
+          return answerOf(401, { error: "The Linear request is too old or from the future." });
+        }
         if (!isWanted(config.events, request.body)) return answerOf(200, { skipped: true });
         return { payload: eventPayloadOf(request.body, request.headers) };
       },
       enable: async ({ config, installed, http, webhookUrl }) => {
         const team = optionalText(config.team);
         const { teamId } = await lookup({ http, installed }, { team });
+        const secret = newWebhookSecret();
         const data = await callLinear({
           http,
           values: installed,
@@ -332,14 +339,14 @@ export const linearPlugin = definePlugin({
               url: webhookUrl,
               label: webhookLabel,
               resourceTypes: resourceTypesOf(config.events, config.customEvents),
-              secret: await webhookSecretOf(keyOf(installed)),
+              secret,
               ...(teamId ? { teamId } : { allPublicTeams: true }),
             },
           },
         });
         const webhookId = stringOf(recordOf(recordOf(data.webhookCreate)?.webhook)?.id);
         if (!webhookId) throw new Error("Linear did not return the ID of the new webhook.");
-        return { webhookId };
+        return { webhookId, secret };
       },
       disable: async ({ installed, http, state }) => {
         const webhookId = isRecord(state) ? stringOf(state.webhookId) : null;

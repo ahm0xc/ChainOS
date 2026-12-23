@@ -2,7 +2,8 @@ import type { JsonValue } from "../../graph.ts";
 import type { CalendarResource } from "./api.ts";
 import type { IcsComponent, IcsProperty } from "./ics.ts";
 import { eventsIn, parseCalendar, propertiesIn, propertyIn, unescapeText } from "./ics.ts";
-import { expandRule, parseRule } from "./recurrence.ts";
+import { expandRule, maxOccurrences, parseRule } from "./recurrence.ts";
+import type { StepBudget } from "./recurrence.ts";
 import type { IcsMoment } from "./time.ts";
 import {
   dayMs,
@@ -33,7 +34,10 @@ type EventSource = {
   timing: Timing | null;
 };
 
-type Range = { fromMs: number; untilMs: number; zone: string | null };
+type Range = { fromMs: number; untilMs: number; zone: string | null; budget: StepBudget };
+
+const maxRules = 4;
+const maxListedDates = 10_000;
 
 const responseStatuses: Record<string, string> = {
   "NEEDS-ACTION": "needsAction",
@@ -99,6 +103,13 @@ export function seriesOf(calendar: IcsComponent) {
   return events.find((event) => !propertyIn(event, "RECURRENCE-ID")) ?? events[0] ?? null;
 }
 
+function timesOf(timing: Timing | null): JsonRecord {
+  return {
+    start: timing ? formatMoment(timing.start) : null,
+    end: timing ? formatMoment(momentAfter(timing.start, timing.durationMs)) : null,
+  };
+}
+
 export function eventOf(source: EventSource): JsonRecord {
   const { component, series, timing } = source;
   return {
@@ -111,8 +122,7 @@ export function eventOf(source: EventSource): JsonRecord {
     url: propertyIn(component, "URL")?.value.trim() || null,
     status: lowerIn(component, "STATUS"),
     allDay: timing?.start.kind === "date",
-    start: timing ? formatMoment(timing.start) : null,
-    end: timing ? formatMoment(momentAfter(timing.start, timing.durationMs)) : null,
+    ...timesOf(timing),
     timeZone: timing ? zoneLabelOf(timing.start) : null,
     created: isoOfStamp(propertyIn(component, "CREATED")?.value),
     updated: isoOfStamp(
@@ -158,10 +168,23 @@ function overlaps(timing: Timing, range: Range) {
   return startsAt >= range.fromMs || startsAt + timing.durationMs > range.fromMs;
 }
 
+function datesIn(series: IcsComponent, name: string) {
+  const moments: IcsMoment[] = [];
+  for (const property of propertiesIn(series, name)) {
+    for (const moment of momentsOfProperty(property)) {
+      if (moments.length >= maxListedDates) return { moments, isComplete: false };
+      moments.push(moment);
+    }
+  }
+  return { moments, isComplete: true };
+}
+
 function occurrenceStartsOf(series: IcsComponent, timing: Timing, range: Range) {
   const starts = new Set<number>();
   let isComplete = true;
-  for (const property of propertiesIn(series, "RRULE")) {
+  const rules = propertiesIn(series, "RRULE");
+  if (rules.length > maxRules) return null;
+  for (const property of rules) {
     const rule = parseRule(property.value);
     if (!rule) return null;
     const expansion = expandRule({
@@ -171,12 +194,15 @@ function occurrenceStartsOf(series: IcsComponent, timing: Timing, range: Range) 
       fromMs: range.fromMs,
       untilMs: range.untilMs,
       fallbackZone: range.zone,
+      budget: range.budget,
     });
     for (const start of expansion.starts) starts.add(start);
     isComplete &&= expansion.isComplete;
   }
-  const extras = [timing.start, ...propertiesIn(series, "RDATE").flatMap(momentsOfProperty)];
-  for (const moment of extras) {
+  const added = datesIn(series, "RDATE");
+  isComplete &&= added.isComplete;
+  for (const moment of [timing.start, ...added.moments]) {
+    if (starts.size >= maxOccurrences) return { starts, isComplete: false };
     const local = localIn(moment, timing.start);
     if (overlaps({ start: { ...timing.start, local }, durationMs: timing.durationMs }, range)) {
       starts.add(local);
@@ -208,9 +234,8 @@ export function eventsOfResource(
   if (!expansion) return { events: [listed(series, timing)], isComplete: true };
   const overrides = eventsIn(calendar).filter((event) => event !== series);
   const skipped = new Set<number>();
-  for (const property of propertiesIn(series, "EXDATE")) {
-    for (const moment of momentsOfProperty(property)) skipped.add(localIn(moment, timing.start));
-  }
+  const removed = datesIn(series, "EXDATE");
+  for (const moment of removed.moments) skipped.add(localIn(moment, timing.start));
   const events: ListedEvent[] = [];
   for (const override of overrides) {
     const original = momentOfProperty(propertyIn(override, "RECURRENCE-ID"));
@@ -218,11 +243,14 @@ export function eventsOfResource(
     const moved = timingOf(override);
     if (moved && overlaps(moved, range)) events.push(listed(override, moved));
   }
+  const details = eventOf({ ...base, component: series, timing });
   for (const local of expansion.starts) {
     if (skipped.has(local)) continue;
-    events.push(
-      listed(series, { start: { ...timing.start, local }, durationMs: timing.durationMs }),
-    );
+    const start = { ...timing.start, local };
+    events.push({
+      event: { ...details, ...timesOf({ start, durationMs: timing.durationMs }) },
+      startsAt: instantOf(start, range.zone),
+    });
   }
-  return { events, isComplete: expansion.isComplete };
+  return { events, isComplete: expansion.isComplete && removed.isComplete };
 }

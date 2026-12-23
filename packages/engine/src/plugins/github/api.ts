@@ -28,6 +28,8 @@ export const apiBase = "https://api.github.com";
 
 export const pageSize = 100;
 
+const maxPages = 30;
+
 export const maxListResults = 1000;
 
 const apiVersion = "2022-11-28";
@@ -168,5 +170,6 @@ export async function listItems(
     if (rows.length < perPage || items.length > call.max) {
       return { items: items.slice(0, call.max), hasMore: items.length > call.max };
     }
+    if (page >= maxPages) return { items, hasMore: true };
   }
 }

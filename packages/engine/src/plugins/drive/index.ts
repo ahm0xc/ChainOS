@@ -6,6 +6,7 @@ import { definePlugin } from "../contract.ts";
 import type { FieldSpec, NodeResult } from "../contract.ts";
 import { isTextMimeType, textOfBytes } from "../files.ts";
 import { accountOf, googleAuthorizeUrl, googleTokenUrl, isRecord } from "../google/api.ts";
+import { isEnclosedQuery } from "../search-query.ts";
 import { callDrive, downloadDrive, downloadDriveFile, driveUploadBase } from "./api.ts";
 import type { DriveCall } from "./api.ts";
 import {
@@ -171,6 +172,9 @@ export const drivePlugin = definePlugin({
       run: async ({ config, installed, http, signal }) => {
         const limit = limitOf(config.maxResults);
         const query = textOf(config.query).trim();
+        if (!isEnclosedQuery(query)) {
+          throw new Error("The search has a quote or parenthesis without its pair.");
+        }
         const folder = optionalIdOf(config.folderId, "a folder ID");
         const conditions = [
           ...(query ? [`(${query})`] : []),

@@ -2,7 +2,7 @@ import { textOf } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
 import type { EngineLimits } from "../../types.ts";
 import type { PluginFiles } from "../contract.ts";
-import { bytesOfText, isFileValue, megabytesOf } from "../files.ts";
+import { bytesOfText, isFileValue, megabytesOf, mimeHeaderOf } from "../files.ts";
 import type { FileValue } from "../files.ts";
 import { isRecord } from "../google/api.ts";
 import type { JsonRecord } from "../google/api.ts";
@@ -156,7 +156,7 @@ export async function contentOf(
 
 export function multipartOf(metadata: JsonRecord, mimeType: string, bytes: Uint8Array) {
   const boundary = `chainos-${crypto.randomUUID()}`;
-  const head = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: ${mimeType}\r\n\r\n`;
+  const head = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: ${mimeHeaderOf(mimeType)}\r\n\r\n`;
   const tail = `\r\n--${boundary}--`;
   return {
     contentType: `multipart/related; boundary=${boundary}`,
@@ -218,7 +218,7 @@ export function exportedNameOf(name: string, format: ExportFormat) {
   return name.toLowerCase().endsWith(`.${format.extension}`) ? name : `${name}.${format.extension}`;
 }
 
-const emailPattern = /^[^\s@<>(),;:"[\]\\]+@[^\s@<>(),;:"[\]\\]+\.[^\s@<>(),;:"[\]\\]+$/;
+const emailPattern = /^[^\s@<>(),;:"[\]\\]+@[^\s@<>(),;:"[\]\\.]+(?:\.[^\s@<>(),;:"[\]\\.]+)+$/;
 
 export function emailOf(value: JsonValue) {
   const text = textOf(value).trim();

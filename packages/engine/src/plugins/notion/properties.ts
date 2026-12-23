@@ -66,10 +66,15 @@ function numberValue(value: JsonValue, name: string) {
   return number;
 }
 
+const maxDateLength = 200;
+
 function dateValue(value: JsonValue, name: string, timeZone: string | null): JsonValue {
   if (isRecord(value)) return value;
   const text = optionalText(value);
   if (!text) return null;
+  if (text.length > maxDateLength) {
+    throw new Error(`The value for ${name} is too long to be a date, so it was not set.`);
+  }
   const [start = "", end] = text.split(/\s*(?:\/|\s→\s|\sto\s)\s*/);
   for (const part of [start, end]) {
     if (part !== undefined && Number.isNaN(Date.parse(part))) {

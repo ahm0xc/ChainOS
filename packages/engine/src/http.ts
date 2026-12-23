@@ -31,6 +31,29 @@ export type HttpBytesResponse = HttpResponseOutput & {
 
 const maxRedirects = 5;
 
+const crossOriginHeaders = new Set([
+  "accept",
+  "accept-encoding",
+  "accept-language",
+  "content-type",
+  "range",
+  "user-agent",
+]);
+
+function isSameSite(from: URL, to: URL) {
+  if (from.origin === to.origin) return true;
+  const isUpgrade = from.protocol === "http:" && to.protocol === "https:";
+  return isUpgrade && from.hostname === to.hostname && !from.port && !to.port;
+}
+
+// Any header can hold a credential, not only Authorization, so another site gets just the plain ones.
+function headersForRedirect(headers: Record<string, string>, from: URL, to: URL) {
+  if (isSameSite(from, to)) return headers;
+  return Object.fromEntries(
+    Object.entries(headers).filter(([name]) => crossOriginHeaders.has(name.toLowerCase())),
+  );
+}
+
 async function readBytes(response: Response, maxBytes: number) {
   if (!response.body) return new Uint8Array();
   const reader = response.body.getReader();
@@ -69,12 +92,13 @@ async function sendOnce(input: HttpRequestInput, signal: AbortSignal): Promise<H
   let url = new URL(input.url);
   let method = input.method;
   let body = input.body;
+  let headers = input.headers;
   for (let hop = 0; hop <= maxRedirects; hop++) {
     input.allowHost?.(url);
     await assertPublicUrl(url, input.allowPrivateNetwork);
     const response = await pinnedFetch(url, {
       method,
-      headers: input.headers,
+      headers,
       body: method === "GET" ? undefined : bodyOf(body),
       signal,
       allowPrivateNetwork: input.allowPrivateNetwork,
@@ -82,7 +106,9 @@ async function sendOnce(input: HttpRequestInput, signal: AbortSignal): Promise<H
     const location = response.headers.get("location");
     if (response.status >= 300 && response.status < 400 && location) {
       await response.body?.cancel();
-      url = new URL(location, url);
+      const next = new URL(location, url);
+      headers = headersForRedirect(headers, url, next);
+      url = next;
       if (
         response.status === 303 ||
         ((response.status === 301 || response.status === 302) && method === "POST")
@@ -92,18 +118,18 @@ async function sendOnce(input: HttpRequestInput, signal: AbortSignal): Promise<H
       }
       continue;
     }
-    const headers = Object.fromEntries(response.headers.entries());
+    const received = Object.fromEntries(response.headers.entries());
     if (input.responseType === "stream" && response.status < 400) {
       const stream = response.body ?? new Response(new Uint8Array()).body!;
-      return { status: response.status, headers, body: "", bytes: null, stream };
+      return { status: response.status, headers: received, body: "", bytes: null, stream };
     }
     const bytes = await readBytes(response, input.maxResponseBytes);
     if (input.responseType === "bytes" && response.status < 400) {
-      return { status: response.status, headers, body: "", bytes };
+      return { status: response.status, headers: received, body: "", bytes };
     }
     return {
       status: response.status,
-      headers,
+      headers: received,
       body: parseBody(new TextDecoder().decode(bytes), response.headers.get("content-type") ?? ""),
       bytes: null,
     };

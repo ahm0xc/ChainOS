@@ -5,6 +5,7 @@ import type { JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec, WebhookParseResult } from "../contract.ts";
 import { pairSchema } from "../core/schemas.ts";
+import { newWebhookSecret, savedSecretOf } from "../webhook-secret.ts";
 import {
   apiBase,
   callGitHub,
@@ -345,8 +346,9 @@ export const githubPlugin = definePlugin({
           : null;
       },
       method: () => "POST",
-      parse: async ({ request, config, installed }) => {
-        const rejection = await rejectionOf(request, tokenOf(installed));
+      parse: async ({ request, config, installed, state }) => {
+        const secret = savedSecretOf(state) ?? (await webhookSecretOf(tokenOf(installed)));
+        const rejection = await rejectionOf(request, secret);
         if (rejection) return answerOf(401, { error: rejection });
         const event = request.headers["x-github-event"] ?? null;
         if (event === "ping") return answerOf(200, { ok: true });
@@ -361,6 +363,7 @@ export const githubPlugin = definePlugin({
       },
       enable: async ({ config, installed, http, signal, webhookUrl }) => {
         const repository = repositoryOf(config.repository);
+        const secret = newWebhookSecret();
         const body = await callGitHub({
           http,
           values: installed,
@@ -378,7 +381,7 @@ export const githubPlugin = definePlugin({
               config: {
                 url: webhookUrl,
                 content_type: "json",
-                secret: await webhookSecretOf(tokenOf(installed)),
+                secret,
                 insecure_ssl: "0",
               },
             },
@@ -386,7 +389,7 @@ export const githubPlugin = definePlugin({
         });
         const hookId = isRecord(body) && typeof body.id === "number" ? body.id : null;
         if (hookId === null) throw new Error("GitHub did not return the webhook it created.");
-        return { repository, hookId };
+        return { repository, hookId, secret };
       },
       disable: async ({ installed, http, signal, state }) => {
         const repository = isRecord(state) ? stringOf(state.repository) : null;

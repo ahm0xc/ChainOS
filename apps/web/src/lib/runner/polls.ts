@@ -9,7 +9,7 @@ import { isRunLimitError } from "~/lib/billing/limits";
 import { db } from "~/lib/db";
 import { run, workflowSchedule, workflowSnapshot } from "~/lib/db/schema";
 import type { PollCursor } from "~/lib/db/schema";
-import { resolveInstalledPlugins } from "~/lib/plugins/service";
+import { installedValuesOf } from "~/lib/plugins/service";
 
 import { createProjectStorage } from "./host";
 import { engineLimits } from "./limits";
@@ -100,11 +100,11 @@ export async function firePoll(target: PollTarget, registry: Registry = builtInR
   let started = 0;
   let error: string | null = null;
   try {
-    const installedPluginId = installedPluginIdOf(node);
-    const installed = installedPluginId
-      ? ((await resolveInstalledPlugins(projectId, [installedPluginId]))[installedPluginId]
-          ?.values ?? null)
-      : null;
+    const installed = await installedValuesOf(
+      projectId,
+      definition.install,
+      installedPluginIdOf(node),
+    );
     if (definition.install && !installed) {
       throw new Error(`Choose a ${definition.install.label} plugin for ${node.key}.`);
     }

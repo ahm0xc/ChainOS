@@ -15,6 +15,12 @@ beforeAll(() => {
       if (url.pathname === "/bytes")
         return new Response(payload, { headers: { "Content-Type": "application/octet-stream" } });
       if (url.pathname === "/missing") return Response.json({ error: "nope" }, { status: 404 });
+      if (url.pathname === "/headers") return Response.json(Object.fromEntries(request.headers));
+      if (url.pathname === "/redirect") {
+        const target = new URL("/headers", request.url);
+        if (url.searchParams.has("away")) target.hostname = "localhost";
+        return Response.redirect(target.toString(), 302);
+      }
       if (url.pathname === "/echo") {
         return new Response(new Uint8Array(await request.arrayBuffer()), {
           headers: { "X-Content-Type": request.headers.get("content-type") ?? "" },
@@ -79,5 +85,21 @@ describe("http bytes", () => {
     await expect(
       sendHttpRequest(input("/bytes", { responseType: "bytes", maxResponseBytes: 3 })),
     ).rejects.toThrow("larger than");
+  });
+});
+
+describe("http redirects", () => {
+  const headers = { "X-Api-Key": "secret-key", Authorization: "Bearer token", Accept: "text/html" };
+
+  test("keeps every header on the same origin", async () => {
+    const { body } = await sendHttpRequest(input("/redirect", { headers }));
+    expect(body).toMatchObject({ "x-api-key": "secret-key", accept: "text/html" });
+  });
+
+  test("leaves credentials behind when another origin answers", async () => {
+    const { body } = await sendHttpRequest(input("/redirect?away", { headers }));
+    expect(body).toMatchObject({ accept: "text/html" });
+    expect(body).not.toHaveProperty("x-api-key");
+    expect(body).not.toHaveProperty("authorization");
   });
 });

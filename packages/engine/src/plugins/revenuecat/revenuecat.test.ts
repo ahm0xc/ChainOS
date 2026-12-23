@@ -534,14 +534,17 @@ describe("revenuecat event trigger", () => {
       webhookUrl: "https://chainos.test/api/hooks/abcdefghijkl",
     };
     const state = await webhook.enable?.(context as never);
-    expect(state).toEqual({ integrationId: "wh_1" });
+    expect(state).toEqual({
+      integrationId: "wh_1",
+      secret: expect.stringMatching(/^[0-9a-f]{64}$/),
+    });
     expect(requests[0]).toMatchObject({
       method: "POST",
       url: `${projectBase}/integrations/webhooks`,
       json: {
         name: "Chainos abcdefgh",
         url: "https://chainos.test/api/hooks/abcdefghijkl",
-        authorization_header: header,
+        authorization_header: (state as { secret: string }).secret,
         environment: "production",
         event_types: [
           "initial_purchase",
@@ -590,6 +593,7 @@ describe("revenuecat event trigger", () => {
     );
     await expect(webhook.enable?.(context("renewal\nBILLING_ISSUE") as never)).resolves.toEqual({
       integrationId: "wh_3",
+      secret: expect.any(String),
     });
     expect(definition.validate({ events: "custom", customEvents: "" })).toBe(
       "Enter at least one event type.",

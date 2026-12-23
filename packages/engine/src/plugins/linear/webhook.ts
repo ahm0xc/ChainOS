@@ -57,6 +57,8 @@ const presetTypes: Record<Exclude<EventPreset, "custom">, string[]> = {
   all: ["Issue", "Comment", "Project", "ProjectUpdate", "Cycle"],
 };
 
+const toleranceMs = 5 * 60_000;
+
 async function hmacHexOf(key: string, content: string) {
   const encoder = new TextEncoder();
   const imported = await crypto.subtle.importKey(
@@ -72,8 +74,8 @@ async function hmacHexOf(key: string, content: string) {
   );
 }
 
-// parse cannot read what enable stored, so the webhook secret is derived from the API key
-// instead of being generated and saved.
+// Webhooks turned on before secrets were saved with them are signed with one derived from the
+// API key.
 export function webhookSecretOf(key: string) {
   return hmacHexOf(key, "chainos-linear-webhook");
 }
@@ -93,14 +95,19 @@ function isSame(received: string, expected: string) {
 
 export async function rejectionOf(
   request: { headers: Record<string, string>; text: string },
-  key: string,
+  secret: string,
 ) {
   const received = request.headers["linear-signature"];
   if (!received) return "The request has no Linear signature.";
-  const expected = await signatureOf(await webhookSecretOf(key), request.text);
+  const expected = await signatureOf(secret, request.text);
   return isSame(received.toLowerCase(), expected)
     ? null
     : "The signature does not match the webhook this workflow set up.";
+}
+
+export function isStale(body: JsonValue, now = Date.now()) {
+  const sentAt = isRecord(body) ? body.webhookTimestamp : null;
+  return typeof sentAt === "number" && Math.abs(now - sentAt) > toleranceMs;
 }
 
 export function resourceTypesOf(preset: EventPreset, custom: JsonValue) {

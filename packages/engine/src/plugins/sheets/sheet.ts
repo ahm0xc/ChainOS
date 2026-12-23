@@ -27,10 +27,12 @@ export type Table = {
   rows: { rowNumber: number; cells: JsonValue[] }[];
 };
 
+export type OwnFormulas = (value: string) => boolean;
+
 export type ColumnPair = { key: JsonValue; value: JsonValue };
 
 const idPattern = /^[\w-]{10,}$/;
-const maxColumns = 18278;
+export const maxColumns = 18278;
 
 export const renderOptions = {
   formatted: "FORMATTED_VALUE",
@@ -236,10 +238,14 @@ export async function readTable(
 export function rowObjectOf(headers: string[], cells: JsonValue[], rowNumber: number): JsonRecord {
   const row: JsonRecord = {};
   headers.forEach((header, index) => {
-    if (header && !(header in row)) row[header] = cells[index] ?? "";
+    if (header && !Object.hasOwn(row, header)) row[header] = cells[index] ?? "";
   });
   row.rowNumber = rowNumber;
   return row;
+}
+
+export function valueIn(row: JsonRecord, header: string) {
+  return Object.hasOwn(row, header) ? row[header] : undefined;
 }
 
 export function cellOf(value: JsonValue | undefined): Cell {
@@ -249,7 +255,19 @@ export function cellOf(value: JsonValue | undefined): Cell {
 }
 
 export function matches(cell: JsonValue | undefined, value: JsonValue) {
-  return textOf(cell ?? "").trim() === textOf(value).trim();
+  return textIn(cell) === textIn(value);
+}
+
+function isFormula(text: string) {
+  if (/^\s*=/.test(text)) return true;
+  return /^\s*[+-]/.test(text) && /[\p{L}(]/u.test(text) && Number.isNaN(Number(text));
+}
+
+// Google Sheets runs a typed value that starts like a formula, and a formula can send the sheet's
+// data elsewhere. Only formulas written in the node itself are kept, so data cannot bring its own.
+export function enteredCellOf(value: Cell, ownFormulas: OwnFormulas) {
+  if (typeof value !== "string" || !isFormula(value) || ownFormulas(value)) return value;
+  return `'${value}`;
 }
 
 function recordsOf(value: JsonValue): JsonRecord[] {
@@ -264,6 +282,8 @@ function recordsOf(value: JsonValue): JsonRecord[] {
   return list as JsonRecord[];
 }
 
+const prototypeKey = "__proto__";
+
 export function rowsInput(config: { mapping: string; columns: ColumnPair[]; data: JsonValue }) {
   if (config.mapping === "json") {
     let records: JsonRecord[];
@@ -276,7 +296,8 @@ export function rowsInput(config: { mapping: string; columns: ColumnPair[]; data
     return records.map((record) => {
       const row: JsonRecord = {};
       for (const [key, value] of Object.entries(record)) {
-        if (key.trim()) row[key.trim()] = value;
+        const name = key.trim();
+        if (name && name !== prototypeKey) row[name] = value;
       }
       return row;
     });
@@ -284,7 +305,7 @@ export function rowsInput(config: { mapping: string; columns: ColumnPair[]; data
   const row: JsonRecord = {};
   for (const pair of config.columns) {
     const key = textIn(pair.key);
-    if (key) row[key] = pair.value;
+    if (key && key !== prototypeKey) row[key] = pair.value;
   }
   if (Object.keys(row).length === 0) throw new Error("Add at least one column and its value.");
   return [row];

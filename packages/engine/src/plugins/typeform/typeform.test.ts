@@ -568,14 +568,18 @@ describe("typeform plugin", () => {
       webhookUrl: "https://chainos.example/api/hooks/tok_1234567890abcdef",
     };
     const state = await webhook.enable?.(context as never);
-    expect(state).toEqual({ formId: "form1", tag: "chainos-tok_12345678" });
+    expect(state).toEqual({
+      formId: "form1",
+      tag: "chainos-tok_12345678",
+      secret: expect.stringMatching(/^[0-9a-f]{64}$/),
+    });
     expect(requests[0]).toMatchObject({
       method: "PUT",
       url: `${base}/forms/form1/webhooks/chainos-tok_12345678`,
       json: {
         url: context.webhookUrl,
         enabled: true,
-        secret: await webhookSecretOf("tfp_abc"),
+        secret: (state as { secret: string }).secret,
         event_types: { form_response: true, form_response_partial: true },
       },
     });

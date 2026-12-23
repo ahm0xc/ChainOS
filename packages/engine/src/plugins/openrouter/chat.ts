@@ -82,10 +82,8 @@ export function contentOf(content: JsonValue | undefined) {
 
 export function answerOf(text: string, format: ChatConfig["outputFormat"]): JsonValue {
   if (format === "text") return null;
-  const unfenced = text
-    .trim()
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/\s*```$/, "");
+  const opened = text.trim().replace(/^```(?:json)?/i, "");
+  const unfenced = opened.endsWith("```") ? opened.slice(0, -3) : opened;
   try {
     return JSON.parse(unfenced) as JsonValue;
   } catch {

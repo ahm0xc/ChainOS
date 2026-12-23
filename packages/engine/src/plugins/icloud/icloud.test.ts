@@ -156,6 +156,7 @@ function expand(rule: string, start: string, from: string, until: string, params
     fromMs: Date.parse(from),
     untilMs: Date.parse(until),
     fallbackZone: null,
+    budget: { steps: 100_000 },
   });
   const frame = momentOf(start, params)!;
   return expansion.starts.map((local) => formatMoment({ ...frame, local }));

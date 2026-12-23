@@ -16,11 +16,16 @@ const momentPattern = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/i;
 const durationPattern = /^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/i;
 const offsetPattern = /(Z|[+-]\d{2}:\d{2})$/i;
 
+const maxFormatters = 500;
+const maxZoneLength = 64;
+const maxDurationMs = 3660 * dayMs;
+
 const formatters = new Map<string, Intl.DateTimeFormat | null>();
 
 function formatterOf(zone: string) {
   const known = formatters.get(zone);
   if (known !== undefined) return known;
+  if (zone.length > maxZoneLength) return null;
   const made = isTimeZone(zone)
     ? new Intl.DateTimeFormat("en-US", {
         timeZone: zone,
@@ -33,6 +38,7 @@ function formatterOf(zone: string) {
         hourCycle: "h23",
       })
     : null;
+  if (formatters.size >= maxFormatters) formatters.clear();
   formatters.set(zone, made);
   return made;
 }
@@ -159,6 +165,7 @@ export function durationMsOf(value: string) {
     Number(hours ?? 0) * 3_600_000 +
     Number(minutes ?? 0) * 60_000 +
     Number(seconds ?? 0) * 1000;
+  if (total > maxDurationMs) return null;
   return sign === "-" ? -total : total;
 }
 

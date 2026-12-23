@@ -369,6 +369,22 @@ export async function resolveChannelId(options: {
   throw new Error(`Slack could not find a channel named #${targetName}.`);
 }
 
+export async function resolveUserIds(options: {
+  http: PluginHttp;
+  installed: InstallValues | null;
+  users: string[];
+  max: number;
+  signal?: AbortSignal;
+}) {
+  const { users, max, ...call } = options;
+  const wanted = [...new Set(users)];
+  if (wanted.length === 0) throw new Error("Enter at least one user ID or email.");
+  if (wanted.length > max) throw new Error(`Enter at most ${max} users.`);
+  const ids = new Set<string>();
+  for (const raw of wanted) ids.add(await resolveUserId({ ...call, raw }));
+  return [...ids];
+}
+
 export async function resolveUserId(options: {
   http: PluginHttp;
   installed: InstallValues | null;

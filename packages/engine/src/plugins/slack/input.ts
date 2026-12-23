@@ -14,6 +14,8 @@ export const sortDirections = ["desc", "asc"] as const;
 
 export const searchSortModes = ["score", "timestamp"] as const;
 
+const maxEmojiLength = 200;
+
 const tsPattern = /^\d+(?:\.\d+)?$/;
 const permalinkTsPattern =
   /slack\.com\/archives\/([CDG][A-Z0-9]{8,})\/p(\d{10})(\d{6})(?:\?([^#\s]*))?/i;
@@ -78,10 +80,15 @@ export function channelFromLinkOrInput(value: JsonValue) {
   return permalink?.[1] ?? "";
 }
 
+function withoutColons(text: string) {
+  if (text.length > maxEmojiLength) {
+    throw new Error(`Emoji names have at most ${maxEmojiLength} characters.`);
+  }
+  return text.replace(/^:+|:+$/g, "");
+}
+
 export function emojiNameOf(value: JsonValue) {
-  const name = textOf(value)
-    .trim()
-    .replace(/^:+|:+$/g, "");
+  const name = withoutColons(textOf(value).trim());
   if (!name) throw new Error("Enter an emoji name, such as thumbsup.");
   if (/\s/.test(name)) throw new Error("Emoji names cannot contain spaces.");
   return name;
@@ -90,7 +97,7 @@ export function emojiNameOf(value: JsonValue) {
 export function statusEmojiOf(value: JsonValue) {
   const raw = textOf(value).trim();
   if (!raw) return "";
-  const cleaned = raw.replace(/^:+|:+$/g, "");
+  const cleaned = withoutColons(raw);
   if (!cleaned) return "";
   return `:${cleaned}:`;
 }

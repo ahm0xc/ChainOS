@@ -19,33 +19,39 @@ type Rule = {
   weekStart: number;
 };
 
+export type StepBudget = { steps: number };
+
 export type Expansion = { starts: number[]; isComplete: boolean };
 
 const weekdays = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 const frequencies: readonly string[] = ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"];
 const unsupportedParts = ["BYWEEKNO", "BYYEARDAY", "BYHOUR", "BYMINUTE", "BYSECOND"];
 const maxSteps = 50_000;
-const maxOccurrences = 2000;
+const maxWeekdayOrdinal = 5;
 
-function numbersOf(value: string | undefined) {
-  return (value ?? "")
-    .split(",")
-    .map((item) => Number(item.trim()))
-    .filter((item) => Number.isInteger(item) && item !== 0);
+export const maxOccurrences = 2000;
+
+function numbersOf(value: string | undefined, lowest: number, highest: number) {
+  if (!value) return [];
+  const numbers = new Set(value.split(",").map((item) => Number(item.trim())));
+  const isValid = [...numbers].every(
+    (item) => Number.isInteger(item) && item !== 0 && item >= lowest && item <= highest,
+  );
+  return isValid ? [...numbers] : null;
 }
 
 function weekdayRulesOf(value: string | undefined): WeekdayRule[] | null {
   if (!value) return [];
-  const rules: WeekdayRule[] = [];
+  const rules = new Map<string, WeekdayRule>();
   for (const item of value.split(",")) {
     const match = /^([+-]?\d+)?(SU|MO|TU|WE|TH|FR|SA)$/i.exec(item.trim());
     if (!match) return null;
-    rules.push({
-      day: weekdays.indexOf((match[2] ?? "").toUpperCase()),
-      ordinal: Number(match[1] ?? 0),
-    });
+    const day = weekdays.indexOf((match[2] ?? "").toUpperCase());
+    const ordinal = Number(match[1] ?? 0);
+    if (Math.abs(ordinal) > maxWeekdayOrdinal) return null;
+    rules.set(`${day}:${ordinal}`, { day, ordinal });
   }
-  return rules;
+  return [...rules.values()];
 }
 
 // Returns null for a rule this expander does not cover, so the caller can fall back to the series itself.
@@ -60,9 +66,10 @@ export function parseRule(value: string): Rule | null {
   if (unsupportedParts.some((part) => parts.has(part))) return null;
   const byDay = weekdayRulesOf(parts.get("BYDAY"));
   if (!byDay) return null;
-  const byMonth = numbersOf(parts.get("BYMONTH")).filter((month) => month >= 1 && month <= 12);
-  const bySetPos = numbersOf(parts.get("BYSETPOS"));
-  const byMonthDay = numbersOf(parts.get("BYMONTHDAY"));
+  const byMonth = numbersOf(parts.get("BYMONTH"), 1, 12);
+  const bySetPos = numbersOf(parts.get("BYSETPOS"), -366, 366);
+  const byMonthDay = numbersOf(parts.get("BYMONTHDAY"), -31, 31);
+  if (!byMonth || !bySetPos || !byMonthDay) return null;
   const isYearly = frequency === "YEARLY";
   if (isYearly && byDay.length > 0 && byMonth.length === 0) return null;
   if (bySetPos.length > 0 && (frequency === "DAILY" || frequency === "WEEKLY")) return null;
@@ -110,10 +117,11 @@ function monthDaysOf(rule: Rule, year: number, month: number, fallbackDay: numbe
   const hasWeekdays = rule.byDay.length > 0;
   const hasMonthDays = rule.byMonthDay.length > 0;
   const fromWeekdays = new Set<number>();
+  const firstWeekday = weekdayOf(Date.UTC(year, month, 1));
   for (const { day, ordinal } of rule.byDay) {
     const matching: number[] = [];
-    for (let date = 1; date <= total; date++) {
-      if (weekdayOf(Date.UTC(year, month, date)) === day) matching.push(date);
+    for (let date = 1 + ((day - firstWeekday + 7) % 7); date <= total; date += 7) {
+      matching.push(date);
     }
     const chosen = ordinal === 0 ? matching : [picked(matching, ordinal)];
     for (const date of chosen) if (date !== undefined) fromWeekdays.add(date);
@@ -213,15 +221,18 @@ export function expandRule(input: {
   fromMs: number;
   untilMs: number;
   fallbackZone: string | null;
+  budget: StepBudget;
 }): Expansion {
-  const { rule, start, fromMs, untilMs, fallbackZone } = input;
+  const { rule, start, fromMs, untilMs, fallbackZone, budget } = input;
   const timeOfDay = ((start.local % dayMs) + dayMs) % dayMs;
   const firstDay = start.local - timeOfDay;
   const starts: number[] = [];
   let produced = 0;
   let steps = 0;
+  const stepCost = (1 + rule.byDay.length) * Math.max(1, rule.byMonth.length);
   for (const days of periodsOf(rule, firstDay)) {
-    if (++steps > maxSteps) return { starts, isComplete: false };
+    budget.steps -= stepCost;
+    if (++steps > maxSteps || budget.steps < 0) return { starts, isComplete: false };
     for (const day of days) {
       const local = day + timeOfDay;
       if (local < start.local) continue;

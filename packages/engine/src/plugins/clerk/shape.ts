@@ -13,7 +13,7 @@ function isoOf(value: number) {
 
 function primaryOf(list: JsonValue | undefined, id: JsonValue | undefined, field: string) {
   if (!Array.isArray(list)) return null;
-  const match = list.find((item) => isRecord(item) && item.id === id) ?? list[0];
+  const match = list.find((item) => isRecord(item) && item.id === id);
   return isRecord(match) ? stringOf(match[field]) : null;
 }
 
