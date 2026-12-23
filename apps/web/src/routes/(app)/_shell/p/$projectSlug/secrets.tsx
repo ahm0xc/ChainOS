@@ -1,6 +1,9 @@
 import { KeyIcon as KeyBoldIcon } from "@solar-icons/react/bold/key";
 import { AddIcon } from "@solar-icons/react/outline/add";
 import { CloseIcon } from "@solar-icons/react/outline/close";
+import { EyeIcon } from "@solar-icons/react/outline/eye";
+import { EyeClosedIcon } from "@solar-icons/react/outline/eye-closed";
+import { PenIcon } from "@solar-icons/react/outline/pen";
 import { TrashBinTrashIcon } from "@solar-icons/react/outline/trash-bin-trash";
 import { createFileRoute, getRouteApi, useRouter } from "@tanstack/react-router";
 import { useState, useTransition } from "react";
@@ -25,7 +28,14 @@ import {
 } from "~/components/ui/tray";
 import { getProject } from "~/lib/projects/functions";
 import { parseDotenv } from "~/lib/secrets/dotenv";
-import { deleteSecret, listSecrets, secretNamePattern, setSecrets } from "~/lib/secrets/functions";
+import {
+  deleteSecret,
+  listSecrets,
+  revealSecret,
+  secretNamePattern,
+  setSecrets,
+  updateSecret,
+} from "~/lib/secrets/functions";
 
 const projectRoute = getRouteApi("/(app)/_shell/p/$projectSlug");
 
@@ -54,6 +64,150 @@ function draftId() {
 
 function emptyDraft(): Draft {
   return { id: draftId(), name: "", value: "" };
+}
+
+type SavedSecret = Awaited<ReturnType<typeof listSecrets>>[number];
+
+function SecretRow({
+  secret,
+  onRemove,
+}: {
+  secret: SavedSecret;
+  onRemove: (secret: SavedSecret) => Promise<void>;
+}) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [revealed, setRevealed] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+
+  function toggleReveal() {
+    if (revealed !== null) {
+      setRevealed(null);
+      return;
+    }
+    startTransition(async () => {
+      try {
+        const { value } = await revealSecret({ data: { secretId: secret.id } });
+        setRevealed(value);
+      } catch (error) {
+        notifyError(`Couldn’t show ${secret.name}`, error);
+      }
+    });
+  }
+
+  function startEditing() {
+    startTransition(async () => {
+      try {
+        const { value } = await revealSecret({ data: { secretId: secret.id } });
+        setDraft(value);
+        setEditing(true);
+      } catch (error) {
+        notifyError(`Couldn’t edit ${secret.name}`, error);
+      }
+    });
+  }
+
+  function cancelEditing() {
+    setEditing(false);
+    setDraft("");
+  }
+
+  function saveEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!draft) {
+      notifyError("Every secret needs a value", new Error("Enter a value, or cancel."));
+      return;
+    }
+    startTransition(async () => {
+      try {
+        await updateSecret({ data: { secretId: secret.id, value: draft } });
+        setEditing(false);
+        setDraft("");
+        setRevealed(null);
+        await router.invalidate();
+        notifySuccess(`Updated ${secret.name}`);
+      } catch (error) {
+        notifyError("Couldn’t update the secret", error);
+      }
+    });
+  }
+
+  if (editing) {
+    return (
+      <TrayRow>
+        <form onSubmit={saveEdit} className="flex flex-col gap-2" noValidate>
+          <Label htmlFor={`secret-edit-${secret.id}`} className="font-mono">
+            {secret.name}
+          </Label>
+          <PasswordInput
+            id={`secret-edit-${secret.id}`}
+            className="font-mono"
+            autoComplete="off"
+            maxLength={8192}
+            autoFocus
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <Button type="button" variant="ghost" size="sm" onClick={cancelEditing}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="secondary" disabled={pending}>
+              Save changes
+            </Button>
+          </div>
+        </form>
+      </TrayRow>
+    );
+  }
+
+  return (
+    <TrayRow className="flex-row items-center gap-3 py-3">
+      <div className="flex min-w-0 grow flex-col">
+        <span className="text-fg-primary truncate font-mono text-[12.5px]/5">{secret.name}</span>
+        {revealed !== null ? (
+          <span className="text-fg-secondary font-mono text-[12.5px]/[18px] break-all select-all">
+            {revealed}
+          </span>
+        ) : (
+          <span className="text-fg-tertiary text-[12.5px]/[18px]">
+            Updated <TimeAgo timestamp={secret.updatedAt} />
+          </span>
+        )}
+      </div>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={revealed !== null ? `Hide ${secret.name}` : `Show ${secret.name}`}
+        disabled={pending}
+        onClick={toggleReveal}
+      >
+        {revealed !== null ? <EyeClosedIcon /> : <EyeIcon />}
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={`Edit ${secret.name}`}
+        disabled={pending}
+        onClick={startEditing}
+      >
+        <PenIcon />
+      </Button>
+      <ConfirmDialog
+        trigger={
+          <Button variant="ghost" size="icon-sm" aria-label={`Delete ${secret.name}`}>
+            <TrashBinTrashIcon />
+          </Button>
+        }
+        title={`Delete ${secret.name}?`}
+        description="Workflows that read this secret will fail at that step until you add it again. You can’t get the value back."
+        confirmLabel="Delete secret"
+        cancelLabel="Keep secret"
+        onConfirm={() => onRemove(secret)}
+      />
+    </TrayRow>
+  );
 }
 
 function Secrets({
@@ -194,28 +348,7 @@ function Secrets({
             </TrayRow>
           ))}
         {secrets?.map((secret) => (
-          <TrayRow key={secret.id} className="flex-row items-center gap-3 py-3">
-            <div className="flex min-w-0 grow flex-col">
-              <span className="text-fg-primary truncate font-mono text-[12.5px]/5">
-                {secret.name}
-              </span>
-              <span className="text-fg-tertiary text-[12.5px]/[18px]">
-                Updated <TimeAgo timestamp={secret.updatedAt} />
-              </span>
-            </div>
-            <ConfirmDialog
-              trigger={
-                <Button variant="ghost" size="icon-sm" aria-label={`Delete ${secret.name}`}>
-                  <TrashBinTrashIcon />
-                </Button>
-              }
-              title={`Delete ${secret.name}?`}
-              description="Workflows that read this secret will fail at that step until you add it again. You can’t get the value back."
-              confirmLabel="Delete secret"
-              cancelLabel="Keep secret"
-              onConfirm={() => remove(secret)}
-            />
-          </TrayRow>
+          <SecretRow key={secret.id} secret={secret} onRemove={remove} />
         ))}
         <TrayRow>
           <form onSubmit={save} className="flex flex-col gap-2" noValidate>
@@ -294,7 +427,7 @@ function Secrets({
           <span className="text-fg-tertiary text-[12.5px]/[18px] tracking-[-0.005em]">
             {replacing.length > 0
               ? `${replacing.map((draft) => draft.name.trim()).join(", ")} already ${replacing.length === 1 ? "exists" : "exist"}. Saving replaces ${replacing.length === 1 ? "its value" : "their values"}.`
-              : "Paste the contents of a .env file into a name field to add every variable at once. Values are never shown again after saving."}
+              : "Paste the contents of a .env file into a name field to add every variable at once."}
           </span>
         </TrayRow>
       </TrayPanel>

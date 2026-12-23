@@ -22,5 +22,13 @@ export const setSecretsInput = z.object({
 
 export const deleteSecretInput = z.object({ secretId: z.string() });
 
+export const revealSecretInput = z.object({ secretId: z.string() });
+
+export const updateSecretInput = z.object({
+  secretId: z.string(),
+  value: z.string().min(1).max(8192),
+});
+
 export type SetSecretInput = z.infer<typeof setSecretInput>;
 export type SetSecretsInput = z.infer<typeof setSecretsInput>;
+export type UpdateSecretInput = z.infer<typeof updateSecretInput>;
