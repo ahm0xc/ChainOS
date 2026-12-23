@@ -3,12 +3,16 @@ title: Plugins
 description: Add nodes for outside services by saving their credentials once.
 ---
 
-A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has twenty:
+A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has twenty-one:
+
+| Plugin | What it does |
+| ------ | ------------ |
 
 | Plugin                                                   | What it does                                                               |
 | -------------------------------------------------------- | -------------------------------------------------------------------------- |
 | [Clerk](/general/plugins/clerk/)                         | Manage users, organizations and invitations, and react to sign-ups.        |
 | [Discord](/general/plugins/discord/)                     | Send messages to channels and members.                                     |
+| [Dropbox](/general/plugins/dropbox/)                     | Watch, read, upload, organize and share files.                             |
 | [ElevenLabs](/general/plugins/elevenlabs/)               | Turn text into speech, transcribe audio, and make sound effects and music. |
 | [Firecrawl](/general/plugins/firecrawl/)                 | Scrape pages, search the web, and crawl whole sites.                       |
 | [GitHub](/general/plugins/github/)                       | Work with issues, pull requests, files, releases and Actions.              |
@@ -60,12 +64,12 @@ Each plugin asks for a default scope, listed on its page. Turn on **Use custom s
 
 Each installed plugin has these actions on the **Plugins** tab:
 
-| Action        | What it does                                                                          |
-| ------------- | ------------------------------------------------------------------------------------- |
-| **Test**      | Checks the saved credentials against the service.                                     |
-| **Reconnect** | Signs in again, to renew access or change scopes. Google and Microsoft installs only. |
-| **Rename**    | Changes the name. Nodes keep using the install under its new name.                    |
-| **Remove**    | Deletes the install and its saved values.                                             |
+| Action        | What it does                                                                                   |
+| ------------- | ---------------------------------------------------------------------------------------------- |
+| **Test**      | Checks the saved credentials against the service.                                              |
+| **Reconnect** | Signs in again, to renew access or change scopes. Google, Microsoft and Dropbox installs only. |
+| **Rename**    | Changes the name. Nodes keep using the install under its new name.                             |
+| **Remove**    | Deletes the install and its saved values.                                                      |
 
 Saved values are never shown again, and they cannot be edited. To change a token, add a new install and point your nodes at it.
 
