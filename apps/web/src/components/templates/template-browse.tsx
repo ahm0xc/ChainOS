@@ -1,7 +1,8 @@
 import { Widget2Icon as Widget2BoldIcon } from "@solar-icons/react/bold/widget-2";
 import { MagnifierIcon } from "@solar-icons/react/outline/magnifier";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { cn } from "cn";
 import { useEffect, useRef, useState } from "react";
 
 import { PluginStack } from "~/components/app/plugin-stack";
@@ -18,16 +19,16 @@ import {
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select";
 import { Skeleton } from "~/components/ui/skeleton";
+import { useDebouncedValue } from "~/hooks/use-debounced-value";
 import { avatarUrlOf } from "~/lib/account/avatar";
-import { listDirectory } from "~/lib/templates/functions";
-
 import {
-  categoryLabelOf,
-  isTemplateCategory,
-  pluginOf,
-  templateCategories,
-  uniquePlugins,
-} from "./template-meta";
+  directoryInputOf,
+  directoryQueryMaxLength,
+  directoryQueryOptions,
+} from "~/lib/templates/directory-query";
+import type { listDirectory } from "~/lib/templates/functions";
+
+import { categoryLabelOf, pluginOf, templateCategories, uniquePlugins } from "./template-meta";
 
 type DirectoryPage = Awaited<ReturnType<typeof listDirectory>>;
 type DirectoryItem = DirectoryPage["items"][number];
@@ -71,52 +72,79 @@ function TemplateCard({ item }: { item: DirectoryItem }) {
   );
 }
 
+const searchDelayMs = 350;
+
+function sameSearch(a?: string, b?: string) {
+  return (a ?? "").trim() === (b ?? "").trim();
+}
+
 export function TemplateBrowse({
-  page,
-  category,
+  initialPage,
+  initialInput,
+  pending = false,
   query,
+  category,
   onCategoryChange,
   onQueryChange,
 }: {
-  page?: DirectoryPage;
-  category?: string;
+  initialPage?: DirectoryPage;
+  initialInput?: { category?: string; query?: string };
+  pending?: boolean;
   query?: string;
+  category?: string;
   onCategoryChange: (category: string) => void;
   onQueryChange: (query: string) => void;
 }) {
   const [draft, setDraft] = useState(query ?? "");
-  const queryTimer = useRef<number>(0);
+  const debouncedDraft = useDebouncedValue(draft, searchDelayMs);
+  const writtenQuery = useRef(query ?? "");
+  const queryChange = useRef(onQueryChange);
   const sentinel = useRef<HTMLDivElement>(null);
-  const status: DirectoryStatus | undefined = page?.status;
-  const filter = category && isTemplateCategory(category) ? category : undefined;
+  const input = directoryInputOf({ category, q: debouncedDraft });
+  const initialMatches =
+    initialPage !== undefined &&
+    initialInput !== undefined &&
+    initialInput.category === input.category &&
+    initialInput.query === input.query;
 
-  const { data, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } =
-    useInfiniteQuery({
-      queryKey: ["template-directory", filter, query, status, page?.nextCursor],
-      queryFn: async ({ pageParam }) => {
-        const next = await listDirectory({
-          data: { category: filter, query: query || undefined, cursor: pageParam },
-        });
-        if (next.status !== "ok") throw new Error("The template directory could not be reached.");
-        return next;
-      },
-      initialPageParam: undefined as string | undefined,
-      getNextPageParam: (last) => last.nextCursor ?? undefined,
-      initialData: page ? { pages: [page], pageParams: [undefined] } : undefined,
-      enabled: false,
-      staleTime: Number.POSITIVE_INFINITY,
-      retry: 1,
-    });
+  const {
+    data,
+    hasNextPage,
+    isError,
+    isFetching,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    isPlaceholderData,
+    fetchNextPage,
+    refetch,
+  } = useInfiniteQuery({
+    ...directoryQueryOptions(input.category, input.query),
+    initialData: initialMatches ? { pages: [initialPage], pageParams: [undefined] } : undefined,
+    placeholderData: keepPreviousData,
+    enabled: !pending,
+  });
+  const page = data?.pages[0];
+  const status: DirectoryStatus | undefined = page?.status;
   const items = data?.pages.flatMap((entry) => entry.items) ?? [];
-  const canAutoLoad = hasNextPage && !isFetchingNextPage && !isFetchNextPageError;
+  const searching = isPlaceholderData || !sameSearch(draft, debouncedDraft);
+  const canAutoLoad =
+    hasNextPage && !isFetchingNextPage && !isFetchNextPageError && !isPlaceholderData;
 
   useEffect(() => {
+    queryChange.current = onQueryChange;
+  });
+
+  useEffect(() => {
+    if (sameSearch(debouncedDraft, writtenQuery.current)) return;
+    writtenQuery.current = debouncedDraft;
+    queryChange.current(debouncedDraft);
+  }, [debouncedDraft]);
+
+  useEffect(() => {
+    if (sameSearch(query, writtenQuery.current)) return;
+    writtenQuery.current = query ?? "";
     setDraft(query ?? "");
   }, [query]);
-
-  useEffect(() => {
-    return () => window.clearTimeout(queryTimer.current);
-  }, []);
 
   useEffect(() => {
     const node = sentinel.current;
@@ -143,13 +171,10 @@ export function TemplateBrowse({
             aria-label="Search templates"
             placeholder="Search templates"
             value={draft}
+            maxLength={directoryQueryMaxLength}
+            disabled={pending}
             autoComplete="off"
-            onChange={(event) => {
-              const value = event.target.value;
-              setDraft(value);
-              window.clearTimeout(queryTimer.current);
-              queryTimer.current = window.setTimeout(() => onQueryChange(value), 200);
-            }}
+            onChange={(event) => setDraft(event.target.value)}
           />
         </InputGroup>
         <NativeSelect
@@ -165,7 +190,21 @@ export function TemplateBrowse({
           ))}
         </NativeSelect>
       </div>
-      {!page ? (
+      {!page && isError ? (
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Widget2BoldIcon />
+            </EmptyMedia>
+            <EmptyTitle>Templates could not be loaded</EmptyTitle>
+            <EmptyDescription>Check your connection and try again.</EmptyDescription>
+          </EmptyHeader>
+          <Button variant="secondary" disabled={isFetching} onClick={() => void refetch()}>
+            Try again
+          </Button>
+        </Empty>
+      ) : null}
+      {!page && !isError ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {["a", "b", "c"].map((key) => (
             <Skeleton key={key} className="h-44 rounded-[21px]" />
@@ -200,18 +239,21 @@ export function TemplateBrowse({
         </Empty>
       ) : null}
       {page && status === "ok" && items.length === 0 ? (
-        <Empty>
+        <Empty
+          aria-busy={searching}
+          className={cn("transition-opacity duration-150", searching && "opacity-60")}
+        >
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <Widget2BoldIcon />
             </EmptyMedia>
             <EmptyTitle>
-              {query || (category && category !== "all")
+              {input.query || (category && category !== "all")
                 ? "No templates match"
                 : "No templates in the directory yet"}
             </EmptyTitle>
             <EmptyDescription>
-              {query || (category && category !== "all")
+              {input.query || (category && category !== "all")
                 ? "Try a shorter search, or another category."
                 : "Reviewed templates appear here after the ChainOS team approves them."}
             </EmptyDescription>
@@ -219,7 +261,13 @@ export function TemplateBrowse({
         </Empty>
       ) : null}
       {items.length > 0 ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div
+          aria-busy={searching}
+          className={cn(
+            "grid gap-3 transition-opacity duration-150 sm:grid-cols-2 lg:grid-cols-3",
+            searching && "opacity-60",
+          )}
+        >
           {items.map((item) => (
             <TemplateCard key={item.token} item={item} />
           ))}

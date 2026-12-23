@@ -17,7 +17,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { Tray, TrayDescription, TrayHeader, TrayPanel, TrayTitle } from "~/components/ui/tray";
 import type { listProjects } from "~/lib/projects/functions";
 import { isTemplateCategory } from "~/lib/templates/categories";
-import { listDirectory, listMyTemplates } from "~/lib/templates/functions";
+import { directoryInputOf, directoryQueryOptions } from "~/lib/templates/directory-query";
+import type { listDirectory } from "~/lib/templates/functions";
+import { listMyTemplates } from "~/lib/templates/functions";
 
 const shellRoute = getRouteApi("/(app)/_shell");
 
@@ -33,20 +35,17 @@ export const Route = createFileRoute("/(app)/_shell/templates/")({
     category: isTemplateCategory(search.category) ? search.category : undefined,
     q: typeof search.q === "string" && search.q.trim() ? search.q : undefined,
   }),
-  loaderDeps: ({ search }) => search,
-  loader: async ({ deps }) => {
+  loaderDeps: ({ search }) => ({ tab: search.tab }),
+  shouldReload: ({ cause }) => cause !== "stay",
+  loader: async ({ deps, location, context }) => {
     if (deps.tab === "mine") {
       return { tab: "mine" as const, templates: await listMyTemplates() };
     }
-    return {
-      tab: "browse" as const,
-      page: await listDirectory({
-        data: {
-          category: isTemplateCategory(deps.category) ? deps.category : undefined,
-          query: deps.q,
-        },
-      }),
-    };
+    const input = directoryInputOf(location.search as Partial<TemplatesSearch>);
+    const directory = await context.queryClient.ensureInfiniteQueryData(
+      directoryQueryOptions(input.category, input.query),
+    );
+    return { tab: "browse" as const, input, page: directory.pages[0] };
   },
   component: TemplatesPage,
   pendingComponent: TemplatesPending,
@@ -90,6 +89,8 @@ function TemplatesPage() {
             category: search.category,
             q: q.trim() ? q : undefined,
           },
+          replace: true,
+          resetScroll: false,
         })
       }
     />
@@ -116,7 +117,11 @@ function TemplatesView({
   query?: string;
   data?:
     | { tab: "mine"; templates: TemplateRow[] }
-    | { tab: "browse"; page: Awaited<ReturnType<typeof listDirectory>> };
+    | {
+        tab: "browse";
+        input: { category?: string; query?: string };
+        page: Awaited<ReturnType<typeof listDirectory>>;
+      };
   projects?: Awaited<ReturnType<typeof listProjects>>;
   onTabChange?: (tab: "browse" | "mine") => void;
   onCategoryChange?: (category: string) => void;
@@ -140,9 +145,11 @@ function TemplatesView({
           </TabsList>
           <TabsContent value="browse">
             <TemplateBrowse
-              page={data?.tab === "browse" ? data.page : undefined}
-              category={category}
+              initialPage={data?.tab === "browse" ? data.page : undefined}
+              initialInput={data?.tab === "browse" ? data.input : undefined}
+              pending={!data}
               query={query}
+              category={category}
               onCategoryChange={onCategoryChange ?? (() => {})}
               onQueryChange={onQueryChange ?? (() => {})}
             />

@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { HeadContent, Scripts, createRootRouteWithContext } from "@tanstack/react-router";
 
 import { Toaster } from "~/components/ui/toast";
@@ -9,7 +10,10 @@ import { sentinelAttribute, sentinelEnabled } from "~/lib/auth/sentinel";
 
 import globalsCss from "../globals.css?url";
 
-export const Route = createRootRouteWithContext<{ appSession: AppSessionCache }>()({
+export const Route = createRootRouteWithContext<{
+  appSession: AppSessionCache;
+  queryClient: QueryClient;
+}>()({
   head: () => ({
     meta: [
       {
