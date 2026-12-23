@@ -101,3 +101,29 @@ export async function assertPublicUrl(url: URL, allowPrivateNetwork: boolean) {
     throw new Error(blocked);
   }
 }
+
+export async function resolveAllowedAddress(host: string, allowPrivateNetwork: boolean) {
+  const blocked = `The connection to ${host} was blocked because it is a private or local address.`;
+  if (isIP(host)) {
+    if (!allowPrivateNetwork && isPrivateAddress(host)) throw new Error(blocked);
+    return { address: host, family: isIP(host) };
+  }
+  if (
+    !allowPrivateNetwork &&
+    (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".internal"))
+  ) {
+    throw new Error(blocked);
+  }
+  let addresses: { address: string; family: number }[];
+  try {
+    addresses = await lookup(host, { all: true });
+  } catch {
+    throw new Error(`Could not find the address of ${host}.`);
+  }
+  const first = addresses.find((entry) => entry.family === 4) ?? addresses[0];
+  if (!first) throw new Error(`Could not find the address of ${host}.`);
+  if (!allowPrivateNetwork && addresses.some((entry) => isPrivateAddress(entry.address))) {
+    throw new Error(blocked);
+  }
+  return first;
+}
