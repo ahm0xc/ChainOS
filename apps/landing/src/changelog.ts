@@ -30,6 +30,24 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.29",
+    date: "2026-12-23",
+    title: "Plugins page crash fix",
+    summary: "The plugins page no longer crashes in the browser.",
+    groups: [
+      {
+        label: "Fixed",
+        items: [
+          'The plugins page no longer crashes with a "Buffer is not defined" error, which was caused by the Dropbox plugin\'s sample data.',
+        ],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has no database migration.",
+    },
+  },
+  {
     version: "0.1.28",
     date: "2026-12-23",
     title: "Nine new plugins and email polling",
