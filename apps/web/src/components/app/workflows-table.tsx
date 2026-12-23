@@ -3,6 +3,7 @@ import { MenuDotsIcon } from "@solar-icons/react/outline/menu-dots";
 import { PenIcon } from "@solar-icons/react/outline/pen";
 import { SquareArrowRightUpIcon } from "@solar-icons/react/outline/square-arrow-right-up";
 import { TrashBinTrashIcon } from "@solar-icons/react/outline/trash-bin-trash";
+import { UploadMinimalisticIcon } from "@solar-icons/react/outline/upload-minimalistic";
 import { Link, getRouteApi, useRouter } from "@tanstack/react-router";
 import { startTransition, useOptimistic, useState } from "react";
 
@@ -32,7 +33,8 @@ import {
   TableHeader,
   TableRow,
 } from "~/components/ui/table";
-import { moveWorkflow, trashWorkflow } from "~/lib/workflows/functions";
+import { toast } from "~/components/ui/toast";
+import { moveWorkflow, publishWorkflow, trashWorkflow } from "~/lib/workflows/functions";
 import type { listWorkflows } from "~/lib/workflows/functions";
 
 const shellRoute = getRouteApi("/(app)/_shell");
@@ -142,6 +144,29 @@ export function WorkflowsTable({
     });
   }
 
+  async function publish(workflow: WorkflowRow) {
+    try {
+      const result = await publishWorkflow({ data: { workflowId: workflow.id } });
+      await router.invalidate();
+      if (result.activationError) {
+        toast.add({
+          type: "warning",
+          title: `Published ${workflow.name} version ${result.version}`,
+          description: `The workflow is still off. ${result.activationError}`,
+        });
+        return;
+      }
+      notifySuccess(
+        `Published ${workflow.name} version ${result.version}`,
+        result.isActive
+          ? "Webhooks now run this version."
+          : "Turn the workflow on to accept webhook requests.",
+      );
+    } catch (error) {
+      notifyError("Couldn’t publish", error);
+    }
+  }
+
   async function moveToProject(workflow: WorkflowRow, projectId: string) {
     try {
       const moved = await moveWorkflow({ data: { workflowId: workflow.id, projectId } });
@@ -222,6 +247,12 @@ export function WorkflowsTable({
                       <SquareArrowRightUpIcon />
                       Open
                     </DropdownMenuItem>
+                    {(!workflow.isPublished || workflow.hasUnpublishedChanges) && (
+                      <DropdownMenuItem onClick={() => publish(workflow)}>
+                        <UploadMinimalisticIcon />
+                        Publish
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuItem onClick={() => setRenaming(workflow)}>
                       <PenIcon />
                       Rename
