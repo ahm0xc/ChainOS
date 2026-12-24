@@ -14,6 +14,8 @@ export const env = createEnv({
     GITHUB_CLIENT_SECRET: z.string().optional(),
     GOOGLE_CLIENT_ID: z.string().optional(),
     GOOGLE_CLIENT_SECRET: z.string().optional(),
+    LOOPS_API_KEY: z.string().optional(),
+    LOOPS_TRANSACTIONAL_ID: z.string().optional(),
     RESEND_API_KEY: z.string().optional(),
     RESEND_FROM: z.string().optional(),
     MULTI_SESSION: z.enum(["true", "false"]).default("false"),
