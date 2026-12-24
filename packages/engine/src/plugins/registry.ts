@@ -2,6 +2,7 @@ import { defaultHandle } from "../graph.ts";
 import type { JsonValue, WorkflowGraph } from "../graph.ts";
 import { airtablePlugin } from "./airtable/index.ts";
 import { calendarPlugin } from "./calendar/index.ts";
+import { calendlyPlugin } from "./calendly/index.ts";
 import { clerkPlugin } from "./clerk/index.ts";
 import type {
   ActionDefinition,
@@ -329,6 +330,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   slackPlugin,
   telegramPlugin,
   calendarPlugin,
+  calendlyPlugin,
   icloudPlugin,
   icloudMailPlugin,
   openrouterPlugin,

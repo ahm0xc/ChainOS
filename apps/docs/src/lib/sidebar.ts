@@ -68,6 +68,7 @@ const sidebar: { label: string; groups: Group[] }[] = [
           { label: "Overview", slug: "general/plugins/overview" },
           "general/plugins/google-cloud",
           "general/plugins/airtable",
+          "general/plugins/calendly",
           "general/plugins/clerk",
           "general/plugins/discord",
           "general/plugins/dropbox",

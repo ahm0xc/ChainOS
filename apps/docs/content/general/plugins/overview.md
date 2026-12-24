@@ -8,6 +8,7 @@ A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS ha
 | Plugin                                                   | What it does                                                               |
 | -------------------------------------------------------- | -------------------------------------------------------------------------- |
 | [Airtable](/general/plugins/airtable/)                   | Read and change records, and react to new and changed ones.                |
+| [Calendly](/general/plugins/calendly/)                   | React to bookings and cancellations, and manage meetings and availability. |
 | [Clerk](/general/plugins/clerk/)                         | Manage users, organizations and invitations, and react to sign-ups.        |
 | [Discord](/general/plugins/discord/)                     | Send messages to channels and members.                                     |
 | [Dropbox](/general/plugins/dropbox/)                     | Watch, read, upload, organize and share files.                             |
