@@ -42,6 +42,7 @@ const logos: Record<string, Logo> = {
   todoist: { src: "/plugin-icons/todoist.svg" },
   typeform: { src: "/plugin-icons/typeform.svg", tinted: true },
   vercel: { src: "/plugin-icons/vercel.svg", tinted: true },
+  whatsapp: { src: "/plugin-icons/whatsapp.svg" },
   youtube: { src: "/plugin-icons/youtube.svg" },
 };
 

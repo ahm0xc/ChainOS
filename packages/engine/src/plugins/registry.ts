@@ -55,6 +55,7 @@ import { tinyfishPlugin } from "./tinyfish/index.ts";
 import { todoistPlugin } from "./todoist/index.ts";
 import { typeformPlugin } from "./typeform/index.ts";
 import { vercelPlugin } from "./vercel/index.ts";
+import { whatsappPlugin } from "./whatsapp/index.ts";
 import { youtubePlugin } from "./youtube/index.ts";
 
 export type RegisteredPlugin = {
@@ -329,6 +330,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   airtablePlugin,
   slackPlugin,
   telegramPlugin,
+  whatsappPlugin,
   calendarPlugin,
   calendlyPlugin,
   icloudPlugin,
