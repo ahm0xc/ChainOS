@@ -108,19 +108,21 @@ export function namesOf(value: JsonValue | undefined) {
 export function priorityOf(value: JsonValue | undefined) {
   const text = optionalText(value);
   if (!text) return null;
-  const priority = priorities[text.toLowerCase().replace(/[\s_-]/g, "")];
-  if (priority === undefined) {
+  const name = text.toLowerCase().replace(/[\s_-]/g, "");
+  if (!Object.hasOwn(priorities, name)) {
     throw new Error(`${text} is not a priority. Use Urgent, High, Medium, Low or None.`);
   }
-  return priority;
+  return priorities[name] ?? null;
 }
 
 export function healthOf(value: JsonValue | undefined) {
   const text = optionalText(value);
   if (!text) return null;
-  const health = healths[text.toLowerCase().replace(/[\s_-]/g, "")];
-  if (!health) throw new Error(`${text} is not a health. Use On track, At risk or Off track.`);
-  return health;
+  const name = text.toLowerCase().replace(/[\s_-]/g, "");
+  if (!Object.hasOwn(healths, name)) {
+    throw new Error(`${text} is not a health. Use On track, At risk or Off track.`);
+  }
+  return healths[name] ?? null;
 }
 
 export function estimateOf(value: JsonValue | undefined) {

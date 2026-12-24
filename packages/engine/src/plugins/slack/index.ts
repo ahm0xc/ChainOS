@@ -17,6 +17,7 @@ import {
   postSlackHookUrl,
   resolveChannelId,
   resolveUserId,
+  resolveUserIds,
   responseUrlOf,
   slackHosts,
   stringOf,
@@ -112,7 +113,12 @@ import {
   rejectionOf,
   signingSecretOf,
   wantedEventsOf,
+  withoutToken,
 } from "./webhook.ts";
+
+const maxDirectMessageUsers = 8;
+const maxInvitedUsers = 100;
+const maxGroupUsers = 500;
 
 const defaultLimit = 100;
 const channelIdFilterPattern = /^[CDG][A-Z0-9]{8,}$/;
@@ -606,7 +612,7 @@ export const slackPlugin = definePlugin({
             enterpriseId: stringOf(body.enterprise_id),
             triggerId: stringOf(body.trigger_id),
             responseUrl: stringOf(body.response_url),
-            payload: body,
+            payload: withoutToken(body),
           },
           response: {
             status: 200,
@@ -755,7 +761,7 @@ export const slackPlugin = definePlugin({
             teamId: team ? stringOf(team.id) : null,
             actions,
             view,
-            payload,
+            payload: withoutToken(payload),
           },
           response: { status: 200, headers: {}, body: "" },
         };
@@ -979,11 +985,13 @@ export const slackPlugin = definePlugin({
         (isBlank(config.users) ? "Enter at least one user ID or email." : null) ??
         validateMessageContent(config),
       run: async ({ config, http, installed, signal }) => {
-        const rawUsers = listInputOf(config.users);
-        if (rawUsers.length === 0) throw new Error("Enter at least one user ID or email.");
-        const userIds = await Promise.all(
-          rawUsers.map((raw) => resolveUserId({ http, installed, raw, signal })),
-        );
+        const userIds = await resolveUserIds({
+          http,
+          installed,
+          users: listInputOf(config.users),
+          max: maxDirectMessageUsers,
+          signal,
+        });
         const opened = await callSlack({
           http,
           installed,
@@ -2358,11 +2366,13 @@ export const slackPlugin = definePlugin({
           raw: textOf(config.channel),
           signal,
         });
-        const rawUsers = listInputOf(config.users);
-        if (rawUsers.length === 0) throw new Error("Enter at least one user ID or email.");
-        const userIds = await Promise.all(
-          rawUsers.map((raw) => resolveUserId({ http, installed, raw, signal })),
-        );
+        const userIds = await resolveUserIds({
+          http,
+          installed,
+          users: listInputOf(config.users),
+          max: maxInvitedUsers,
+          signal,
+        });
         const body = await callSlack({
           http,
           installed,
@@ -2855,11 +2865,13 @@ export const slackPlugin = definePlugin({
         (isBlank(config.users) ? "Enter at least one user ID or email." : null),
       run: async ({ config, http, installed, signal }) => {
         const usergroup = slackIdOf(config.usergroup, "user group ID");
-        const rawUsers = listInputOf(config.users);
-        if (rawUsers.length === 0) throw new Error("Enter at least one user ID or email.");
-        const userIds = await Promise.all(
-          rawUsers.map((raw) => resolveUserId({ http, installed, raw, signal })),
-        );
+        const userIds = await resolveUserIds({
+          http,
+          installed,
+          users: listInputOf(config.users),
+          max: maxGroupUsers,
+          signal,
+        });
         const body = await callSlack({
           http,
           installed,

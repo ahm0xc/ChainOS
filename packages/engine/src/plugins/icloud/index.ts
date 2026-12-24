@@ -76,6 +76,8 @@ function transparencyOf(showAs: "keep" | "busy" | "free") {
   return showAs === "free" ? "TRANSPARENT" : "OPAQUE";
 }
 
+const maxListingSteps = 3_000_000;
+
 function matchesQuery(event: Record<string, unknown>, query: string) {
   return [event.summary, event.description, event.location].some(
     (value) => typeof value === "string" && value.toLowerCase().includes(query),
@@ -215,7 +217,7 @@ export const icloudPlugin = definePlugin({
           start: stampOf(fromMs),
           end: stampOf(untilMs),
         });
-        const range = { fromMs, untilMs, zone: timeZone };
+        const range = { fromMs, untilMs, zone: timeZone, budget: { steps: maxListingSteps } };
         const expand = config.expandRecurring === "yes";
         const listed = resources.map((resource) =>
           eventsOfResource(resource, calendar.id, range, expand),

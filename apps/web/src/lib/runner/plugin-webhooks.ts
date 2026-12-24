@@ -8,7 +8,7 @@ import { decryptSecret, encryptSecret } from "~/lib/crypto";
 import { db } from "~/lib/db";
 import { project, workflow, workflowSnapshot, workflowTrigger } from "~/lib/db/schema";
 import type { TriggerActivation } from "~/lib/db/schema";
-import { resolveInstalledPlugins, saveRefreshedValues } from "~/lib/plugins/service";
+import { installedValuesOf, saveRefreshedValues } from "~/lib/plugins/service";
 import { ensureTriggers } from "~/lib/workflows/triggers";
 
 import { createProjectStorage } from "./host";
@@ -54,13 +54,7 @@ async function hookContext(
   const definition = nodeOf(nodeType);
   const webhook = definition?.trigger?.webhook;
   if (!definition || !webhook) return null;
-  const installedPlugins = await resolveInstalledPlugins(
-    projectId,
-    installedPluginId ? [installedPluginId] : [],
-  );
-  const installed = installedPluginId
-    ? (installedPlugins[installedPluginId]?.values ?? null)
-    : null;
+  const installed = await installedValuesOf(projectId, definition.install, installedPluginId);
   return {
     webhook,
     context: {

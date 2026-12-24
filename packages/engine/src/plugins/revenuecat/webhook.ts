@@ -20,6 +20,8 @@ const presetEvents: Record<Exclude<(typeof eventPresets)[number], "all" | "custo
 
 const eventTypePattern = /^[a-z][a-z_]*$/;
 
+// Webhooks turned on before secrets were saved with them are signed with one derived from the
+// API key.
 export async function webhookHeaderOf(secretKey: string) {
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey(

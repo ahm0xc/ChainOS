@@ -89,7 +89,7 @@ The nodes that write rows take their values in one of two ways:
 
 **Columns not in the sheet** decides what happens to a key with no matching column: add it as a new column (the default), leave it out, or stop with an error.
 
-**Cell format** is **As if typed in Sheets** by default, so `3.5` becomes a number, `2026-01-31` a date and `=SUM(A:A)` a formula. **Exactly as given** stores the text as it is.
+**Cell format** is **As if typed in Sheets** by default, so `3.5` becomes a number, `2026-01-31` a date and a formula you write in the node, such as `=SUM(A:A)`, a formula. A formula that comes from data, such as a form answer, is kept as text, because it could send the contents of the sheet elsewhere. Choose **As if typed, formulas from data too** only when you trust where the data comes from. **Exactly as given** stores the text as it is.
 
 ### Update Row
 

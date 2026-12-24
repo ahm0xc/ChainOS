@@ -31,6 +31,8 @@ const maxTextLength = 2000;
 
 const maxDepth = 2;
 
+const lineBreakPattern = /\r\n?|[\n\u2028\u2029]/;
+
 const codeLanguages = new Set([
   "abap",
   "abc",
@@ -148,12 +150,15 @@ const languageAliases: Record<string, string> = {
 };
 
 const inlinePatterns: { pattern: RegExp; apply: (match: RegExpExecArray) => Partial<Segment> }[] = [
-  { pattern: /`([^`\n]+)`/, apply: () => ({ annotations: { code: true } }) },
-  { pattern: /\[([^\]\n]+)\]\((\S+?)\)/, apply: (match) => ({ link: match[2] ?? null }) },
-  { pattern: /\*\*(.+?)\*\*|__(.+?)__/, apply: () => ({ annotations: { bold: true } }) },
-  { pattern: /~~(.+?)~~/, apply: () => ({ annotations: { strikethrough: true } }) },
+  { pattern: /`([^`\n]+)`/g, apply: () => ({ annotations: { code: true } }) },
   {
-    pattern: /\*([^*\n]+)\*|(?<![\w])_([^_\n]+)_(?![\w])/,
+    pattern: /\[([^[\]\n]+)\]\(([^\s)]{1,2048})\)/g,
+    apply: (match) => ({ link: match[2] ?? null }),
+  },
+  { pattern: /\*\*(.+?)\*\*|__(.+?)__/g, apply: () => ({ annotations: { bold: true } }) },
+  { pattern: /~~(.+?)~~/g, apply: () => ({ annotations: { strikethrough: true } }) },
+  {
+    pattern: /\*([^*\n]+)\*|(?<![\w])_([^_\n]+)_(?![\w])/g,
     apply: () => ({ annotations: { italic: true } }),
   },
 ];
@@ -162,29 +167,48 @@ function innerOf(match: RegExpExecArray) {
   return match.slice(1).find((group) => group !== undefined) ?? "";
 }
 
+function matchFrom(pattern: RegExp, text: string, position: number) {
+  pattern.lastIndex = position;
+  return pattern.exec(text);
+}
+
 function segmentsOf(text: string, annotations: Annotations, link: string | null): Segment[] {
   if (annotations.code) return [{ content: text, annotations, link }];
-  let best: { match: RegExpExecArray; apply: (typeof inlinePatterns)[number]["apply"] } | null =
-    null;
-  for (const { pattern, apply } of inlinePatterns) {
-    const match = pattern.exec(text);
-    if (match && (!best || match.index < best.match.index)) best = { match, apply };
+  const segments: Segment[] = [];
+  const upcoming = inlinePatterns.map(({ pattern, apply }) => ({
+    apply,
+    match: matchFrom(pattern, text, 0),
+    pattern,
+  }));
+  let position = 0;
+  for (;;) {
+    let match: RegExpExecArray | null = null;
+    let change: Partial<Segment> = {};
+    for (const item of upcoming) {
+      if (item.match && item.match.index < position) {
+        item.match = matchFrom(item.pattern, text, position);
+      }
+      if (item.match && (!match || item.match.index < match.index)) {
+        match = item.match;
+        change = item.apply(item.match);
+      }
+    }
+    if (!match) break;
+    if (match.index > position) {
+      segments.push({ content: text.slice(position, match.index), annotations, link });
+    }
+    const inner = segmentsOf(
+      innerOf(match),
+      { ...annotations, ...change.annotations },
+      change.link ?? link,
+    );
+    for (const segment of inner) segments.push(segment);
+    position = match.index + match[0].length;
   }
-  if (!best) return text ? [{ content: text, annotations, link }] : [];
-  const { match, apply } = best;
-  const before = text.slice(0, match.index);
-  const after = text.slice(match.index + match[0].length);
-  const change = apply(match);
-  const inner = segmentsOf(
-    innerOf(match),
-    { ...annotations, ...change.annotations },
-    change.link ?? link,
-  );
-  return [
-    ...(before ? [{ content: before, annotations, link }] : []),
-    ...inner,
-    ...segmentsOf(after, annotations, link),
-  ];
+  if (position < text.length) {
+    segments.push({ content: text.slice(position), annotations, link });
+  }
+  return segments;
 }
 
 function chunksOf(text: string) {
@@ -265,8 +289,8 @@ function nest(lines: Line[]): JsonRecord[] {
     const type = stringOf(parent.line.block.type) ?? "";
     const body = parent.line.block[type];
     if (isRecord(body)) {
-      const children = Array.isArray(body.children) ? body.children : [];
-      body.children = [...children, line.block];
+      if (Array.isArray(body.children)) body.children.push(line.block);
+      else body.children = [line.block];
     }
     stack.push({ indent: line.indent, line, depth: parent.depth + 1 });
   }
@@ -275,7 +299,7 @@ function nest(lines: Line[]): JsonRecord[] {
 
 export function blocksFromMarkdown(markdown: string): JsonRecord[] {
   const lines: Line[] = [];
-  const rows = markdown.replace(/\r\n?/g, "\n").split("\n");
+  const rows = markdown.split(lineBreakPattern);
   let paragraph: string[] = [];
   let quote: string[] = [];
 
@@ -298,7 +322,7 @@ export function blocksFromMarkdown(markdown: string): JsonRecord[] {
     const raw = rows[index]!;
     const indent = indentOf(raw);
     const line = raw.trim();
-    const fence = line.match(/^```\s*([\w#+.\- ]*)$/);
+    const fence = line.match(/^```([\w#+.\- \t]*)$/);
     if (fence) {
       flush();
       const code: string[] = [];
@@ -361,8 +385,7 @@ export function blocksFromText(text: string, type: TextBlockType): JsonRecord[] 
   if (type === "divider") return [blockOf("divider", {})];
   if (type === "code") return [codeBlock(text.replace(/\r\n?/g, "\n"), "plain text")];
   const lines = text
-    .replace(/\r\n?/g, "\n")
-    .split("\n")
+    .split(lineBreakPattern)
     .map((line) => line.trim())
     .filter(Boolean);
   return lines.map((line) => {

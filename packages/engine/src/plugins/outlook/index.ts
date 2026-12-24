@@ -245,7 +245,7 @@ function replyBodyOf(
       content: `<div>${mine}</div><br><pre style="font-family:inherit;white-space:pre-wrap">${escapeHtml(existing.content)}</pre>`,
     };
   }
-  const opening = /<body[^>]*>/i.exec(existing.content);
+  const opening = /<body[^<>]*>/i.exec(existing.content);
   const at = opening ? opening.index + opening[0].length : 0;
   return {
     contentType: "HTML",

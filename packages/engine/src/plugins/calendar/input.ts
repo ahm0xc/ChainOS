@@ -6,8 +6,7 @@ import { isRecord } from "../google/api.ts";
 const dateOnlyPattern = /^(\d{4})-(\d{2})-(\d{2})$/;
 const dateTimePattern =
   /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/i;
-const emailPattern = /^[^\s@<>"',;()[\]]+@[^\s@<>"',;()[\]]+\.[^\s@<>"',;()[\]]+$/;
-const namedEmailPattern = /^(.*?)\s*<([^<>]+)>$/;
+const emailPattern = /^[^\s@<>"',;()[\]]+@[^\s@<>"',;()[\].]+(?:\.[^\s@<>"',;()[\].]+)+$/;
 const recurrencePrefixPattern = /^(RRULE|EXRULE|RDATE|EXDATE)([:;].+)$/i;
 
 export const maxFreeBusyCalendars = 50;
@@ -270,13 +269,14 @@ function splitAttendeeText(text: string) {
 }
 
 function parseAttendeeItem(item: string): AttendeeInput {
-  const named = namedEmailPattern.exec(item);
-  if (named) {
-    const rawName = (named[1] ?? "")
+  const opening = item.endsWith(">") ? item.lastIndexOf("<") : -1;
+  if (opening !== -1) {
+    const rawName = item
+      .slice(0, opening)
       .trim()
       .replace(/^"(.*)"$/, "$1")
       .trim();
-    const email = (named[2] ?? "").trim();
+    const email = item.slice(opening + 1, -1).trim();
     if (!emailPattern.test(email)) {
       throw new Error(`${item} does not have a valid email address.`);
     }

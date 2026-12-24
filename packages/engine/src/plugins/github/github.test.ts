@@ -381,9 +381,11 @@ describe("github event trigger", () => {
     config: Record<string, JsonValue>,
     headers: Record<string, string>,
     signed = true,
+    state: JsonValue = null,
+    secret?: string,
   ) {
     const { definition, webhook } = webhookOf();
-    const signature = await signatureOf(await webhookSecretOf("ghp_abc"), text);
+    const signature = await signatureOf(secret ?? (await webhookSecretOf("ghp_abc")), text);
     return webhook.parse({
       request: {
         method: "POST",
@@ -394,7 +396,7 @@ describe("github event trigger", () => {
       },
       config: definition.config.parse({ repository: "octocat/hello-world", ...config }),
       installed: install,
-      state: null,
+      state,
     });
   }
 
@@ -447,6 +449,14 @@ describe("github event trigger", () => {
     });
   });
 
+  test("a webhook with a saved secret refuses the one derived from the token", async () => {
+    const state = { repository: "octocat/hello-world", hookId: 1, secret: "saved" };
+    expect(await parse({}, issueHeaders, true, state)).toMatchObject({ response: { status: 401 } });
+    expect(await parse({}, issueHeaders, true, state, "saved")).toMatchObject({
+      payload: { action: "opened" },
+    });
+  });
+
   test("enable adds a webhook to the repository and disable removes it", async () => {
     const { definition, webhook } = webhookOf();
     const { http, requests } = fakeHttp([{ status: 201, body: { id: 42 } }, {}, { status: 404 }]);
@@ -461,7 +471,11 @@ describe("github event trigger", () => {
       webhookUrl: "https://chainos.test/api/hooks/abc",
     };
     const state = await webhook.enable?.(context as never);
-    expect(state).toEqual({ repository: "octocat/hello-world", hookId: 42 });
+    expect(state).toEqual({
+      repository: "octocat/hello-world",
+      hookId: 42,
+      secret: expect.stringMatching(/^[0-9a-f]{64}$/),
+    });
     expect(requests[0]).toMatchObject({
       method: "POST",
       url: `${repo}/hooks`,
@@ -472,7 +486,7 @@ describe("github event trigger", () => {
         config: {
           url: "https://chainos.test/api/hooks/abc",
           content_type: "json",
-          secret: await webhookSecretOf("ghp_abc"),
+          secret: (state as { secret: string }).secret,
           insecure_ssl: "0",
         },
       },
@@ -503,6 +517,7 @@ describe("github event trigger", () => {
     await expect(webhook.enable?.(context("star\nFORK") as never)).resolves.toEqual({
       repository: "octocat/hello-world",
       hookId: 1,
+      secret: expect.any(String),
     });
     expect(definition.validate({ repository: "", events: "all" })).toBe("Enter a repository.");
     expect(definition.validate({ repository: "a/b", events: "custom", customEvents: "" })).toBe(

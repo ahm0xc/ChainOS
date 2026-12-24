@@ -3,6 +3,8 @@ import type { HttpResponseOutput } from "../../http.ts";
 import { sleep } from "../../sleep.ts";
 import type { HttpMethod, InstallValues, PluginHttp } from "../contract.ts";
 import { isRecord } from "../google/api.ts";
+import { cacheToken } from "../token-cache.ts";
+import type { CachedToken } from "../token-cache.ts";
 
 export type OutlookRequest = {
   method?: HttpMethod;
@@ -29,8 +31,6 @@ export type OutlookCall = {
 export type SaveInstalled = (values: InstallValues) => Promise<void>;
 
 type Credentials = { clientId: string; clientSecret: string; refreshToken: string };
-
-type CachedToken = { token: string; expiresAt: number };
 
 export const microsoftAuthorizeUrl =
   "https://login.microsoftonline.com/common/oauth2/v2.0/authorize";
@@ -61,7 +61,7 @@ function credentialsOf(installed: InstallValues | null | undefined): Credentials
 }
 
 function cacheKeyOf(credentials: Credentials) {
-  return `${credentials.clientId}:${credentials.refreshToken}`;
+  return `${credentials.clientId}:${credentials.clientSecret}:${credentials.refreshToken}`;
 }
 
 function tokenFailureOf(response: HttpResponseOutput) {
@@ -116,11 +116,11 @@ async function accessTokenOf(
     // Microsoft replaces the refresh token on every use and the old one still expires 90 days
     // after it was issued, so the new one has to be kept or an active connection dies anyway.
     tokenCache.delete(key);
-    tokenCache.set(cacheKeyOf({ ...credentials, refreshToken: rotated }), fresh);
+    cacheToken(tokenCache, cacheKeyOf({ ...credentials, refreshToken: rotated }), fresh);
     await saveInstalled({ refreshToken: rotated }).catch(() => undefined);
     return fresh.token;
   }
-  tokenCache.set(key, fresh);
+  cacheToken(tokenCache, key, fresh);
   return fresh.token;
 }
 

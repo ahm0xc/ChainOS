@@ -60,7 +60,7 @@ export function limitOf(value: JsonValue | undefined, fallback: number) {
 
 export function emailOf(value: JsonValue | undefined) {
   const email = idOf(value, "an email address");
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email)) {
     throw new Error(`${email} is not an email address.`);
   }
   return email;

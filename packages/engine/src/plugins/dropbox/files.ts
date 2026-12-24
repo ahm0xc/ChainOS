@@ -61,7 +61,9 @@ const mimeTypes: Record<string, string> = {
 
 export function mimeTypeOfName(name: string) {
   const extension = /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase() ?? "";
-  return mimeTypes[extension] ?? fallbackMimeType;
+  return Object.hasOwn(mimeTypes, extension)
+    ? (mimeTypes[extension] ?? fallbackMimeType)
+    : fallbackMimeType;
 }
 
 export function isBinaryMimeType(mimeType: string) {
@@ -84,12 +86,23 @@ function homePathOf(text: string) {
   );
 }
 
+function requireNamedSegments(path: string) {
+  if (path.split("/").some((segment) => segment === "." || segment === "..")) {
+    throw new Error(`${path} is not a Dropbox path, because . and .. are not names.`);
+  }
+}
+
+export function inferredNameOf(name: string) {
+  return name.replace(/[/\\\r\n]/g, "_");
+}
+
 export function pathOf(value: JsonValue, label: string) {
   const text = homePathOf(textOf(value).trim());
   if (referencePattern.test(text)) return text;
   if (/[\r\n]/.test(text)) throw new Error(`${label} cannot contain line breaks.`);
   const path = `/${text}`.replace(/\/+/g, "/").replace(/\/$/, "");
   if (!path) throw new Error(`Enter ${label}.`);
+  requireNamedSegments(path);
   return path;
 }
 
@@ -104,7 +117,9 @@ export function joinPath(folder: string, name: string) {
       "The destination folder has to be a path, such as /Reports, when the name is given.",
     );
   }
-  return `${folder}/${name}`;
+  const path = `${folder}/${name}`;
+  requireNamedSegments(path);
+  return path;
 }
 
 export function parentPathOf(path: string) {

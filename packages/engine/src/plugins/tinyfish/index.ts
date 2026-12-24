@@ -28,6 +28,7 @@ import {
 import type { JsonRecord } from "./api.ts";
 import { agentOutput, fetchOutput, searchOutput } from "./outputs.ts";
 import { tinyfishSamples } from "./samples.ts";
+import { tinyfishSetup } from "./setup.ts";
 
 const yesNo = ["no", "yes"] as const;
 const browserProfiles = ["lite", "stealth"] as const;
@@ -147,6 +148,7 @@ export const tinyfishPlugin = definePlugin({
       description:
         "Run web agents, search and fetch pages. Agent runs are billed to your TinyFish wallet.",
       setupGuide: "/general/plugins/tinyfish/#set-up",
+      setup: tinyfishSetup,
       fields: [{ kind: "secret", name: "apiKey", label: "API key" }],
       test: ({ values, http }) => connectionMessage(http, values),
     },

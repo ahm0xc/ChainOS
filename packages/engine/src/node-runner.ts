@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { resolveDeep, resolveTemplate } from "./expressions.ts";
+import { resolveDeep, resolveJsonSource, resolveTemplate } from "./expressions.ts";
 import type { GraphNode, JsonValue } from "./graph.ts";
 import { createPluginContext } from "./plugins/context.ts";
 import type {
@@ -161,7 +161,18 @@ export function createNodeRunner(options: NodeRunnerOptions) {
       return { config: definition.config.parse(definition.upgrade(node.config)), resolved: null };
     }
     const { [installedPluginField]: _installed, ...rest } = definition.upgrade(node.config);
-    const resolved = await resolveDeep(rest, evalExpression);
+    const jsonFields = new Set(
+      definition.fields.flatMap((field) =>
+        field.kind === "code" && field.language === "json" ? [field.name] : [],
+      ),
+    );
+    const resolved: Record<string, JsonValue> = {};
+    for (const [name, value] of Object.entries(rest)) {
+      resolved[name] =
+        typeof value === "string" && jsonFields.has(name)
+          ? await resolveJsonSource(value, evalExpression)
+          : await resolveDeep(value, evalExpression);
+    }
     const parsed = definition.config.safeParse(resolved);
     if (!parsed.success) {
       throw new Error(`The settings are not valid. ${z.prettifyError(parsed.error)}`);

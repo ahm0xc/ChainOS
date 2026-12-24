@@ -229,7 +229,7 @@ export function responseOf(
     }
 
     byQuestionId[questionId] = value;
-    if (title && !(title in byTitle)) byTitle[title] = value;
+    if (title && !Object.hasOwn(byTitle, title)) byTitle[title] = value;
 
     answers.push({
       questionId,

@@ -2,6 +2,7 @@ import { createPluginHttp, createPluginNet, createRedactor, sensitiveValuesOf } 
 import type { InstallValues, InstalledPlugin } from "@repo/engine";
 import type { WorkflowGraph } from "@repo/engine/graph";
 import { installOf, installedPluginField, nodeOf } from "@repo/engine/registry";
+import type { RegisteredInstall } from "@repo/engine/registry";
 import { notFound } from "@tanstack/react-router";
 import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 
@@ -332,6 +333,17 @@ export function saveRefreshedValues(
     },
     { behavior: "immediate" },
   );
+}
+
+export async function installedValuesOf(
+  projectId: string,
+  install: RegisteredInstall | null,
+  id: string | null,
+): Promise<InstallValues | null> {
+  if (!install || !id) return null;
+  const found = (await resolveInstalledPlugins(projectId, [id]))[id];
+  if (!found || found.plugin !== install.plugin.id || found.type !== install.name) return null;
+  return found.values;
 }
 
 export async function resolveInstalledPlugins(

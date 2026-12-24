@@ -27,6 +27,7 @@ The node's output is `{ "status": 200 }`.
 - A body that is a single expression giving an object or a list is sent as JSON.
 - A text body is sent as `text/plain`, unless you set a `Content-Type` header.
 - An empty body sends no content.
+- An HTML page is shown in a sandbox, so its scripts cannot use cookies or local storage. ChainOS also leaves out a `Set-Cookie` header.
 
 To reply with JSON, pass an object:
 

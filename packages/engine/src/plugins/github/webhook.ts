@@ -42,8 +42,7 @@ async function hmacHexOf(key: string, content: string) {
   );
 }
 
-// parse cannot read what enable stored, so the webhook secret is derived from the token
-// instead of being generated and saved.
+// Webhooks turned on before secrets were saved with them are signed with one derived from the token.
 export function webhookSecretOf(token: string) {
   return hmacHexOf(token, "chainos-github-webhook");
 }
@@ -63,11 +62,11 @@ function isSame(received: string, expected: string) {
 
 export async function rejectionOf(
   request: { headers: Record<string, string>; text: string },
-  token: string,
+  secret: string,
 ) {
   const received = request.headers["x-hub-signature-256"];
   if (!received) return "The request has no GitHub signature.";
-  const expected = await signatureOf(await webhookSecretOf(token), request.text);
+  const expected = await signatureOf(secret, request.text);
   return isSame(received, expected)
     ? null
     : "The signature does not match the webhook this workflow set up.";

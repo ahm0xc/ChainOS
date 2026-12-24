@@ -791,6 +791,17 @@ describe("linear trigger", () => {
     });
   });
 
+  test("refuses a signed request that was sent long ago", async () => {
+    const sentAt = (webhookTimestamp: number) => ({ ...issueEvent, webhookTimestamp });
+    const now = Date.now();
+    expect(await parse({ events: "issue_any" }, sentAt(now))).toMatchObject({
+      payload: { event: "Issue" },
+    });
+    expect(await parse({ events: "issue_any" }, sentAt(now - 3_600_000))).toMatchObject({
+      response: { status: 401 },
+    });
+  });
+
   test("turning the trigger on and off adds and removes the webhook", async () => {
     const { definition, webhook } = webhookOf();
     const { http, requests } = fakeHttp([
@@ -806,13 +817,13 @@ describe("linear trigger", () => {
       webhookUrl: "https://chainos.test/api/hooks/abc",
     };
     const state = await webhook.enable?.(context as never);
-    expect(state).toEqual({ webhookId: "hook-1" });
+    expect(state).toEqual({ webhookId: "hook-1", secret: expect.stringMatching(/^[0-9a-f]{64}$/) });
     expect(sentOf(requests[1]).variables).toEqual({
       input: {
         url: "https://chainos.test/api/hooks/abc",
         label: "ChainOS",
         resourceTypes: ["Comment"],
-        secret: await webhookSecretOf("lin_api_abc"),
+        secret: (state as { secret: string }).secret,
         teamId,
       },
     });

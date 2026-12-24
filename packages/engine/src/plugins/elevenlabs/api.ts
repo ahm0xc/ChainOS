@@ -1,5 +1,6 @@
 import type { JsonValue } from "../../graph.ts";
 import type { InstallValues, PluginHttp, PluginHttpRequest } from "../contract.ts";
+import { mimeHeaderOf } from "../files.ts";
 import type { FileValue } from "../files.ts";
 
 export type JsonRecord = { [key: string]: JsonValue };
@@ -132,7 +133,7 @@ export function formDataOf(parts: FormPart[]) {
     if ("file" in part) {
       chunks.push(
         Buffer.from(
-          `--${boundary}\r\nContent-Disposition: form-data; name="${name}"; filename="${headerValue(part.file.name)}"\r\nContent-Type: ${part.file.mimeType}\r\n\r\n`,
+          `--${boundary}\r\nContent-Disposition: form-data; name="${name}"; filename="${headerValue(part.file.name)}"\r\nContent-Type: ${mimeHeaderOf(part.file.mimeType)}\r\n\r\n`,
         ),
         Buffer.from(part.file.bytes),
         Buffer.from("\r\n"),

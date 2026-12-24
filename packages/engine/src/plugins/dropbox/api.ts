@@ -5,6 +5,8 @@ import type { InstallValues, PluginHttp } from "../contract.ts";
 import type { FileValue } from "../files.ts";
 import { isRecord } from "../google/api.ts";
 import type { JsonRecord } from "../google/api.ts";
+import { cacheToken } from "../token-cache.ts";
+import type { CachedToken } from "../token-cache.ts";
 
 export type DropboxCall = {
   http: PluginHttp;
@@ -21,8 +23,6 @@ export type DropboxRequest = {
 };
 
 type Credentials = { clientId: string; clientSecret: string; refreshToken: string };
-
-type CachedToken = { token: string; expiresAt: number };
 
 type Delivery = "json" | "bytes" | { name: string; mimeType: string };
 
@@ -83,7 +83,7 @@ function credentialsOf(installed: InstallValues | null | undefined): Credentials
 }
 
 function cacheKeyOf(credentials: Credentials) {
-  return `${credentials.clientId}:${credentials.refreshToken}`;
+  return `${credentials.clientId}:${credentials.clientSecret}:${credentials.refreshToken}`;
 }
 
 function tokenFailureOf(response: HttpResponseOutput) {
@@ -121,7 +121,7 @@ async function accessTokenOf(http: PluginHttp, installed: InstallValues | null |
     throw new Error(tokenFailureOf(response));
   }
   const seconds = typeof body.expires_in === "number" ? body.expires_in : 14_400;
-  tokenCache.set(key, { token: body.access_token, expiresAt: Date.now() + seconds * 1000 });
+  cacheToken(tokenCache, key, { token: body.access_token, expiresAt: Date.now() + seconds * 1000 });
   return body.access_token;
 }
 

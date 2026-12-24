@@ -26,6 +26,7 @@ import {
   entriesOf,
   folderPathOf,
   isBinaryMimeType,
+  inferredNameOf,
   joinPath,
   limitOf,
   linkOf,
@@ -629,7 +630,9 @@ export const dropboxPlugin = definePlugin({
           : null,
       run: async ({ config, installed, http, signal, limits, files }) => {
         const content = await contentOf(config.content, limits, files);
-        const name = isBlank(config.name) ? content.name : nameOf(config.name, "a file name");
+        const name = isBlank(config.name)
+          ? inferredNameOf(content.name ?? "")
+          : nameOf(config.name, "a file name");
         if (!name) throw new Error("Enter a file name.");
         const commit = {
           path: joinPath(folderPathOf(config.folder, "a folder"), name),
@@ -961,7 +964,7 @@ export const dropboxPlugin = definePlugin({
         const url = urlOf(config.url);
         const waitMs = waitSecondsOf(config.wait) * 1000;
         const name = isBlank(config.name)
-          ? decodeURIComponent(baseNameOf(url.pathname)) || "download"
+          ? inferredNameOf(decodeURIComponent(baseNameOf(url.pathname))) || "download"
           : nameOf(config.name, "a file name");
         let status = await callDropbox(call, {
           path: "/files/save_url",

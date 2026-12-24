@@ -55,7 +55,7 @@ export async function signatureOf(token: string, text: string) {
   return `${signaturePrefix}${await hmacHexOf(token, text)}`;
 }
 
-function isSame(received: string, expected: string) {
+export function isSame(received: string, expected: string) {
   if (received.length !== expected.length) return false;
   let difference = 0;
   for (let index = 0; index < expected.length; index++) {

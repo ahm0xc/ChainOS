@@ -245,7 +245,8 @@ function withoutRepeats(mailboxes: Mailbox[], excluded: Set<string>) {
 }
 
 function replySubjectOf(subject: string) {
-  return /^re:/i.test(subject.trim()) ? subject.trim() : `Re: ${subject.trim()}`;
+  const line = subject.replace(/[\r\n]+/g, " ").trim();
+  return /^re:/i.test(line) ? line : `Re: ${line}`;
 }
 
 export const gmailPlugin = definePlugin({

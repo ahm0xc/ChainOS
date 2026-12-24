@@ -135,6 +135,11 @@ export function eventUserIdOf(event: JsonRecord) {
   return null;
 }
 
+export function withoutToken(body: JsonRecord): JsonRecord {
+  const { token: _token, ...rest } = body;
+  return rest;
+}
+
 export function eventPayloadOf(
   body: JsonRecord,
   event: JsonRecord,
@@ -165,6 +170,6 @@ export function eventPayloadOf(
     retryNum: Number.isFinite(retryParsed) ? retryParsed : null,
     retryReason: headers["x-slack-retry-reason"] ?? null,
     data: event,
-    payload: body,
+    payload: withoutToken(body),
   };
 }

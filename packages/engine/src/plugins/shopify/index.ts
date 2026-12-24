@@ -4,6 +4,7 @@ import { textOf } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec, WebhookParseResult } from "../contract.ts";
+import { isEnclosedQuery } from "../search-query.ts";
 import {
   apiHosts,
   callShopify,
@@ -87,6 +88,7 @@ const defaultLimit = 50;
 const orderPageSize = 8;
 const listedLineItems = 10;
 const allLineItems = 100;
+const maxOrderItems = 250;
 
 const productPageSize = 12;
 const listedVariants = 10;
@@ -292,6 +294,9 @@ function searchOf(parts: (string | null)[]) {
 
 function rawSearchOf(value: JsonValue) {
   const text = optionalText(value);
+  if (text && !isEnclosedQuery(text)) {
+    throw new Error("The search has a quote or parenthesis without its pair.");
+  }
   return text ? `(${text})` : null;
 }
 
@@ -461,6 +466,7 @@ function metafieldKeyOf(value: JsonValue) {
 function orderItemsOf(value: JsonValue) {
   const lines = linesOf(value);
   if (lines.length === 0) throw new Error("Enter at least one item.");
+  if (lines.length > maxOrderItems) throw new Error(`Enter at most ${maxOrderItems} items.`);
   return lines.map((line) => {
     const counted = /^(\d+)\s*[x×*]\s+(.+)$/i.exec(line);
     const quantity = counted ? Number(counted[1]) : 1;
@@ -572,10 +578,14 @@ export const shopifyPlugin = definePlugin({
       validate: (config) =>
         config.event === customEvent && isBlank(config.topic) ? "Enter a webhook topic." : null,
       method: () => "POST",
-      parse: async ({ request, installed }) => {
+      parse: async ({ request, config, installed }) => {
         const rejection = await rejectionOf(request, clientSecretOf(installed));
         if (rejection) return answerOf(401, { error: rejection });
-        if (!isRecord(request.body)) return answerOf(200, { skipped: true });
+        const topic = request.headers["x-shopify-topic"];
+        const isOther = topic
+          ? topicOf("custom", topic) !== topicOf(config.event, config.topic)
+          : false;
+        if (isOther || !isRecord(request.body)) return answerOf(200, { skipped: true });
         return { payload: eventPayloadOf(request.body, request.headers) };
       },
       enable: async ({ config, installed, http, signal, webhookUrl }) => {

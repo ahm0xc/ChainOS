@@ -23,6 +23,7 @@ const timeoutMarginMs = 10_000;
 const maxRateLimitWaitMs = 5000;
 const statusTimeoutMs = 60_000;
 const maxStatusPages = 200;
+const maxCrawlBytes = 50 * 1024 * 1024;
 const pollSteps = [2000, 2000, 3000, 5000];
 
 export function isRecord(value: JsonValue | undefined): value is JsonRecord {
@@ -170,11 +171,15 @@ export async function readCrawl(
   const status = stringOf(body.status) ?? "";
   const summary = body;
   const pages = [...listOf(body.data)];
+  let bytes = JSON.stringify(pages).length;
   let next = stringOf(body.next);
   if (!isCrawlRunning(status)) {
     for (let page = 1; next && pages.length < call.maxPages && page < maxStatusPages; page++) {
-      body = await read(next);
-      pages.push(...listOf(body.data));
+      if (bytes > maxCrawlBytes) break;
+      body = await read(`${first}${new URL(next, first).search}`);
+      const found = listOf(body.data);
+      bytes += JSON.stringify(found).length;
+      pages.push(...found);
       next = stringOf(body.next);
     }
   }

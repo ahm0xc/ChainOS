@@ -2,6 +2,8 @@ import type { JsonValue } from "../../graph.ts";
 import type { HttpResponseOutput } from "../../http.ts";
 import { sleep } from "../../sleep.ts";
 import type { InstallValues, PluginHttp } from "../contract.ts";
+import { cacheToken } from "../token-cache.ts";
+import type { CachedToken } from "../token-cache.ts";
 
 export type JsonRecord = { [key: string]: JsonValue };
 
@@ -18,8 +20,6 @@ export type ShopifyCall = {
 };
 
 type Credentials = { shop: string; clientId: string; clientSecret: string };
-
-type CachedToken = { token: string; expiresAt: number };
 
 type Token = { token: string; isMinted: boolean };
 
@@ -174,7 +174,7 @@ async function tokenOf(http: PluginHttp, values: Values): Promise<Token> {
     return { token: cached.token, isMinted: true };
   }
   const fresh = await mintToken(http, credentials);
-  tokenCache.set(key, fresh);
+  cacheToken(tokenCache, key, fresh);
   return { token: fresh.token, isMinted: true };
 }
 
