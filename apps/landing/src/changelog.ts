@@ -30,6 +30,47 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.33",
+    date: "2026-12-25",
+    title: "Nine new plugins and video blocks on the canvas",
+    summary:
+      "Connect Telegram, PostgreSQL, Supabase, Airtable, Redis, Meilisearch, Calendly, WhatsApp Business and S3 storage, put YouTube videos on the canvas and send sign-in codes with Loops.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "Telegram plugin with a bot trigger and nodes to send, edit and delete messages, send and download files and answer button presses.",
+          "PostgreSQL plugin with query, row and table actions and New Row and Updated Row triggers.",
+          "Supabase plugin with row, storage, auth and Edge Function actions and Row Changed and New Row triggers.",
+          "Airtable plugin with record and base actions and New Record and Record Updated triggers.",
+          "Redis plugin with data, pub/sub and Rate Limit actions and triggers for streams, lists and keys.",
+          "Meilisearch plugin with search, document, index and settings actions and triggers for finished and failed tasks.",
+          "Calendly plugin with meeting triggers and actions to list, book and cancel meetings and check availability.",
+          "WhatsApp Business plugin with an incoming message trigger and actions to send messages, templates and media.",
+          "S3 Bucket plugin for S3-compatible storage, with file actions, signed URLs and file and bucket event triggers.",
+          "YouTube video blocks on the workflow canvas.",
+          "Loops as an email provider for sign-in codes, next to Resend.",
+          "A TRUSTED_PROXY_COUNT setting so the public template API limit counts visitors by their real IP address.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: ["Run queries are faster, helped by a new database index."],
+      },
+      {
+        label: "Fixed",
+        items: [
+          "Trashed workflows no longer flicker back into the table.",
+          "DELETE requests with a body are now sent correctly.",
+        ],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has one database migration that adds an index. It runs on startup when AUTO_MIGRATE is true, which the Docker image sets by default. To reach Redis, PostgreSQL or another service on your private network, set ALLOW_PRIVATE_NETWORK to true.",
+    },
+  },
+  {
     version: "0.1.32",
     date: "2026-12-24",
     title: "TinyFish, guided setup and security hardening",
