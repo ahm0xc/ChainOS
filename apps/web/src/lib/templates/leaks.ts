@@ -206,16 +206,13 @@ export function findLeaks(graph: WorkflowGraph, knownSecretValues: string[]) {
   }
 
   for (const annotation of graph.annotations ?? []) {
-    const isNote = annotation.kind === "note";
-    scanText(
-      isNote ? annotation.text : annotation.title,
-      isNote ? "text" : "title",
-      null,
-      isNote ? "A sticky note" : "A section title",
-      secrets,
-      leaks,
-      annotation.id,
-    );
+    const [text, field, label] =
+      annotation.kind === "note"
+        ? [annotation.text, "text", "A sticky note"]
+        : annotation.kind === "video"
+          ? [annotation.url, "url", "A video link"]
+          : [annotation.title, "title", "A section title"];
+    scanText(text, field, null, label, secrets, leaks, annotation.id);
   }
 
   return leaks;

@@ -5,7 +5,12 @@ import type { NodeRunStatus } from "./run-state";
 
 export type AddNodeSource = { nodeId: string; handleId: string };
 
-export type AnnotationPatch = { text?: string; title?: string; color?: AnnotationColor };
+export type AnnotationPatch = {
+  text?: string;
+  title?: string;
+  url?: string;
+  color?: AnnotationColor;
+};
 
 export type CanvasContextValue = {
   readOnly: boolean;

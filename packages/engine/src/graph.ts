@@ -40,6 +40,7 @@ export type AnnotationColor = (typeof annotationColors)[number];
 
 export const noteTextMax = 4000;
 export const sectionTitleMax = 80;
+export const videoUrlMax = 2048;
 export const annotationSizeMax = 20_000;
 export const annotationsMax = 100;
 
@@ -65,9 +66,16 @@ export const graphSectionSchema = z.object({
   title: z.string().max(sectionTitleMax),
 });
 
+export const graphVideoSchema = z.object({
+  ...annotationFrame,
+  kind: z.literal("video"),
+  url: z.string().max(videoUrlMax),
+});
+
 export const graphAnnotationSchema = z.discriminatedUnion("kind", [
   graphNoteSchema,
   graphSectionSchema,
+  graphVideoSchema,
 ]);
 
 export const workflowGraphSchema = z.object({
@@ -80,6 +88,7 @@ export type GraphNode = z.infer<typeof graphNodeSchema>;
 export type GraphEdge = z.infer<typeof graphEdgeSchema>;
 export type GraphNote = z.infer<typeof graphNoteSchema>;
 export type GraphSection = z.infer<typeof graphSectionSchema>;
+export type GraphVideo = z.infer<typeof graphVideoSchema>;
 export type GraphAnnotation = z.infer<typeof graphAnnotationSchema>;
 export type WorkflowGraph = z.infer<typeof workflowGraphSchema>;
 
@@ -142,10 +151,16 @@ export function canonicalGraphJson(graph: WorkflowGraph) {
       position: { x: annotation.position.x, y: annotation.position.y },
       size: { width: annotation.size.width, height: annotation.size.height },
       color: annotation.color,
-      ...(annotation.kind === "note" ? { text: annotation.text } : { title: annotation.title }),
+      ...annotationContentOf(annotation),
     }));
   // Annotations are left out when there are none so graphs saved before they existed keep their hash.
   return JSON.stringify(annotations.length > 0 ? { nodes, edges, annotations } : { nodes, edges });
+}
+
+function annotationContentOf(annotation: GraphAnnotation) {
+  if (annotation.kind === "note") return { text: annotation.text };
+  if (annotation.kind === "video") return { url: annotation.url };
+  return { title: annotation.title };
 }
 
 function sortKeysDeep(value: JsonValue): JsonValue {

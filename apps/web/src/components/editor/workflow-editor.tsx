@@ -5,6 +5,7 @@ import { ChecklistIcon } from "@solar-icons/react/bold/checklist";
 import { AddIcon } from "@solar-icons/react/outline/add";
 import { NotesIcon } from "@solar-icons/react/outline/notes";
 import { SelectionIcon } from "@solar-icons/react/outline/selection";
+import { VideoFramePlayHorizontalIcon } from "@solar-icons/react/outline/video-frame-play-horizontal";
 import { useNavigate } from "@tanstack/react-router";
 import { Panel, ReactFlowProvider, useEdgesState, useReactFlow } from "@xyflow/react";
 import type { Connection, OnNodesChange, PositionChange, XYPosition } from "@xyflow/react";
@@ -47,6 +48,7 @@ import {
   createFlowNode,
   createNoteNode,
   createSectionNode,
+  createVideoNode,
   edgeIdOf,
   isConnectionAllowed,
   isWorkflowNode,
@@ -421,7 +423,7 @@ function Editor({
       nodes: all.filter(isWorkflowNode).map(boxOf),
       links: flow.getEdges(),
       sections: all.filter((node) => node.type === "section").map(boxOf),
-      notes: all.filter((node) => node.type === "note").map(boxOf),
+      notes: all.filter((node) => node.type === "note" || node.type === "video").map(boxOf),
     });
     setNodes((existing) =>
       existing.map((node) => {
@@ -449,8 +451,8 @@ function Editor({
   function hasRoomForAnnotation() {
     if (annotations.length < annotationsMax) return true;
     toast.add({
-      title: "Too many notes and sections",
-      description: `A workflow can have up to ${annotationsMax} notes and sections.`,
+      title: "Too many canvas blocks",
+      description: `A workflow can have up to ${annotationsMax} notes, sections and videos.`,
     });
     return false;
   }
@@ -460,6 +462,13 @@ function Editor({
     const note = createNoteNode(viewCenter() ?? { x: 0, y: 0 });
     setNodes(deselected);
     setAnnotations((existing) => [...deselected(existing), note]);
+  }
+
+  function addVideo() {
+    if (locked || !hasRoomForAnnotation()) return;
+    const video = createVideoNode(viewCenter() ?? { x: 0, y: 0 });
+    setNodes(deselected);
+    setAnnotations((existing) => [...deselected(existing), video]);
   }
 
   function addSection() {
@@ -887,6 +896,10 @@ function Editor({
                     <Button variant="outline" onClick={addSection}>
                       <SelectionIcon data-icon="inline-start" />
                       Section
+                    </Button>
+                    <Button variant="outline" onClick={addVideo}>
+                      <VideoFramePlayHorizontalIcon data-icon="inline-start" />
+                      Video
                     </Button>
                   </ButtonGroup>
                   {setupTasks.count > 0 ? (

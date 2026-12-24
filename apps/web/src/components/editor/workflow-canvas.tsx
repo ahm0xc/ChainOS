@@ -24,13 +24,18 @@ import type { ReactNode, RefObject } from "react";
 import { Button } from "~/components/ui/button";
 import { ButtonGroup } from "~/components/ui/button-group";
 
-import { NoteNode, SectionNode } from "./annotation-nodes";
+import { NoteNode, SectionNode, VideoNode } from "./annotation-nodes";
 import { CanvasContext } from "./canvas-context";
 import type { CanvasContextValue } from "./canvas-context";
 import type { CanvasNode, FlowEdge } from "./graph-model";
 import { WorkflowNode } from "./workflow-node";
 
-const nodeTypes = { workflow: WorkflowNode, note: NoteNode, section: SectionNode };
+const nodeTypes = {
+  workflow: WorkflowNode,
+  note: NoteNode,
+  section: SectionNode,
+  video: VideoNode,
+};
 const deleteKeys = ["Backspace", "Delete"];
 const fitViewOptions = { padding: "56px", maxZoom: 1 } as const;
 

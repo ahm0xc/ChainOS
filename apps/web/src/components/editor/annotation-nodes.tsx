@@ -3,8 +3,10 @@ import {
   annotationSizeMax,
   noteTextMax,
   sectionTitleMax,
+  videoUrlMax,
 } from "@repo/engine/graph";
 import type { AnnotationColor } from "@repo/engine/graph";
+import { PenIcon } from "@solar-icons/react/outline/pen";
 import { TrashBinTrashIcon } from "@solar-icons/react/outline/trash-bin-trash";
 import { NodeResizer, NodeToolbar, Position, useReactFlow } from "@xyflow/react";
 import type { NodeProps } from "@xyflow/react";
@@ -13,12 +15,14 @@ import { useState } from "react";
 import type { KeyboardEvent } from "react";
 
 import { Button } from "~/components/ui/button";
+import { Input } from "~/components/ui/input";
 import { Markdown } from "~/components/ui/markdown";
 import { annotationMinSize } from "~/lib/workflows/annotations";
+import { youtubeEmbedUrlOf } from "~/lib/workflows/youtube";
 
 import { useCanvas } from "./canvas-context";
 import { sectionHandleClass } from "./graph-model";
-import type { NoteFlowNode, SectionFlowNode } from "./graph-model";
+import type { NoteFlowNode, SectionFlowNode, VideoFlowNode } from "./graph-model";
 
 // The toolbar takes its node's z-index by default, and annotations sit below workflow nodes.
 const toolbarStyle = { zIndex: 2000 };
@@ -72,10 +76,12 @@ function AnnotationToolbar({
   id,
   kind,
   color,
+  onEdit,
 }: {
   id: string;
-  kind: "note" | "section";
+  kind: "note" | "section" | "video";
   color: AnnotationColor;
+  onEdit?: () => void;
 }) {
   const canvas = useCanvas();
   const flow = useReactFlow();
@@ -97,10 +103,15 @@ function AnnotationToolbar({
           </button>
         ))}
         <span aria-hidden className="bg-edge-row mx-0.5 h-4 w-[0.5px]" />
+        {onEdit ? (
+          <Button variant="ghost" size="icon-xs" aria-label="Change video link" onClick={onEdit}>
+            <PenIcon />
+          </Button>
+        ) : null}
         <Button
           variant="ghost"
           size="icon-xs"
-          aria-label={kind === "note" ? "Delete note" : "Delete section"}
+          aria-label={`Delete ${kind}`}
           onClick={() => void flow.deleteElements({ nodes: [{ id }] })}
         >
           <TrashBinTrashIcon />
@@ -264,6 +275,97 @@ export function SectionNode({ id, data, selected }: NodeProps<SectionFlowNode>) 
             </span>
           )}
         </div>
+      </div>
+    </>
+  );
+}
+
+export function VideoNode({ id, data, selected }: NodeProps<VideoFlowNode>) {
+  const canvas = useCanvas();
+  const editable = !canvas.readOnly;
+  const embedUrl = youtubeEmbedUrlOf(data.url);
+  const [editing, setEditing] = useState(editable && !data.url);
+  const [invalid, setInvalid] = useState(false);
+
+  function commit(value: string) {
+    const url = value.trim();
+    if (url && !youtubeEmbedUrlOf(url)) {
+      setInvalid(true);
+      return;
+    }
+    setInvalid(false);
+    setEditing(false);
+    if (url !== data.url) canvas.onAnnotationChange?.(id, { url });
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setInvalid(false);
+      setEditing(false);
+    }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      commit(event.currentTarget.value);
+    }
+  }
+
+  return (
+    <>
+      <AnnotationToolbar
+        id={id}
+        kind="video"
+        color={data.color}
+        onEdit={editable ? () => setEditing(true) : undefined}
+      />
+      <AnnotationResizer selected={selected} />
+      <div
+        data-selected={selected}
+        className={cn(
+          "bg-surface-card shadow-card data-[selected=true]:ring-ring/20 flex size-full flex-col overflow-hidden rounded-[10px] border-[0.5px] data-[selected=true]:ring-[3px]",
+          noteClasses[data.color],
+        )}
+      >
+        {editing ? (
+          <div className="flex flex-1 flex-col justify-center gap-2 p-3">
+            <Input
+              autoFocus
+              defaultValue={data.url}
+              maxLength={videoUrlMax}
+              aria-label="YouTube link"
+              aria-invalid={invalid || undefined}
+              placeholder="Paste a YouTube link"
+              className="nodrag nopan"
+              onBlur={(event) => commit(event.currentTarget.value)}
+              onKeyDown={handleKeyDown}
+            />
+            <p className={cn("text-[12px]/4", invalid ? "text-status-down" : "text-fg-muted")}>
+              {invalid ? "That is not a YouTube video link." : "Press Enter to embed the video."}
+            </p>
+          </div>
+        ) : embedUrl ? (
+          <>
+            <div className="h-3 shrink-0 cursor-grab active:cursor-grabbing" />
+            <iframe
+              src={embedUrl}
+              title="YouTube video"
+              loading="lazy"
+              allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              referrerPolicy="strict-origin-when-cross-origin"
+              allowFullScreen
+              className="nodrag nowheel min-h-0 w-full flex-1 border-0"
+            />
+          </>
+        ) : (
+          <div
+            className="flex flex-1 items-center justify-center p-3"
+            onDoubleClick={editable ? () => setEditing(true) : undefined}
+          >
+            <p className="text-fg-muted text-[13px]/5">
+              {editable ? "Double-click to add a YouTube link." : "No video"}
+            </p>
+          </div>
+        )}
       </div>
     </>
   );

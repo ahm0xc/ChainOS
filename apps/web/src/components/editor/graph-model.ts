@@ -10,7 +10,13 @@ import { defaultConfigOf, isTriggerType, nodeOf } from "@repo/engine/registry";
 import { hasCycle } from "@repo/engine/validate";
 import type { Connection, Edge, Node } from "@xyflow/react";
 
-import { nodeHeight, nodeWidth, noteSize, sectionSize } from "~/lib/workflows/annotations";
+import {
+  nodeHeight,
+  nodeWidth,
+  noteSize,
+  sectionSize,
+  videoSize,
+} from "~/lib/workflows/annotations";
 import type { Rect } from "~/lib/workflows/annotations";
 
 export type FlowNodeData = {
@@ -23,7 +29,8 @@ export type FlowNodeData = {
 export type FlowNode = Node<FlowNodeData, "workflow">;
 export type NoteFlowNode = Node<{ text: string; color: AnnotationColor }, "note">;
 export type SectionFlowNode = Node<{ title: string; color: AnnotationColor }, "section">;
-export type AnnotationNode = NoteFlowNode | SectionFlowNode;
+export type VideoFlowNode = Node<{ url: string; color: AnnotationColor }, "video">;
+export type AnnotationNode = NoteFlowNode | SectionFlowNode | VideoFlowNode;
 export type CanvasNode = FlowNode | AnnotationNode;
 export type FlowEdge = Edge;
 
@@ -40,8 +47,9 @@ export function isWorkflowNode(node: CanvasNode): node is FlowNode {
 }
 
 export function rectOfNode(node: CanvasNode): Rect {
-  const fallback =
-    node.type === "note" ? noteSize : node.type === "section" ? sectionSize : undefined;
+  const fallback = { note: noteSize, section: sectionSize, video: videoSize, workflow: undefined }[
+    node.type
+  ];
   return {
     x: node.position.x,
     y: node.position.y,
@@ -57,6 +65,14 @@ function annotationNodeOf(annotation: GraphAnnotation): AnnotationNode {
     width: annotation.size.width,
     height: annotation.size.height,
   };
+  if (annotation.kind === "video") {
+    return {
+      ...frame,
+      type: "video",
+      zIndex: noteZIndex,
+      data: { url: annotation.url, color: annotation.color },
+    };
+  }
   if (annotation.kind === "note") {
     return {
       ...frame,
@@ -88,9 +104,9 @@ function toAnnotations(nodes: AnnotationNode[]): GraphAnnotation[] {
       size: { width: Math.round(rect.width), height: Math.round(rect.height) },
       color: node.data.color,
     };
-    return node.type === "note"
-      ? { ...frame, kind: "note", text: node.data.text }
-      : { ...frame, kind: "section", title: node.data.title };
+    if (node.type === "note") return { ...frame, kind: "note", text: node.data.text };
+    if (node.type === "video") return { ...frame, kind: "video", url: node.data.url };
+    return { ...frame, kind: "section", title: node.data.title };
   });
 }
 
@@ -107,6 +123,23 @@ export function createNoteNode(center: { x: number; y: number }): NoteFlowNode {
       color: "amber",
       text: "",
     }) as NoteFlowNode),
+    selected: true,
+  };
+}
+
+export function createVideoNode(center: { x: number; y: number }): VideoFlowNode {
+  return {
+    ...(annotationNodeOf({
+      id: shortId(),
+      kind: "video",
+      position: {
+        x: Math.round(center.x - videoSize.width / 2),
+        y: Math.round(center.y - videoSize.height / 2),
+      },
+      size: videoSize,
+      color: "gray",
+      url: "",
+    }) as VideoFlowNode),
     selected: true,
   };
 }
