@@ -1,16 +1,16 @@
 import type { JsonValue, WorkflowGraph } from "@repo/engine/graph";
 import { coreConfigSchemas } from "@repo/engine/plugins";
 import { nodeOf } from "@repo/engine/registry";
-import { and, count, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 import { env } from "~/env";
 import { isRunLimitError } from "~/lib/billing/limits";
 import { db } from "~/lib/db";
-import { project, run, workflow, workflowSnapshot, workflowTrigger } from "~/lib/db/schema";
+import { project, workflow, workflowSnapshot, workflowTrigger } from "~/lib/db/schema";
 import { uuidv7 } from "~/lib/id";
 
 import { hasTestListener, takeTestListener } from "./held-requests";
-import { enqueueRunWithId } from "./queue";
+import { enqueueRunWithId, hasQueueRoom } from "./queue";
 import { upsertSnapshot } from "./snapshots";
 
 export const formFieldTypes = [
@@ -169,7 +169,7 @@ export function valuesPayload(
 ): Record<string, JsonValue> | null {
   const payload: Record<string, JsonValue> = {};
   for (const field of fields) {
-    const raw = values[field.name];
+    const raw = Object.hasOwn(values, field.name) ? values[field.name] : undefined;
     if (field.type === "checkbox") {
       const checked = raw === true || raw === "true" || raw === "on";
       if (field.required && !checked) fieldErrors[field.name] = missingError(field);
@@ -198,7 +198,8 @@ export function valuesPayload(
       payload[field.name] = number;
       continue;
     }
-    if (field.type === "select" && field.options.length > 0 && !field.options.includes(text)) {
+    const options = field.options.map((option) => option.trim());
+    if (field.type === "select" && options.length > 0 && !options.includes(text)) {
       fieldErrors[field.name] =
         `Choose one of the options for ${field.label.trim() || field.name}.`;
     }
@@ -237,11 +238,7 @@ export async function submitForm(
     return { ok: false, status: 400, error: "Some fields need a value.", fieldErrors };
   }
 
-  const [queued] = await db
-    .select({ total: count() })
-    .from(run)
-    .where(and(eq(run.workflowId, found.workflowId), eq(run.status, "queued")));
-  if ((queued?.total ?? 0) >= env.MAX_QUEUED_RUNS_PER_WORKFLOW) {
+  if (!(await hasQueueRoom(found.workflowId))) {
     return {
       ok: false,
       status: 429,

@@ -762,8 +762,6 @@ async function loadDirectoryIndex() {
 
 type DirectoryIndexEntry = Awaited<ReturnType<typeof loadDirectoryIndex>>[number];
 
-export type DirectoryCard = DirectoryIndexEntry["card"];
-
 function directoryIndexEntries() {
   const cached = directoryIndexCache;
   if (cached && cached.expiresAt > Date.now()) return cached.entries;

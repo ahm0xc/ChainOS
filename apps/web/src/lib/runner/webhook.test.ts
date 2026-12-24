@@ -1,20 +1,8 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { beforeAll, describe, expect, test } from "bun:test";
 
 import { installOf } from "@repo/engine/registry";
 
-const directory = mkdtempSync(join(tmpdir(), "chainos-webhook-"));
-Object.assign(process.env, {
-  DATABASE_URL: `file:${join(directory, "test.db")}`,
-  AUTO_MIGRATE: "true",
-  MIGRATIONS_DIR: join(import.meta.dir, "../../../drizzle"),
-  BETTER_AUTH_SECRET: "test-secret-test-secret-test-secret-1234",
-  BETTER_AUTH_URL: "http://localhost:5690",
-  SCHEDULER: "external",
-  UPDATE_CHECK: "false",
-});
+import "./test-database";
 
 const { db } = await import("~/lib/db");
 const { applyMigrations } = await import("~/lib/db/migrate");
@@ -43,8 +31,6 @@ beforeAll(async () => {
     valuesEncrypted: encryptSecret(JSON.stringify({ botToken: "xoxb-1" })),
   });
 });
-
-afterAll(() => rmSync(directory, { recursive: true, force: true }));
 
 test("a trigger only reads an installed plugin of its own kind", async () => {
   const slackBot = installOf("slack", "bot");

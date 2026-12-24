@@ -3,7 +3,7 @@ import type { SyntaxNode, Tree } from "@lezer/common";
 import { mergeShapes } from "@repo/engine/plugins";
 import type { OutputShape } from "@repo/engine/plugins";
 
-import { globalValues, memberOf, shapeIn, shapeValue, unknownShape } from "./members";
+import { globalValues, memberOf, ownOf, shapeIn, shapeValue, unknownShape } from "./members";
 import type { CallInfo, Value } from "./members";
 
 export type ScopeFunction = {
@@ -237,7 +237,7 @@ function localBinding(name: string, at: SyntaxNode, env: Env): OutputShape | nul
 export function resolveName(name: string, at: SyntaxNode, env: Env): Value | null {
   const local = localBinding(name, at, env);
   if (local) return shapeValue(local);
-  const root = env.scope.roots[name];
+  const root = ownOf(env.scope.roots, name);
   if (root) return shapeValue(root);
   const helper = env.scope.functions.find((item) => item.name === name);
   if (helper) {
@@ -251,7 +251,7 @@ export function resolveName(name: string, at: SyntaxNode, env: Env): Value | nul
       },
     };
   }
-  return globalValues[name] ?? null;
+  return ownOf(globalValues, name) ?? null;
 }
 
 function withoutNull(shape: OutputShape): OutputShape {

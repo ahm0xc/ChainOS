@@ -1,0 +1,9 @@
+export function edgeIdOf(source: string, sourceHandle: string, target: string) {
+  return `${source}:${sourceHandle}->${target}`;
+}
+
+export function uniqueKey(prefix: string, taken: ReadonlySet<string>) {
+  let index = 1;
+  while (taken.has(`${prefix}_${index}`)) index++;
+  return `${prefix}_${index}`;
+}

@@ -5,6 +5,7 @@ import { env } from "~/env";
 
 import { authRelations } from "./auth-schema";
 import { relations } from "./relations";
+import { takeTurns } from "./take-turns";
 
 const isLocalFile = env.DATABASE_URL.startsWith("file:");
 
@@ -18,4 +19,7 @@ if (isLocalFile) {
   void client.execute("PRAGMA journal_mode = WAL").catch(() => undefined);
 }
 
-export const db = drizzle({ client, relations: { ...relations, ...authRelations } });
+export const db = drizzle({
+  client: isLocalFile ? takeTurns(client) : client,
+  relations: { ...relations, ...authRelations },
+});

@@ -2,19 +2,16 @@ import { plugins } from "@repo/engine/registry";
 
 import {
   categoryLabelOf,
-  categoryLabels,
   isTemplateCategory,
   templateCategories,
 } from "~/lib/templates/categories";
-import type { TemplateCategory } from "~/lib/templates/categories";
 import type { getDirectoryTemplate, getSharedTemplate } from "~/lib/templates/functions";
 
 export type PublicTemplate = NonNullable<
   Awaited<ReturnType<typeof getSharedTemplate>> | Awaited<ReturnType<typeof getDirectoryTemplate>>
 >;
 
-export { categoryLabelOf, categoryLabels, isTemplateCategory, templateCategories };
-export type { TemplateCategory };
+export { categoryLabelOf, isTemplateCategory, templateCategories };
 
 export function pluginOf(id: string) {
   return plugins.find((plugin) => plugin.id === id) ?? null;

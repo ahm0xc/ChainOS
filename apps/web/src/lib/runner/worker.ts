@@ -1,4 +1,5 @@
-import { and, eq, notInArray, sql } from "drizzle-orm";
+import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 
 import { env } from "~/env";
 import { billingEnabled, totalConcurrentRuns } from "~/lib/billing/config";
@@ -8,6 +9,7 @@ import { checkBinaryData } from "~/lib/binary-data/run-files";
 import { db } from "~/lib/db";
 import { applyMigrations } from "~/lib/db/migrate";
 import { run, runCheckpoint } from "~/lib/db/schema";
+import { isUnfinished } from "~/lib/runs/unfinished";
 import { toRunView } from "~/lib/runs/views";
 import { startTemplateReviewSweep } from "~/lib/templates/review-sweep";
 
@@ -18,13 +20,29 @@ import { kickScheduler } from "./scheduler";
 import { runnerState } from "./state";
 import { wakeParent } from "./waits";
 
-async function recover() {
+// A called workflow that ended just before the server stopped had no time to hand its result to its caller.
+async function wakeCallersOfFinishedRuns() {
+  const caller = alias(run, "caller");
+  const stranded = await db
+    .select({ id: run.id, parentRunId: run.parentRunId })
+    .from(caller)
+    .innerJoin(run, eq(run.parentRunId, caller.id))
+    .where(
+      and(sql`${caller.status} = 'waiting'`, inArray(run.status, ["success", "error", "canceled"])),
+    );
+  for (const row of stranded) {
+    await wakeParent(row).catch((error: unknown) => {
+      console.error(`Could not resume the run that called run ${row.id}`, error);
+    });
+  }
+}
+
+export async function recover() {
   const message = "The server restarted while this run was in progress.";
-  const interrupted = await db
+  await db
     .update(run)
     .set({ status: "error", error: { message, nodeId: null }, finishedAt: new Date() })
-    .where(eq(run.status, "running"))
-    .returning();
+    .where(and(isUnfinished, eq(run.status, "running")));
   await db.delete(runCheckpoint).where(
     notInArray(
       runCheckpoint.runId,
@@ -34,23 +52,30 @@ async function recover() {
         .where(sql`${run.status} in ('queued', 'waiting')`),
     ),
   );
-  for (const row of interrupted) await wakeParent(row);
+  await wakeCallersOfFinishedRuns();
 }
 
-const oldestQueued = sql`(select id from run where status = 'queued' order by id limit 1)`;
+export const oldestQueued = sql`(
+  select id from run
+  where status in ('queued', 'running') and status = 'queued'
+  order by id
+  limit 1
+)`;
 
 // Child runs execute inside their parent's slot, so they are neither limited nor counted.
-const oldestQueuedWithRoom = sql`(
+export const oldestQueuedWithRoom = sql`(
   select r.id from run r
   inner join project p on p.id = r.project_id
   left join billing_account b on b.user_id = p.owner_id
-  where r.status = 'queued'
+  where r.status in ('queued', 'running')
+    and r.status = 'queued'
     and (
       r.parent_run_id is not null
       or (
         select count(*) from run running
         inner join project owned on owned.id = running.project_id
-        where running.status = 'running'
+        where running.status in ('queued', 'running')
+          and running.status = 'running'
           and running.parent_run_id is null
           and owned.owner_id = p.owner_id
       ) < ${concurrentRunsSql(sql`b.plan`)}

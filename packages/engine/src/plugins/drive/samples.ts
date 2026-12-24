@@ -95,7 +95,7 @@ export const driveSamples = {
   search_files: { files: [pdf, csv, folder], count: 3, hasMore: false } satisfies JsonValue,
   get_file: pdf,
   download_file: (config: { returnAs: "file" | "text" }): JsonValue => {
-    const size = Buffer.byteLength(budgetCsv);
+    const size = new TextEncoder().encode(budgetCsv).byteLength;
     return config.returnAs === "text"
       ? { ...download, size, text: budgetCsv }
       : {
@@ -105,7 +105,7 @@ export const driveSamples = {
             name: download.name,
             mimeType: download.mimeType,
             size,
-            base64: Buffer.from(budgetCsv).toString("base64"),
+            base64: btoa(budgetCsv),
           },
         };
   },

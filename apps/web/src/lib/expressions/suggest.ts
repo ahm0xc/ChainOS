@@ -3,7 +3,7 @@ import type { OutputShape } from "@repo/engine/plugins";
 
 import { envOf, localNamesAt, resolveName, stringValueOf, textOf, valueOf } from "./analyze";
 import type { Env, ExpressionScope, ExpressionSource } from "./analyze";
-import { globalValues, membersOf, nameOf, shapeIn, typeLabel, valueLabel } from "./members";
+import { globalValues, membersOf, nameOf, ownOf, shapeIn, typeLabel, valueLabel } from "./members";
 import type { Value } from "./members";
 
 export type SuggestionKind =
@@ -324,7 +324,7 @@ export function describeAt(
     return null;
   }
   const name = textOf(node, source);
-  const note = isMember ? null : (rootNotes[name] ?? null);
+  const note = isMember ? null : (ownOf(rootNotes, name) ?? null);
   return {
     from: node.from + source.shift,
     to: node.to + source.shift,
@@ -389,7 +389,7 @@ function memberProblem(node: SyntaxNode, env: Env): Problem | null {
   const range = { from: key.from + env.source.shift, to: key.to + env.source.shift };
   const names = Object.keys(shape.fields);
   if (shape === env.scope.roots.nodes) {
-    const reason = env.scope.unreachable[name];
+    const reason = ownOf(env.scope.unreachable, name);
     if (reason) return { ...range, severity: "warning", message: reason };
     return {
       ...range,

@@ -1,3 +1,4 @@
+import { parseTemplate } from "@repo/engine/expressions";
 import type { JsonValue, WorkflowGraph } from "@repo/engine/graph";
 
 import type { TemplateRequirementNotes } from "./sanitize";
@@ -18,7 +19,6 @@ export type TemplateTextFields = {
   requirementNotes?: TemplateRequirementNotes;
 };
 
-const expressionPattern = /\{\{[\s\S]*?\}\}/g;
 const bearerPattern = /\bBearer\s+([^\s{{][^\s]*)/i;
 const basicPattern = /\bBasic\s+([^\s{{][^\s]*)/i;
 const prefixPattern =
@@ -27,18 +27,16 @@ const jwtPattern = /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/;
 const pemPattern = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/;
 const credentialUrlPattern = /https?:\/\/[^/\s]+:[^/\s]+@/i;
 const querySecretPattern =
-  /[?&](?:access_token|api_key|apikey|auth|signature|sig|password|token|key|secret)=([^&\s]+)/i;
+  /[?&](?:access_token|api_key|apikey|auth|signature|sig|password|token|key|secret)=([^&\s]{8,})/i;
 const namedSecretPattern =
   /(?:^|[^A-Za-z0-9_])(?:authorization|api[-_]?key|token|secret|password)\s*[:=]\s*["']?([^\s"',}]{16,})/i;
 const urlPattern = /https?:\/\/[^\s"'<>\\]+/gi;
 const triggerPathPattern = /^\/(?:api\/hooks(?:\/test)?|f(?:\/test)?)\/[^/]+\/?$/;
 
 function withoutExpressions(text: string) {
-  return text.replace(expressionPattern, " ");
-}
-
-function isExpressionValue(text: string) {
-  return /^\s*\{\{[\s\S]*\}\}\s*$/.test(text);
+  return parseTemplate(text)
+    .map((part) => (part.kind === "text" ? part.value : " "))
+    .join("");
 }
 
 function isSensitiveKey(key: string) {
@@ -111,21 +109,11 @@ function triggerUrlHit(text: string) {
 function tokenPatternHit(text: string, key: string | null) {
   const literal = withoutExpressions(text);
   if (bearerPattern.test(literal) || basicPattern.test(literal)) return true;
-  if (prefixPattern.test(literal)) return true;
-  if (jwtPattern.test(literal) || pemPattern.test(literal)) return true;
+  if (prefixPattern.test(text) || jwtPattern.test(text) || pemPattern.test(text)) return true;
   if (credentialUrlPattern.test(literal)) return true;
-  const query = querySecretPattern.exec(literal);
-  if (query && query[1] && !query[1].includes("{{") && query[1]!.length >= 8) return true;
+  if (querySecretPattern.test(literal)) return true;
   if (namedSecretPattern.test(literal)) return true;
-  if (
-    key &&
-    isSensitiveKey(key) &&
-    !isExpressionValue(text) &&
-    withoutExpressions(text).trim().length >= 12
-  ) {
-    return true;
-  }
-  return false;
+  return key !== null && isSensitiveKey(key) && literal.trim().length >= 12;
 }
 
 function headerPairHit(value: JsonValue) {
@@ -134,7 +122,6 @@ function headerPairHit(value: JsonValue) {
   const inner = value.value;
   if (typeof key !== "string" || typeof inner !== "string") return false;
   if (!isSensitiveKey(key)) return false;
-  if (isExpressionValue(inner)) return false;
   return withoutExpressions(inner).trim().length >= 12;
 }
 

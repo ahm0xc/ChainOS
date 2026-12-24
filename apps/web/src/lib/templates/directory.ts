@@ -24,9 +24,6 @@ import {
   listDirectoryIndex,
 } from "./service";
 
-export { parseDirectoryListResponse, parseDirectoryPayloadResponse };
-export type { DirectoryListResponse, DirectoryPayloadResponse };
-
 export const cloudAppUrl = "https://app.chainos.run";
 
 const directoryTimeoutMs = 10_000;
@@ -45,10 +42,6 @@ type Snapshot = { fetchedAt: number; items: DirectoryCard[] };
 
 const snapshots = new Map<string, Snapshot>();
 const refreshes = new Map<string, Promise<Snapshot>>();
-
-export function isChainosCloud() {
-  return billingEnabled;
-}
 
 export function remoteDirectoryBase() {
   if (billingEnabled) return null;

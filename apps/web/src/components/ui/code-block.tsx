@@ -210,19 +210,6 @@ function CodeBlockLine({
   );
 }
 
-function CodeBlockFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="code-block-footer"
-      className={cn(
-        "flex min-h-9 min-w-0 shrink-0 items-center gap-2 border-t-[0.5px] border-edge-row bg-surface-card-footer px-3.5 py-1.5 font-sans text-[12px]/4 text-fg-muted group-data-[size=sm]/code-block:min-h-8 group-data-[size=sm]/code-block:px-2.5 group-data-[size=sm]/code-block:py-1 group-data-[variant=destructive]/code-block:border-status-down/25 group-data-[variant=destructive]/code-block:bg-transparent",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
 export {
   CodeBlock,
   CodeBlockHeader,
@@ -231,5 +218,4 @@ export {
   CodeBlockCopyButton,
   CodeBlockContent,
   CodeBlockLine,
-  CodeBlockFooter,
 };

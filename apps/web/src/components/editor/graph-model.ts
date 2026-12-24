@@ -10,6 +10,7 @@ import { defaultConfigOf, isTriggerType, nodeOf } from "@repo/engine/registry";
 import { hasCycle } from "@repo/engine/validate";
 import type { Connection, Edge, Node } from "@xyflow/react";
 
+import { randomToken } from "~/lib/id";
 import {
   nodeHeight,
   nodeWidth,
@@ -18,6 +19,7 @@ import {
   videoSize,
 } from "~/lib/workflows/annotations";
 import type { Rect } from "~/lib/workflows/annotations";
+import { edgeIdOf, uniqueKey } from "~/lib/workflows/graph-ids";
 
 export type FlowNodeData = {
   nodeType: NodeType;
@@ -113,7 +115,7 @@ function toAnnotations(nodes: AnnotationNode[]): GraphAnnotation[] {
 export function createNoteNode(center: { x: number; y: number }): NoteFlowNode {
   return {
     ...(annotationNodeOf({
-      id: shortId(),
+      id: randomToken(8),
       kind: "note",
       position: {
         x: Math.round(center.x - noteSize.width / 2),
@@ -130,7 +132,7 @@ export function createNoteNode(center: { x: number; y: number }): NoteFlowNode {
 export function createVideoNode(center: { x: number; y: number }): VideoFlowNode {
   return {
     ...(annotationNodeOf({
-      id: shortId(),
+      id: randomToken(8),
       kind: "video",
       position: {
         x: Math.round(center.x - videoSize.width / 2),
@@ -147,7 +149,7 @@ export function createVideoNode(center: { x: number; y: number }): VideoFlowNode
 export function createSectionNode(rect: Rect): SectionFlowNode {
   return {
     ...(annotationNodeOf({
-      id: shortId(),
+      id: randomToken(8),
       kind: "section",
       position: { x: rect.x, y: rect.y },
       size: { width: rect.width, height: rect.height },
@@ -156,17 +158,6 @@ export function createSectionNode(rect: Rect): SectionFlowNode {
     }) as SectionFlowNode),
     selected: true,
   };
-}
-
-const idAlphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
-
-export function shortId(length = 8) {
-  const bytes = crypto.getRandomValues(new Uint8Array(length));
-  return Array.from(bytes, (byte) => idAlphabet[byte % idAlphabet.length]).join("");
-}
-
-export function edgeIdOf(source: string, sourceHandle: string, target: string) {
-  return `${source}:${sourceHandle}->${target}`;
 }
 
 export function toFlowNodes(graph: WorkflowGraph): FlowNode[] {
@@ -219,13 +210,6 @@ export function toGraph(
   };
 }
 
-export function uniqueKey(prefix: string, taken: Iterable<string>) {
-  const keys = new Set(taken);
-  let index = 1;
-  while (keys.has(`${prefix}_${index}`)) index++;
-  return `${prefix}_${index}`;
-}
-
 function initialConfigOf(type: NodeType) {
   const config = defaultConfigOf(type);
   if (type !== "schedule_trigger") return config;
@@ -238,7 +222,7 @@ export function createFlowNode(
   nodes: FlowNode[],
 ): FlowNode {
   return {
-    id: shortId(),
+    id: randomToken(8),
     type: "workflow",
     position,
     selected: true,
@@ -246,7 +230,7 @@ export function createFlowNode(
       nodeType: type,
       key: uniqueKey(
         nodeOf(type)?.keyPrefix ?? "node",
-        nodes.map((node) => node.data.key),
+        new Set(nodes.map((node) => node.data.key)),
       ),
       config: initialConfigOf(type),
       onError: "stop",
@@ -265,21 +249,6 @@ export function renameNodeKey(nodes: FlowNode[], nodeId: string, nextKey: string
       config: renameKeyReferences(node.data.config, previousKey, nextKey),
     },
   }));
-}
-
-export function upstreamNodeIds(nodeId: string, edges: FlowEdge[]) {
-  const seen = new Set<string>();
-  const stack = [nodeId];
-  while (stack.length > 0) {
-    const current = stack.pop()!;
-    for (const edge of edges) {
-      if (edge.target !== current || seen.has(edge.source)) continue;
-      seen.add(edge.source);
-      stack.push(edge.source);
-    }
-  }
-  seen.delete(nodeId);
-  return seen;
 }
 
 export function isConnectionAllowed(

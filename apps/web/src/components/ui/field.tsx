@@ -5,37 +5,6 @@ import { useMemo } from "react";
 import { Label } from "~/components/ui/label";
 import { Separator } from "~/components/ui/separator";
 
-function FieldSet({ className, ...props }: React.ComponentProps<"fieldset">) {
-  return (
-    <fieldset
-      data-slot="field-set"
-      className={cn(
-        "flex flex-col gap-5 has-[>[data-slot=checkbox-group]]:gap-2.5 has-[>[data-slot=radio-group]]:gap-2.5",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-function FieldLegend({
-  className,
-  variant = "legend",
-  ...props
-}: React.ComponentProps<"legend"> & { variant?: "legend" | "label" }) {
-  return (
-    <legend
-      data-slot="field-legend"
-      data-variant={variant}
-      className={cn(
-        "mb-2.5 text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
 function FieldGroup({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -100,19 +69,6 @@ function FieldLabel({ className, ...props }: React.ComponentProps<typeof Label>)
       className={cn(
         "group/field-label peer/field-label flex w-fit gap-2 group-data-[disabled=true]/field:opacity-50 has-[>[data-slot=field]]:cursor-pointer has-[>[data-slot=field]]:rounded-[8px] has-[>[data-slot=field]]:border-[0.5px] has-[>[data-slot=field]]:border-edge-control has-[>[data-slot=field]]:transition-colors has-[>[data-slot=field]]:duration-150 has-[>[data-slot=field]]:not-has-[:disabled,[data-disabled],[data-checked]]:hover:bg-surface-hover has-[>[data-slot=field]]:has-data-checked:border-brand-border has-[>[data-slot=field]]:has-data-checked:bg-brand-bg has-[>[data-slot=field]]:has-[:focus-visible]:border-edge-checkbox-hover has-[>[data-slot=field]]:has-[:focus-visible]:ring-[3px] has-[>[data-slot=field]]:has-[:focus-visible]:ring-ring/15 *:data-[slot=field]:p-3",
         "has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-function FieldTitle({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="field-label"
-      className={cn(
-        "flex w-fit items-center gap-2 text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary group-data-[disabled=true]/field:opacity-50",
         className,
       )}
       {...props}
@@ -220,9 +176,6 @@ export {
   FieldDescription,
   FieldError,
   FieldGroup,
-  FieldLegend,
   FieldSeparator,
-  FieldSet,
   FieldContent,
-  FieldTitle,
 };

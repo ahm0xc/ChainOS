@@ -40,6 +40,7 @@ import {
 import { Kbd, KbdGroup } from "~/components/ui/kbd";
 import { Label } from "~/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select";
+import { OptionSelect } from "~/components/ui/option-select";
 import { PasswordInput } from "~/components/ui/password-input";
 import { ProgressRing } from "~/components/ui/progress-ring";
 import { ScribbleNote } from "~/components/ui/scribble-note";
@@ -67,6 +68,11 @@ const roles = [
 ];
 
 const regions = ["Frankfurt", "Helsinki", "London", "New York", "Singapore", "Sydney"];
+
+function RoleSelect() {
+  const [role, setRole] = useState("member");
+  return <OptionSelect ariaLabel="Role" value={role} options={roles} onChange={setRole} />;
+}
 
 const demoScope: ScopeSource = {
   get: () => ({
@@ -350,6 +356,10 @@ function ControlShowcases() {
             <NativeSelectOption value="weekend">Weekends</NativeSelectOption>
           </NativeSelect>
         </div>
+      </Showcase>
+
+      <Showcase title="Option select" align="stretch" className="justify-center">
+        <RoleSelect />
       </Showcase>
 
       <Showcase title="Combobox" align="stretch" className="justify-center">

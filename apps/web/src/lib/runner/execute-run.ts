@@ -38,6 +38,10 @@ type RunRow = typeof run.$inferSelect;
 
 const timeoutReason = "timeout";
 
+function isStopped(signal: AbortSignal) {
+  return signal.aborted && signal.reason !== timeoutReason;
+}
+
 function withoutFileData(value: JsonValue): JsonValue {
   if (Array.isArray(value)) return value.map(withoutFileData);
   if (typeof value !== "object" || value === null) return value;
@@ -53,9 +57,11 @@ function withoutFileData(value: JsonValue): JsonValue {
 
 export function limitPayload(input: JsonValue, limitBytes: number): JsonValue {
   const value = withoutFileData(input);
-  const serialized = JSON.stringify(value ?? null);
-  if (serialized.length <= limitBytes) return value;
-  return { truncated: true, preview: serialized.slice(0, limitBytes) };
+  const serialized = Buffer.from(JSON.stringify(value ?? null));
+  if (serialized.byteLength <= limitBytes) return value;
+  // Streaming mode leaves out a character that the limit cuts in half.
+  const preview = new TextDecoder().decode(serialized.subarray(0, limitBytes), { stream: true });
+  return { truncated: true, preview };
 }
 
 export async function projectSecrets(projectId: string) {
@@ -100,13 +106,10 @@ export type RunOutcome = {
   output: JsonValue;
   error: string | null;
   waiting?: boolean;
-  stopRequested?: boolean;
 };
 
 export async function executeRun(row: RunRow, parent?: RunContext): Promise<RunOutcome> {
   const outcome = await executeSegment(row, parent);
-  // A stop that arrived while the pause was being saved would otherwise be lost.
-  if (outcome.stopRequested) await cancelRun(row.id);
   // A run resumed from a pause has no caller in memory, so the run that called it is woken through the database.
   if (!parent && !outcome.waiting) {
     await wakeParent(row).catch((error: unknown) => {
@@ -122,7 +125,11 @@ async function executeSegment(row: RunRow, parent?: RunContext): Promise<RunOutc
   const onParentAbort = () => controller.abort(parent?.signal.reason);
   if (parent?.signal.aborted) onParentAbort();
   parent?.signal.addEventListener("abort", onParentAbort, { once: true });
+  // The part of the run before a pause may still be cleaning up, and a stop sent to it is meant for this part too.
+  const earlier = runnerState.active.get(row.id);
+  const wasStopped = earlier !== undefined && isStopped(earlier.signal);
   runnerState.active.set(row.id, controller);
+  if (runnerState.stopping.delete(row.id) || wasStopped) controller.abort("canceled");
 
   let rootRunId = parent?.rootRunId ?? row.id;
   let waiting = false;
@@ -188,6 +195,7 @@ async function executeSegment(row: RunRow, parent?: RunContext): Promise<RunOutc
     });
 
     if (result.status === "waiting") {
+      clearTimeout(timer);
       const paused = await saveWait(row, result.journal, result.wait);
       if ("error" in paused) {
         await deleteCheckpoint(row.id);
@@ -205,12 +213,7 @@ async function executeSegment(row: RunRow, parent?: RunContext): Promise<RunOutc
       if (result.wait.request.kind === "workflow") {
         await deliverOutcome(row.id, result.wait.request.runId);
       }
-      return {
-        output: result.output,
-        error: null,
-        waiting: true,
-        stopRequested: controller.signal.aborted,
-      };
+      return { output: result.output, error: null, waiting: true };
     }
     if (resume) await deleteCheckpoint(row.id);
 
@@ -237,8 +240,15 @@ async function executeSegment(row: RunRow, parent?: RunContext): Promise<RunOutc
   } finally {
     clearTimeout(timer);
     parent?.signal.removeEventListener("abort", onParentAbort);
-    runnerState.active.delete(row.id);
-    clearRunningNodes(row.id);
+    // A paused run can already be going again by now, and then these belong to its next part.
+    if (runnerState.active.get(row.id) === controller) {
+      runnerState.active.delete(row.id);
+      clearRunningNodes(row.id);
+    }
+    // A stop that arrived while the pause was being saved would otherwise be lost.
+    if (waiting && (isStopped(controller.signal) || parent?.signal.aborted)) {
+      await cancelRun(row.id);
+    }
     if (rootRunId === row.id && !waiting) {
       await deleteRunFiles({ projectId: row.projectId, runId: row.id }).catch((error: unknown) => {
         console.error(`Could not delete the files of run ${row.id}`, error);

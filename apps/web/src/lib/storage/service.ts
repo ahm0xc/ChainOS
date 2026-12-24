@@ -35,7 +35,7 @@ export async function listStorageKeys(
       and(
         eq(storageEntry.projectId, owner.id),
         input.prefix
-          ? sql`substr(${storageEntry.key}, 1, ${input.prefix.length}) = ${input.prefix}`
+          ? sql`substr(${storageEntry.key}, 1, ${[...input.prefix].length}) = ${input.prefix}`
           : undefined,
         input.cursor ? gt(storageEntry.key, input.cursor) : undefined,
       ),

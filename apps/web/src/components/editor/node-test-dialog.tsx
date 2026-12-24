@@ -30,6 +30,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "~/components/u
 import { FieldError } from "~/components/ui/field";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "~/components/ui/resizable";
 import { Spinner } from "~/components/ui/spinner";
+import { upstreamOf } from "~/lib/expressions/graph-scope";
 import type { NodeSample } from "~/lib/expressions/samples";
 import { formatDuration } from "~/lib/format";
 import { getNodeTestScope, listRuns, testNode } from "~/lib/runs/functions";
@@ -38,7 +39,6 @@ import type { RunView } from "~/lib/runs/types";
 import { wrappedJsonExtensions } from "~/lib/storage/json-editor";
 
 import type { InstalledPluginOption } from "./config-fields";
-import { upstreamNodeIds } from "./graph-model";
 import type { FlowEdge, FlowNode } from "./graph-model";
 import { nodeViewOf } from "./node-icons";
 import { NodeSettings } from "./node-settings";
@@ -121,7 +121,7 @@ function Warnings({ warnings }: { warnings: string[] }) {
 }
 
 function templateOf(node: FlowNode, nodes: FlowNode[], edges: FlowEdge[]) {
-  const upstream = upstreamNodeIds(node.id, edges);
+  const upstream = upstreamOf(node.id, edges);
   const outputs = Object.fromEntries(
     nodes
       .filter((other) => upstream.has(other.id) && !nodeViewOf(other.data.nodeType).isTrigger)

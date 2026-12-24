@@ -6,7 +6,6 @@ import {
   deleteSecretInput,
   listSecretsInput,
   revealSecretInput,
-  setSecretInput,
   setSecretsInput,
   updateSecretInput,
 } from "./schemas";
@@ -19,13 +18,6 @@ export const listSecrets = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const user = await requireUser();
     return service.listSecrets(user.id, data.projectId);
-  });
-
-export const setSecret = createServerFn({ method: "POST" })
-  .validator(setSecretInput)
-  .handler(async ({ data }) => {
-    const user = await requireUser();
-    await service.setSecret(user.id, data);
   });
 
 export const setSecrets = createServerFn({ method: "POST" })

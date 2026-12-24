@@ -1,0 +1,1 @@
+CREATE INDEX `run_snapshot_idx` ON `run` (`snapshot_id`);

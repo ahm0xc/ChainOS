@@ -1,10 +1,10 @@
 import { z } from "zod";
 
-import { slugPattern } from "~/lib/slug";
+import { slugMaxLength, slugPattern } from "~/lib/slug";
 
 export const projectNameSchema = z.string().trim().min(1).max(60);
 
-export const projectSlugSchema = z.string().trim().min(1).max(48).regex(slugPattern);
+export const projectSlugSchema = z.string().trim().min(1).max(slugMaxLength).regex(slugPattern);
 
 export const createProjectInput = z.object({ name: projectNameSchema });
 

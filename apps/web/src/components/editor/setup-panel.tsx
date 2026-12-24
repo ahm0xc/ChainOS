@@ -16,12 +16,11 @@ import {
 } from "~/components/ui/empty";
 import { Field, FieldDescription, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
+import { OptionSelect } from "~/components/ui/option-select";
 import { PasswordInput } from "~/components/ui/password-input";
 import { setSecrets } from "~/lib/secrets/functions";
 import { installOfSecret } from "~/lib/workflows/setup-tasks";
 import type { ExampleValue, MissingConnection, SetupTasks } from "~/lib/workflows/setup-tasks";
-
-import { OptionSelect } from "./config-fields";
 
 export type SetupPanelActions = {
   onConnect: (plugin: string, install: string) => void;

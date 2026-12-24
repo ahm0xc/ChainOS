@@ -2,15 +2,16 @@ import { registry as builtInRegistry } from "@repo/engine/registry";
 import type { Registry } from "@repo/engine/registry";
 import { nextRunsOf, schedulePayloadOf } from "@repo/engine/schedule";
 import type { Schedule } from "@repo/engine/schedule";
-import { and, asc, count, eq, inArray, lte, min } from "drizzle-orm";
+import { and, asc, eq, lte, min } from "drizzle-orm";
 
 import { env } from "~/env";
 import { clampScheduleTime, isRunLimitError } from "~/lib/billing/limits";
 import { db } from "~/lib/db";
 import { billingAccount, project, run, workflow, workflowSchedule } from "~/lib/db/schema";
+import { isUnfinished } from "~/lib/runs/unfinished";
 
 import { firePoll } from "./polls";
-import { enqueueRun } from "./queue";
+import { enqueueRun, hasQueueRoom } from "./queue";
 import { runnerState } from "./state";
 import { nextWaitAt, resumeDueWaits } from "./waits";
 
@@ -34,16 +35,12 @@ async function hasRoomFor(workflowId: string, nodeId: string) {
         eq(run.workflowId, workflowId),
         eq(run.trigger, "schedule"),
         eq(run.triggerNodeId, nodeId),
-        inArray(run.status, ["queued", "running"]),
+        isUnfinished,
       ),
     )
     .limit(1);
   if (pending) return false;
-  const [queued] = await db
-    .select({ total: count() })
-    .from(run)
-    .where(and(eq(run.workflowId, workflowId), eq(run.status, "queued")));
-  return (queued?.total ?? 0) < env.MAX_QUEUED_RUNS_PER_WORKFLOW;
+  return hasQueueRoom(workflowId);
 }
 
 const checking = new Set<string>();

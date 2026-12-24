@@ -1,6 +1,12 @@
-import { installs, nodeOf } from "@repo/engine/registry";
+import type { GraphNode } from "@repo/engine/graph";
+import { installedPluginField, installs, nodeOf } from "@repo/engine/registry";
 
 export type InstalledKind = { plugin: string; type: string };
+
+export function installedPluginIdOf(node: GraphNode) {
+  const id = node.config[installedPluginField];
+  return typeof id === "string" && id ? id : null;
+}
 
 export function missingInstallOf(nodeType: string, installed: readonly InstalledKind[]) {
   const definition = nodeOf(nodeType);

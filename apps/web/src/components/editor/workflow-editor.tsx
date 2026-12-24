@@ -34,6 +34,7 @@ import {
   renameWorkflow,
   setWorkflowActive,
 } from "~/lib/workflows/functions";
+import { edgeIdOf } from "~/lib/workflows/graph-ids";
 import { fillExampleValue, setupTasksOf } from "~/lib/workflows/setup-tasks";
 import type { ExampleValue } from "~/lib/workflows/setup-tasks";
 import { tidyLayout } from "~/lib/workflows/tidy-layout";
@@ -49,7 +50,6 @@ import {
   createNoteNode,
   createSectionNode,
   createVideoNode,
-  edgeIdOf,
   isConnectionAllowed,
   isWorkflowNode,
   rectOfNode,

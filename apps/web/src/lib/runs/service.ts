@@ -3,6 +3,8 @@ import { isTriggerType, nodeOf, sampleOutputOf } from "@repo/engine/registry";
 import { schedulePayloadOf, scheduleOf } from "@repo/engine/schedule";
 import { notFound } from "@tanstack/react-router";
 import { and, desc, eq, inArray, isNull, lt } from "drizzle-orm";
+import type { AnyColumn } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 
 import { ownedProjectBySlug, ownedWorkflow } from "~/lib/access";
 import { db } from "~/lib/db";
@@ -33,9 +35,38 @@ function isSettled(status: RunStatus) {
   return isFinished(status) || status === "waiting";
 }
 
-export async function listRuns(userId: string, input: ListRunsInput, limit = pageSize) {
-  const scope = input.projectSlug ? await ownedProjectBySlug(userId, input.projectSlug) : null;
-  const rows = await db
+function matching(
+  table: { id: AnyColumn; workflowId: AnyColumn; status: AnyColumn },
+  input: ListRunsInput,
+) {
+  return and(
+    input.workflowId ? eq(table.workflowId, input.workflowId) : undefined,
+    input.status ? eq(table.status, input.status) : undefined,
+    input.cursor ? lt(table.id, input.cursor) : undefined,
+  );
+}
+
+// No project can add more than a page to the result, so only that many of its newest runs are read and sorted.
+function newestOfEachProject(input: ListRunsInput, amount: number) {
+  const newest = alias(run, "newest");
+  const parent = alias(workflow, "newest_workflow");
+  return db
+    .select({ id: newest.id })
+    .from(newest)
+    .innerJoin(parent, eq(parent.id, newest.workflowId))
+    .where(and(eq(newest.projectId, project.id), isNull(parent.deletedAt), matching(newest, input)))
+    .orderBy(desc(newest.id))
+    .limit(amount);
+}
+
+export function newestRuns(
+  userId: string,
+  input: ListRunsInput,
+  projectId: string | null,
+  amount: number,
+) {
+  const isNarrow = Boolean(projectId || input.workflowId);
+  return db
     .select({
       run,
       workflowName: workflow.name,
@@ -50,14 +81,18 @@ export async function listRuns(userId: string, input: ListRunsInput, limit = pag
         eq(project.ownerId, userId),
         isNull(project.deletedAt),
         isNull(workflow.deletedAt),
-        scope ? eq(run.projectId, scope.id) : undefined,
-        input.workflowId ? eq(run.workflowId, input.workflowId) : undefined,
-        input.status ? eq(run.status, input.status) : undefined,
-        input.cursor ? lt(run.id, input.cursor) : undefined,
+        projectId ? eq(run.projectId, projectId) : undefined,
+        isNarrow ? undefined : inArray(run.id, newestOfEachProject(input, amount)),
+        matching(run, input),
       ),
     )
     .orderBy(desc(run.id))
-    .limit(limit + 1);
+    .limit(amount);
+}
+
+export async function listRuns(userId: string, input: ListRunsInput, limit = pageSize) {
+  const scope = input.projectSlug ? await ownedProjectBySlug(userId, input.projectSlug) : null;
+  const rows = await newestRuns(userId, input, scope?.id ?? null, limit + 1);
   const page = rows.slice(0, limit);
   return {
     runs: page.map((row) => ({

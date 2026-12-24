@@ -220,6 +220,16 @@ By default a workflow cannot call `localhost`, private address ranges such as `1
 
 Set it to `true` when your workflows need to call services on your own network, such as a home server, or a model running in Ollama or LM Studio for the [OpenAI Compatible](/general/plugins/openai-compatible/) plugin.
 
+## Reverse proxies
+
+| Variable              | Default | Allowed | What it does                                        |
+| --------------------- | ------- | ------- | --------------------------------------------------- |
+| `TRUSTED_PROXY_COUNT` | Empty   | 0 to 10 | How many reverse proxies stand in front of ChainOS. |
+
+The public template API allows 60 requests a minute for each visitor, and tells visitors apart by the `X-Forwarded-For` header. A visitor can send that header too, so ChainOS has to know how many of its last entries come from your own proxies. Set `1` for a single proxy, `2` for a CDN in front of one, and `0` when nothing stands in front.
+
+Left empty, the header is trusted as it is sent, and a visitor who makes up addresses is not limited. A number that is too low counts all visitors behind the same proxy as one, so they share the limit.
+
 ## Scheduler
 
 | Variable      | Default    | What it does                                              |
