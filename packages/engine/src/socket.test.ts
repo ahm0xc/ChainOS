@@ -109,6 +109,44 @@ describe("plugin net guard", () => {
     }
   });
 
+  const redisNet = (limits = defaultLimits) =>
+    createPluginNet({
+      pluginName: "Redis",
+      hosts: [],
+      limits,
+      net: { anyHost: true, minPort: 1024 },
+    });
+
+  test("lets a plugin with net rules use any host on high ports", async () => {
+    const port = await listen(createServer(echo));
+    const socket = await redisNet(privateLimits).connect({ host: "127.0.0.1", port, tls: false });
+    sockets.push(socket);
+    await socket.write("ping");
+    expect(await readText(socket)).toBe("ping");
+  });
+
+  test("keeps low ports closed to a plugin with net rules", async () => {
+    for (const port of [25, 143, 587, 993, 1023, 65_536]) {
+      await expect(
+        redisNet().connect({ host: "cache.example.com", port, tls: false }),
+      ).rejects.toThrow("because Redis may only connect on ports 1024 to 65535");
+    }
+  });
+
+  test("net rules do not open private addresses", async () => {
+    for (const host of ["127.0.0.1", "localhost", "10.0.0.8", "[::1]", "169.254.169.254"]) {
+      await expect(redisNet().connect({ host, port: 6379, tls: false })).rejects.toThrow(
+        "blocked because it is a private or local address",
+      );
+    }
+  });
+
+  test("other plugins stay on their hosts and mail ports", async () => {
+    await expect(
+      net(["imap.mail.me.com"]).connect({ host: "imap.mail.me.com", port: 6379, tls: false }),
+    ).rejects.toThrow("plugins may only connect on ports 143, 465, 587 and 993");
+  });
+
   test("connects through the guard when private networks are allowed", async () => {
     const port = await listen(createServer(echo));
     const socket = await createPluginNet({

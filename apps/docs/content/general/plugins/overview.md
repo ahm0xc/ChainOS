@@ -3,7 +3,7 @@ title: Plugins
 description: Add nodes for outside services by saving their credentials once.
 ---
 
-A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has thirty-two:
+A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has thirty-three:
 
 | Plugin                                                   | What it does                                                               |
 | -------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -29,6 +29,7 @@ A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS ha
 | [Outlook](/general/plugins/outlook/)                     | Send, read, search and organize email.                                     |
 | [Outlook Calendar](/general/plugins/outlook-calendar/)   | React to calendar changes, and manage events, RSVPs and availability.      |
 | [PostgreSQL](/general/plugins/postgresql/)               | Read and change rows in your database, and start runs from new rows.       |
+| [Redis](/general/plugins/redis/)                         | Cache values, run queues, limit rates and react to data.                   |
 | [RevenueCat](/general/plugins/revenuecat/)               | Look up customers and subscriptions, and react to purchases.               |
 | [Shopify](/general/plugins/shopify/)                     | React to orders, and manage orders, customers, products and inventory.     |
 | [Slack](/general/plugins/slack/)                         | Send messages, manage channels, users, files, and react to events.         |
