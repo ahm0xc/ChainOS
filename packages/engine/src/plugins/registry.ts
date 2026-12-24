@@ -34,6 +34,7 @@ import { gmailPlugin } from "./gmail/index.ts";
 import { icloudMailPlugin } from "./icloud-mail/index.ts";
 import { icloudPlugin } from "./icloud/index.ts";
 import { linearPlugin } from "./linear/index.ts";
+import { meilisearchPlugin } from "./meilisearch/index.ts";
 import { notionPlugin } from "./notion/index.ts";
 import { openaiCompatiblePlugin } from "./openai-compatible/index.ts";
 import { openrouterPlugin } from "./openrouter/index.ts";
@@ -345,6 +346,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   typeformPlugin,
   vercelPlugin,
   linearPlugin,
+  meilisearchPlugin,
   todoistPlugin,
   shopifyPlugin,
   redisPlugin,
