@@ -115,12 +115,22 @@ export function renameKeyReferences(
   nextKey: string,
 ): Record<string, JsonValue> {
   const escaped = escapeRegExp(previousKey);
-  const dotted = new RegExp(`\\bnodes\\.${escaped}(?![a-zA-Z0-9_])`, "g");
-  const bracketed = new RegExp(`\\bnodes\\[(['"])${escaped}\\1\\]`, "g");
+  // A nodes property of something else, such as trigger.nodes, is not a reference, but ...nodes is.
+  // Neither is nodes on the line after a comment that ends with a dot such a property.
+  const nodes = "(?<![\\w$]|(?<!\\.\\.)\\.[^\\S\\r\\n]*)(nodes\\s*";
+  // A space after the dot means a sentence that ends in "nodes." far more often than it means code.
+  const dotted = new RegExp(`${nodes}(?:\\?\\.|\\.))${escaped}(?![\\w$])`, "g");
+  const bracketed = new RegExp(
+    `${nodes}(?:\\?\\.\\s*)?\\[\\s*)(['"\`])${escaped}\\2(?=\\s*\\])`,
+    "g",
+  );
   const rewrite = (text: string) =>
     text
-      .replace(dotted, `nodes.${nextKey}`)
-      .replace(bracketed, (_match, quote: string) => `nodes[${quote}${nextKey}${quote}]`);
+      .replace(dotted, (_match, access: string) => `${access}${nextKey}`)
+      .replace(
+        bracketed,
+        (_match, access: string, quote: string) => `${access}${quote}${nextKey}${quote}`,
+      );
   return rewriteStrings(config, rewrite) as Record<string, JsonValue>;
 }
 

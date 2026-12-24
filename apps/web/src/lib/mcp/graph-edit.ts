@@ -38,6 +38,7 @@ import {
   sectionSize,
   sectionsOf,
 } from "~/lib/workflows/annotations";
+import { edgeIdOf, uniqueKey } from "~/lib/workflows/graph-ids";
 import { tidyLayout } from "~/lib/workflows/tidy-layout";
 
 const noteGap = 24;
@@ -193,16 +194,6 @@ export const graphOperation = z.discriminatedUnion("op", [
 
 export type GraphOperation = z.infer<typeof graphOperation>;
 
-function edgeIdOf(source: string, sourceHandle: string, target: string) {
-  return `${source}:${sourceHandle}->${target}`;
-}
-
-function uniqueKey(prefix: string, taken: Set<string>) {
-  let index = 1;
-  while (taken.has(`${prefix}_${index}`)) index++;
-  return `${prefix}_${index}`;
-}
-
 function findNode(graph: WorkflowGraph, ref: string) {
   const node =
     graph.nodes.find((item) => item.id === ref) ?? graph.nodes.find((item) => item.key === ref);
@@ -255,7 +246,8 @@ function freePosition(graph: WorkflowGraph, after: GraphNode | null) {
     const x = after.position.x + columnGap;
     const taken = graph.nodes.filter((node) => Math.abs(node.position.x - x) < columnGap / 2);
     let y = after.position.y;
-    while (taken.some((node) => Math.abs(node.position.y - y) < rowGap / 2)) y += rowGap;
+    const isTaken = () => taken.some((node) => Math.abs(node.position.y - y) < rowGap / 2);
+    for (let row = 0; row < taken.length && isTaken(); row++) y += rowGap;
     return { x, y };
   }
   if (graph.nodes.length === 0) return { x: 0, y: 0 };

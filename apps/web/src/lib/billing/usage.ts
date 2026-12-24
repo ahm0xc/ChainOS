@@ -3,6 +3,7 @@ import { and, avg, count, desc, eq, gte, inArray, isNotNull, isNull, sql } from 
 import { db } from "~/lib/db";
 import { billingUsage, project, run, workflow } from "~/lib/db/schema";
 import type { RunStatus, RunTrigger } from "~/lib/db/schema";
+import { isUnfinished } from "~/lib/runs/unfinished";
 
 import { usageHistoryMonths, usageWindowDays } from "./plans";
 
@@ -73,7 +74,7 @@ export async function getUsageDetails(userId: string): Promise<UsageDetails> {
         .from(run)
         .innerJoin(workflow, eq(workflow.id, run.workflowId))
         .innerJoin(project, eq(project.id, run.projectId))
-        .where(and(owned, eq(run.status, "running"))),
+        .where(and(owned, isUnfinished, eq(run.status, "running"))),
       db
         .select({ status: run.status, runs: count() })
         .from(run)

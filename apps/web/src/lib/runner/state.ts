@@ -14,6 +14,7 @@ type RunnerState = {
   pumpAgain: boolean;
   running: number;
   active: Map<string, AbortController>;
+  stopping: Set<string>;
   listeners: Map<string, Set<(event: RunEvent) => void>>;
   runningNodes: Map<string, Set<string>>;
   held: Map<string, (outcome: HeldOutcome) => void>;
@@ -34,6 +35,7 @@ export const runnerState: RunnerState = (holder.__chainosRunner ??= {
   pumpAgain: false,
   running: 0,
   active: new Map(),
+  stopping: new Set(),
   listeners: new Map(),
   runningNodes: new Map(),
   held: new Map(),

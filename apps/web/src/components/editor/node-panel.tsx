@@ -6,12 +6,12 @@ import { useState } from "react";
 import { NodeGlyph } from "~/components/app/plugin-logo";
 import { Button } from "~/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "~/components/ui/empty";
+import { OptionSelect } from "~/components/ui/option-select";
 import { Separator } from "~/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import type { NodeSample } from "~/lib/expressions/samples";
 import type { StepView } from "~/lib/runs/types";
 
-import { OptionSelect } from "./config-fields";
 import type { InstalledPluginOption } from "./config-fields";
 import type { FlowEdge, FlowNode } from "./graph-model";
 import { isTestable, nodeViewOf } from "./node-icons";

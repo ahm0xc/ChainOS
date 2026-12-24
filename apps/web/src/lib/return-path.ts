@@ -6,7 +6,7 @@ export function sameOriginReturnPath(value: unknown): string | null {
   try {
     const url = new URL(path, "https://chainos.invalid");
     if (url.origin !== "https://chainos.invalid") return null;
-    if (url.username || url.password) return null;
+    if (url.username || url.password || url.pathname.startsWith("//")) return null;
     return `${url.pathname}${url.search}${url.hash}`;
   } catch {
     return null;

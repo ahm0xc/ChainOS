@@ -19,21 +19,12 @@ import {
 import { Field, FieldDescription, FieldError, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
+import { OptionSelect } from "~/components/ui/option-select";
 import { Textarea } from "~/components/ui/textarea";
 import type { ScopeSource } from "~/lib/expressions/scope";
+import { randomToken } from "~/lib/id";
 
 import { ExpressionField } from "./expression-field";
-import { shortId } from "./graph-model";
-
-type Option = { value: string; label: string };
 
 export type InstalledPluginOption = { id: string; name: string; plugin: string; type: string };
 type Case = { id: string; value: string };
@@ -83,7 +74,7 @@ function casesOf(value: JsonValue | undefined): Case[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item) =>
     item && typeof item === "object" && !Array.isArray(item)
-      ? [{ id: textOf(item.id) || shortId(6), value: textOf(item.value) }]
+      ? [{ id: textOf(item.id) || randomToken(6), value: textOf(item.value) }]
       : [],
   );
 }
@@ -94,7 +85,7 @@ function formFieldsOf(value: JsonValue | undefined): FormFieldItem[] {
     if (!item || typeof item !== "object" || Array.isArray(item)) return [];
     return [
       {
-        id: textOf(item.id) || shortId(6),
+        id: textOf(item.id) || randomToken(6),
         label: textOf(item.label),
         name: textOf(item.name),
         type: formFieldTypes.includes(textOf(item.type) as (typeof formFieldTypes)[number])
@@ -266,7 +257,7 @@ function FormFieldsField({
           onChange([
             ...fields,
             {
-              id: shortId(6),
+              id: randomToken(6),
               label: "",
               name: `field_${fields.length + 1}`,
               type: "text",
@@ -297,48 +288,6 @@ function indentOnTab(event: KeyboardEvent<HTMLTextAreaElement>, onChange: (value
   const next = `${area.value.slice(0, start)}  ${area.value.slice(area.selectionEnd)}`;
   onChange(next);
   requestAnimationFrame(() => area.setSelectionRange(start + 2, start + 2));
-}
-
-export function OptionSelect({
-  id,
-  value,
-  options,
-  placeholder,
-  disabled,
-  ariaLabel,
-  onChange,
-}: {
-  id?: string;
-  value: string;
-  options: Option[];
-  placeholder?: string;
-  disabled?: boolean;
-  ariaLabel?: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <Select
-      items={options}
-      value={options.some((option) => option.value === value) ? value : null}
-      disabled={disabled}
-      onValueChange={(next) => {
-        if (typeof next === "string") onChange(next);
-      }}
-    >
-      <SelectTrigger id={id} aria-label={ariaLabel} className="w-full">
-        <SelectValue placeholder={placeholder} />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectGroup>
-          {options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectGroup>
-      </SelectContent>
-    </Select>
-  );
 }
 
 function PairsField({
@@ -476,7 +425,7 @@ function CasesField({
         size="sm"
         className="self-start"
         disabled={disabled || cases.length >= 20}
-        onClick={() => onChange([...cases, { id: shortId(6), value: "" }])}
+        onClick={() => onChange([...cases, { id: randomToken(6), value: "" }])}
       >
         <AddIcon data-icon="inline-start" />
         Add case

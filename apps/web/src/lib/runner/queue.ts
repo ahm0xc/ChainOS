@@ -1,6 +1,7 @@
 import type { JsonValue } from "@repo/engine/graph";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, count, eq, inArray } from "drizzle-orm";
 
+import { env } from "~/env";
 import { billableOwnerOf, insertBillableRun, sendsUsageEvents } from "~/lib/billing/limits";
 import { kickUsageEvents } from "~/lib/billing/usage-events";
 import { deleteRunFiles } from "~/lib/binary-data/run-files";
@@ -8,6 +9,7 @@ import { db } from "~/lib/db";
 import { run } from "~/lib/db/schema";
 import type { RunTrigger } from "~/lib/db/schema";
 import { uuidv7 } from "~/lib/id";
+import { isUnfinished } from "~/lib/runs/unfinished";
 import { toRunView } from "~/lib/runs/views";
 
 import { publishRunEvent } from "./events";
@@ -49,18 +51,37 @@ export async function enqueueRun(input: EnqueueInput): Promise<string> {
   return enqueueRunWithId(uuidv7(), input);
 }
 
+export async function hasQueueRoom(workflowId: string) {
+  return (await queueRoomOf(workflowId)) > 0;
+}
+
+export async function queueRoomOf(workflowId: string) {
+  const [queued] = await db
+    .select({ total: count() })
+    .from(run)
+    .where(and(eq(run.workflowId, workflowId), isUnfinished, eq(run.status, "queued")));
+  return env.MAX_QUEUED_RUNS_PER_WORKFLOW - (queued?.total ?? 0);
+}
+
 export async function cancelRun(runId: string): Promise<void> {
   const controller = runnerState.active.get(runId);
   if (controller) {
     controller.abort("canceled");
     return;
   }
+  // The worker can be starting this run right now. Whatever it starts from here on sees this and stops.
+  runnerState.stopping.add(runId);
   const [canceled] = await db
     .update(run)
     .set({ status: "canceled", finishedAt: new Date(), waitUntil: null })
     .where(and(eq(run.id, runId), inArray(run.status, ["queued", "waiting"])))
     .returning();
-  if (!canceled) return;
+  if (!canceled) {
+    const [current] = await db.select({ status: run.status }).from(run).where(eq(run.id, runId));
+    if (current?.status !== "running") runnerState.stopping.delete(runId);
+    return;
+  }
+  runnerState.stopping.delete(runId);
   publishRunEvent(runId, { type: "finished", run: toRunView(canceled) });
   finishHeldRequest(runId, "canceled");
   await deleteCheckpoint(runId);

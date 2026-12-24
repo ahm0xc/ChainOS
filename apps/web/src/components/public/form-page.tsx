@@ -3,7 +3,6 @@ import { DangerCircleIcon } from "@solar-icons/react/outline/danger-circle";
 import type { FormEvent } from "react";
 import { useState } from "react";
 
-import { OptionSelect } from "~/components/editor/config-fields";
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card";
@@ -11,6 +10,7 @@ import { Checkbox } from "~/components/ui/checkbox";
 import { Field, FieldError, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
+import { OptionSelect } from "~/components/ui/option-select";
 import { Spinner } from "~/components/ui/spinner";
 import { Textarea } from "~/components/ui/textarea";
 import type { FormPage, SubmitOutcome } from "~/lib/runner/form";

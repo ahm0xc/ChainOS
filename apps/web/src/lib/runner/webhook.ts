@@ -1,18 +1,18 @@
 import type { JsonValue, WorkflowGraph } from "@repo/engine/graph";
 import type { WebhookParseResult } from "@repo/engine/plugins";
 import { installedPluginField, nodeOf } from "@repo/engine/registry";
-import { and, count, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 import { env } from "~/env";
 import { isRunLimitError } from "~/lib/billing/limits";
 import { db } from "~/lib/db";
-import { project, run, workflow, workflowSnapshot, workflowTrigger } from "~/lib/db/schema";
+import { project, workflow, workflowSnapshot, workflowTrigger } from "~/lib/db/schema";
 import { uuidv7 } from "~/lib/id";
 import { installedValuesOf } from "~/lib/plugins/service";
 
 import { finishHeldRequest, hasTestListener, holdRequest, takeTestListener } from "./held-requests";
 import { activationStateOf } from "./plugin-webhooks";
-import { enqueueRunWithId } from "./queue";
+import { enqueueRunWithId, hasQueueRoom } from "./queue";
 import { upsertSnapshot } from "./snapshots";
 
 const holdTimeoutMs = 30_000;
@@ -46,7 +46,7 @@ export async function readLimited(request: Request, limitBytes: number) {
 
 export function parseBody(text: string, contentType: string): JsonValue {
   if (!text) return null;
-  if (contentType.includes("application/x-www-form-urlencoded")) {
+  if (contentType.toLowerCase().includes("application/x-www-form-urlencoded")) {
     return Object.fromEntries(new URLSearchParams(text));
   }
   try {
@@ -76,9 +76,13 @@ function safeHeadersOf(headers: Record<string, string>) {
   return safe;
 }
 
+const bodilessStatuses = new Set([204, 205, 304]);
+
 export function responseOf(status: number, authored: Record<string, string>, body: JsonValue) {
   const headers = safeHeadersOf(authored);
-  if (body === null || body === "") return new Response(null, { status, headers });
+  if (body === null || body === "" || bodilessStatuses.has(status)) {
+    return new Response(null, { status, headers });
+  }
   if (typeof body === "string") {
     if (!headers.has("content-type")) headers.set("Content-Type", "text/plain; charset=utf-8");
     return new Response(body, { status, headers });
@@ -173,11 +177,7 @@ export async function handleWebhook(request: Request, token: string, mode: "live
   }
   const payload: JsonValue = parsed.payload;
 
-  const [queued] = await db
-    .select({ total: count() })
-    .from(run)
-    .where(and(eq(run.workflowId, found.workflowId), eq(run.status, "queued")));
-  if ((queued?.total ?? 0) >= env.MAX_QUEUED_RUNS_PER_WORKFLOW) {
+  if (!(await hasQueueRoom(found.workflowId))) {
     return reply(
       429,
       { error: "Too many runs are waiting for this workflow. Try again shortly." },

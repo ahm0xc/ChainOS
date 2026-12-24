@@ -1,20 +1,8 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { beforeAll, describe, expect, test } from "bun:test";
 
 import type { GraphEdge, GraphNode, JsonValue, WorkflowGraph } from "@repo/engine/graph";
 
-const directory = mkdtempSync(join(tmpdir(), "chainos-waits-"));
-Object.assign(process.env, {
-  DATABASE_URL: `file:${join(directory, "test.db")}`,
-  AUTO_MIGRATE: "true",
-  MIGRATIONS_DIR: join(import.meta.dir, "../../../drizzle"),
-  BETTER_AUTH_SECRET: "test-secret-test-secret-test-secret-1234",
-  BETTER_AUTH_URL: "http://localhost:5690",
-  SCHEDULER: "external",
-  UPDATE_CHECK: "false",
-});
+import "./test-database";
 
 const { eq } = await import("drizzle-orm");
 const { db } = await import("~/lib/db");
@@ -121,10 +109,6 @@ beforeAll(async () => {
   await db
     .insert(schema.project)
     .values({ id: projectId, ownerId: userId, name: "Test", slug: "test" });
-});
-
-afterAll(() => {
-  rmSync(directory, { recursive: true, force: true });
 });
 
 describe("waiting runs", () => {

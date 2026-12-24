@@ -9,14 +9,15 @@ import type { ReactNode } from "react";
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
+import { OptionSelect } from "~/components/ui/option-select";
+import { upstreamOf } from "~/lib/expressions/graph-scope";
 import type { NodeSample } from "~/lib/expressions/samples";
 import { lazyScope } from "~/lib/expressions/scope";
 
 import { AvailableData } from "./available-data";
-import { ConfigField, OptionSelect, isFieldVisible } from "./config-fields";
+import { ConfigField, isFieldVisible } from "./config-fields";
 import type { InstalledPluginOption } from "./config-fields";
 import { FormUrls } from "./form-urls";
-import { upstreamNodeIds } from "./graph-model";
 import type { FlowEdge, FlowNode } from "./graph-model";
 import { nodeViewOf } from "./node-icons";
 import { PollNote } from "./poll-note";
@@ -115,7 +116,7 @@ function availablePathsOf(
   edges: FlowEdge[],
   secretNames: string[],
 ) {
-  const upstream = upstreamNodeIds(node.id, edges);
+  const upstream = upstreamOf(node.id, edges);
   const before = nodes.filter((other) => upstream.has(other.id));
   return [
     "trigger",

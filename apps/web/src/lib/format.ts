@@ -1,10 +1,11 @@
 export function formatDuration(ms: number | null) {
   if (ms === null) return "—";
-  if (ms < 1000) return `${Math.max(0, Math.round(ms))} ms`;
-  if (ms < 60_000) return `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} s`;
-  const minutes = Math.floor(ms / 60_000);
-  const seconds = Math.round((ms % 60_000) / 1000);
-  return `${minutes} min ${seconds} s`;
+  const rounded = Math.max(0, Math.round(ms));
+  if (rounded < 1000) return `${rounded} ms`;
+  if (rounded < 9950) return `${(rounded / 1000).toFixed(1)} s`;
+  const seconds = Math.round(rounded / 1000);
+  if (seconds < 60) return `${seconds} s`;
+  return `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
 }
 
 export function durationOf(startedAt: number | null, finishedAt: number | null) {
@@ -12,20 +13,20 @@ export function durationOf(startedAt: number | null, finishedAt: number | null) 
   return finishedAt - startedAt;
 }
 
-const units: [Intl.RelativeTimeFormatUnit, number][] = [
-  ["day", 86_400_000],
-  ["hour", 3_600_000],
-  ["minute", 60_000],
-];
+const minuteMs = 60_000;
+const hourMs = 60 * minuteMs;
+const dayMs = 24 * hourMs;
 
 const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 
 export function formatRelativeTime(timestamp: number, now = Date.now()) {
   const diff = timestamp - now;
-  for (const [unit, size] of units) {
-    if (Math.abs(diff) >= size) return relative.format(Math.round(diff / size), unit);
-  }
-  return "just now";
+  if (Math.abs(diff) < minuteMs) return "just now";
+  const minutes = Math.round(diff / minuteMs);
+  if (Math.abs(minutes) < 60) return relative.format(minutes, "minute");
+  const hours = Math.round(diff / hourMs);
+  if (Math.abs(hours) < 24) return relative.format(hours, "hour");
+  return relative.format(Math.round(diff / dayMs), "day");
 }
 
 const dateTimeFormat = new Intl.DateTimeFormat("en", {

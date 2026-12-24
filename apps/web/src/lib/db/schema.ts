@@ -201,6 +201,7 @@ export const run = sqliteTable(
       .on(table.waitUntil)
       .where(sql`${table.status} = 'waiting'`),
     index("run_parent_idx").on(table.parentRunId),
+    index("run_snapshot_idx").on(table.snapshotId),
   ],
 );
 

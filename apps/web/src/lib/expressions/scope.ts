@@ -8,6 +8,7 @@ import { shapeOfCode, shapeOfExpression } from "./analyze";
 import type { ExpressionScope, ScopeFunction } from "./analyze";
 import { availableTo, enclosingLoopOf, upstreamOf } from "./graph-scope";
 import type { ScopeEdge, ScopeNode } from "./graph-scope";
+import { ownOf } from "./members";
 import type { NodeSample } from "./samples";
 
 export type { ScopeEdge, ScopeNode } from "./graph-scope";
@@ -82,7 +83,7 @@ export function createScopeBuilder(input: Omit<ScopeInput, "nodeId">) {
       if (!pair || typeof pair !== "object" || Array.isArray(pair)) continue;
       const key = typeof pair.key === "string" ? pair.key.trim() : "";
       const expression = soleExpression(pair.value);
-      if (!key || !expression || !fields[key]) continue;
+      if (!key || !expression || !ownOf(fields, key)) continue;
       fields[key] = shapeOfExpression(expression, scopeOf(node.id));
     }
     return { ...declared, fields };

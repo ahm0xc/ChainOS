@@ -1,20 +1,20 @@
 import { createPluginContext, createRedactor, secretValuesOf } from "@repo/engine";
 import type { GraphNode, JsonValue } from "@repo/engine";
-import { installedPluginField, registry as builtInRegistry } from "@repo/engine/registry";
+import { registry as builtInRegistry } from "@repo/engine/registry";
 import type { Registry } from "@repo/engine/registry";
-import { and, count, eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
-import { env } from "~/env";
 import { isRunLimitError } from "~/lib/billing/limits";
 import { db } from "~/lib/db";
-import { run, workflowSchedule, workflowSnapshot } from "~/lib/db/schema";
+import { workflowSchedule, workflowSnapshot } from "~/lib/db/schema";
 import type { PollCursor } from "~/lib/db/schema";
+import { installedPluginIdOf } from "~/lib/plugins/availability";
 import { installedValuesOf } from "~/lib/plugins/service";
 
 import { createProjectStorage } from "./host";
 import { engineLimits } from "./limits";
 import { runPostgresQuery } from "./postgres";
-import { enqueueRun } from "./queue";
+import { enqueueRun, queueRoomOf } from "./queue";
 
 export const maxItemsPerPoll = 20;
 const pollTimeoutMs = 30_000;
@@ -23,25 +23,12 @@ type PollRow = { id: string; workflowId: string; nodeId: string; poll: PollCurso
 
 export type PollTarget = { schedule: PollRow; projectId: string; snapshotId: string };
 
-function installedPluginIdOf(node: GraphNode) {
-  const id = node.config[installedPluginField];
-  return typeof id === "string" && id ? id : null;
-}
-
 export function pollKeyOf(node: GraphNode) {
   return JSON.stringify([node.type, node.config, installedPluginIdOf(node)]);
 }
 
 function messageOf(error: unknown) {
   return error instanceof Error ? error.message : String(error);
-}
-
-async function roomIn(workflowId: string) {
-  const [queued] = await db
-    .select({ total: count() })
-    .from(run)
-    .where(and(eq(run.workflowId, workflowId), eq(run.status, "queued")));
-  return env.MAX_QUEUED_RUNS_PER_WORKFLOW - (queued?.total ?? 0);
 }
 
 async function saveCursor(row: PollRow, poll: PollCursor) {
@@ -93,7 +80,7 @@ export async function firePoll(target: PollTarget, registry: Registry = builtInR
   const isFirstCheck = schedule.poll.state === null;
   const limit = isFirstCheck
     ? maxItemsPerPoll
-    : Math.min(maxItemsPerPoll, await roomIn(schedule.workflowId));
+    : Math.min(maxItemsPerPoll, await queueRoomOf(schedule.workflowId));
   if (limit <= 0) return 0;
 
   let redact = (text: string) => text;

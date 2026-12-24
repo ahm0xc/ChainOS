@@ -1,8 +1,6 @@
 import { templatePayloadOf } from "./payload";
 import { getDirectoryTemplate, getSharedTemplate } from "./service";
 
-export { allowPublicTemplateRequest, clientIpOf } from "./public-limit";
-
 export function publicJson(data: unknown, init?: { status?: number; cache?: string }) {
   return Response.json(data, {
     status: init?.status ?? 200,

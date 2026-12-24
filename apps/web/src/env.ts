@@ -26,6 +26,7 @@ export const env = createEnv({
     CODE_TIMEOUT_SECONDS: z.coerce.number().int().min(1).max(120).default(10),
     RUN_TIMEOUT_MINUTES: z.coerce.number().int().min(1).max(120).default(15),
     MAX_LOOP_ITERATIONS: z.coerce.number().int().min(1).max(100000).default(1000),
+    TRUSTED_PROXY_COUNT: z.coerce.number().int().min(0).max(10).optional(),
     WEBHOOK_BODY_LIMIT_KB: z.coerce.number().int().min(1).max(10240).default(1024),
     MAX_QUEUED_RUNS_PER_WORKFLOW: z.coerce.number().int().min(1).max(10000).default(100),
     MAX_WAIT_DAYS: z.coerce.number().int().min(1).max(3650).default(365),

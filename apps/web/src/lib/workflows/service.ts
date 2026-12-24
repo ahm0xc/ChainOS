@@ -1,7 +1,7 @@
 import type { WorkflowGraph } from "@repo/engine/graph";
 import { installedPluginField, nodeOf } from "@repo/engine/registry";
 import { validateGraph } from "@repo/engine/validate";
-import { and, desc, eq, inArray, isNull, max, ne, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, max, ne, sql } from "drizzle-orm";
 
 import { ownedProject, ownedProjectBySlug, ownedWorkflow } from "~/lib/access";
 import { activateWorkflow } from "~/lib/billing/limits";
@@ -13,6 +13,7 @@ import { installedPluginOptionsOf } from "~/lib/plugins/service";
 import { syncPluginWebhooks } from "~/lib/runner/plugin-webhooks";
 import { syncSchedules } from "~/lib/runner/schedules";
 import { graphHash, upsertSnapshot } from "~/lib/runner/snapshots";
+import { isUnfinished } from "~/lib/runs/unfinished";
 
 import type { CreateWorkflowInput, SaveDraftInput } from "./schemas";
 import { ensureTriggers, listTriggers, pruneTriggers } from "./triggers";
@@ -328,7 +329,7 @@ export async function moveWorkflow(userId: string, workflowId: string, projectId
   const [unfinished] = await db
     .select({ id: run.id })
     .from(run)
-    .where(and(eq(run.workflowId, found.workflow.id), inArray(run.status, ["queued", "running"])))
+    .where(and(eq(run.workflowId, found.workflow.id), isUnfinished))
     .limit(1);
   if (unfinished) {
     throw new Error("This workflow has a run in progress. Wait for it to finish, then move it.");

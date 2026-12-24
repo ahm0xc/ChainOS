@@ -49,6 +49,15 @@ function childOutcomeOf(payload: JsonValue) {
   };
 }
 
+function isValidHeader(header: [string, string]) {
+  try {
+    new Headers([header]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export const corePlugin = definePlugin({
   id: corePluginId,
   name: "Core",
@@ -630,6 +639,8 @@ export const corePlugin = definePlugin({
         if (!Number.isInteger(status) || status < 200 || status > 599) {
           throw new Error("Status code must be a number from 200 to 599.");
         }
+        const badHeader = Object.entries(headers).find((header) => !isValidHeader(header));
+        if (badHeader) throw new Error(`The header ${badHeader[0]} is not valid.`);
         host.respond({ status, headers, body });
         return done({ status });
       },

@@ -20,6 +20,7 @@ import {
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
+import { OptionSelect } from "~/components/ui/option-select";
 import {
   Popover,
   PopoverContent,
@@ -42,8 +43,6 @@ import {
 } from "~/lib/templates/functions";
 import type { TemplateLeak } from "~/lib/templates/leaks";
 import type { TemplateRequirements } from "~/lib/templates/sanitize";
-
-import { OptionSelect } from "./config-fields";
 
 export type TemplateState = Awaited<ReturnType<typeof templateStateOf>>;
 

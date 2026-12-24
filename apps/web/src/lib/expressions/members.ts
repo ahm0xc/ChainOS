@@ -29,6 +29,11 @@ const textShape: OutputShape = { type: "string" };
 const numberShape: OutputShape = { type: "number" };
 const booleanShape: OutputShape = { type: "boolean" };
 
+// People choose these names, and one such as toString must not find what every object inherits.
+export function ownOf<T>(record: Record<string, T> | undefined, name: string): T | undefined {
+  return record && Object.hasOwn(record, name) ? record[name] : undefined;
+}
+
 export function shapeValue(shape: OutputShape): Value {
   return { kind: "shape", shape };
 }
@@ -290,9 +295,9 @@ export function membersOf(value: Value): Member[] {
 
 export function memberOf(value: Value, name: string): Value {
   if (value.kind === "callable") return shapeValue(unknownShape);
-  if (value.kind === "namespace") return value.members[name] ?? shapeValue(unknownShape);
+  if (value.kind === "namespace") return ownOf(value.members, name) ?? shapeValue(unknownShape);
   const shape = value.shape;
-  if (shape.type === "object") return shapeValue(shape.fields?.[name] ?? unknownShape);
+  if (shape.type === "object") return shapeValue(ownOf(shape.fields, name) ?? unknownShape);
   const builtIns = builtInsOf(shape);
   if (name === "length" && builtIns.hasLength) return shapeValue(numberShape);
   const found = builtIns.methods.find((item) => nameOf(item) === name);

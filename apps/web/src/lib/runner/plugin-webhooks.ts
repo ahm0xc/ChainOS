@@ -1,6 +1,6 @@
 import { createPluginContext } from "@repo/engine";
-import type { GraphNode, JsonValue } from "@repo/engine";
-import { installedPluginField, nodeOf, webhookNodesOf } from "@repo/engine/registry";
+import type { JsonValue } from "@repo/engine";
+import { nodeOf, webhookNodesOf } from "@repo/engine/registry";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 
 import { env } from "~/env";
@@ -8,6 +8,7 @@ import { decryptSecret, encryptSecret } from "~/lib/crypto";
 import { db } from "~/lib/db";
 import { project, workflow, workflowSnapshot, workflowTrigger } from "~/lib/db/schema";
 import type { TriggerActivation } from "~/lib/db/schema";
+import { installedPluginIdOf } from "~/lib/plugins/availability";
 import { installedValuesOf, saveRefreshedValues } from "~/lib/plugins/service";
 import { ensureTriggers } from "~/lib/workflows/triggers";
 
@@ -18,11 +19,6 @@ import { runPostgresQuery } from "./postgres";
 const hookTimeoutMs = 20_000;
 
 type TriggerRow = typeof workflowTrigger.$inferSelect;
-
-function installedPluginIdOf(node: GraphNode) {
-  const id = node.config[installedPluginField];
-  return typeof id === "string" && id ? id : null;
-}
 
 function activationKey(
   activation: Pick<TriggerActivation, "nodeType" | "config" | "installedPluginId">,
