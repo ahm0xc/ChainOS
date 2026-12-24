@@ -90,6 +90,7 @@ const sidebar: { label: string; groups: Group[] }[] = [
           "general/plugins/revenuecat",
           "general/plugins/shopify",
           "general/plugins/slack",
+          "general/plugins/supabase",
           "general/plugins/tinyfish",
           "general/plugins/todoist",
           "general/plugins/typeform",

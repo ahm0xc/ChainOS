@@ -43,6 +43,7 @@ import { revenuecatPlugin } from "./revenuecat/index.ts";
 import { sheetsPlugin } from "./sheets/index.ts";
 import { shopifyPlugin } from "./shopify/index.ts";
 import { slackPlugin } from "./slack/index.ts";
+import { supabasePlugin } from "./supabase/index.ts";
 import { tinyfishPlugin } from "./tinyfish/index.ts";
 import { todoistPlugin } from "./todoist/index.ts";
 import { typeformPlugin } from "./typeform/index.ts";
@@ -325,6 +326,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   firecrawlPlugin,
   exaPlugin,
   tinyfishPlugin,
+  supabasePlugin,
   openaiCompatiblePlugin,
   revenuecatPlugin,
   clerkPlugin,
