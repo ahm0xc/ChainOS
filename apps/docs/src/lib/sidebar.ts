@@ -89,6 +89,7 @@ const sidebar: { label: string; groups: Group[] }[] = [
           "general/plugins/outlook",
           "general/plugins/outlook-calendar",
           "general/plugins/revenuecat",
+          "general/plugins/s3",
           "general/plugins/shopify",
           "general/plugins/slack",
           "general/plugins/supabase",

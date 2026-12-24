@@ -64,7 +64,15 @@ export type InstalledPlugin = {
   values: InstallValues;
 };
 
-export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "PROPFIND" | "REPORT";
+export type HttpMethod =
+  | "GET"
+  | "POST"
+  | "PUT"
+  | "PATCH"
+  | "DELETE"
+  | "PROPFIND"
+  | "REPORT"
+  | "HEAD";
 
 export type PluginHttpRequest = {
   method?: HttpMethod;

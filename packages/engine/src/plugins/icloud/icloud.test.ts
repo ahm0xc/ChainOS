@@ -4,10 +4,10 @@ import type { JsonValue } from "../../graph.ts";
 import type { HttpResponseOutput } from "../../http.ts";
 import type { InstallValues, PluginHttpRequest } from "../contract.ts";
 import { installOf, nodeOf } from "../registry.ts";
+import { parseXml } from "../xml.ts";
 import { parseCalendar, serializeCalendar } from "./ics.ts";
 import { expandRule, parseRule } from "./recurrence.ts";
 import { formatMoment, momentOf } from "./time.ts";
-import { parseXml } from "./xml.ts";
 
 type Reply = Partial<HttpResponseOutput>;
 

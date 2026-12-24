@@ -3,7 +3,7 @@ title: Plugins
 description: Add nodes for outside services by saving their credentials once.
 ---
 
-A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has thirty-two:
+A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has thirty-three:
 
 | Plugin                                                   | What it does                                                               |
 | -------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -30,6 +30,7 @@ A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS ha
 | [Outlook Calendar](/general/plugins/outlook-calendar/)   | React to calendar changes, and manage events, RSVPs and availability.      |
 | [PostgreSQL](/general/plugins/postgresql/)               | Read and change rows in your database, and start runs from new rows.       |
 | [RevenueCat](/general/plugins/revenuecat/)               | Look up customers and subscriptions, and react to purchases.               |
+| [S3 Bucket](/general/plugins/s3/)                        | Work with files in Amazon S3, R2, MinIO and other S3-compatible storage.   |
 | [Shopify](/general/plugins/shopify/)                     | React to orders, and manage orders, customers, products and inventory.     |
 | [Slack](/general/plugins/slack/)                         | Send messages, manage channels, users, files, and react to events.         |
 | [Supabase](/general/plugins/supabase/)                   | Work with your database, files, users and Edge Functions.                  |
@@ -87,7 +88,7 @@ Saved values are never shown again, and they cannot be edited. To change a token
 
 Credentials are encrypted in the database the same way as [secrets](/general/projects/secrets/#how-secrets-are-stored), and they are hidden in run history.
 
-Each plugin can only call the addresses of its own service. OpenAI Compatible calls the base URL saved in its install instead, and downloads generated images from the links that server returns.
+Each plugin can only call the addresses of its own service. S3 Bucket calls the endpoint saved in its install. OpenAI Compatible calls the base URL saved in its install instead, and downloads generated images from the links that server returns.
 
 ## Files
 
