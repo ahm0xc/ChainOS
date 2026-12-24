@@ -1,5 +1,6 @@
 import { defaultHandle } from "../graph.ts";
 import type { JsonValue, WorkflowGraph } from "../graph.ts";
+import { airtablePlugin } from "./airtable/index.ts";
 import { calendarPlugin } from "./calendar/index.ts";
 import { clerkPlugin } from "./clerk/index.ts";
 import type {
@@ -316,6 +317,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   dropboxPlugin,
   formsPlugin,
   sheetsPlugin,
+  airtablePlugin,
   slackPlugin,
   calendarPlugin,
   icloudPlugin,
