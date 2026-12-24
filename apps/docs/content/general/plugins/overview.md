@@ -3,7 +3,7 @@ title: Plugins
 description: Add nodes for outside services by saving their credentials once.
 ---
 
-A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has thirty-two:
+A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has thirty-three:
 
 | Plugin                                                   | What it does                                                               |
 | -------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -23,6 +23,7 @@ A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS ha
 | [iCloud](/general/plugins/icloud/)                       | List calendars, and search and manage iCloud Calendar events.              |
 | [iCloud Mail](/general/plugins/icloud-mail/)             | Send, read, search and organize email, and react to new email.             |
 | [Linear](/general/plugins/linear/)                       | Create, update and search issues, and react to issue changes.              |
+| [Meilisearch](/general/plugins/meilisearch/)             | Search and manage indexes and documents, and react to finished tasks.      |
 | [Notion](/general/plugins/notion/)                       | Update pages and databases, add blocks, and react to changes.              |
 | [OpenAI Compatible](/general/plugins/openai-compatible/) | Call any server that speaks the OpenAI API, such as Ollama or Groq.        |
 | [OpenRouter](/general/plugins/openrouter/)               | Run language, vision, image and embedding models.                          |

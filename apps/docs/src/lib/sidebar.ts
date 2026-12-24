@@ -83,6 +83,7 @@ const sidebar: { label: string; groups: Group[] }[] = [
           "general/plugins/icloud",
           "general/plugins/icloud-mail",
           "general/plugins/linear",
+          "general/plugins/meilisearch",
           "general/plugins/notion",
           "general/plugins/openai-compatible",
           "general/plugins/openrouter",
