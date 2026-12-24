@@ -30,7 +30,7 @@ const licenseLink =
 export const privacy: LegalDocument = {
   title: "Privacy Policy",
   lead: "What ChainOS collects when you visit this website or use ChainOS Cloud, why, and what you can do about it.",
-  updated: "2026-12-18",
+  updated: "2026-12-24",
   sections: [
     {
       id: "who-we-are",
@@ -107,7 +107,7 @@ export const privacy: LegalDocument = {
         [
           "Our hosting provider, which runs the ChainOS Cloud servers.",
           "Turso, which hosts the database.",
-          "Resend, which delivers account emails.",
+          "Loops, which delivers account emails.",
           "Umami, which counts website visits.",
           "Our payment processor, which is named at checkout and handles payments for paid plans.",
           "Google and GitHub, when you choose to sign in with them.",

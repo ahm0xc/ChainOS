@@ -54,14 +54,26 @@ With both set, the sign-in and sign-up pages show **Continue with Google**, and 
 
 ## Sign in with an email code
 
-| Variable         | What it does                                                                               |
-| ---------------- | ------------------------------------------------------------------------------------------ |
-| `RESEND_API_KEY` | The API key of your [Resend](https://resend.com) account.                                  |
-| `RESEND_FROM`    | The sender, on a domain you have verified in Resend, such as `ChainOS <auth@example.com>`. |
+ChainOS can send email through [Loops](https://loops.so) or [Resend](https://resend.com). Set both variables of one provider. If both providers are set, Loops is used.
 
-With both set, the sign-in and sign-up pages ask for an email address and send a six-digit code to it. The code is valid for 5 minutes. Email and password sign-in is turned off, and the password section of the account settings is hidden. Changing the email in the account settings needs a code sent to the new address. A new address signs up the first time it enters a valid code. Leave both empty to keep email and password sign-in.
+| Variable                 | What it does                                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------------ |
+| `LOOPS_API_KEY`          | The API key of your Loops account.                                                         |
+| `LOOPS_TRANSACTIONAL_ID` | The id of the published transactional email ChainOS sends with.                            |
+| `RESEND_API_KEY`         | The API key of your Resend account.                                                        |
+| `RESEND_FROM`            | The sender, on a domain you have verified in Resend, such as `ChainOS <auth@example.com>`. |
 
-If one of the two is missing, the code sign-in stays off and the password sign-in is used.
+With a provider set, the sign-in and sign-up pages ask for an email address and send a six-digit code to it. The code is valid for 5 minutes. Email and password sign-in is turned off, and the password section of the account settings is hidden. Changing the email in the account settings needs a code sent to the new address. A new address signs up the first time it enters a valid code. Leave all of them empty to keep email and password sign-in.
+
+If a provider has only one of its two variables, it is ignored. If neither provider is complete, the code sign-in stays off and the password sign-in is used.
+
+### Set up Loops
+
+Loops sends every email from a template in your account. ChainOS uses one template for all its emails and fills in the text:
+
+1. In Loops, create a transactional email and choose its sender.
+2. Put a data variable named `subject` in the subject line, and one named `body` in the content. The names are case-sensitive, and the template must not have other required variables.
+3. Publish it, then copy its transactional id into `LOOPS_TRANSACTIONAL_ID`.
 
 ## Several accounts in one browser
 
