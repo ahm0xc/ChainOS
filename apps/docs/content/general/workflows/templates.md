@@ -21,6 +21,8 @@ Outside hosts are read from the links written in node settings. An address saved
 
 Notes and sections are the best place to explain a template: add a note saying what the workflow does and what to set up, and group its parts into sections. They show in the template preview and arrive with the workflow on import.
 
+Leave a stand-in where people must enter their own value, so ChainOS can ask for it after import. It recognises names such as `YOUR_SPREADSHEET_ID`, `your-org/your-repo` and addresses at `example.com`. Text that starts with `REPLACE ME` or `EDIT ME` is listed too, with a button that opens the node.
+
 It does not include:
 
 - Plugin credentials or other saved plugin values
@@ -55,7 +57,17 @@ Open a share link, pick a template from the directory, or import a template file
 
 The import count on a template goes up only when someone signed in imports it on the instance that hosts the template.
 
-Install the plugins the template needs, add any missing secrets, and pick an install in each plugin node. Read the Code nodes and the outside hosts before you publish and turn the workflow on.
+The workflow opens with a **Set up this workflow** panel that lists what is left:
+
+- **Connect your accounts** has every plugin that is not connected yet. **Connect** opens a guide with links and the exact permissions the nodes in this workflow need. If the project already has more than one install of a plugin, pick one here.
+- **Add secrets** has the secrets the workflow reads that the project does not have.
+- **Replace example values** has settings that still hold a stand-in, such as `YOUR_SPREADSHEET_ID` or `you@example.com`. Filling one in changes it in every node that uses it. Choose **Keep as is** if the value is right. That choice is remembered in your browser.
+
+Close the panel at any time. **Set up** above the canvas opens it again, and shows how many things are left. It also appears in workflows you build yourself.
+
+The page of a template shows the same guides under **Requirements**, so you can see what it needs before you import it.
+
+Read the Code nodes and the outside hosts before you publish and turn the workflow on.
 
 ## Template files
 

@@ -48,6 +48,7 @@ import {
   temporaryLinkOutput,
 } from "./outputs.ts";
 import { dropboxSamples } from "./samples.ts";
+import { dropboxSetup } from "./setup.ts";
 import { uploadInChunks } from "./upload.ts";
 import { parseChange } from "./webhook.ts";
 
@@ -220,6 +221,7 @@ export const dropboxPlugin = definePlugin({
       label: "Dropbox account",
       description: "Watch, read, upload and share files in one Dropbox.",
       setupGuide: "/general/plugins/dropbox/#set-up",
+      setup: dropboxSetup,
       fields: [
         { kind: "text", name: "clientId", label: "App key", placeholder: "a1b2c3d4e5f6g7h" },
         { kind: "secret", name: "clientSecret", label: "App secret" },

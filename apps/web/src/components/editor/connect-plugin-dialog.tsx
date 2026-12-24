@@ -1,4 +1,5 @@
 import { plugins } from "@repo/engine/registry";
+import type { SetupNode } from "@repo/engine/setup";
 import { useEffect, useState } from "react";
 
 import { InstallPluginDialog } from "~/components/app/install-plugin-dialog";
@@ -13,6 +14,7 @@ export function ConnectPluginDialog({
   pluginId,
   installType,
   returnTo,
+  nodes,
   open,
   onOpenChange,
   onInstalled,
@@ -21,6 +23,7 @@ export function ConnectPluginDialog({
   pluginId: string;
   installType: string;
   returnTo: string;
+  nodes: SetupNode[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onInstalled: (installed: InstalledPluginResult) => void;
@@ -60,6 +63,7 @@ export function ConnectPluginDialog({
       initialType={installType}
       onInstalled={onInstalled}
       returnTo={returnTo}
+      nodes={nodes}
     />
   );
 }

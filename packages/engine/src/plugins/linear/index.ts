@@ -55,6 +55,7 @@ import {
 import { lookup, projectFilterOf, teamFilterOf, userFilterOf } from "./resolve.ts";
 import type { Call } from "./resolve.ts";
 import { linearSamples } from "./samples.ts";
+import { linearSetup } from "./setup.ts";
 import {
   attachmentOf,
   commentFields,
@@ -232,6 +233,7 @@ export const linearPlugin = definePlugin({
       label: "Linear workspace",
       description: "Read and change issues, comments and projects, and react to changes.",
       setupGuide: "/general/plugins/linear/#set-up",
+      setup: linearSetup,
       fields: [
         {
           kind: "secret",

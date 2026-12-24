@@ -6,6 +6,7 @@ import { definePlugin } from "../contract.ts";
 import type { FieldSpec, InstallValues, PluginHttp } from "../contract.ts";
 import { accountOf, googleAuthorizeUrl, googleTokenUrl, isRecord } from "../google/api.ts";
 import type { JsonRecord } from "../google/api.ts";
+import { googleSetup } from "../google/setup.ts";
 import { callGmail } from "./api.ts";
 import { emailOf, headerOf, replyHeaders, sentOf, summaryHeaders, summaryOf } from "./message.ts";
 import {
@@ -259,6 +260,7 @@ export const gmailPlugin = definePlugin({
       label: "Gmail account",
       description: "Send, read, search and organize email in one Gmail account.",
       setupGuide: "/general/plugins/gmail/#set-up",
+      setup: googleSetup({ name: "Gmail API", id: "gmail.googleapis.com" }),
       fields: [
         {
           kind: "text",

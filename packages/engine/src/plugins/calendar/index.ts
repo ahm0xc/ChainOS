@@ -5,6 +5,7 @@ import { definePlugin } from "../contract.ts";
 import type { FieldSpec } from "../contract.ts";
 import { accountOf, googleAuthorizeUrl, googleTokenUrl, isRecord } from "../google/api.ts";
 import type { JsonRecord } from "../google/api.ts";
+import { googleSetup } from "../google/setup.ts";
 import { callCalendar } from "./api.ts";
 import {
   attendeesOf,
@@ -156,6 +157,7 @@ export const calendarPlugin = definePlugin({
       label: "Google Calendar account",
       description: "Search and manage events, calendars and availability in one Google account.",
       setupGuide: "/general/plugins/google-calendar/#set-up",
+      setup: googleSetup({ name: "Google Calendar API", id: "calendar-json.googleapis.com" }),
       fields: [
         {
           kind: "text",

@@ -6,6 +6,7 @@ import { definePlugin } from "../contract.ts";
 import type { ActionDefinition, ConfigSchema, FieldSpec } from "../contract.ts";
 import { accountOf, googleAuthorizeUrl, googleTokenUrl } from "../google/api.ts";
 import type { JsonRecord } from "../google/api.ts";
+import { googleSetup } from "../google/setup.ts";
 import { callYouTube, youtubeUploadBase } from "./api.ts";
 import type { YouTubeAuth, YouTubeCall } from "./api.ts";
 import {
@@ -39,6 +40,7 @@ import {
   videoOutput,
 } from "./outputs.ts";
 import { youtubeSamples } from "./samples.ts";
+import { youtubeKeySetup } from "./setup.ts";
 import {
   bestThumbnailOf,
   channelOf,
@@ -506,6 +508,7 @@ export const youtubePlugin = definePlugin({
       label: "YouTube account",
       description: "Search YouTube and manage the videos and comments of your own channel.",
       setupGuide: "/general/plugins/youtube/#set-up-an-account",
+      setup: googleSetup({ name: "YouTube Data API v3", id: "youtube.googleapis.com" }),
       fields: [
         {
           kind: "text",
@@ -531,6 +534,7 @@ export const youtubePlugin = definePlugin({
       description:
         "Read public videos, channels, playlists and comments without signing in to Google.",
       setupGuide: "/general/plugins/youtube/#set-up-an-api-key",
+      setup: youtubeKeySetup,
       fields: [{ kind: "secret", name: "apiKey", label: "API key", placeholder: "AIza..." }],
       test: async ({ values, http, signal }) => {
         await callYouTube({

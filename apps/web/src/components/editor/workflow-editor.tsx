@@ -1,6 +1,7 @@
 import { annotationSizeMax, annotationsMax, defaultHandle } from "@repo/engine/graph";
 import type { JsonValue, NodeType, WorkflowGraph } from "@repo/engine/graph";
 import { installedPluginField, isTriggerType, nodeOf } from "@repo/engine/registry";
+import { ChecklistIcon } from "@solar-icons/react/bold/checklist";
 import { AddIcon } from "@solar-icons/react/outline/add";
 import { NotesIcon } from "@solar-icons/react/outline/notes";
 import { SelectionIcon } from "@solar-icons/react/outline/selection";
@@ -9,11 +10,13 @@ import { Panel, ReactFlowProvider, useEdgesState, useReactFlow } from "@xyflow/r
 import type { Connection, OnNodesChange, PositionChange, XYPosition } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { ButtonGroup } from "~/components/ui/button-group";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "~/components/ui/resizable";
 import { toast } from "~/components/ui/toast";
 import { useAutosave } from "~/hooks/use-autosave";
+import { useKeptExamples } from "~/hooks/use-kept-examples";
 import { useRunStream } from "~/hooks/use-run-stream";
 import { useRunWait } from "~/hooks/use-run-wait";
 import { useWorkflowHistory } from "~/hooks/use-workflow-history";
@@ -30,10 +33,13 @@ import {
   renameWorkflow,
   setWorkflowActive,
 } from "~/lib/workflows/functions";
+import { fillExampleValue, setupTasksOf } from "~/lib/workflows/setup-tasks";
+import type { ExampleValue } from "~/lib/workflows/setup-tasks";
 import { tidyLayout } from "~/lib/workflows/tidy-layout";
 
 import { AddNodePanel } from "./add-node-panel";
 import type { AddNodeSource, AnnotationPatch } from "./canvas-context";
+import type { InstalledPluginOption } from "./config-fields";
 import { ConnectPluginDialog } from "./connect-plugin-dialog";
 import { EditorTopBar } from "./editor-top-bar";
 import type { TriggerOption } from "./editor-top-bar";
@@ -58,6 +64,8 @@ import type { NodePanelActions } from "./node-panel";
 import type { NodeSettingsActions } from "./node-settings";
 import { NodeTestDialog } from "./node-test-dialog";
 import { nodeStatusesOf, stepsOfNode } from "./run-state";
+import { SetupPanel } from "./setup-panel";
+import type { SetupPanelActions } from "./setup-panel";
 import { TemplateUpdateWarningDialog } from "./share-template";
 import type { TemplateState } from "./share-template";
 import { TriggerPanel, TriggerPlaceholder } from "./trigger-picker";
@@ -89,18 +97,23 @@ type ConnectPluginTarget = {
   install: string;
 };
 
-function assignBlankPlugins(nodes: FlowNode[], plugin: string, install: string, installId: string) {
+function assignMissingPlugins(
+  nodes: FlowNode[],
+  installed: InstalledPluginOption[],
+  { plugin, type, id }: { plugin: string; type: string; id: string },
+) {
+  const installedIds = new Set(installed.map((item) => item.id));
   return nodes.map((node) => {
     const definition = nodeOf(node.data.nodeType);
     if (!definition?.install) return node;
-    if (definition.plugin.id !== plugin || definition.install.name !== install) return node;
+    if (definition.plugin.id !== plugin || definition.install.name !== type) return node;
     const current = node.data.config[installedPluginField];
-    if (typeof current === "string" && current) return node;
+    if (typeof current === "string" && installedIds.has(current)) return node;
     return {
       ...node,
       data: {
         ...node.data,
-        config: { ...node.data.config, [installedPluginField]: installId },
+        config: { ...node.data.config, [installedPluginField]: id },
       },
     };
   });
@@ -110,10 +123,12 @@ function Editor({
   workflow,
   connectedInstall,
   oauthError,
+  setup,
 }: {
   workflow: EditorWorkflow;
   connectedInstall?: string;
   oauthError?: string;
+  setup?: boolean;
 }) {
   const flow = useReactFlow<CanvasNode, FlowEdge>();
   const navigate = useNavigate();
@@ -138,6 +153,9 @@ function Editor({
   const [testNodeId, setTestNodeId] = useState<string | null>(null);
   const [savedSamples, setSavedSamples] = useState<Record<string, NodeSample>>({});
   const [installedPlugins, setInstalledPlugins] = useState(workflow.installedPlugins);
+  const [secretNames, setSecretNames] = useState(workflow.secretNames);
+  const [setupOpen, setSetupOpen] = useState(setup ?? false);
+  const { kept, keep } = useKeptExamples(workflow.id);
   const [templateState, setTemplateState] = useState<TemplateState | null>(null);
   const [connectTarget, setConnectTarget] = useState<ConnectPluginTarget | null>(null);
   const [templateWarning, setTemplateWarning] = useState<string | null>(null);
@@ -188,7 +206,7 @@ function Editor({
       const plugins = await refreshInstalledPlugins();
       const added = plugins.find((item) => item.id === installId);
       if (!added) return false;
-      setNodes((existing) => assignBlankPlugins(existing, added.plugin, added.type, added.id));
+      setNodes((existing) => assignMissingPlugins(existing, plugins, added));
       return true;
     } catch (error) {
       report("Couldn’t refresh plugins", error);
@@ -213,13 +231,13 @@ function Editor({
   }, [workflowId]);
 
   useEffect(() => {
-    if (!connectedInstall && !oauthError) return;
+    if (!connectedInstall && !oauthError && !setup) return;
     if (oauthError) report("Couldn’t connect the plugin", new Error(oauthError));
     const done = connectedInstall ? applyInstalledPlugin(connectedInstall) : Promise.resolve(false);
     void done.finally(() => {
       void navigate({ to: ".", search: {}, replace: true });
     });
-  }, [connectedInstall, oauthError, workflowId]);
+  }, [connectedInstall, oauthError, setup, workflowId]);
 
   const stream = useRunStream(runId);
   const wait = useRunWait(runId, stream.run?.status);
@@ -251,6 +269,17 @@ function Editor({
       : [],
   );
   const locked = autosave.status === "conflict";
+  const setupTasks = useMemo(
+    () =>
+      setupTasksOf({
+        graph: JSON.parse(graphJson) as WorkflowGraph,
+        installed: installedPlugins,
+        secretNames,
+        keptExamples: kept,
+      }),
+    [graphJson, installedPlugins, secretNames, kept],
+  );
+  const showsSetup = setupOpen && !locked && !picker && !selectedNode;
 
   function restoreGraph(json: string) {
     const graph = JSON.parse(json) as WorkflowGraph;
@@ -714,10 +743,28 @@ function Editor({
 
   async function assignConnectedPlugin(installed: { id: string; plugin: string; type: string }) {
     setConnectTarget(null);
-    await refreshInstalledPlugins();
+    const plugins = await refreshInstalledPlugins();
+    setNodes((existing) => assignMissingPlugins(existing, plugins, installed));
+  }
+
+  function openSetup() {
+    setPicker(null);
+    setNodes(deselected);
+    setSetupOpen(true);
+  }
+
+  function fillExample(example: ExampleValue, value: string) {
     setNodes((existing) =>
-      assignBlankPlugins(existing, installed.plugin, installed.type, installed.id),
+      existing.map((node) => {
+        const config = fillExampleValue({ id: node.id, config: node.data.config }, example, value);
+        return config === node.data.config ? node : { ...node, data: { ...node.data, config } };
+      }),
     );
+  }
+
+  function openNode(nodeId: string) {
+    setNodes((existing) => existing.map((node) => ({ ...node, selected: node.id === nodeId })));
+    void flow.fitView({ nodes: [{ id: nodeId }], maxZoom: 1, duration: 200 });
   }
 
   async function rename(next: string) {
@@ -748,6 +795,19 @@ function Editor({
     onListen: (nodeId) => void listen(nodeId),
     onCancelListen: cancelListen,
     onConnectPlugin: startConnectPlugin,
+  };
+
+  const setupActions: SetupPanelActions = {
+    onConnect: (plugin, install) => setConnectTarget({ plugin, install }),
+    onUsePlugin: (plugin, type, id) =>
+      setNodes((existing) =>
+        assignMissingPlugins(existing, installedPlugins, { plugin, type, id }),
+      ),
+    onSecretSaved: (saved) => setSecretNames((existing) => [...existing, saved]),
+    onFillExample: fillExample,
+    onKeepExample: (example) => keep(example.id),
+    onOpenNode: openNode,
+    onClose: () => setSetupOpen(false),
   };
 
   const panelActions: NodePanelActions = {
@@ -829,6 +889,13 @@ function Editor({
                       Section
                     </Button>
                   </ButtonGroup>
+                  {setupTasks.count > 0 ? (
+                    <Button variant="secondary" aria-expanded={showsSetup} onClick={openSetup}>
+                      <ChecklistIcon data-icon="inline-start" />
+                      Set up
+                      <Badge>{setupTasks.count}</Badge>
+                    </Button>
+                  ) : null}
                 </Panel>
               )}
             </WorkflowCanvas>
@@ -884,7 +951,7 @@ function Editor({
                 edges={edges}
                 readOnly={locked}
                 token={triggers.find((trigger) => trigger.nodeId === selectedNode.id)?.token}
-                secretNames={workflow.secretNames}
+                secretNames={secretNames}
                 workflows={workflow.workflows}
                 installedPlugins={installedPlugins}
                 steps={stepsOfNode(stream.steps, selectedNode.id)}
@@ -893,6 +960,23 @@ function Editor({
                 listening={listeningNodeId === selectedNode.id}
                 canListen={listeningNodeId === null && !runInProgress && !starting}
                 actions={panelActions}
+              />
+            </ResizablePanel>
+          </>
+        ) : showsSetup ? (
+          <>
+            <ResizableHandle />
+            <ResizablePanel
+              id="setup-panel"
+              defaultSize={400}
+              minSize={340}
+              maxSize={720}
+              groupResizeBehavior="preserve-pixel-size"
+            >
+              <SetupPanel
+                tasks={setupTasks}
+                projectId={workflow.project.id}
+                actions={setupActions}
               />
             </ResizablePanel>
           </>
@@ -906,7 +990,7 @@ function Editor({
           nodes={nodes}
           edges={edges}
           readOnly={locked}
-          secretNames={workflow.secretNames}
+          secretNames={secretNames}
           workflows={workflow.workflows}
           installedPlugins={installedPlugins}
           samples={samples}
@@ -920,7 +1004,8 @@ function Editor({
           projectId={workflow.project.id}
           pluginId={connectTarget.plugin}
           installType={connectTarget.install}
-          returnTo={`/p/${workflow.project.slug}/${workflow.id}`}
+          returnTo={`/p/${workflow.project.slug}/${workflow.id}${setupOpen ? "?setup=true" : ""}`}
+          nodes={nodes.map((node) => ({ type: node.data.nodeType, config: node.data.config }))}
           open
           onOpenChange={closeConnectPlugin}
           onInstalled={(installed) => void assignConnectedPlugin(installed)}
@@ -943,14 +1028,21 @@ export function WorkflowEditor({
   workflow,
   connectedInstall,
   oauthError,
+  setup,
 }: {
   workflow: EditorWorkflow;
   connectedInstall?: string;
   oauthError?: string;
+  setup?: boolean;
 }) {
   return (
     <ReactFlowProvider>
-      <Editor workflow={workflow} connectedInstall={connectedInstall} oauthError={oauthError} />
+      <Editor
+        workflow={workflow}
+        connectedInstall={connectedInstall}
+        oauthError={oauthError}
+        setup={setup}
+      />
     </ReactFlowProvider>
   );
 }

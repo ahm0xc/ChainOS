@@ -29,6 +29,7 @@ import {
   transcriptionOutput,
 } from "./outputs.ts";
 import { openaiCompatibleSamples } from "./samples.ts";
+import { openaiCompatibleSetup } from "./setup.ts";
 
 const maxImages = 10;
 const maxModelResults = 500;
@@ -160,6 +161,7 @@ export const openaiCompatiblePlugin = definePlugin({
       label: "API endpoint",
       description: "Call any server that speaks the OpenAI API, such as OpenAI, Groq or Ollama.",
       setupGuide: "/general/plugins/openai-compatible/#set-up",
+      setup: openaiCompatibleSetup,
       fields: [
         {
           kind: "text",

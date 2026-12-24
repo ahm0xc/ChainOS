@@ -29,6 +29,7 @@ import {
   sentOutput,
 } from "./outputs.ts";
 import { outlookSamples } from "./samples.ts";
+import { microsoftSetup } from "./setup.ts";
 
 type Call = {
   http: PluginHttp;
@@ -354,6 +355,7 @@ export const outlookPlugin = definePlugin({
       label: "Outlook account",
       description: "Send, read, search and organize email in one Microsoft account.",
       setupGuide: "/general/plugins/outlook/#set-up",
+      setup: microsoftSetup,
       fields: [
         {
           kind: "text",

@@ -68,6 +68,7 @@ import {
   writeFileOutput,
 } from "./outputs.ts";
 import { githubSamples } from "./samples.ts";
+import { githubSetup } from "./setup.ts";
 import { shapeOf } from "./shape.ts";
 import {
   actionNamesOf,
@@ -266,6 +267,7 @@ export const githubPlugin = definePlugin({
       description:
         "Work with issues, pull requests, files, releases and Actions in your repositories.",
       setupGuide: "/general/plugins/github/#set-up",
+      setup: githubSetup,
       fields: [
         {
           kind: "secret",
@@ -1178,7 +1180,7 @@ export const githubPlugin = definePlugin({
           http,
           values: installed,
           signal,
-          permission: "Pull requests",
+          permission: "Contents",
           writes: true,
           missing: "that pull request",
           request: {

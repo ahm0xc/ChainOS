@@ -5,6 +5,7 @@ import { definePlugin } from "../contract.ts";
 import type { FieldSpec } from "../contract.ts";
 import { accountOf, googleAuthorizeUrl, googleTokenUrl, isRecord } from "../google/api.ts";
 import type { JsonRecord } from "../google/api.ts";
+import { googleSetup } from "../google/setup.ts";
 import { callSheets } from "./api.ts";
 import type { SheetsCall } from "./api.ts";
 import {
@@ -252,6 +253,7 @@ export const sheetsPlugin = definePlugin({
       label: "Google Sheets account",
       description: "Read, add, update and clear rows in the spreadsheets of one Google account.",
       setupGuide: "/general/plugins/google-sheets/#set-up",
+      setup: googleSetup({ name: "Google Sheets API", id: "sheets.googleapis.com" }),
       fields: [
         {
           kind: "text",

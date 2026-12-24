@@ -49,6 +49,7 @@ import {
   workspacesOutput,
 } from "./outputs.ts";
 import { typeformSamples } from "./samples.ts";
+import { typeformSetup } from "./setup.ts";
 import {
   fieldsOf,
   formOf,
@@ -188,6 +189,7 @@ export const typeformPlugin = definePlugin({
       label: "Typeform account",
       description: "Read forms and responses, and react to new submissions.",
       setupGuide: "/general/plugins/typeform/#set-up",
+      setup: typeformSetup,
       fields: [
         {
           kind: "secret",

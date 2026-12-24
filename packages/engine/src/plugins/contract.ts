@@ -6,6 +6,7 @@ import type { HttpBytesResponse, HttpResponseOutput } from "../http.ts";
 import type { EngineHost, EngineLimits, WaitRequest, WebhookResponse } from "../types.ts";
 import type { FileValue } from "./files.ts";
 import type { OutputShape } from "./output.ts";
+import type { SetupDefinition } from "./setup.ts";
 
 export const corePluginId = "core";
 
@@ -257,6 +258,7 @@ export type InstallDefinition = {
   label: string;
   description?: string;
   setupGuide: string;
+  setup: SetupDefinition;
   fields: InstallFieldSpec[];
   oauth?: OAuthDefinition;
   test?: (context: InstallTestContext) => Promise<string | void>;
