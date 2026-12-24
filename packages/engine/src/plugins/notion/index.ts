@@ -40,6 +40,7 @@ import {
 import { propertiesOf, schemaOf, titleNameOf } from "./properties.ts";
 import type { PropertyPair, Schema } from "./properties.ts";
 import { notionSamples } from "./samples.ts";
+import { notionSetup, notionWebhookSetup } from "./setup.ts";
 import {
   shapeMarkdown,
   shapeUser,
@@ -590,6 +591,7 @@ export const notionPlugin = definePlugin({
       label: "Notion workspace",
       description: "Update pages and databases, and add blocks, in one Notion workspace.",
       setupGuide: "/general/plugins/notion/#set-up-an-integration",
+      setup: notionSetup,
       fields: [
         {
           kind: "secret",
@@ -617,6 +619,7 @@ export const notionPlugin = definePlugin({
       description:
         "Lets the Notion Event trigger receive events from one Notion webhook subscription.",
       setupGuide: "/general/plugins/notion/#set-up-a-webhook",
+      setup: notionWebhookSetup,
       fields: [
         {
           kind: "secret",

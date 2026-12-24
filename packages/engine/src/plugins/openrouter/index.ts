@@ -24,6 +24,7 @@ import {
   modelsOutput,
 } from "./outputs.ts";
 import { openrouterSamples } from "./samples.ts";
+import { openrouterSetup } from "./setup.ts";
 
 const maxImages = 10;
 const maxModelResults = 500;
@@ -109,6 +110,7 @@ export const openrouterPlugin = definePlugin({
       description:
         "Run language, vision, image and embedding models through OpenRouter. Billed to your OpenRouter account.",
       setupGuide: "/general/plugins/openrouter/#set-up",
+      setup: openrouterSetup,
       fields: [
         { kind: "secret", name: "apiKey", label: "API key", placeholder: "sk-or-v1-..." },
         {

@@ -7,6 +7,7 @@ import type { FieldSpec, PluginNet } from "../contract.ts";
 import { mailboxesOf } from "../gmail/mime.ts";
 import type { Mailbox } from "../gmail/mime.ts";
 import type { JsonRecord } from "../google/api.ts";
+import { icloudMailSetup } from "../icloud/setup.ts";
 import { attachmentsOf, bodyOf, isBlank, replySubjectOf } from "./compose.ts";
 import { decodeEmailId, openEmail } from "./email-id.ts";
 import { withImap } from "./imap.ts";
@@ -236,6 +237,7 @@ export const icloudMailPlugin = definePlugin({
       label: "iCloud Mail account",
       description: "Send, read, search and organize email in one iCloud Mail account.",
       setupGuide: "/general/plugins/icloud-mail/#set-up",
+      setup: icloudMailSetup,
       fields: [
         {
           kind: "text",

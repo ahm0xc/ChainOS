@@ -6,6 +6,7 @@ import { definePlugin } from "../contract.ts";
 import type { FieldSpec, InstallValues, PluginHttp, WebhookParseResult } from "../contract.ts";
 import { accountOf, googleAuthorizeUrl, googleTokenUrl, isRecord } from "../google/api.ts";
 import type { JsonRecord } from "../google/api.ts";
+import { googleSetup } from "../google/setup.ts";
 import {
   callForms,
   deleteWatchIfPresent,
@@ -330,6 +331,7 @@ export const formsPlugin = definePlugin({
       description:
         "Create and update forms, read responses and react to changes in one Google account.",
       setupGuide: "/general/plugins/google-forms/#set-up",
+      setup: googleSetup({ name: "Google Forms API", id: "forms.googleapis.com" }),
       fields: [
         {
           kind: "text",

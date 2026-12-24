@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { resolveProject } from "~/lib/mcp/context";
 import { defineTool } from "~/lib/mcp/define-tool";
+import { setupInstructionsOf } from "~/lib/mcp/setup-steps";
 import { pluginNameSchema } from "~/lib/plugins/schemas";
 import * as plugins from "~/lib/plugins/service";
 import { setupGuideUrlOf } from "~/lib/plugins/setup-guide";
@@ -82,15 +83,23 @@ export const pluginTools = [
     name: "list_plugins",
     title: "List plugins",
     description:
-      "List the plugins a project can install, with the setups each offers and the fields a setup takes, and the plugins already installed with their ids and the workflows using them. A plugin’s nodes can be used in a workflow only once it is installed. Saved values are never shown.",
+      "List the plugins a project can install, with the setups each offers and the fields a setup takes, and the plugins already installed with their ids and the workflows using them. A plugin’s nodes can be used in a workflow only once it is installed. Saved values are never shown. Pass plugin to get only that one, with the steps, links and permissions for setting it up.",
     scope: "chainos:read",
-    input: z.object({ project: projectRef }),
+    input: z.object({
+      project: projectRef,
+      plugin: z
+        .string()
+        .max(64)
+        .optional()
+        .describe("A plugin id such as github. Adds the setup steps and permissions."),
+    }),
     annotations: readOnly,
     run: async (context, args) => {
       const found = await resolveProject(context.userId, args.project);
       const installed = await plugins.listPlugins(context.userId, found.id);
       const available = registeredPlugins
         .filter((plugin) => !plugin.isCore && setupsOf(plugin.id).length > 0)
+        .filter((plugin) => !args.plugin || plugin.id === args.plugin)
         .map((plugin) => ({
           plugin: plugin.id,
           name: plugin.name,
@@ -111,9 +120,18 @@ export const pluginTools = [
               help: field.help,
               example: field.placeholder,
             })),
+            ...(args.plugin ? { instructions: setupInstructionsOf(setup) } : {}),
           })),
         }));
-      return { available, installed };
+      if (args.plugin && available.length === 0) {
+        throw new Error(
+          `${args.plugin} is not a plugin that can be installed. Call list_plugins without plugin to see them.`,
+        );
+      }
+      return {
+        available,
+        installed: args.plugin ? installed.filter((row) => row.plugin === args.plugin) : installed,
+      };
     },
   }),
   defineTool({

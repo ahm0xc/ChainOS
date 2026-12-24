@@ -7,6 +7,7 @@ import { sleep } from "../../sleep.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec, PluginHttp, PluginHttpRequest } from "../contract.ts";
 import { out } from "../output.ts";
+import { discordBotSetup, discordWebhookSetup } from "./setup.ts";
 
 type InstallKind = "bot" | "webhook";
 
@@ -236,6 +237,7 @@ export const discordPlugin = definePlugin({
       label: "Discord webhook",
       description: "Posts messages to one channel.",
       setupGuide: "/general/plugins/discord/#set-up-a-webhook",
+      setup: discordWebhookSetup,
       fields: [
         {
           kind: "secret",
@@ -259,6 +261,7 @@ export const discordPlugin = definePlugin({
       label: "Discord bot",
       description: "Posts to any channel the bot can see, and messages members directly.",
       setupGuide: "/general/plugins/discord/#set-up-a-bot",
+      setup: discordBotSetup,
       fields: [{ kind: "secret", name: "token", label: "Bot token" }],
       test: async ({ values, http, signal }) => {
         const body = await callDiscord({

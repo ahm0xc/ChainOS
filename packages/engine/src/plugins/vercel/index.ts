@@ -35,6 +35,7 @@ import {
   promoteOutput,
 } from "./outputs.ts";
 import { vercelSamples } from "./samples.ts";
+import { vercelSetup } from "./setup.ts";
 import { deploymentIdOf, deploymentShapeOf, projectShapeOf } from "./shape.ts";
 import {
   branchPatternsOf,
@@ -198,6 +199,7 @@ export const vercelPlugin = definePlugin({
       label: "Vercel account",
       description: "React to deployments and project events, and manage deployments.",
       setupGuide: "/general/plugins/vercel/#set-up",
+      setup: vercelSetup,
       fields: [
         { kind: "secret", name: "token", label: "Access token" },
         {

@@ -66,6 +66,7 @@ import {
 } from "./outputs.ts";
 import { mutations, queries } from "./queries.ts";
 import { shopifySamples } from "./samples.ts";
+import { shopifySetup } from "./setup.ts";
 import { customerOf, inventoryOf, locationOf, orderOf, productOf, variantOf } from "./shape.ts";
 import {
   customEvent,
@@ -481,6 +482,7 @@ export const shopifyPlugin = definePlugin({
       label: "Shopify store",
       description: "Read and change one store, and react to what happens in it.",
       setupGuide: "/general/plugins/shopify/#set-up",
+      setup: shopifySetup,
       fields: [
         {
           kind: "text",

@@ -12,7 +12,7 @@ A personal access token lets ChainOS act as you on the repositories you choose. 
 ::steps
 
 :::step{title="Start a fine-grained token"}
-In GitHub, open [Settings, Developer settings, Fine-grained tokens](https://github.com/settings/personal-access-tokens/new). Enter a **Token name**, such as `ChainOS`, and choose an **Expiration**.
+In GitHub, open [Settings, Developer settings, Fine-grained tokens](https://github.com/settings/personal-access-tokens/new). Enter a **Token name**, such as `ChainOS`, and choose an **Expiration**. The guide in ChainOS has a link that fills in the name, the expiration and the permissions for you.
 :::
 
 :::step{title="Choose the repositories"}
@@ -29,7 +29,7 @@ Under **Permissions**, choose **Add permissions** and set these to **Read and wr
 
 - **Issues** for the issue nodes.
 - **Pull requests** for the pull request nodes.
-- **Contents** for the file and release nodes.
+- **Contents** for the file and release nodes, and for **Merge Pull Request**.
 - **Actions** for the workflow-run nodes.
 - **Webhooks** for the **GitHub Event** trigger.
 :::

@@ -70,6 +70,7 @@ export function ImportTemplateDialog({
         await router.navigate({
           to: "/p/$projectSlug/$workflowId",
           params: { projectSlug: created.projectSlug, workflowId: created.id },
+          search: { setup: true },
         });
       } catch (error) {
         notifyError("Couldn’t import the template", error);

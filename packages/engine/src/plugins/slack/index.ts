@@ -92,6 +92,7 @@ import {
   viewOutput,
   webhookMessageOutput,
 } from "./outputs.ts";
+import { slackSetup, slackWebhookSetup } from "./setup.ts";
 import {
   bookmarkOf,
   channelOf,
@@ -330,6 +331,7 @@ export const slackPlugin = definePlugin({
     bot: {
       label: "Slack app",
       setupGuide: "/general/plugins/slack/#install",
+      setup: slackSetup,
       description:
         "Full Slack access using a Bot User OAuth Token (xoxb-...). In api.slack.com/apps, create an app, add the Bot Token Scopes your workflows need under OAuth & Permissions, and install it to your workspace. Add your App Signing Secret under Basic Information if you use Slack triggers.",
       fields: [
@@ -364,6 +366,7 @@ export const slackPlugin = definePlugin({
     webhook: {
       label: "Slack incoming webhook",
       setupGuide: "/general/plugins/slack/#install",
+      setup: slackWebhookSetup,
       description:
         "Posts messages to one channel. In your Slack app settings, turn on Incoming Webhooks, add a webhook to a channel, and copy the webhook URL.",
       fields: [

@@ -45,6 +45,7 @@ const fixturePlugin = definePlugin({
     account: {
       label: "Fixture account",
       setupGuide: "/general/plugins/fixture/#set-up",
+      setup: { steps: [{ title: "Copy the token", body: "Copy it from the fixture." }] },
       fields: [{ kind: "secret", name: "token", label: "Token" }],
     },
   },

@@ -533,6 +533,7 @@ export function ConfigField({
   installedPlugins,
   disabled,
   scope,
+  help: helpOverride,
   onChange,
   onConnectPlugin,
 }: {
@@ -543,6 +544,7 @@ export function ConfigField({
   installedPlugins: InstalledPluginOption[];
   disabled: boolean;
   scope: ScopeSource | null;
+  help?: string;
   onChange: (name: string, value: JsonValue) => void;
   onConnectPlugin?: (plugin: string, install: string, label: string) => void;
 }) {
@@ -550,7 +552,7 @@ export function ConfigField({
   const value = config[spec.name];
   const set = (next: JsonValue) => onChange(spec.name, next);
   let control;
-  let help = spec.help;
+  let help = helpOverride ?? spec.help;
 
   if (scope && (spec.kind === "text" || spec.kind === "textarea" || spec.kind === "code")) {
     const isScript = spec.kind === "code" && spec.language === "javascript";

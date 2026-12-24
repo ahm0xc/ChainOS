@@ -42,6 +42,7 @@ import {
   searchOutput,
 } from "./outputs.ts";
 import { firecrawlSamples } from "./samples.ts";
+import { firecrawlSetup } from "./setup.ts";
 
 const defaultTimeoutSeconds = 60;
 const defaultWaitSeconds = 300;
@@ -340,6 +341,7 @@ export const firecrawlPlugin = definePlugin({
       description:
         "Scrape pages, search the web and crawl whole sites. Billed to your Firecrawl credits.",
       setupGuide: "/general/plugins/firecrawl/#set-up",
+      setup: firecrawlSetup,
       fields: [{ kind: "secret", name: "apiKey", label: "API key", placeholder: "fc-..." }],
       test: ({ values, http }) => connectionMessage(http, values),
     },

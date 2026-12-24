@@ -130,6 +130,7 @@ export function TemplateDetail({
             <p className="text-fg-muted text-[13px]/5">This template has no description yet.</p>
           )}
           <TemplateRequirements
+            graph={template.graph}
             requirements={template.requirements}
             notes={template.requirementNotes}
           />

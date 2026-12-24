@@ -6,6 +6,7 @@ import { definePlugin } from "../contract.ts";
 import type { FieldSpec, NodeResult } from "../contract.ts";
 import { isTextMimeType, textOfBytes } from "../files.ts";
 import { accountOf, googleAuthorizeUrl, googleTokenUrl, isRecord } from "../google/api.ts";
+import { googleSetup } from "../google/setup.ts";
 import { callDrive, downloadDrive, downloadDriveFile, driveUploadBase } from "./api.ts";
 import type { DriveCall } from "./api.ts";
 import {
@@ -103,6 +104,7 @@ export const drivePlugin = definePlugin({
       label: "Google Drive account",
       description: "Search, read, upload and share files in one Google Drive.",
       setupGuide: "/general/plugins/google-drive/#set-up",
+      setup: googleSetup({ name: "Google Drive API", id: "drive.googleapis.com" }),
       fields: [
         {
           kind: "text",
