@@ -38,6 +38,7 @@ A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS ha
 | [Todoist](/general/plugins/todoist/)                     | Add, find, update and complete tasks, and react to changes.                |
 | [Typeform](/general/plugins/typeform/)                   | React to form responses, and read and manage forms and responses.          |
 | [Vercel](/general/plugins/vercel/)                       | React to deployments and events, and redeploy, promote and cancel.         |
+| [WhatsApp Business](/general/plugins/whatsapp/)          | Receive and send WhatsApp messages, templates, media and buttons.          |
 | [YouTube](/general/plugins/youtube/)                     | Search YouTube and manage the videos and comments of your channel.         |
 
 ## Install a plugin
