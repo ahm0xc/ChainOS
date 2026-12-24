@@ -30,6 +30,47 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.32",
+    date: "2026-12-24",
+    title: "TinyFish, guided setup and security hardening",
+    summary:
+      "Run web agents with the new TinyFish plugin, set up imported workflows step by step and stay safer with fixes across plugins, webhooks and redirects.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "TinyFish plugin with Run Agent, Search and Fetch Pages actions.",
+          "Every plugin has a step-by-step setup guide with direct links in the connect and install dialogs.",
+          "A Set up this workflow panel in the editor lists the accounts to connect, the secrets that are missing and the example values to replace.",
+          "Node settings show the access each plugin node needs, and the MCP template and plugin tools return setup steps and permissions.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "Pricing and plan cards open on monthly billing.",
+          "Values placed inside quotes in JSON fields are now escaped automatically.",
+          "Google Sheets stores formulas that come from data as text unless you choose the cell format that allows them.",
+          "Redirects to another origin no longer carry your Authorization or custom headers.",
+        ],
+      },
+      {
+        label: "Fixed",
+        items: [
+          "HTML webhook replies are sandboxed, so their scripts cannot act as a signed-in user, and workflows can no longer set cookies through them.",
+          "Crafted input can no longer stall the server in email, attendee and calendar recurrence parsing.",
+          "GitHub, Linear, Typeform, RevenueCat and Notion webhooks verify callers more strictly.",
+          "Plugin requests reject path traversal and injected header or search query input.",
+          "Reconnecting a deleted plugin repairs the nodes that used it, and GitHub merge guidance names the correct permission.",
+        ],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: 'This release has no database migrations. If a Sheets formula in From JSON mode contains {{ }}, set the cell format to "As if typed, formulas from data too". If you escape values by hand inside quotes in a JSON field, remove the escaping. Turn GitHub, Linear, Typeform and RevenueCat workflows off and on again to give their webhooks a new secret.',
+    },
+  },
+  {
     version: "0.1.31",
     date: "2026-12-24",
     title: "Editable secrets and safer HTTP requests",
