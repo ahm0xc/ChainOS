@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 
-import { createPluginHttp, createPluginNet } from "@repo/engine";
+import { createPluginHttp, createPluginNet, createPluginPostgres } from "@repo/engine";
 import type { InstallValues, OAuthDefinition } from "@repo/engine";
 import { installOf } from "@repo/engine/registry";
 import { setCookie } from "@tanstack/react-start/server";
@@ -263,7 +263,13 @@ async function exchangeCode(pending: Pending, code: string) {
         ? body.scope
         : pending.scopes.join(" "),
   };
-  const account = await oauth.account({ values, http, net: createPluginNet(target), signal });
+  const account = await oauth.account({
+    values,
+    http,
+    net: createPluginNet(target),
+    postgres: createPluginPostgres(target),
+    signal,
+  });
   return { ...values, account };
 }
 

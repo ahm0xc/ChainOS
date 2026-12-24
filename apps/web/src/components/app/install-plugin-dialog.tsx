@@ -32,6 +32,7 @@ import {
 } from "~/components/ui/dropdown-menu";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select";
 import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { TrayPanel, TrayRow } from "~/components/ui/tray";
 import { createPlugin, startPluginOAuth, testPlugin } from "~/lib/plugins/functions";
@@ -300,16 +301,30 @@ export function InstallPluginDialog({
                       {field.optional ? `${field.label} (optional)` : field.label}
                     </FieldLabel>
                   )}
-                  <Input
-                    id={`plugin-${field.name}`}
-                    name={`value-${field.name}`}
-                    type={field.kind === "secret" ? "password" : "text"}
-                    placeholder={field.placeholder}
-                    maxLength={8192}
-                    autoComplete="off"
-                    spellCheck={false}
-                    className={field.kind === "secret" ? undefined : "font-mono"}
-                  />
+                  {field.kind === "select" ? (
+                    <NativeSelect
+                      id={`plugin-${field.name}`}
+                      name={`value-${field.name}`}
+                      className="w-full"
+                    >
+                      {field.options.map((option) => (
+                        <NativeSelectOption key={option.value} value={option.value}>
+                          {option.label}
+                        </NativeSelectOption>
+                      ))}
+                    </NativeSelect>
+                  ) : (
+                    <Input
+                      id={`plugin-${field.name}`}
+                      name={`value-${field.name}`}
+                      type={field.kind === "secret" ? "password" : "text"}
+                      placeholder={field.placeholder}
+                      maxLength={8192}
+                      autoComplete="off"
+                      spellCheck={false}
+                      className={field.kind === "secret" ? undefined : "font-mono"}
+                    />
+                  )}
                   {field.help ? <FieldDescription>{field.help}</FieldDescription> : null}
                 </Field>
               );

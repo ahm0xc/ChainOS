@@ -39,6 +39,7 @@ import { outlookCalendarPlugin } from "./outlook-calendar/index.ts";
 import { outlookPlugin } from "./outlook/index.ts";
 import { exampleOfShape } from "./output.ts";
 import type { OutputShape } from "./output.ts";
+import { postgresPlugin } from "./postgres/index.ts";
 import { revenuecatPlugin } from "./revenuecat/index.ts";
 import { sheetsPlugin } from "./sheets/index.ts";
 import { shopifyPlugin } from "./shopify/index.ts";
@@ -336,6 +337,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   linearPlugin,
   todoistPlugin,
   shopifyPlugin,
+  postgresPlugin,
 ];
 
 export const registry = createRegistry(builtInPlugins);

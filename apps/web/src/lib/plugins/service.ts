@@ -1,4 +1,10 @@
-import { createPluginHttp, createPluginNet, createRedactor, sensitiveValuesOf } from "@repo/engine";
+import {
+  createPluginHttp,
+  createPluginNet,
+  createPluginPostgres,
+  createRedactor,
+  secretValuesOf,
+} from "@repo/engine";
 import type { InstallValues, InstalledPlugin } from "@repo/engine";
 import type { WorkflowGraph } from "@repo/engine/graph";
 import { installOf, installedPluginField, nodeOf } from "@repo/engine/registry";
@@ -12,6 +18,7 @@ import { db } from "~/lib/db";
 import { installedPlugin, project, workflow, workflowSnapshot } from "~/lib/db/schema";
 import { uuidv7 } from "~/lib/id";
 import { engineLimits } from "~/lib/runner/limits";
+import { runPostgresQuery } from "~/lib/runner/postgres";
 
 import type {
   CreatePluginInput,
@@ -44,6 +51,9 @@ function cleanValues(plugin: string, type: string, values: Record<string, string
   for (const field of definition.fields) {
     const value = values[field.name]?.trim() ?? "";
     if (!value && !field.optional) throw new Error(`Enter the ${field.label}.`);
+    if (value && field.kind === "select" && !field.options.some((item) => item.value === value)) {
+      throw new Error(`Choose a valid ${field.label}.`);
+    }
     if (value) cleaned[field.name] = value;
   }
   return cleaned;
@@ -251,12 +261,13 @@ export async function testPlugin(userId: string, input: TestPluginInput) {
   };
   const http = createPluginHttp(target);
   const net = createPluginNet(target);
+  const postgres = createPluginPostgres({ ...target, driver: runPostgresQuery });
   try {
-    const message = await definition.test({ values, http, net, signal });
+    const message = await definition.test({ values, http, net, postgres, signal });
     return { ok: true, message: message || "The plugin works." };
   } catch (error) {
     const raw = error instanceof Error ? error.message : String(error);
-    const redactor = createRedactor(sensitiveValuesOf(Object.values(values)));
+    const redactor = createRedactor(secretValuesOf(values, definition.fields));
     return { ok: false, message: redactor.text(raw) };
   }
 }

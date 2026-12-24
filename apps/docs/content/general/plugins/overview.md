@@ -27,6 +27,7 @@ A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS ha
 | [OpenRouter](/general/plugins/openrouter/)               | Run language, vision, image and embedding models.                          |
 | [Outlook](/general/plugins/outlook/)                     | Send, read, search and organize email.                                     |
 | [Outlook Calendar](/general/plugins/outlook-calendar/)   | React to calendar changes, and manage events, RSVPs and availability.      |
+| [PostgreSQL](/general/plugins/postgresql/)               | Read and change rows in your database, and start runs from new rows.       |
 | [RevenueCat](/general/plugins/revenuecat/)               | Look up customers and subscriptions, and react to purchases.               |
 | [Shopify](/general/plugins/shopify/)                     | React to orders, and manage orders, customers, products and inventory.     |
 | [Slack](/general/plugins/slack/)                         | Send messages, manage channels, users, files, and react to events.         |
