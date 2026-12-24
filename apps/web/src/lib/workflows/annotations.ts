@@ -7,6 +7,7 @@ export const nodeWidth = 224;
 export const nodeHeight = 56;
 export const noteSize = { width: 240, height: 160 };
 export const sectionSize = { width: 480, height: 280 };
+export const videoSize = { width: 400, height: 225 };
 export const annotationMinSize = { width: 140, height: 80 };
 
 const noteLineHeight = 20;

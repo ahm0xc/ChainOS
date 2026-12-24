@@ -511,7 +511,7 @@ export function applyOperations(
           links: graph.edges,
           sections: sectionsOf(graph).map((item) => ({ id: item.id, ...annotationRect(item) })),
           notes: annotationsOf(graph)
-            .filter((item) => item.kind === "note")
+            .filter((item) => item.kind === "note" || item.kind === "video")
             .map((item) => ({ id: item.id, ...annotationRect(item) })),
         });
         for (const node of graph.nodes) node.position = layout.nodes.get(node.id) ?? node.position;
