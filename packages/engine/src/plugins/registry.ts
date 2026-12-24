@@ -13,6 +13,7 @@ import type {
   NodeDocs,
   OutputHandle,
   PluginHttpLimits,
+  PluginNetRules,
   PollTriggerSpec,
   TriggerDefinition,
   TriggerKind,
@@ -39,6 +40,7 @@ import { outlookCalendarPlugin } from "./outlook-calendar/index.ts";
 import { outlookPlugin } from "./outlook/index.ts";
 import { exampleOfShape } from "./output.ts";
 import type { OutputShape } from "./output.ts";
+import { redisPlugin } from "./redis/index.ts";
 import { revenuecatPlugin } from "./revenuecat/index.ts";
 import { sheetsPlugin } from "./sheets/index.ts";
 import { shopifyPlugin } from "./shopify/index.ts";
@@ -56,6 +58,7 @@ export type RegisteredPlugin = {
   icon: IconName;
   hosts: string[];
   http: PluginHttpLimits;
+  net?: PluginNetRules;
   isCore: boolean;
 };
 
@@ -212,6 +215,7 @@ export function createRegistry(plugins: readonly AnyPlugin[]) {
       icon: plugin.icon,
       hosts: plugin.hosts,
       http: plugin.http ?? {},
+      net: plugin.net,
       isCore: plugin.id === corePluginId,
     };
     pluginList.push(registered);
@@ -336,6 +340,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   linearPlugin,
   todoistPlugin,
   shopifyPlugin,
+  redisPlugin,
 ];
 
 export const registry = createRegistry(builtInPlugins);

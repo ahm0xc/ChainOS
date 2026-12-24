@@ -246,6 +246,7 @@ export async function testPlugin(userId: string, input: TestPluginInput) {
   const target = {
     pluginName: definition.plugin.name,
     hosts: definition.plugin.isCore ? null : definition.plugin.hosts,
+    net: definition.plugin.net,
     limits: engineLimits(),
     signal,
   };

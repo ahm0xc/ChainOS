@@ -27,6 +27,7 @@ const logos: Record<string, Logo> = {
   openrouter: { src: "/plugin-icons/openrouter.svg", tinted: true },
   outlook: { src: "/plugin-icons/outlook.svg" },
   "outlook-calendar": { src: "/plugin-icons/outlook-calendar.svg" },
+  redis: { src: "/plugin-icons/redis.svg" },
   revenuecat: { src: "/plugin-icons/revenuecat.svg" },
   sheets: { src: "/plugin-icons/sheets.svg" },
   shopify: { src: "/plugin-icons/shopify.svg" },

@@ -222,6 +222,7 @@ async function exchangeCode(pending: Pending, code: string) {
   const target = {
     pluginName: definition.plugin.name,
     hosts: definition.plugin.hosts,
+    net: definition.plugin.net,
     limits: engineLimits(),
     signal,
   };

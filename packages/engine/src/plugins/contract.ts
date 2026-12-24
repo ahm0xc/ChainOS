@@ -234,6 +234,8 @@ export type TriggerDefinition<TConfig extends ConfigSchema = ConfigSchema> = Nod
 
 export type PluginHttpLimits = { maxTimeoutMs?: number };
 
+export type PluginNetRules = { anyHost?: boolean; minPort?: number };
+
 export type InstallTestContext = {
   values: InstallValues;
   http: PluginHttp;
@@ -275,6 +277,7 @@ export type PluginDefinition<
   icon: IconName;
   hosts: string[];
   http?: PluginHttpLimits;
+  net?: PluginNetRules;
   installs?: TInstalls;
   actions?: {
     [K in keyof TActions]: ActionDefinition<TActions[K]> & {
@@ -295,6 +298,7 @@ export type AnyPlugin = {
   icon: IconName;
   hosts: string[];
   http?: PluginHttpLimits;
+  net?: PluginNetRules;
   installs?: Record<string, InstallDefinition>;
   actions?: Record<string, ActionDefinition>;
   triggers?: Record<string, TriggerDefinition>;

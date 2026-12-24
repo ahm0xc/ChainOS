@@ -9,6 +9,7 @@ import type {
   PluginHttpLimits,
   PluginHttpRequest,
   PluginNet,
+  PluginNetRules,
   PluginStorage,
 } from "./contract.ts";
 import {
@@ -25,9 +26,11 @@ import type { FileStore, FileValue } from "./files.ts";
 const defaultTimeoutMs = 30_000;
 const maxTimeoutMs = 120_000;
 const maxBufferedSocketBytes = 1024 * 1024;
+const maxPort = 65_535;
 
-// Sockets exist for mail (IMAP 143/993, SMTP submission 465/587), so other ports stay closed
+// Sockets default to mail ports (IMAP 143/993, SMTP submission 465/587) on the plugin's named hosts,
 // to keep plugins from probing arbitrary services. Port 25 is left out: it is server-to-server relay.
+// A plugin for a server the user chooses, such as Redis, declares its own net rules instead.
 export const socketPorts: readonly number[] = [143, 465, 587, 993];
 
 export function isHostAllowed(hostname: string, hosts: readonly string[]) {
@@ -211,9 +214,14 @@ export function createPluginNet(options: {
   overrides?: PluginHttpLimits;
   signal?: AbortSignal;
   ports?: readonly number[];
+  net?: PluginNetRules;
 }): PluginNet {
   const { hosts, pluginName } = options;
   const ports = options.ports ?? socketPorts;
+  const { anyHost = false, minPort } = options.net ?? {};
+  const isPortAllowed = (port: number) =>
+    minPort === undefined ? ports.includes(port) : port >= minPort && port <= maxPort;
+  const allowedPorts = minPort === undefined ? listOf(ports) : `${minPort} to ${maxPort}`;
   const timeoutCapMs = options.overrides?.maxTimeoutMs ?? maxTimeoutMs;
 
   return {
@@ -221,7 +229,7 @@ export function createPluginNet(options: {
       const host = input.host.trim();
       if (!host) return Promise.reject(new Error("Enter a server name to connect to."));
       const named = (hosts ?? []).filter((pattern) => pattern !== "*");
-      if (!isHostAllowed(host, named)) {
+      if (!anyHost && !isHostAllowed(host, named)) {
         const allowed = named.length > 0 ? listOf(named) : "no servers";
         return Promise.reject(
           new Error(
@@ -229,10 +237,10 @@ export function createPluginNet(options: {
           ),
         );
       }
-      if (!Number.isInteger(input.port) || !ports.includes(input.port)) {
+      if (!Number.isInteger(input.port) || !isPortAllowed(input.port)) {
         return Promise.reject(
           new Error(
-            `The connection to ${host} on port ${input.port} was blocked because plugins may only connect on ports ${listOf(ports)}.`,
+            `The connection to ${host} on port ${input.port} was blocked because ${minPort === undefined ? "plugins" : pluginName} may only connect on ports ${allowedPorts}.`,
           ),
         );
       }
@@ -261,7 +269,13 @@ export function prefixStorage(storage: PluginStorage, prefix: string | null): Pl
 }
 
 export function createPluginContext(options: {
-  plugin: { id: string; name: string; hosts: readonly string[]; http?: PluginHttpLimits };
+  plugin: {
+    id: string;
+    name: string;
+    hosts: readonly string[];
+    http?: PluginHttpLimits;
+    net?: PluginNetRules;
+  };
   host: Pick<EngineHost, "storage" | "files">;
   limits: EngineLimits;
   signal?: AbortSignal;
@@ -283,6 +297,7 @@ export function createPluginContext(options: {
       limits: options.limits,
       overrides: options.plugin.http,
       signal: options.signal,
+      net: options.plugin.net,
     }),
     files: createPluginFiles({ store: options.host.files, limits: options.limits }),
     storage: prefixStorage(options.host.storage, isCore ? null : options.plugin.id),
