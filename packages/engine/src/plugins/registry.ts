@@ -46,6 +46,7 @@ import type { OutputShape } from "./output.ts";
 import { postgresPlugin } from "./postgres/index.ts";
 import { redisPlugin } from "./redis/index.ts";
 import { revenuecatPlugin } from "./revenuecat/index.ts";
+import { s3Plugin } from "./s3/index.ts";
 import { sheetsPlugin } from "./sheets/index.ts";
 import { shopifyPlugin } from "./shopify/index.ts";
 import { slackPlugin } from "./slack/index.ts";
@@ -343,6 +344,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   supabasePlugin,
   openaiCompatiblePlugin,
   revenuecatPlugin,
+  s3Plugin,
   clerkPlugin,
   githubPlugin,
   youtubePlugin,

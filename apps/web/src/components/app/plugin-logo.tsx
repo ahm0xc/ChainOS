@@ -33,6 +33,7 @@ const logos: Record<string, Logo> = {
   postgres: { src: "/plugin-icons/postgres.svg", tinted: true },
   redis: { src: "/plugin-icons/redis.svg" },
   revenuecat: { src: "/plugin-icons/revenuecat.svg" },
+  s3: { src: "/plugin-icons/s3.svg" },
   sheets: { src: "/plugin-icons/sheets.svg" },
   shopify: { src: "/plugin-icons/shopify.svg" },
   slack: { src: "/plugin-icons/slack.svg" },

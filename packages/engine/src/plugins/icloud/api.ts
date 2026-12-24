@@ -3,8 +3,8 @@ import type { JsonValue } from "../../graph.ts";
 import type { HttpResponseOutput } from "../../http.ts";
 import { sleep } from "../../sleep.ts";
 import type { InstallValues, PluginHttp } from "../contract.ts";
-import type { XmlNode } from "./xml.ts";
-import { childOf, childrenOf, descendantOf, escapeXml, parseXml } from "./xml.ts";
+import type { XmlNode } from "../xml.ts";
+import { childOf, childrenOf, descendantOf, escapeXml, parseXml } from "../xml.ts";
 
 export type DavCall = {
   http: PluginHttp;
