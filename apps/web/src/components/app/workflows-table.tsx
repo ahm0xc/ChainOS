@@ -6,7 +6,7 @@ import { SquareArrowRightUpIcon } from "@solar-icons/react/outline/square-arrow-
 import { TrashBinTrashIcon } from "@solar-icons/react/outline/trash-bin-trash";
 import { UploadMinimalisticIcon } from "@solar-icons/react/outline/upload-minimalistic";
 import { Link, getRouteApi, useRouter } from "@tanstack/react-router";
-import { startTransition, useOptimistic, useState } from "react";
+import { useState } from "react";
 
 import { notifyError, notifySuccess } from "~/components/app/notify";
 import { RenameWorkflowDialog } from "~/components/app/rename-workflow-dialog";
@@ -122,9 +122,8 @@ export function WorkflowsTable({
   const projects = shellRoute.useLoaderData();
   const [renaming, setRenaming] = useState<WorkflowRow | null>(null);
   const [trashing, setTrashing] = useState<WorkflowRow | null>(null);
-  const [visibleWorkflows, hideWorkflow] = useOptimistic(workflows, (current, workflowId: string) =>
-    current.filter((item) => item.id !== workflowId),
-  );
+  const [trashedIds, setTrashedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const visibleWorkflows = workflows.filter((item) => !trashedIds.has(item.id));
 
   function open(workflow: WorkflowRow) {
     void router.navigate({
@@ -135,19 +134,24 @@ export function WorkflowsTable({
 
   function moveToTrash(workflow: WorkflowRow) {
     setTrashing(null);
-    startTransition(async () => {
-      hideWorkflow(workflow.id);
+    setTrashedIds((current) => new Set(current).add(workflow.id));
+    void (async () => {
       try {
         await trashWorkflow({ data: { workflowId: workflow.id } });
-        await router.invalidate();
         notifySuccess(
           `Moved ${workflow.name} to the trash`,
           "Its webhooks are off. Restore it from the trash to use it again.",
         );
+        await router.invalidate();
       } catch (error) {
+        setTrashedIds((current) => {
+          const next = new Set(current);
+          next.delete(workflow.id);
+          return next;
+        });
         notifyError("Couldn’t move the workflow to the trash", error);
       }
-    });
+    })();
   }
 
   async function publish(workflow: WorkflowRow) {

@@ -45,11 +45,14 @@ function pinnedLookup(allowPrivateNetwork: boolean): LookupFunction {
   };
 }
 
-function withDefaults(headers: Record<string, string>) {
+function withDefaults(headers: Record<string, string>, body: string | Uint8Array | undefined) {
   const present = new Set(Object.keys(headers).map((name) => name.toLowerCase()));
   const merged = { ...headers };
   for (const [name, value] of Object.entries(defaultHeaders)) {
     if (!present.has(name)) merged[name] = value;
+  }
+  if (body !== undefined && !present.has("content-length") && !present.has("transfer-encoding")) {
+    merged["content-length"] = String(Buffer.byteLength(body));
   }
   return merged;
 }
@@ -77,7 +80,7 @@ export function pinnedFetch(url: URL, init: PinnedFetchInit): Promise<Response> 
     if (init.signal.aborted) return reject(init.signal.reason);
     const options: RequestOptions = {
       method: init.method,
-      headers: withDefaults(init.headers),
+      headers: withDefaults(init.headers, init.body),
       agent: false,
       lookup: pinnedLookup(init.allowPrivateNetwork),
       signal: init.signal,

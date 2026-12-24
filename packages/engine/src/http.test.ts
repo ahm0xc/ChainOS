@@ -81,6 +81,17 @@ describe("http bytes", () => {
     expect(response.headers["x-content-type"]).toBe("application/x-test");
   });
 
+  test("sends the body of a DELETE request", async () => {
+    const response = await sendHttpRequest(
+      input("/echo", {
+        method: "DELETE",
+        body: '{"prefixes":["a.txt"]}',
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    expect(response.body).toBe('{"prefixes":["a.txt"]}');
+  });
+
   test("refuses a response over the limit", async () => {
     await expect(
       sendHttpRequest(input("/bytes", { responseType: "bytes", maxResponseBytes: 3 })),

@@ -13,6 +13,7 @@ import { ensureTriggers } from "~/lib/workflows/triggers";
 
 import { createProjectStorage } from "./host";
 import { engineLimits } from "./limits";
+import { runPostgresQuery } from "./postgres";
 
 const hookTimeoutMs = 20_000;
 
@@ -60,7 +61,7 @@ async function hookContext(
     context: {
       ...createPluginContext({
         plugin: definition.plugin,
-        host: { storage: createProjectStorage(projectId) },
+        host: { storage: createProjectStorage(projectId), postgres: runPostgresQuery },
         limits: engineLimits(),
         signal: AbortSignal.timeout(hookTimeoutMs),
       }),

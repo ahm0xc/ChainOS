@@ -8,6 +8,7 @@ import { iconOf } from "~/components/editor/node-icons";
 type Logo = { src: string; tinted?: boolean };
 
 const logos: Record<string, Logo> = {
+  airtable: { src: "/plugin-icons/airtable.svg" },
   calendar: { src: "/plugin-icons/calendar.svg" },
   clerk: { src: "/plugin-icons/clerk.svg" },
   discord: { src: "/plugin-icons/discord.svg" },
@@ -27,11 +28,14 @@ const logos: Record<string, Logo> = {
   openrouter: { src: "/plugin-icons/openrouter.svg", tinted: true },
   outlook: { src: "/plugin-icons/outlook.svg" },
   "outlook-calendar": { src: "/plugin-icons/outlook-calendar.svg" },
+  postgres: { src: "/plugin-icons/postgres.svg", tinted: true },
   redis: { src: "/plugin-icons/redis.svg" },
   revenuecat: { src: "/plugin-icons/revenuecat.svg" },
   sheets: { src: "/plugin-icons/sheets.svg" },
   shopify: { src: "/plugin-icons/shopify.svg" },
   slack: { src: "/plugin-icons/slack.svg" },
+  supabase: { src: "/plugin-icons/supabase.svg" },
+  telegram: { src: "/plugin-icons/telegram.svg" },
   tinyfish: { src: "/plugin-icons/tinyfish.svg" },
   todoist: { src: "/plugin-icons/todoist.svg" },
   typeform: { src: "/plugin-icons/typeform.svg", tinted: true },

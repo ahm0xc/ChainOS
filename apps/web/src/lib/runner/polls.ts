@@ -1,4 +1,4 @@
-import { createPluginContext, createRedactor, sensitiveValuesOf } from "@repo/engine";
+import { createPluginContext, createRedactor, secretValuesOf } from "@repo/engine";
 import type { GraphNode, JsonValue } from "@repo/engine";
 import { installedPluginField, registry as builtInRegistry } from "@repo/engine/registry";
 import type { Registry } from "@repo/engine/registry";
@@ -13,6 +13,7 @@ import { installedValuesOf } from "~/lib/plugins/service";
 
 import { createProjectStorage } from "./host";
 import { engineLimits } from "./limits";
+import { runPostgresQuery } from "./postgres";
 import { enqueueRun } from "./queue";
 
 export const maxItemsPerPoll = 20;
@@ -108,12 +109,12 @@ export async function firePoll(target: PollTarget, registry: Registry = builtInR
     if (definition.install && !installed) {
       throw new Error(`Choose a ${definition.install.label} plugin for ${node.key}.`);
     }
-    redact = createRedactor(sensitiveValuesOf(Object.values(installed ?? {}))).text;
+    redact = createRedactor(secretValuesOf(installed ?? {}, definition.install?.fields)).text;
     const result: unknown = await withTimeout(
       poll.poll({
         ...createPluginContext({
           plugin: definition.plugin,
-          host: { storage: createProjectStorage(projectId) },
+          host: { storage: createProjectStorage(projectId), postgres: runPostgresQuery },
           limits: engineLimits(),
           signal: AbortSignal.timeout(pollTimeoutMs),
         }),

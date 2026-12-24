@@ -1,5 +1,10 @@
 import type { JsonValue, WorkflowGraph } from "./graph.ts";
-import type { InstalledPlugin, InstallValues } from "./plugins/contract.ts";
+import type {
+  InstalledPlugin,
+  InstallValues,
+  PostgresConnection,
+  PostgresResult,
+} from "./plugins/contract.ts";
 import type { FileStore } from "./plugins/files.ts";
 import type { Registry } from "./plugins/registry.ts";
 
@@ -63,6 +68,18 @@ export type ResumeInput = { journal: RunJournal; wait: PendingWait; payload: Jso
 
 export type RunInfo = { id: string; resumeUrl: string; resumeFormUrl: string };
 
+export type PostgresDriverInput = PostgresConnection & {
+  address: string;
+  text: string;
+  params: JsonValue[];
+  maxRows: number;
+  maxResultBytes: number;
+  timeoutMs: number;
+  signal?: AbortSignal;
+};
+
+export type PostgresDriver = (input: PostgresDriverInput) => Promise<PostgresResult>;
+
 export type EngineHost = {
   storage: {
     get: (key: string) => Promise<JsonValue>;
@@ -71,6 +88,7 @@ export type EngineHost = {
     increment: (key: string, by: number) => Promise<number>;
   };
   files?: FileStore;
+  postgres?: PostgresDriver;
   runWorkflow: (
     workflowId: string,
     input: JsonValue,

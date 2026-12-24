@@ -37,7 +37,14 @@ export type FieldSpec =
   | (FieldBase & { kind: "timezone" })
   | (FieldBase & { kind: "plugin"; plugin: string; install: string });
 
-export type InstallFieldSpec = FieldBase & { kind: "text" | "secret"; optional?: boolean };
+export type InstallFieldSpec = FieldBase &
+  (
+    | { kind: "text" | "secret" }
+    | { kind: "select"; options: { value: string; label: string }[] }
+  ) & {
+    optional?: boolean;
+    redact?: false;
+  };
 
 export type NodeCategory = "trigger" | "action" | "logic" | "data";
 
@@ -110,9 +117,40 @@ export type PluginNet = {
   connect: (input: PluginSocketRequest) => Promise<PluginSocket>;
 };
 
+export type PostgresSslMode = "disable" | "prefer" | "require" | "verify-full";
+
+export type PostgresConnection = {
+  host: string;
+  port: number;
+  database: string;
+  user: string;
+  password: string;
+  ssl: PostgresSslMode;
+};
+
+export type PostgresResult = {
+  rows: Record<string, JsonValue>[];
+  rowCount: number;
+  fields: { name: string; type: string }[];
+  truncated: boolean;
+};
+
+export type PluginPostgresRequest = {
+  connection: PostgresConnection;
+  text: string;
+  params?: JsonValue[];
+  maxRows?: number;
+  timeoutMs?: number;
+};
+
+export type PluginPostgres = {
+  query: (input: PluginPostgresRequest) => Promise<PostgresResult>;
+};
+
 export type PluginContext = {
   http: PluginHttp;
   net: PluginNet;
+  postgres: PluginPostgres;
   files: PluginFiles;
   storage: PluginStorage;
   limits: EngineLimits;
@@ -240,6 +278,7 @@ export type InstallTestContext = {
   values: InstallValues;
   http: PluginHttp;
   net: PluginNet;
+  postgres?: PluginPostgres;
   signal?: AbortSignal;
 };
 

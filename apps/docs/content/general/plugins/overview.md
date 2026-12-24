@@ -3,10 +3,11 @@ title: Plugins
 description: Add nodes for outside services by saving their credentials once.
 ---
 
-A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has twenty-eight:
+A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has thirty-three:
 
 | Plugin                                                   | What it does                                                               |
 | -------------------------------------------------------- | -------------------------------------------------------------------------- |
+| [Airtable](/general/plugins/airtable/)                   | Read and change records, and react to new and changed ones.                |
 | [Clerk](/general/plugins/clerk/)                         | Manage users, organizations and invitations, and react to sign-ups.        |
 | [Discord](/general/plugins/discord/)                     | Send messages to channels and members.                                     |
 | [Dropbox](/general/plugins/dropbox/)                     | Watch, read, upload, organize and share files.                             |
@@ -27,10 +28,13 @@ A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS ha
 | [OpenRouter](/general/plugins/openrouter/)               | Run language, vision, image and embedding models.                          |
 | [Outlook](/general/plugins/outlook/)                     | Send, read, search and organize email.                                     |
 | [Outlook Calendar](/general/plugins/outlook-calendar/)   | React to calendar changes, and manage events, RSVPs and availability.      |
+| [PostgreSQL](/general/plugins/postgresql/)               | Read and change rows in your database, and start runs from new rows.       |
 | [Redis](/general/plugins/redis/)                         | Cache values, run queues, limit rates and react to data.                   |
 | [RevenueCat](/general/plugins/revenuecat/)               | Look up customers and subscriptions, and react to purchases.               |
 | [Shopify](/general/plugins/shopify/)                     | React to orders, and manage orders, customers, products and inventory.     |
 | [Slack](/general/plugins/slack/)                         | Send messages, manage channels, users, files, and react to events.         |
+| [Supabase](/general/plugins/supabase/)                   | Work with your database, files, users and Edge Functions.                  |
+| [Telegram](/general/plugins/telegram/)                   | Run a bot that reads and sends messages, files and buttons.                |
 | [TinyFish](/general/plugins/tinyfish/)                   | Run AI web agents on real websites, search the web and read pages.         |
 | [Todoist](/general/plugins/todoist/)                     | Add, find, update and complete tasks, and react to changes.                |
 | [Typeform](/general/plugins/typeform/)                   | React to form responses, and read and manage forms and responses.          |

@@ -1,5 +1,6 @@
 import { defaultHandle } from "../graph.ts";
 import type { JsonValue, WorkflowGraph } from "../graph.ts";
+import { airtablePlugin } from "./airtable/index.ts";
 import { calendarPlugin } from "./calendar/index.ts";
 import { clerkPlugin } from "./clerk/index.ts";
 import type {
@@ -40,11 +41,14 @@ import { outlookCalendarPlugin } from "./outlook-calendar/index.ts";
 import { outlookPlugin } from "./outlook/index.ts";
 import { exampleOfShape } from "./output.ts";
 import type { OutputShape } from "./output.ts";
+import { postgresPlugin } from "./postgres/index.ts";
 import { redisPlugin } from "./redis/index.ts";
 import { revenuecatPlugin } from "./revenuecat/index.ts";
 import { sheetsPlugin } from "./sheets/index.ts";
 import { shopifyPlugin } from "./shopify/index.ts";
 import { slackPlugin } from "./slack/index.ts";
+import { supabasePlugin } from "./supabase/index.ts";
+import { telegramPlugin } from "./telegram/index.ts";
 import { tinyfishPlugin } from "./tinyfish/index.ts";
 import { todoistPlugin } from "./todoist/index.ts";
 import { typeformPlugin } from "./typeform/index.ts";
@@ -320,7 +324,9 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   dropboxPlugin,
   formsPlugin,
   sheetsPlugin,
+  airtablePlugin,
   slackPlugin,
+  telegramPlugin,
   calendarPlugin,
   icloudPlugin,
   icloudMailPlugin,
@@ -329,6 +335,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   firecrawlPlugin,
   exaPlugin,
   tinyfishPlugin,
+  supabasePlugin,
   openaiCompatiblePlugin,
   revenuecatPlugin,
   clerkPlugin,
@@ -341,6 +348,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   todoistPlugin,
   shopifyPlugin,
   redisPlugin,
+  postgresPlugin,
 ];
 
 export const registry = createRegistry(builtInPlugins);

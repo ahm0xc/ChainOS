@@ -14,6 +14,7 @@ import { resolveInstalledPlugins, saveRefreshedValues } from "~/lib/plugins/serv
 import { limitPayload, projectSecrets } from "~/lib/runner/execute-run";
 import { createProjectStorage } from "~/lib/runner/host";
 import { engineLimits } from "~/lib/runner/limits";
+import { runPostgresQuery } from "~/lib/runner/postgres";
 import { settingsOf } from "~/lib/settings/queries";
 
 import { mockNodeTestScope, runNodeTestScope } from "./node-test-scope";
@@ -95,6 +96,7 @@ export async function getNodeTestScope(
 function testHost(projectId: string, runId: string): EngineHost {
   return {
     storage: createProjectStorage(projectId),
+    postgres: runPostgresQuery,
     files: createRunFiles({ projectId, runId }),
     async runWorkflow() {
       throw new Error(

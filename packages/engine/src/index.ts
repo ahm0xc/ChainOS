@@ -9,8 +9,10 @@ export {
   createPluginFiles,
   createPluginHttp,
   createPluginNet,
+  createPluginPostgres,
+  maxPostgresRows,
   isHostAllowed,
   socketPorts,
 } from "./plugins/context.ts";
-export { createRedactor, sensitiveValuesOf } from "./redact.ts";
+export { createRedactor, secretValuesOf, sensitiveValuesOf } from "./redact.ts";
 export { validateGraph } from "./validate.ts";
