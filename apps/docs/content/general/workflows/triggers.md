@@ -122,7 +122,7 @@ Some plugins add triggers for their own events. The [Clerk](/general/plugins/cle
 
 ### Polling triggers
 
-A service that cannot call a webhook gets a polling trigger instead. ChainOS checks the service on a timer, every 5 minutes unless the trigger says otherwise, and the trigger's settings show how often. The **New Email** trigger of the [iCloud Mail](/general/plugins/icloud-mail/) plugin works this way.
+A service that cannot call a webhook gets a polling trigger instead. ChainOS checks the service on a timer, every 5 minutes unless the trigger says otherwise, and the trigger's settings show how often. The **New Email** trigger of the [iCloud Mail](/general/plugins/icloud-mail/) plugin works this way, and so do **New Record** and **Record Updated** of the [Airtable](/general/plugins/airtable/) plugin.
 
 - Each new item starts one run, with that item as `trigger`. A check that finds nothing starts no run.
 - Checking starts when the workflow is published and Active. Items from before that are skipped, and so are items that arrive while the workflow is off.

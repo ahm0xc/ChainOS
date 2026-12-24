@@ -3,10 +3,11 @@ title: Plugins
 description: Add nodes for outside services by saving their credentials once.
 ---
 
-A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has twenty-seven:
+A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has twenty-nine:
 
 | Plugin                                                   | What it does                                                               |
 | -------------------------------------------------------- | -------------------------------------------------------------------------- |
+| [Airtable](/general/plugins/airtable/)                   | Read and change records, and react to new and changed ones.                |
 | [Clerk](/general/plugins/clerk/)                         | Manage users, organizations and invitations, and react to sign-ups.        |
 | [Discord](/general/plugins/discord/)                     | Send messages to channels and members.                                     |
 | [Dropbox](/general/plugins/dropbox/)                     | Watch, read, upload, organize and share files.                             |
