@@ -34,6 +34,7 @@ const logos: Record<string, Logo> = {
   shopify: { src: "/plugin-icons/shopify.svg" },
   slack: { src: "/plugin-icons/slack.svg" },
   supabase: { src: "/plugin-icons/supabase.svg" },
+  telegram: { src: "/plugin-icons/telegram.svg" },
   tinyfish: { src: "/plugin-icons/tinyfish.svg" },
   todoist: { src: "/plugin-icons/todoist.svg" },
   typeform: { src: "/plugin-icons/typeform.svg", tinted: true },
