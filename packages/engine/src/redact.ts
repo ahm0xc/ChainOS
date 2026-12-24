@@ -1,8 +1,20 @@
 import type { JsonValue } from "./graph.ts";
+import type { InstallFieldSpec, InstallValues } from "./plugins/contract.ts";
 
 const placeholder = "[secret]";
 
+function urlPasswordsOf(value: string) {
+  const encoded = value.match(/^\s*[a-z][a-z0-9+.-]*:\/\/[^/?#\s]*?:([^/?#\s]*)@/i)?.[1];
+  if (!encoded) return [];
+  try {
+    return [encoded, decodeURIComponent(encoded)];
+  } catch {
+    return [encoded];
+  }
+}
+
 function nestedValuesOf(value: string): string[] {
+  if (value.includes("://")) return urlPasswordsOf(value);
   if (!value.trimStart().startsWith("{")) return [];
   try {
     const parsed = JSON.parse(value) as JsonValue;
@@ -17,6 +29,13 @@ function nestedValuesOf(value: string): string[] {
 
 export function sensitiveValuesOf(values: string[]) {
   return values.flatMap((value) => [value, ...nestedValuesOf(value)]);
+}
+
+export function secretValuesOf(values: InstallValues, fields: InstallFieldSpec[] = []) {
+  const shown = new Set(fields.flatMap((field) => (field.redact === false ? [field.name] : [])));
+  return sensitiveValuesOf(
+    Object.entries(values).flatMap(([name, value]) => (shown.has(name) ? [] : [value])),
+  );
 }
 
 export function createRedactor(sensitive: string[]) {

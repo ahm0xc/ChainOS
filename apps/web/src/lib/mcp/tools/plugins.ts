@@ -119,6 +119,7 @@ export const pluginTools = [
               isOptional: field.optional ?? false,
               help: field.help,
               example: field.placeholder,
+              ...(field.kind === "select" ? { options: field.options } : {}),
             })),
             ...(args.plugin ? { instructions: setupInstructionsOf(setup) } : {}),
           })),

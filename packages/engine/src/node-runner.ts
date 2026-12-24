@@ -12,7 +12,7 @@ import type {
 import { coreConfigSchemas } from "./plugins/core/schemas.ts";
 import { installedPluginField } from "./plugins/registry.ts";
 import type { RegisteredNode, Registry } from "./plugins/registry.ts";
-import { createRedactor, sensitiveValuesOf } from "./redact.ts";
+import { createRedactor, secretValuesOf, sensitiveValuesOf } from "./redact.ts";
 import { createSandbox } from "./sandbox.ts";
 import type { Sandbox } from "./sandbox.ts";
 import { dayIn, isTimeZone } from "./schedule.ts";
@@ -58,8 +58,11 @@ export function createNodeRunner(options: NodeRunnerOptions) {
   const nodes = options.nodes;
   const redactor = createRedactor([
     ...Object.values(options.secrets),
-    ...sensitiveValuesOf(
-      Object.values(installedPlugins).flatMap((installed) => Object.values(installed.values)),
+    ...Object.values(installedPlugins).flatMap((installed) =>
+      secretValuesOf(
+        installed.values,
+        options.registry.installOf(installed.plugin, installed.type)?.fields,
+      ),
     ),
   ]);
   let sandbox: Sandbox | null = null;
