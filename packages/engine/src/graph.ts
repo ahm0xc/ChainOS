@@ -6,6 +6,12 @@ export type NodeType = string;
 
 export const defaultHandle = "out";
 
+export const errorHandle = "error";
+
+export const errorModes = ["stop", "continue", "errorOutput"] as const;
+
+export type ErrorMode = (typeof errorModes)[number];
+
 export const nodeKeyPattern = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 
 export type JsonValue =
@@ -36,7 +42,7 @@ export const graphNodeSchema = z.object({
   key: z.string().regex(nodeKeyPattern).max(64),
   position: z.object({ x: z.number(), y: z.number() }),
   config: z.record(z.string(), jsonSchema),
-  onError: z.enum(["stop", "continue"]).default("stop"),
+  onError: z.enum(errorModes).default("stop"),
   retry: nodeRetrySchema.optional(),
   timeoutMs: z.number().int().min(minNodeTimeoutMs).max(maxNodeTimeoutMs).optional(),
 });

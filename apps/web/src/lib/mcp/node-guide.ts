@@ -16,7 +16,8 @@ export const expressionGuide = [
   "A field holding only one expression keeps the value type (object, number, list); mixed text becomes a string.",
   "The Code node body is plain JavaScript with the same names available; return the value the node outputs.",
   "Every workflow needs one trigger. Nodes run in connection order; an If, Switch or Loop picks which outputs continue.",
-  'onError "continue" lets the run go on when a node fails; its result is then { error }.',
+  'onError "continue" lets the run go on when a node fails; its result is then { error }. onError "errorOutput" adds an error output: a failure follows it with { error } and the normal outputs are skipped.',
+  "Stop and Error fails the run on purpose with its message.",
   "A node may set retry { maxTries 2-5, waitMs 0-5000 } to try again after failing, and timeoutMs (1000-3600000) to fail when it runs too long.",
 ].join("\n");
 

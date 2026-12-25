@@ -1,5 +1,5 @@
-import { defaultHandle } from "../graph.ts";
-import type { JsonValue, WorkflowGraph } from "../graph.ts";
+import { defaultHandle, errorHandle } from "../graph.ts";
+import type { ErrorMode, JsonValue, WorkflowGraph } from "../graph.ts";
 import { airtablePlugin } from "./airtable/index.ts";
 import { calendarPlugin } from "./calendar/index.ts";
 import { calendlyPlugin } from "./calendly/index.ts";
@@ -264,6 +264,19 @@ export function createRegistry(plugins: readonly AnyPlugin[]) {
     return nodeOf(type)?.outputs(config) ?? [{ id: defaultHandle, label: null }];
   }
 
+  function nodeHandlesOf(node: {
+    type: string;
+    config: Record<string, JsonValue>;
+    onError: ErrorMode;
+  }): OutputHandle[] {
+    const handles = outputHandlesOf(node.type, node.config);
+    if (node.onError !== "errorOutput" || handles.length === 0) return handles;
+    const labeled = handles.map((handle) =>
+      handle.label === null ? { ...handle, label: "Success" } : handle,
+    );
+    return [...labeled, { id: errorHandle, label: "Error" }];
+  }
+
   function sampleOutputOf(type: string, config: Record<string, JsonValue>): JsonValue {
     return nodeOf(type)?.sampleOutput(config) ?? null;
   }
@@ -306,6 +319,7 @@ export function createRegistry(plugins: readonly AnyPlugin[]) {
     defaultConfigOf,
     shownConfigOf,
     outputHandlesOf,
+    nodeHandlesOf,
     sampleOutputOf,
     installOf,
     triggerNodesOf,
@@ -370,6 +384,7 @@ export const {
   defaultConfigOf,
   shownConfigOf,
   outputHandlesOf,
+  nodeHandlesOf,
   sampleOutputOf,
   installOf,
   triggerNodesOf,

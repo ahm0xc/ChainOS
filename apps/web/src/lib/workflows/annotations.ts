@@ -1,5 +1,5 @@
 import type { GraphAnnotation, GraphNode, GraphSection, WorkflowGraph } from "@repo/engine/graph";
-import { outputHandlesOf } from "@repo/engine/registry";
+import { nodeHandlesOf } from "@repo/engine/registry";
 
 export type Rect = { x: number; y: number; width: number; height: number };
 
@@ -29,9 +29,7 @@ const branchListPadding = 9;
 export const sectionPadding = { top: 52, side: 18, bottom: 22 };
 
 export function estimatedNodeRect(node: GraphNode): Rect {
-  const branches = outputHandlesOf(node.type, node.config).filter(
-    (handle) => handle.label !== null,
-  ).length;
+  const branches = nodeHandlesOf(node).filter((handle) => handle.label !== null).length;
   return {
     x: node.position.x,
     y: node.position.y,

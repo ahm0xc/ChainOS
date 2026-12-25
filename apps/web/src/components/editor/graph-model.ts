@@ -1,6 +1,7 @@
 import { defaultHandle, renameKeyReferences } from "@repo/engine/graph";
 import type {
   AnnotationColor,
+  ErrorMode,
   GraphAnnotation,
   JsonValue,
   NodeRetry,
@@ -26,7 +27,7 @@ export type FlowNodeData = {
   nodeType: NodeType;
   key: string;
   config: Record<string, JsonValue>;
-  onError: "stop" | "continue";
+  onError: ErrorMode;
   retry?: NodeRetry;
   timeoutMs?: number;
 };

@@ -91,6 +91,7 @@ export const coreOutputs = {
     "The response to the request.",
   ),
   code: out.unknown("Whatever the code returns."),
+  stop_and_error: out.unknown("Nothing. The run stops here with an error."),
   set: (config: ConfigOf<"set">) => {
     if (config.mode === "json") return jsonTextShape(config.json, "The JSON value that was built.");
     return out.object(

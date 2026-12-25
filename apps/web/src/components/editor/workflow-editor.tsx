@@ -1,4 +1,4 @@
-import { annotationSizeMax, annotationsMax, defaultHandle } from "@repo/engine/graph";
+import { annotationSizeMax, annotationsMax, defaultHandle, errorHandle } from "@repo/engine/graph";
 import type { JsonValue, NodeType, WorkflowGraph } from "@repo/engine/graph";
 import { installedPluginField, isTriggerType, nodeOf } from "@repo/engine/registry";
 import { ChecklistIcon } from "@solar-icons/react/bold/checklist";
@@ -800,7 +800,13 @@ function Editor({
   const settingsActions: NodeSettingsActions = {
     onConfigChange: changeConfig,
     onKeyChange: (nodeId, key) => setNodes((existing) => renameNodeKey(existing, nodeId, key)),
-    onErrorModeChange: (nodeId, onError) => patchNode(nodeId, { onError }),
+    onErrorModeChange: (nodeId, onError) => {
+      patchNode(nodeId, { onError });
+      if (onError === "errorOutput") return;
+      setEdges((existing) =>
+        existing.filter((edge) => edge.source !== nodeId || edge.sourceHandle !== errorHandle),
+      );
+    },
     onRunSettingsChange: (nodeId, settings) => patchNode(nodeId, settings),
     onListen: (nodeId) => void listen(nodeId),
     onCancelListen: cancelListen,

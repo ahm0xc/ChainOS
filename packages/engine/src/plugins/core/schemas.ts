@@ -111,6 +111,9 @@ export const coreConfigSchemas = {
     workflowId: z.string().default(""),
     input: z.string().default(""),
   }),
+  stop_and_error: z.object({
+    message: z.string().default(""),
+  }),
   storage: z.object({
     operation: z.enum(["get", "set", "delete", "increment"]).default("get"),
     key: z.string().default(""),

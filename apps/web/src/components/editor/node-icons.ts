@@ -7,6 +7,7 @@ import { ClipboardTextIcon as ClipboardTextBoldIcon } from "@solar-icons/react/b
 import { ClockCircleIcon as ClockCircleBoldIcon } from "@solar-icons/react/bold/clock-circle";
 import { CodeIcon as CodeBoldIcon } from "@solar-icons/react/bold/code";
 import { CursorClickIcon as CursorClickBoldIcon } from "@solar-icons/react/bold/cursor-click";
+import { DangerTriangleIcon as DangerTriangleBoldIcon } from "@solar-icons/react/bold/danger-triangle";
 import { DatabaseIcon as DatabaseBoldIcon } from "@solar-icons/react/bold/database";
 import { DollarIcon as DollarBoldIcon } from "@solar-icons/react/bold/dollar";
 import { GitBranchIcon as GitBranchBoldIcon } from "@solar-icons/react/bold/git-branch";
@@ -67,6 +68,7 @@ const icons: Record<string, NodeIcon> = {
   TreeStructure: StructureBoldIcon,
   UserCircle: UserCircleBoldIcon,
   VercelLogo: VercelIcon,
+  Warning: DangerTriangleBoldIcon,
   WebhooksLogo: LinkRoundBoldIcon,
   YoutubeLogo: YoutubeIcon,
 };

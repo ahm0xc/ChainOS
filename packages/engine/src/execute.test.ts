@@ -19,7 +19,7 @@ function node(
   id: string,
   type: NodeType,
   config: Record<string, JsonValue> = {},
-  onError: "stop" | "continue" = "stop",
+  onError: GraphNode["onError"] = "stop",
 ): GraphNode {
   return { id, type, key: id, position: { x: column++ * 100, y: 0 }, config, onError };
 }
@@ -1500,5 +1500,51 @@ describe("retries and timeouts", () => {
     } finally {
       flaky.server.stop(true);
     }
+  });
+});
+
+describe("error output and stop and error", () => {
+  test("a failing node with an error output follows only the error branch", async () => {
+    const { result, byNode } = await run({
+      nodes: [
+        node("start", "manual_trigger"),
+        node("js", "code", { code: 'throw new Error("boom")' }, "errorOutput"),
+        node("ok", "set", { fields: [{ key: "path", value: "ok" }] }),
+        node("bad", "set", { fields: [{ key: "seen", value: "{{ nodes.js.error }}" }] }),
+      ],
+      edges: [edge("start", "js"), edge("js", "ok"), edge("js", "bad", "error")],
+    });
+    expect(result.status).toBe("success");
+    expect(result.output).toEqual({ seen: "boom" });
+    expect(byNode("ok")).toHaveLength(0);
+  });
+
+  test("a succeeding node with an error output follows its normal output", async () => {
+    const { result, byNode } = await run({
+      nodes: [
+        node("start", "manual_trigger"),
+        node("js", "code", { code: "return 1" }, "errorOutput"),
+        node("ok", "set", { fields: [{ key: "path", value: "ok" }] }),
+        node("bad", "set", { fields: [{ key: "path", value: "bad" }] }),
+      ],
+      edges: [edge("start", "js"), edge("js", "ok"), edge("js", "bad", "error")],
+    });
+    expect(result.output).toEqual({ path: "ok" });
+    expect(byNode("bad")).toHaveLength(0);
+  });
+
+  test("stop and error fails the run with its message", async () => {
+    const { result } = await run(
+      {
+        nodes: [
+          node("start", "manual_trigger"),
+          node("stop", "stop_and_error", { message: "No customer for {{ trigger.id }}" }),
+        ],
+        edges: [edge("start", "stop")],
+      },
+      { payload: { id: 7 } },
+    );
+    expect(result.status).toBe("error");
+    expect(result.error).toEqual({ message: "No customer for 7", nodeId: "stop" });
   });
 });
