@@ -1,6 +1,7 @@
 import {
   annotationColors,
   defaultHandle,
+  errorModes,
   graphNodeSchema,
   jsonSchema,
   nodeKeyPattern,
@@ -21,7 +22,7 @@ import {
   isTriggerType,
   nodeDefinitions,
   nodeOf,
-  outputHandlesOf,
+  nodeHandlesOf,
 } from "@repo/engine/registry";
 import { hasCycle } from "@repo/engine/validate";
 import { z } from "zod";
@@ -101,7 +102,7 @@ export const graphOperation = z.discriminatedUnion("op", [
         "Name used to read this node in expressions, as nodes.<key>. Generated when left out.",
       ),
     config: configInput.optional(),
-    onError: z.enum(["stop", "continue"]).optional(),
+    onError: z.enum(errorModes).optional(),
     retry: retryInput.optional(),
     timeoutMs: timeoutInput.optional(),
     position: positionInput.optional(),
@@ -132,7 +133,7 @@ export const graphOperation = z.discriminatedUnion("op", [
       .boolean()
       .optional()
       .describe("Replace the whole config instead of merging the given fields into it."),
-    onError: z.enum(["stop", "continue"]).optional(),
+    onError: z.enum(errorModes).optional(),
     retry: retryInput.nullable().optional().describe("null turns retries off."),
     timeoutMs: timeoutInput.nullable().optional().describe("null removes the time limit."),
     position: positionInput.optional(),
@@ -227,7 +228,7 @@ function checkConfig(node: GraphNode) {
 }
 
 function checkHandle(node: GraphNode, handle: string) {
-  const handles = outputHandlesOf(node.type, node.config).map((item) => item.id);
+  const handles = nodeHandlesOf(node).map((item) => item.id);
   if (!handles.includes(handle)) {
     throw new Error(
       `${node.key} has no output named ${handle}. Use one of: ${handles.join(", ")}.`,
@@ -412,7 +413,7 @@ export function applyOperations(
         else if (operation.timeoutMs !== undefined) node.timeoutMs = operation.timeoutMs;
         if (operation.position) node.position = operation.position;
         checkConfig(node);
-        const handles = new Set(outputHandlesOf(node.type, node.config).map((item) => item.id));
+        const handles = new Set(nodeHandlesOf(node).map((item) => item.id));
         const dropped = graph.edges.filter(
           (edge) => edge.source === node.id && !handles.has(edge.sourceHandle),
         );

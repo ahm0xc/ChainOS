@@ -1,11 +1,12 @@
 import {
+  errorModes,
   maxNodeTimeoutMs,
   maxNodeTries,
   maxRetryWaitMs,
   minNodeTimeoutMs,
   nodeKeyPattern,
 } from "@repo/engine/graph";
-import type { JsonValue, NodeRetry } from "@repo/engine/graph";
+import type { ErrorMode, JsonValue, NodeRetry } from "@repo/engine/graph";
 import { isTriggerType, nodeOf, shownConfigOf } from "@repo/engine/registry";
 import { nodePermissionsOf, permissionLabelOf } from "@repo/engine/setup";
 import { DangerCircleIcon } from "@solar-icons/react/outline/danger-circle";
@@ -31,15 +32,27 @@ import { PollNote } from "./poll-note";
 import { SchedulePreview } from "./schedule-preview";
 import { WebhookUrls } from "./webhook-urls";
 
-const errorModes = [
+const errorModeOptions: { value: ErrorMode; label: string }[] = [
   { value: "stop", label: "Stop the run" },
   { value: "continue", label: "Continue" },
+  { value: "errorOutput", label: "Use error output" },
 ];
+
+const errorModeHelp: Record<ErrorMode, string> = {
+  stop: "The run fails here and the error workflow runs, if one is set.",
+  continue: "Passes { error } on through the normal output and keeps the run going.",
+  errorOutput:
+    "Adds an Error output. Failures follow it with { error } instead of stopping the run.",
+};
+
+function isErrorMode(value: string): value is ErrorMode {
+  return errorModes.some((mode) => mode === value);
+}
 
 export type NodeSettingsActions = {
   onConfigChange: (nodeId: string, name: string, value: JsonValue) => void;
   onKeyChange: (nodeId: string, key: string) => void;
-  onErrorModeChange: (nodeId: string, mode: "stop" | "continue") => void;
+  onErrorModeChange: (nodeId: string, mode: ErrorMode) => void;
   onRunSettingsChange: (
     nodeId: string,
     settings: { retry?: NodeRetry; timeoutMs?: number },
@@ -295,6 +308,7 @@ export function NodeSettings({
 }) {
   const idPrefix = idPrefixOverride ?? node.id;
   const view = nodeViewOf(node.data.nodeType);
+  const stopsRun = node.data.nodeType === "stop_and_error";
   const { definition } = view;
   const config = shownConfigOf(node.data.nodeType, node.data.config);
   const fields = (definition?.fields ?? []).filter((spec) => isFieldVisible(spec, config));
@@ -374,24 +388,22 @@ export function NodeSettings({
       {definition?.trigger?.kind === "poll" ? (
         <PollNote definition={definition} config={config} />
       ) : null}
-      {view.isTrigger ? null : (
+      {view.isTrigger || stopsRun ? null : (
         <Field>
           <FieldLabel htmlFor={`${idPrefix}-on-error`}>On error</FieldLabel>
           <OptionSelect
             id={`${idPrefix}-on-error`}
             value={node.data.onError}
-            options={errorModes}
+            options={errorModeOptions}
             disabled={readOnly}
-            onChange={(mode) =>
-              actions.onErrorModeChange(node.id, mode === "continue" ? "continue" : "stop")
-            }
+            onChange={(mode) => {
+              if (isErrorMode(mode)) actions.onErrorModeChange(node.id, mode);
+            }}
           />
-          <FieldDescription>
-            Continue passes an error value on and keeps the run going.
-          </FieldDescription>
+          <FieldDescription>{errorModeHelp[node.data.onError]}</FieldDescription>
         </Field>
       )}
-      {view.isTrigger || node.data.nodeType === "loop" ? null : (
+      {view.isTrigger || stopsRun || node.data.nodeType === "loop" ? null : (
         <RunSettings
           idPrefix={idPrefix}
           node={node}

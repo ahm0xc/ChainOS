@@ -1,4 +1,4 @@
-import { defaultHandle } from "./graph.ts";
+import { defaultHandle, errorHandle } from "./graph.ts";
 import type { GraphEdge, GraphNode, JsonValue } from "./graph.ts";
 import { createNodeRunner, isCoreLoop, messageOf, todayOf } from "./node-runner.ts";
 import type { NodePause } from "./node-runner.ts";
@@ -396,7 +396,7 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
         throw suspended;
       }
       const message = redactor.text(messageOf(error));
-      const output: JsonValue = node.onError === "continue" ? { error: message } : null;
+      const output: JsonValue = node.onError === "stop" ? null : { error: message };
       await emit({
         nodeId: node.id,
         seq: stepSeq,
@@ -407,10 +407,11 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
         startedAt,
         finishedAt: Date.now(),
       });
-      if (node.onError !== "continue") throw nodeFailure(message, node.id);
+      if (node.onError === "stop") throw nodeFailure(message, node.id);
+      const handles = [node.onError === "errorOutput" ? errorHandle : defaultHandle];
       setNodeOutput(node.key, output);
-      if (journaling) journal.entries[key] = { output, handles: [defaultHandle] };
-      return { handles: [defaultHandle], output };
+      if (journaling) journal.entries[key] = { output, handles };
+      return { handles, output };
     } finally {
       options.onNodeEnd?.(node.id);
     }
