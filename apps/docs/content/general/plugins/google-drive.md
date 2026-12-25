@@ -112,5 +112,6 @@ People can be given **Viewer**, **Commenter** or **Editor** access. A link can o
 
 - A file can be up to 5 MB, or much larger when the server keeps files on disk or in a bucket. See [Limits](/general/reference/limits/#files).
 - Text content, and a file downloaded as text, can be up to 5 MB.
+- **Update File Content** needs new content. A blank value fails the node instead of emptying the file.
 - **Search Files** returns 10 results by default and 100 at most.
 - **Move to Trash** is not a permanent delete. Drive empties its trash after 30 days.

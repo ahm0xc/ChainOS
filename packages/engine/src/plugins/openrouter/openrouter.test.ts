@@ -8,6 +8,7 @@ import { createPluginFiles } from "../context.ts";
 import type { InstallValues, PluginHttpRequest } from "../contract.ts";
 import { fileValueOf } from "../files.ts";
 import { installOf, nodeOf, plugins } from "../registry.ts";
+import { attachmentsOf } from "./input.ts";
 
 type Reply = Partial<HttpResponseOutput>;
 
@@ -387,5 +388,63 @@ describe("openrouter plugin", () => {
       "did not accept",
     );
     await expect(install?.test?.({ values: {}, http, net: noNet })).rejects.toThrow("no API key");
+  });
+
+  test("stops reading attachments whose declared size is forged", async () => {
+    const real = fileValueOf({
+      name: "a.png",
+      mimeType: "image/png",
+      bytes: new Uint8Array(2 * 1024 * 1024),
+    });
+    let reads = 0;
+    const files = createPluginFiles({ limits: defaultLimits });
+    const counted = {
+      ...files,
+      bytes: (file: Parameters<typeof files.bytes>[0], maxBytes: number) => {
+        reads++;
+        return files.bytes(file, maxBytes);
+      },
+    };
+    const forged = Array.from({ length: 40 }, () => ({ ...real, size: 1 }));
+    await expect(attachmentsOf(forged, defaultLimits, counted)).rejects.toThrow("larger than 5 MB");
+    expect(reads).toBe(2);
+  });
+
+  test("refuses an app name that cannot be sent in a header", async () => {
+    await expect(
+      runAction("openrouter.get_key_info", {}, [], { ...key, appName: "Чейнос" }),
+    ).rejects.toThrow("The App name has characters");
+  });
+
+  test("a blank timeout uses the default", async () => {
+    const { requests } = await runAction(
+      "openrouter.chat",
+      { model: "openai/gpt-5", prompt: "Hi", timeoutSeconds: "" },
+      [{ body: answer }],
+    );
+    expect(requests[0]?.timeoutMs).toBe(120_000);
+  });
+
+  test("generate image returns the link of an image it cannot download", async () => {
+    const definition = nodeOf("openrouter.generate_image")!;
+    const { http } = fakeHttp([{ body: { data: [{ url: "https://cdn.example.com/1.png" }] } }]);
+    const result = await definition.run!({
+      config: definition.config.parse({ model: "a/b", prompt: "x" }),
+      installed: key,
+      http: {
+        ...http,
+        downloadFile: async () => {
+          throw new Error("The request to cdn.example.com was blocked.");
+        },
+      },
+      limits: defaultLimits,
+      files: createPluginFiles({ limits: defaultLimits }),
+    } as never);
+    expect(result.output).toMatchObject({
+      images: [],
+      image: null,
+      count: 0,
+      links: ["https://cdn.example.com/1.png"],
+    });
   });
 });

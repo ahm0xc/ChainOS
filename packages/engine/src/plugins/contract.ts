@@ -165,18 +165,32 @@ export type PluginContext = {
   signal?: AbortSignal;
 };
 
+export type NodeToolResult = { output: JsonValue; error: string | null };
+
+export type NodeTool = {
+  name: string;
+  nodeId: string;
+  description: string;
+  parameters: { [key: string]: JsonValue };
+  call: (args: { [key: string]: JsonValue }) => Promise<NodeToolResult>;
+};
+
 export type NodeContext<TConfig> = PluginContext & {
   node: GraphNode;
   config: TConfig;
   installed: InstallValues | null;
   saveInstalled: (values: InstallValues) => Promise<void>;
   triggerPayload: JsonValue;
+  workflowId?: string;
+  // Epoch milliseconds at which the run is stopped.
+  deadline?: number;
   evaluate: Evaluate;
   runCode: (code: string) => Promise<JsonValue>;
   host: EngineHost;
   setInput: (input: JsonValue) => void;
   resumed: { payload: JsonValue; state: JsonValue; startedAt: number } | null;
   suspend: (request: WaitRequest, state?: JsonValue) => never;
+  tools: NodeTool[];
 };
 
 export type ConfigSchema = z.ZodObject;
@@ -193,6 +207,8 @@ type NodeBase<TConfig extends ConfigSchema> = {
   install?: string;
   templates?: "resolve" | "raw";
   suspends?: boolean;
+  // Nodes connected to this output are not run in turn. They become tools the node calls while it runs.
+  toolHandle?: string;
   docs?: NodeDocs;
   output?: OutputShape | ((config: z.output<TConfig>) => OutputShape);
   sample?: JsonValue | ((config: z.output<TConfig>) => JsonValue);
@@ -213,9 +229,11 @@ export type WebhookRequest = {
   text: string;
 };
 
+// A delivery whose dedupeKey the trigger has already seen is answered without starting a run.
+// store saves a value in the project's storage, under the plugin's id, for a request that starts no run.
 export type WebhookParseResult =
-  | { payload: JsonValue; response?: WebhookResponse }
-  | { response: WebhookResponse };
+  | { payload: JsonValue; response?: WebhookResponse; dedupeKey?: string }
+  | { response: WebhookResponse; store?: { key: string; value: JsonValue } };
 
 export type WebhookParseContext<TConfig> = {
   request: WebhookRequest;
@@ -270,6 +288,7 @@ export type TriggerSpec<TConfig> =
   | { kind: "manual" }
   | { kind: "schedule" }
   | { kind: "form" }
+  | { kind: "error" }
   | WebhookTriggerSpec<TConfig>
   | PollTriggerSpec<TConfig>;
 

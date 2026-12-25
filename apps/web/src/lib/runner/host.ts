@@ -1,5 +1,5 @@
 import type { EngineHost, JsonValue } from "@repo/engine";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, count, eq, isNull } from "drizzle-orm";
 
 import { createRunFiles } from "~/lib/binary-data/run-files";
 import { db } from "~/lib/db";
@@ -12,6 +12,7 @@ import { respondToHeldRequest } from "./held-requests";
 import { runPostgresQuery } from "./postgres";
 
 const maxDepth = 5;
+export const maxStorageEntries = 50_000;
 
 type RunRow = typeof run.$inferSelect;
 
@@ -20,6 +21,7 @@ export type RunContext = {
   rootRunId: string;
   depth: number;
   signal: AbortSignal;
+  deadline: number;
 };
 
 type ExecuteChild = (
@@ -31,18 +33,41 @@ function entryKey(projectId: string, key: string) {
   return and(eq(storageEntry.projectId, projectId), eq(storageEntry.key, key));
 }
 
-export function createProjectStorage(projectId: string): EngineHost["storage"] {
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function assertRoomForKey(tx: Transaction, projectId: string, maxEntries: number) {
+  const [stored] = await tx
+    .select({ total: count() })
+    .from(storageEntry)
+    .where(eq(storageEntry.projectId, projectId));
+  if ((stored?.total ?? 0) >= maxEntries) {
+    throw new Error(
+      `A project can store at most ${maxEntries} keys. Delete some before adding more.`,
+    );
+  }
+}
+
+export function createProjectStorage(
+  projectId: string,
+  maxEntries = maxStorageEntries,
+): EngineHost["storage"] {
   async function write(key: string, value: JsonValue) {
     if (JSON.stringify(value ?? null).length > maxStoredValueBytes) {
       throw new Error("A stored value can be at most 256 KB.");
     }
-    await db
-      .insert(storageEntry)
-      .values({ projectId, key, value })
-      .onConflictDoUpdate({
-        target: [storageEntry.projectId, storageEntry.key],
-        set: { value, updatedAt: new Date() },
-      });
+    await db.transaction(
+      async (tx) => {
+        const updated = await tx
+          .update(storageEntry)
+          .set({ value, updatedAt: new Date() })
+          .where(entryKey(projectId, key))
+          .returning({ key: storageEntry.key });
+        if (updated.length > 0) return;
+        await assertRoomForKey(tx, projectId, maxEntries);
+        await tx.insert(storageEntry).values({ projectId, key, value });
+      },
+      { behavior: "immediate" },
+    );
   }
 
   return {
@@ -69,6 +94,7 @@ export function createProjectStorage(projectId: string): EngineHost["storage"] {
             throw new Error(`The value stored under ${key} is not a number.`);
           }
           const next = current + by;
+          if (!entry) await assertRoomForKey(tx, projectId, maxEntries);
           await tx
             .insert(storageEntry)
             .values({ projectId, key, value: next })

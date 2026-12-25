@@ -353,7 +353,7 @@ describe("drive plugin", () => {
   test("update file content sends a media upload", async () => {
     const { requests } = await runAction(
       "drive.update_file_content",
-      { fileId: "f1", content: "new text" },
+      { fileId: "f1", content: "new text", mimeType: "text/plain" },
       () => ({ body: fileReply }),
     );
     const request = requests[0]!;
@@ -536,5 +536,55 @@ describe("drive plugin", () => {
     expect(
       await installOf("drive", "account")?.test?.({ values: installedValues(), http, net: noNet }),
     ).toBe("Connected as me@example.com.");
+  });
+});
+
+describe("drive hardening", () => {
+  const reply = () => ({ body: { id: "f1", name: "a.csv", mimeType: "text/csv" } });
+
+  test("update file content refuses a blank value without calling Drive", async () => {
+    for (const content of ["", "  ", null]) {
+      await expect(
+        runAction("drive.update_file_content", { fileId: "f1", content }, reply),
+      ).rejects.toThrow("would empty the file");
+    }
+  });
+
+  test("update file content keeps the type the file already has", async () => {
+    const { requests } = await runAction(
+      "drive.update_file_content",
+      { fileId: "f1", content: "a,b" },
+      reply,
+    );
+    expect(requests.map((request) => request.method)).toEqual(["GET", "PATCH"]);
+    expect(requests[1]?.headers?.["Content-Type"]).toBe("text/csv");
+  });
+
+  test("a file type with a line break never reaches the headers", async () => {
+    const file = fileValueOf({
+      name: "a.txt",
+      mimeType: "text/plain\r\nX-Evil: 1",
+      bytes: bytesOfText("a"),
+    });
+    await expect(
+      runAction("drive.update_file_content", { fileId: "f1", content: file }, reply),
+    ).rejects.toThrow("control characters");
+  });
+
+  test("a fullText search is not sorted", async () => {
+    const full = await runAction("drive.search_files", { query: "fullText contains 'a'" }, reply);
+    expect(urlOf(full.requests[0]!).searchParams.has("orderBy")).toBe(false);
+    const named = await runAction("drive.search_files", { query: "name = 'fullText'" }, reply);
+    expect(urlOf(named.requests[0]!).searchParams.get("orderBy")).toBe("modifiedTime desc");
+  });
+
+  test("a quote straight after a word cannot close the parentheses", async () => {
+    await expect(
+      runAction(
+        "drive.search_files",
+        { query: "name contains'a ' ) or ( name contains ' b'" },
+        reply,
+      ),
+    ).rejects.toThrow("without its pair");
   });
 });

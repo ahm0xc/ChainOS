@@ -54,6 +54,7 @@ export const runTriggers = [
   "mcp",
   "form",
   "poll",
+  "error",
 ] as const;
 export const runStatuses = [
   "queued",
@@ -105,6 +106,9 @@ export const workflow = sqliteTable(
       { onDelete: "set null" },
     ),
     isActive: integer("is_active", { mode: "boolean" }).default(false).notNull(),
+    errorWorkflowId: text("error_workflow_id").references((): AnySQLiteColumn => workflow.id, {
+      onDelete: "set null",
+    }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     deletedAt: integer("deleted_at", { mode: "timestamp_ms" }),
@@ -182,6 +186,9 @@ export const run = sqliteTable(
     parentRunId: text("parent_run_id").references((): AnySQLiteColumn => run.id, {
       onDelete: "set null",
     }),
+    sourceRunId: text("source_run_id").references((): AnySQLiteColumn => run.id, {
+      onDelete: "set null",
+    }),
     status: text("status", { enum: runStatuses }).default("queued").notNull(),
     input: text("input", { mode: "json" }).$type<JsonValue>(),
     error: text("error", { mode: "json" }).$type<RunError>(),
@@ -201,6 +208,7 @@ export const run = sqliteTable(
       .on(table.waitUntil)
       .where(sql`${table.status} = 'waiting'`),
     index("run_parent_idx").on(table.parentRunId),
+    index("run_source_idx").on(table.sourceRunId),
     index("run_snapshot_idx").on(table.snapshotId),
   ],
 );

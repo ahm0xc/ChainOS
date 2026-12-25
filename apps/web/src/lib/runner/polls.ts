@@ -6,20 +6,27 @@ import { and, eq, sql } from "drizzle-orm";
 
 import { isRunLimitError } from "~/lib/billing/limits";
 import { db } from "~/lib/db";
-import { workflowSchedule, workflowSnapshot } from "~/lib/db/schema";
+import { run, workflowSchedule, workflowSnapshot } from "~/lib/db/schema";
 import type { PollCursor } from "~/lib/db/schema";
+import { uuidv7 } from "~/lib/id";
 import { installedPluginIdOf } from "~/lib/plugins/availability";
 import { installedValuesOf } from "~/lib/plugins/service";
 
 import { createProjectStorage } from "./host";
 import { engineLimits } from "./limits";
 import { runPostgresQuery } from "./postgres";
-import { enqueueRun, queueRoomOf } from "./queue";
+import { enqueueRunWithId, queueRoomOf } from "./queue";
 
 export const maxItemsPerPoll = 20;
 const pollTimeoutMs = 30_000;
 
-type PollRow = { id: string; workflowId: string; nodeId: string; poll: PollCursor };
+type PendingItem = { id: string; input: JsonValue };
+
+// pending holds items the state has already moved past and that have no run yet. Each keeps the id
+// its run gets, so a check that stopped partway cannot start the same item twice.
+type StoredCursor = PollCursor & { pending?: PendingItem[] };
+
+type PollRow = { id: string; workflowId: string; nodeId: string; poll: StoredCursor };
 
 export type PollTarget = { schedule: PollRow; projectId: string; snapshotId: string };
 
@@ -31,9 +38,9 @@ function messageOf(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-async function saveCursor(row: PollRow, poll: PollCursor) {
+async function saveCursor(row: PollRow, poll: StoredCursor) {
   // Writing only over the cursor we read drops this result if the trigger was changed or reset meanwhile.
-  await db
+  const saved = await db
     .update(workflowSchedule)
     .set({ poll })
     .where(
@@ -41,7 +48,14 @@ async function saveCursor(row: PollRow, poll: PollCursor) {
         eq(workflowSchedule.id, row.id),
         sql`${workflowSchedule.poll} = ${JSON.stringify(row.poll)}`,
       ),
-    );
+    )
+    .returning({ id: workflowSchedule.id });
+  return saved.length > 0;
+}
+
+async function hasRun(runId: string) {
+  const [found] = await db.select({ id: run.id }).from(run).where(eq(run.id, runId));
+  return Boolean(found);
 }
 
 function withTimeout<T>(promise: Promise<T>, label: string) {
@@ -77,59 +91,79 @@ export async function firePoll(target: PollTarget, registry: Registry = builtInR
   const poll = definition?.trigger?.poll;
   if (!node || !definition || !poll || pollKeyOf(node) !== schedule.poll.key) return 0;
 
-  const isFirstCheck = schedule.poll.state === null;
+  let pending = schedule.poll.pending ?? [];
+  const isFirstCheck = schedule.poll.state === null && pending.length === 0;
   const limit = isFirstCheck
     ? maxItemsPerPoll
     : Math.min(maxItemsPerPoll, await queueRoomOf(schedule.workflowId));
   if (limit <= 0) return 0;
 
   let redact = (text: string) => text;
+  let stored = schedule;
   let state = schedule.poll.state;
   let started = 0;
   let error: string | null = null;
   try {
-    const installed = await installedValuesOf(
-      projectId,
-      definition.install,
-      installedPluginIdOf(node),
-    );
-    if (definition.install && !installed) {
-      throw new Error(`Choose a ${definition.install.label} plugin for ${node.key}.`);
-    }
-    redact = createRedactor(secretValuesOf(installed ?? {}, definition.install?.fields)).text;
-    const result: unknown = await withTimeout(
-      poll.poll({
-        ...createPluginContext({
-          plugin: definition.plugin,
-          host: { storage: createProjectStorage(projectId), postgres: runPostgresQuery },
-          limits: engineLimits(),
-          signal: AbortSignal.timeout(pollTimeoutMs),
-        }),
-        config: definition.config.parse(node.config),
-        installed,
-        state: schedule.poll.state,
-        limit,
-      }),
-      `Checking ${node.key}`,
-    );
-    if (!isPollResult(result)) throw new Error(`${definition.label} returned an invalid result.`);
-    if (result.items.length > limit) {
-      throw new Error(
-        `${definition.label} returned ${result.items.length} items when at most ${limit} were asked for.`,
-      );
-    }
-    for (const item of isFirstCheck ? [] : result.items) {
-      await enqueueRun({
-        workflowId: schedule.workflowId,
+    if (pending.length === 0) {
+      const installed = await installedValuesOf(
         projectId,
-        snapshotId,
-        trigger: "poll",
-        triggerNodeId: schedule.nodeId,
-        input: item,
-      });
-      started++;
+        definition.install,
+        installedPluginIdOf(node),
+      );
+      if (definition.install && !installed) {
+        throw new Error(`Choose a ${definition.install.label} plugin for ${node.key}.`);
+      }
+      redact = createRedactor(secretValuesOf(installed ?? {}, definition.install?.fields)).text;
+      const result: unknown = await withTimeout(
+        poll.poll({
+          ...createPluginContext({
+            plugin: definition.plugin,
+            host: { storage: createProjectStorage(projectId), postgres: runPostgresQuery },
+            limits: engineLimits(),
+            signal: AbortSignal.timeout(pollTimeoutMs),
+          }),
+          config: definition.config.parse(node.config),
+          installed,
+          state: schedule.poll.state,
+          limit,
+        }),
+        `Checking ${node.key}`,
+      );
+      if (!isPollResult(result)) throw new Error(`${definition.label} returned an invalid result.`);
+      if (result.items.length > limit) {
+        throw new Error(
+          `${definition.label} returned ${result.items.length} items when at most ${limit} were asked for.`,
+        );
+      }
+      const items = isFirstCheck ? [] : result.items;
+      if (items.length > 0) {
+        const found = items.map((input) => ({ id: uuidv7(), input }));
+        const cursor = {
+          key: schedule.poll.key,
+          state: result.state,
+          error: null,
+          pending: found,
+        };
+        if (!(await saveCursor(schedule, cursor))) return 0;
+        stored = { ...schedule, poll: cursor };
+        pending = found;
+      }
+      state = result.state;
     }
-    state = result.state;
+    for (const item of pending.slice(0, limit)) {
+      if (!(await hasRun(item.id))) {
+        await enqueueRunWithId(item.id, {
+          workflowId: schedule.workflowId,
+          projectId,
+          snapshotId,
+          trigger: "poll",
+          triggerNodeId: schedule.nodeId,
+          input: item.input,
+        });
+        started++;
+      }
+      pending = pending.slice(1);
+    }
   } catch (caught) {
     error = isRunLimitError(caught)
       ? `${messageOf(caught)} New items will be picked up again on a later check.`
@@ -138,6 +172,11 @@ export async function firePoll(target: PollTarget, registry: Registry = builtInR
       console.error(`Could not check ${node.key} of workflow ${schedule.workflowId}`, error);
     }
   }
-  await saveCursor(schedule, { key: schedule.poll.key, state, error });
+  await saveCursor(stored, {
+    key: schedule.poll.key,
+    state,
+    error,
+    ...(pending.length > 0 ? { pending } : {}),
+  });
   return started;
 }

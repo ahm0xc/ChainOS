@@ -72,7 +72,7 @@ Open your integration in Notion, go to **Webhooks** and choose **Create a subscr
 :::
 
 :::step{title="Find the verification token"}
-Notion sends a token. It shows up as a run of the workflow, in the trigger's output under `verificationToken`. That run stops after the trigger. Paste the token into Notion's **Verify** dialog.
+Notion sends a token. No run starts for it. ChainOS saves it on the project's **Storage** page under `notion:verification-token`. Copy it from there and paste it into Notion's **Verify** dialog. You can delete the entry afterwards.
 :::
 
 :::step{title="Add the token in ChainOS"}

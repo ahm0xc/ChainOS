@@ -49,8 +49,11 @@ function isPrivateIpv6(raw: string) {
   if (groups.length !== 8 || groups.some((group) => Number.isNaN(group))) return true;
   const first = groups[0]!;
   const leadingZeros = groups.slice(0, 5).every((group) => group === 0);
+  const translated =
+    groups.slice(0, 4).every((group) => group === 0) && groups[4] === 0xffff && groups[5] === 0;
   const mapped =
     (leadingZeros && (groups[5] === 0xffff || groups[5] === 0)) ||
+    translated ||
     (first === 0x64 && groups[1] === 0xff9b);
   if (mapped) {
     const high = groups[6]!;
@@ -63,6 +66,7 @@ function isPrivateIpv6(raw: string) {
     return isPrivateIpv4(`${high >> 8}.${high & 0xff}.${low >> 8}.${low & 0xff}`);
   }
   return (
+    (first === 0x2001 && groups[1] === 0) ||
     (first & 0xfe00) === 0xfc00 ||
     (first & 0xffc0) === 0xfe80 ||
     (first & 0xffc0) === 0xfec0 ||

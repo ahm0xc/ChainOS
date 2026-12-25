@@ -356,6 +356,7 @@ describe("icloud plugin", () => {
       recurring: false,
       transparency: "transparent",
       etag: '"etag-9"',
+      unexpandedSeries: false,
     });
   });
 
@@ -657,10 +658,101 @@ describe("icloud recurrence", () => {
     ]);
   });
 
+  test("counts a start that the rule does not match", () => {
+    expect(
+      expand("FREQ=WEEKLY;BYDAY=TU;COUNT=3", "20260105T090000Z", "2026-01-01", "2027-01-01"),
+    ).toEqual(["2026-01-06T09:00:00Z", "2026-01-13T09:00:00Z"]);
+  });
+
+  test("skips ahead to the range without losing the rhythm of the series", () => {
+    expect(expand("FREQ=DAILY;INTERVAL=3", "19700101T090000Z", "2026-03-01", "2026-03-08")).toEqual(
+      ["2026-03-02T09:00:00Z", "2026-03-05T09:00:00Z"],
+    );
+    expect(
+      expand("FREQ=WEEKLY;INTERVAL=2;BYDAY=TH", "19700101T090000Z", "2026-03-01", "2026-04-01"),
+    ).toEqual(["2026-03-12T09:00:00Z", "2026-03-26T09:00:00Z"]);
+    expect(
+      expand("FREQ=MONTHLY;INTERVAL=5", "19700115T090000Z", "2026-01-01", "2027-01-01"),
+    ).toEqual(["2026-04-15T09:00:00Z", "2026-09-15T09:00:00Z"]);
+    expect(
+      expand("FREQ=YEARLY;INTERVAL=4", "19720229T090000Z", "2026-01-01", "2033-01-01"),
+    ).toEqual(["2028-02-29T09:00:00Z", "2032-02-29T09:00:00Z"]);
+  });
+
   test("declines rules it cannot expand", () => {
     expect(parseRule("FREQ=HOURLY")).toBeNull();
     expect(parseRule("FREQ=YEARLY;BYWEEKNO=20")).toBeNull();
     expect(parseRule("FREQ=WEEKLY;BYDAY=XX")).toBeNull();
+  });
+});
+
+describe("icloud list events edge cases", () => {
+  const list = (data: string, config: Record<string, JsonValue> = {}) =>
+    runAction(
+      "icloud.list_events",
+      { calendar: "home", timeMin: "2026-03-01", timeMax: "2026-03-05", ...config },
+      (request) =>
+        request.method === "REPORT" ? { body: report([{ id: "series", data }]) } : undefined,
+    );
+
+  test("an override in another time zone replaces its occurrence", async () => {
+    const { output } = await list(
+      ics(
+        [
+          "UID:series",
+          "SUMMARY:Sync",
+          "DTSTART;TZID=America/New_York:20260302T090000",
+          "DTEND;TZID=America/New_York:20260302T100000",
+          "RRULE:FREQ=DAILY;COUNT=2",
+        ],
+        [
+          "UID:series",
+          "SUMMARY:Sync moved",
+          "RECURRENCE-ID;TZID=Europe/London:20260303T140000",
+          "DTSTART;TZID=America/New_York:20260303T110000",
+          "DTEND;TZID=America/New_York:20260303T120000",
+        ],
+      ),
+    );
+    expect((output.events as JsonRecord[]).map((event) => event.start)).toEqual([
+      "2026-03-02T09:00:00-05:00",
+      "2026-03-03T11:00:00-05:00",
+    ]);
+  });
+
+  test("a series that cannot be expanded is marked", async () => {
+    const { output } = await list(
+      ics(["UID:series", "SUMMARY:Hourly", "DTSTART:20250101T090000Z", "RRULE:FREQ=HOURLY"]),
+    );
+    expect(output).toMatchObject({
+      hasMore: true,
+      events: [{ start: "2025-01-01T09:00:00Z", unexpandedSeries: true }],
+    });
+  });
+
+  test("many old series with a UTC end stay quick and complete", async () => {
+    const series = ics([
+      "UID:series",
+      "DTSTART;TZID=America/New_York:19700101T090000",
+      "RRULE:FREQ=DAILY;UNTIL=20991231T000000Z",
+    ]);
+    const startedAt = performance.now();
+    const { output } = await runAction(
+      "icloud.list_events",
+      { calendar: "home", timeMin: "2026-03-01", timeMax: "2026-03-31", maxResults: "250" },
+      (request) =>
+        request.method === "REPORT"
+          ? {
+              body: report(
+                Array.from({ length: 100 }, (_, index) => ({ id: `s${index}`, data: series })),
+              ),
+            }
+          : undefined,
+    );
+    expect(performance.now() - startedAt).toBeLessThan(1500);
+    expect(output).toMatchObject({ count: 250, hasMore: true });
+    const first = (output.events as JsonRecord[])[0]!;
+    expect(first.start).toBe("2026-03-01T09:00:00-05:00");
   });
 });
 

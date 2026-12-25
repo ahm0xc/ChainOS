@@ -1,3 +1,4 @@
+import { createPluginContext } from "@repo/engine";
 import type { JsonValue, WorkflowGraph } from "@repo/engine/graph";
 import type { WebhookParseResult } from "@repo/engine/plugins";
 import { installedPluginField, nodeOf } from "@repo/engine/registry";
@@ -10,15 +11,36 @@ import { project, workflow, workflowSnapshot, workflowTrigger } from "~/lib/db/s
 import { uuidv7 } from "~/lib/id";
 import { installedValuesOf } from "~/lib/plugins/service";
 
+import { claimDelivery, releaseDelivery } from "./deliveries";
 import { finishHeldRequest, hasTestListener, holdRequest, takeTestListener } from "./held-requests";
+import { createProjectStorage } from "./host";
+import { engineLimits } from "./limits";
 import { activationStateOf } from "./plugin-webhooks";
-import { enqueueRunWithId, hasQueueRoom } from "./queue";
+import { enqueueIfRoom, hasQueueRoom } from "./queue";
 import { upsertSnapshot } from "./snapshots";
 
 const holdTimeoutMs = 30_000;
 
 export function reply(status: number, body: JsonValue, headers: Record<string, string> = {}) {
   return Response.json(body, { status, headers });
+}
+
+function queueFull() {
+  return reply(
+    429,
+    { error: "Too many runs are waiting for this workflow. Try again shortly." },
+    { "Retry-After": "5" },
+  );
+}
+
+// These addresses are on the app's own origin, so a browser sends the session cookie of whoever
+// opens one. Only a trigger with an installed plugin, which checks the caller, reads Authorization.
+export function inboundHeadersOf(request: Request, keepAuthorization = false) {
+  const headers = new Headers(request.headers);
+  headers.delete("cookie");
+  headers.delete("proxy-authorization");
+  if (!keepAuthorization) headers.delete("authorization");
+  return Object.fromEntries(headers.entries());
 }
 
 function notFound() {
@@ -95,6 +117,7 @@ export async function handleWebhook(request: Request, token: string, mode: "live
 
   const [found] = await db
     .select({
+      triggerId: workflowTrigger.id,
       nodeId: workflowTrigger.nodeId,
       activation: workflowTrigger.activation,
       workflowId: workflow.id,
@@ -158,7 +181,7 @@ export async function handleWebhook(request: Request, token: string, mode: "live
     parsed = await webhook.parse({
       request: {
         method: request.method,
-        headers: Object.fromEntries(request.headers.entries()),
+        headers: inboundHeadersOf(request, Boolean(definition.install)),
         query: Object.fromEntries(url.searchParams.entries()),
         body: parseBody(text, request.headers.get("content-type") ?? ""),
         text,
@@ -173,57 +196,82 @@ export async function handleWebhook(request: Request, token: string, mode: "live
     });
   }
   if (!("payload" in parsed)) {
+    if (parsed.store) {
+      const { storage } = createPluginContext({
+        plugin: definition.plugin,
+        host: { storage: createProjectStorage(found.projectId) },
+        limits: engineLimits(),
+      });
+      await storage.set(parsed.store.key, parsed.store.value);
+    }
     return responseOf(parsed.response.status, parsed.response.headers, parsed.response.body);
   }
   const payload: JsonValue = parsed.payload;
+  const answer = parsed.response;
 
-  if (!(await hasQueueRoom(found.workflowId))) {
-    return reply(
-      429,
-      { error: "Too many runs are waiting for this workflow. Try again shortly." },
-      { "Retry-After": "5" },
-    );
+  const dedupeKey = mode === "live" ? parsed.dedupeKey : undefined;
+  if (dedupeKey && !(await claimDelivery(found.projectId, found.triggerId, dedupeKey))) {
+    return answer
+      ? responseOf(answer.status, answer.headers, answer.body)
+      : reply(200, { duplicate: true });
   }
 
-  const testListener = mode === "test" ? takeTestListener(token) : null;
-  if (mode === "test" && !testListener) return notFound();
-
-  const snapshotId =
-    mode === "test"
-      ? (await upsertSnapshot(found.workflowId, graph)).id
-      : (found.publishedSnapshotId as string);
-
-  const runId = uuidv7();
-  const held = webhook.respondsLater?.(config) ? holdRequest(runId, holdTimeoutMs) : null;
+  let started = false;
   try {
-    await enqueueRunWithId(runId, {
-      workflowId: found.workflowId,
-      projectId: found.projectId,
-      snapshotId,
-      trigger: "webhook",
-      triggerNodeId: node.id,
-      input: payload,
-    });
-  } catch (error) {
-    if (!isRunLimitError(error)) throw error;
-    finishHeldRequest(runId, "canceled");
-    testListener?.("");
-    return reply(429, { error: "This workflow has used all the runs its plan allows this month." });
-  }
-  testListener?.(runId);
+    if (!(await hasQueueRoom(found.workflowId))) return queueFull();
 
-  if (!held) {
-    return parsed.response
-      ? responseOf(parsed.response.status, parsed.response.headers, parsed.response.body)
-      : reply(202, { runId });
-  }
+    const testListener = mode === "test" ? takeTestListener(token) : null;
+    if (mode === "test" && !testListener) return notFound();
 
-  const outcome = await held;
-  if (outcome.kind === "response") {
-    return responseOf(outcome.response.status, outcome.response.headers, outcome.response.body);
+    const snapshotId =
+      mode === "test"
+        ? (await upsertSnapshot(found.workflowId, graph)).id
+        : (found.publishedSnapshotId as string);
+
+    const runId = uuidv7();
+    const held = webhook.respondsLater?.(config) ? holdRequest(runId, holdTimeoutMs) : null;
+    try {
+      started = await enqueueIfRoom(runId, {
+        workflowId: found.workflowId,
+        projectId: found.projectId,
+        snapshotId,
+        trigger: "webhook",
+        triggerNodeId: node.id,
+        input: payload,
+      });
+      if (!started) {
+        finishHeldRequest(runId, "canceled");
+        testListener?.("");
+        return queueFull();
+      }
+    } catch (error) {
+      if (!isRunLimitError(error)) throw error;
+      finishHeldRequest(runId, "canceled");
+      testListener?.("");
+      return reply(429, {
+        error: "This workflow has used all the runs its plan allows this month.",
+      });
+    }
+    testListener?.(runId);
+
+    if (!held) {
+      return answer
+        ? responseOf(answer.status, answer.headers, answer.body)
+        : reply(202, { runId });
+    }
+
+    const outcome = await held;
+    if (outcome.kind === "response") {
+      return responseOf(outcome.response.status, outcome.response.headers, outcome.response.body);
+    }
+    if (outcome.kind === "timeout") {
+      return reply(504, { error: "The workflow did not reply within 30 seconds.", runId });
+    }
+    return reply(200, { runId, status: outcome.status });
+  } finally {
+    // A delivery that started no run is forgotten, so that the sender's retry is not skipped.
+    if (dedupeKey && !started) {
+      await releaseDelivery(found.projectId, found.triggerId, dedupeKey);
+    }
   }
-  if (outcome.kind === "timeout") {
-    return reply(504, { error: "The workflow did not reply within 30 seconds.", runId });
-  }
-  return reply(200, { runId, status: outcome.status });
 }

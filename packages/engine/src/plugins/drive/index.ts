@@ -21,6 +21,7 @@ import {
   fileSizeOf,
   folderMimeType,
   googleAppsPrefix,
+  headerMimeTypeOf,
   idOf,
   isBlank,
   mimeTypeOf,
@@ -31,6 +32,7 @@ import {
   permissionOf,
   stringOf,
   summaryOf,
+  usesFullText,
 } from "./files.ts";
 import { downloadOutput, fileOutput, searchOutput, shareOutput } from "./outputs.ts";
 import { driveSamples } from "./samples.ts";
@@ -94,6 +96,18 @@ function fileQuery(extra: Record<string, string> = {}) {
   return { supportsAllDrives: "true", fields: fileFields, ...extra };
 }
 
+async function storedMimeTypeOf(call: Omit<DriveCall, "request">, id: string) {
+  const file = await callDrive({
+    ...call,
+    request: {
+      path: `/files/${id}`,
+      query: { supportsAllDrives: "true", fields: "mimeType" },
+    },
+  });
+  const mimeType = isRecord(file) ? stringOf(file.mimeType) : null;
+  return mimeType && !mimeType.startsWith(googleAppsPrefix) ? mimeType : null;
+}
+
 export const drivePlugin = definePlugin({
   id: "drive",
   name: "Google Drive",
@@ -151,7 +165,7 @@ export const drivePlugin = definePlugin({
           name: "query",
           label: "Search",
           placeholder: "name contains 'invoice' and mimeType = 'application/pdf'",
-          help: "A Google Drive search query. Leave empty for the most recently changed files.",
+          help: "A Google Drive search query. Leave empty for the most recently changed files. Drive sorts a fullText search by relevance instead.",
         },
         folderIdField,
         {
@@ -174,7 +188,7 @@ export const drivePlugin = definePlugin({
       run: async ({ config, installed, http, signal }) => {
         const limit = limitOf(config.maxResults);
         const query = textOf(config.query).trim();
-        if (!isEnclosedQuery(query)) {
+        if (!isEnclosedQuery(query, { strictQuotes: true })) {
           throw new Error("The search has a quote or parenthesis without its pair.");
         }
         const folder = optionalIdOf(config.folderId, "a folder ID");
@@ -192,7 +206,7 @@ export const drivePlugin = definePlugin({
             path: "/files",
             query: {
               pageSize: String(limit),
-              orderBy: "modifiedTime desc",
+              ...(usesFullText(query) ? {} : { orderBy: "modifiedTime desc" }),
               corpora: "allDrives",
               supportsAllDrives: "true",
               includeItemsFromAllDrives: "true",
@@ -449,13 +463,31 @@ export const drivePlugin = definePlugin({
         content: z.json().default(""),
         mimeType: z.json().default(""),
       }),
-      fields: [fileIdField, contentField, contentTypeField],
-      validate: (config) => (isBlank(config.fileId) ? "Enter a file ID." : null),
+      fields: [
+        fileIdField,
+        contentField,
+        {
+          ...contentTypeField,
+          help: "Optional. Taken from the file when you pass one, otherwise the type the file already has.",
+        },
+      ],
+      validate: (config) => {
+        if (isBlank(config.fileId)) return "Enter a file ID.";
+        return isBlank(config.content) ? "Enter the new content." : null;
+      },
       run: async ({ config, installed, http, signal, limits, files }) => {
         const id = idOf(config.fileId, "a file ID");
+        if (isBlank(config.content)) {
+          throw new Error("Enter the new content. A blank value would empty the file.");
+        }
         const content = await contentOf(config.content, limits, files);
-        const mimeType = mimeTypeOf(config.mimeType) ?? content.mimeType ?? "text/plain";
         const call = { http, installed, signal, scope: writeScope };
+        const mimeType = headerMimeTypeOf(
+          mimeTypeOf(config.mimeType) ??
+            content.mimeType ??
+            (await storedMimeTypeOf(call, id)) ??
+            "text/plain",
+        );
         if (content.file) {
           const updated = await uploadInChunks({
             call,

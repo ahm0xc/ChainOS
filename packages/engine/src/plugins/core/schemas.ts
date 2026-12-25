@@ -34,6 +34,7 @@ export const coreConfigSchemas = {
   manual_trigger: z.object({
     input: z.string().default("{}"),
   }),
+  error_trigger: z.object({}),
   webhook_trigger: z.object({
     method: z.enum(["ANY", ...httpMethods]).default("ANY"),
     respond: z.enum(["immediately", "node"]).default("immediately"),
@@ -110,6 +111,9 @@ export const coreConfigSchemas = {
   run_workflow: z.object({
     workflowId: z.string().default(""),
     input: z.string().default(""),
+  }),
+  stop_and_error: z.object({
+    message: z.string().default(""),
   }),
   storage: z.object({
     operation: z.enum(["get", "set", "delete", "increment"]).default("get"),

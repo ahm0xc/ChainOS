@@ -106,6 +106,17 @@ export function mimeTypeOf(value: JsonValue) {
   return text;
 }
 
+export function headerMimeTypeOf(mimeType: string) {
+  if (/[^\x20-\x7e]/.test(mimeType)) {
+    throw new Error("The content type cannot contain line breaks or control characters.");
+  }
+  return mimeType;
+}
+
+export function usesFullText(query: string) {
+  return /\bfullText\b/i.test(query.replace(/(['"])(?:\\.|(?!\1)[^\\])*\1/g, " "));
+}
+
 export function nameOf(value: JsonValue, label: string) {
   const text = textOf(value).trim();
   if (!text) throw new Error(`Enter ${label}.`);

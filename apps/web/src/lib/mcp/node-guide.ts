@@ -11,12 +11,16 @@ export const expressionGuide = [
   "- secrets.<NAME>: a project secret, for example Bearer {{ secrets.API_KEY }}.",
   "Nodes from a plugin other than core have a type of <plugin>.<node>. A node can be used only when the plugin setup it needs is installed in the project. A node with a plugin field needs the id of an installed plugin of the type named in requiresPlugin; list_node_types and list_plugins give the ids, and install_plugin adds one.",
   "- loop.item and loop.index: the current item inside a Loop each branch.",
+  "- fromAI(name, description, type, default): in a node connected to an AI Agent's tools output, the argument the agent passes when it calls that node as a tool. The agent sees each fromAI name as a parameter; type is string, number, integer, boolean, object or array, and a default makes it optional. A tool node cannot connect onward; its result goes back to the agent.",
   "- run.id, run.resumeUrl and run.resumeFormUrl: this run, the address that resumes it at a Wait node set to a webhook call, and the page that resumes it at a Wait node set to a form.",
   "- today(), daysAgo(n), monthStart(monthsAgo) and monthEnd(monthsAgo): a date as YYYY-MM-DD, relative to the day the run started. daysAgo(1) is yesterday, monthStart(1) and monthEnd(1) span last month. On a Schedule Trigger the day is the scheduled day in the schedule's time zone; on other triggers it is the current UTC day.",
   "A field holding only one expression keeps the value type (object, number, list); mixed text becomes a string.",
   "The Code node body is plain JavaScript with the same names available; return the value the node outputs.",
   "Every workflow needs one trigger. Nodes run in connection order; an If, Switch or Loop picks which outputs continue.",
-  'onError "continue" lets the run go on when a node fails; its result is then { error }.',
+  'onError "continue" lets the run go on when a node fails; its result is then { error }. onError "errorOutput" adds an error output: a failure follows it with { error } and the normal outputs are skipped.',
+  "Stop and Error fails the run on purpose with its message.",
+  "A workflow with an Error Trigger can be set as another workflow's error workflow (set_error_workflow). It runs when that workflow fails, except for runs started by hand.",
+  "A node may set retry { maxTries 2-5, waitMs 0-5000 } to try again after failing, and timeoutMs (1000-3600000) to fail when it runs too long.",
 ].join("\n");
 
 export type InstalledPluginRef = { id: string; name: string; plugin: string; type: string };

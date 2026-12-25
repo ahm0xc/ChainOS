@@ -615,3 +615,36 @@ describe("youtube plugin", () => {
     );
   });
 });
+
+describe("youtube hardening", () => {
+  const uploadsRoute =
+    (videoCount: string): Route =>
+    (request) =>
+      pathOf(request) === "/channels"
+        ? {
+            body: {
+              items: [
+                {
+                  id: channelId,
+                  contentDetails: { relatedPlaylists: { uploads: "UU1" } },
+                  statistics: { videoCount },
+                },
+              ],
+            },
+          }
+        : errorReply(404, "playlistNotFound", "The playlist cannot be found.");
+
+  test("a channel with no videos gives an empty list", async () => {
+    for (const type of ["youtube.list_channel_videos", "youtube.key_list_channel_videos"]) {
+      const { output } = await runAction(type, { channel: channelId }, uploadsRoute("0"));
+      expect(output).toEqual({ videos: [], count: 0, hasMore: false, channelId });
+      await expect(runAction(type, { channel: channelId }, uploadsRoute("3"))).rejects.toThrow(
+        "could not find",
+      );
+    }
+  });
+
+  test("a link with a broken escape is refused clearly", () => {
+    expect(() => videoIdOf("https://youtu.be/%E0%A4%A")).toThrow("not a valid link");
+  });
+});

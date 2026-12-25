@@ -29,6 +29,8 @@ type Line = { indent: number; block: JsonRecord; canNest: boolean };
 
 const maxTextLength = 2000;
 
+export const maxArrayLength = 100;
+
 const maxDepth = 2;
 
 const lineBreakPattern = /\r\n?|[\n\u2028\u2029]/;
@@ -213,8 +215,12 @@ function segmentsOf(text: string, annotations: Annotations, link: string | null)
 
 function chunksOf(text: string) {
   const chunks: string[] = [];
-  for (let index = 0; index < text.length; index += maxTextLength) {
-    chunks.push(text.slice(index, index + maxTextLength));
+  for (let index = 0; index < text.length;) {
+    let end = index + maxTextLength;
+    const last = text.charCodeAt(end - 1);
+    if (end < text.length && last >= 0xd800 && last <= 0xdbff) end--;
+    chunks.push(text.slice(index, end));
+    index = end;
   }
   return chunks;
 }
@@ -265,6 +271,23 @@ function codeBlock(code: string, language: string): JsonRecord {
   return blockOf("code", { rich_text: plainRichText(code), language: languageOf(language) });
 }
 
+function splitLongBlock(block: JsonRecord): JsonRecord[] {
+  const type = stringOf(block.type) ?? "";
+  const body = block[type];
+  if (!isRecord(body) || !Array.isArray(body.rich_text)) return [block];
+  const items = body.rich_text;
+  const blocks: JsonRecord[] = [];
+  for (let index = 0; index === 0 || index < items.length; index += maxArrayLength) {
+    blocks.push(blockOf(type, { ...body, rich_text: items.slice(index, index + maxArrayLength) }));
+  }
+  return blocks;
+}
+
+function childCountOf(block: JsonRecord) {
+  const body = block[stringOf(block.type) ?? ""];
+  return isRecord(body) && Array.isArray(body.children) ? body.children.length : 0;
+}
+
 function indentOf(raw: string) {
   const leading = raw.match(/^[ \t]*/)?.[0] ?? "";
   return leading.replace(/\t/g, "    ").length;
@@ -276,7 +299,10 @@ function nest(lines: Line[]): JsonRecord[] {
   for (const line of lines) {
     while (stack.length > 0 && stack[stack.length - 1]!.indent >= line.indent) stack.pop();
     let parent = stack[stack.length - 1];
-    while (parent && parent.depth >= maxDepth) {
+    while (
+      parent &&
+      (parent.depth >= maxDepth || childCountOf(parent.line.block) >= maxArrayLength)
+    ) {
       stack.pop();
       parent = stack[stack.length - 1];
     }
@@ -303,17 +329,21 @@ export function blocksFromMarkdown(markdown: string): JsonRecord[] {
   let paragraph: string[] = [];
   let quote: string[] = [];
 
+  // Indented lines that follow belong under the last piece of a block that had to be split.
+  function add(block: JsonRecord, indent = 0, canNest = false) {
+    const pieces = splitLongBlock(block);
+    pieces.forEach((piece, index) => {
+      lines.push({ indent, block: piece, canNest: canNest && index === pieces.length - 1 });
+    });
+  }
+
   function flush() {
     if (paragraph.length > 0) {
-      lines.push({
-        indent: 0,
-        block: textBlock("paragraph", paragraph.join("\n")),
-        canNest: false,
-      });
+      add(textBlock("paragraph", paragraph.join("\n")));
       paragraph = [];
     }
     if (quote.length > 0) {
-      lines.push({ indent: 0, block: textBlock("quote", quote.join("\n")), canNest: false });
+      add(textBlock("quote", quote.join("\n")));
       quote = [];
     }
   }
@@ -331,7 +361,7 @@ export function blocksFromMarkdown(markdown: string): JsonRecord[] {
         code.push(rows[index]!);
         index++;
       }
-      lines.push({ indent: 0, block: codeBlock(code.join("\n"), fence[1] ?? ""), canNest: false });
+      add(codeBlock(code.join("\n"), fence[1] ?? ""));
       continue;
     }
     if (!line) {
@@ -372,7 +402,7 @@ export function blocksFromMarkdown(markdown: string): JsonRecord[] {
     }
     if (block) {
       flush();
-      lines.push({ indent: canNest ? indent : 0, block, canNest });
+      add(block, canNest ? indent : 0, canNest);
       continue;
     }
     paragraph.push(line);
@@ -383,12 +413,14 @@ export function blocksFromMarkdown(markdown: string): JsonRecord[] {
 
 export function blocksFromText(text: string, type: TextBlockType): JsonRecord[] {
   if (type === "divider") return [blockOf("divider", {})];
-  if (type === "code") return [codeBlock(text.replace(/\r\n?/g, "\n"), "plain text")];
+  if (type === "code") {
+    return splitLongBlock(codeBlock(text.replace(/\r\n?/g, "\n"), "plain text"));
+  }
   const lines = text
     .split(lineBreakPattern)
     .map((line) => line.trim())
     .filter(Boolean);
-  return lines.map((line) => {
+  const blocks = lines.map((line) => {
     if (type === "image") return imageBlock(line);
     if (type === "to_do") {
       const match = line.match(/^(?:[-*+]\s+)?\[( |x|X)\]\s*(.*)$/);
@@ -398,6 +430,7 @@ export function blocksFromText(text: string, type: TextBlockType): JsonRecord[] 
     }
     return textBlock(type, line);
   });
+  return blocks.flatMap(splitLongBlock);
 }
 
 export function blocksFromJson(value: JsonValue | undefined): JsonRecord[] {

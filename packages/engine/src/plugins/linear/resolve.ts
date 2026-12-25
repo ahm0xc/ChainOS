@@ -32,15 +32,15 @@ const lookupQuery = `query Lookup(
   $withLabels: Boolean!
   $withProject: Boolean!
 ) {
-  teams(filter: $team, first: 2) @include(if: $withTeam) { nodes { id key name } }
+  teams(filter: $team, first: 10) @include(if: $withTeam) { nodes { id key name } }
   workflowStates(filter: { team: $team }, first: 100) @include(if: $withStates) {
     nodes { id name type }
   }
-  users(filter: $user, first: 2) @include(if: $withUser) { nodes { id name } }
+  users(filter: $user, first: 10) @include(if: $withUser) { nodes { id name email } }
   issueLabels(filter: $labels, first: 100) @include(if: $withLabels) {
     nodes { id name isGroup team { id } }
   }
-  projects(filter: $project, first: 2) @include(if: $withProject) { nodes { id name } }
+  projects(filter: $project, first: 10) @include(if: $withProject) { nodes { id name } }
 }`;
 
 function same(first: string | null, second: string) {
@@ -73,9 +73,30 @@ function nodesOf(data: JsonRecord, field: string) {
   return listOf(recordOf(data[field])?.nodes).filter(isRecord);
 }
 
-function firstIdOf(data: JsonRecord, field: string, failure: string) {
-  const id = stringOf(nodesOf(data, field)[0]?.id);
-  if (!id) throw new Error(failure);
+// A team key or an email address belongs to one thing only, so it settles a name that several share.
+function onlyIdOf(
+  data: JsonRecord,
+  field: string,
+  options: {
+    wanted: string;
+    uniqueField?: string;
+    describe: (node: JsonRecord) => string;
+    missing: string;
+  },
+) {
+  const nodes = nodesOf(data, field);
+  const { uniqueField } = options;
+  const exact = uniqueField
+    ? nodes.filter((node) => same(stringOf(node[uniqueField]), options.wanted))
+    : [];
+  const matches = exact.length > 0 ? exact : nodes;
+  if (matches.length > 1) {
+    throw new Error(
+      `More than one match for ${options.wanted} in Linear: ${matches.map(options.describe).join(", ")}. Use one that is unique, or the ID.`,
+    );
+  }
+  const id = stringOf(matches[0]?.id);
+  if (!id) throw new Error(options.missing);
   return id;
 }
 
@@ -141,25 +162,31 @@ export async function lookup(call: Call, wanted: Wanted): Promise<Found> {
       })
     : {};
   const teamId = flags.withTeam
-    ? firstIdOf(
-        data,
-        "teams",
-        `Linear has no team ${team}. Use the key of the team, such as ENG, its name or its ID.`,
-      )
+    ? onlyIdOf(data, "teams", {
+        wanted: team ?? "",
+        uniqueField: "key",
+        describe: (node) => `${stringOf(node.name)} (${stringOf(node.key)})`,
+        missing: `Linear has no team ${team}. Use the key of the team, such as ENG, its name or its ID.`,
+      })
     : team;
   return {
     teamId,
     stateId: flags.withStates ? stateIdOf(data, status ?? "") : status,
     assigneeId: flags.withUser
-      ? firstIdOf(
-          data,
-          "users",
-          `Linear has no member ${assignee}. Use an email address, a full name, me or a user ID.`,
-        )
+      ? onlyIdOf(data, "users", {
+          wanted: assignee ?? "",
+          uniqueField: "email",
+          describe: (node) => `${stringOf(node.name)} <${stringOf(node.email)}>`,
+          missing: `Linear has no member ${assignee}. Use an email address, a full name, me or a user ID.`,
+        })
       : assignee,
     labelIds: labels.map((label) => (isUuid(label) ? label : labelIdOf(data, label, teamId))),
     projectId: flags.withProject
-      ? firstIdOf(data, "projects", `Linear has no project ${project}. Use its name or its ID.`)
+      ? onlyIdOf(data, "projects", {
+          wanted: project ?? "",
+          describe: (node) => `${stringOf(node.name)} (${stringOf(node.id)})`,
+          missing: `Linear has no project ${project}. Use its name or its ID.`,
+        })
       : project,
   };
 }

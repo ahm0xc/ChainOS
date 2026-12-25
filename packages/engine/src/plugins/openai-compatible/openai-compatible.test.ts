@@ -25,17 +25,18 @@ function fakeHttp(replies: Reply[]) {
         const reply = queue.shift() ?? {};
         return { status: reply.status ?? 200, headers: {}, body: reply.body ?? {} };
       },
-      downloadFile: async (input: PluginHttpRequest, file: { name: string }) => {
-        downloads.push(input);
-        if (input.url.includes("/fail")) throw new Error("The request failed with status 403.");
-        return {
-          status: 200,
-          headers: {},
-          body: "",
-          file: fileValueOf({ name: file.name, mimeType: "image/png", bytes: new Uint8Array([7]) }),
-        };
-      },
+      downloadFile: async () => ({ status: 200, headers: {}, body: "", file: null }),
       download: async (input: PluginHttpRequest): Promise<HttpBytesResponse> => {
+        if (!input.method) {
+          downloads.push(input);
+          if (input.url.includes("/fail")) throw new Error("The request failed with status 403.");
+          return {
+            status: 200,
+            headers: { "content-type": "image/webp; charset=binary" },
+            body: "",
+            bytes: new Uint8Array([7]),
+          };
+        }
         requests.push(input);
         const reply = queue.shift() ?? {};
         return {
@@ -334,7 +335,11 @@ describe("openai compatible plugin", () => {
       quality: "high",
     });
     expect(requests[0]?.sameOrigin).toBe(true);
-    expect(downloads).toEqual([{ url: "https://cdn.example.com/2.webp" }]);
+    expect(downloads).toEqual([{ url: "https://cdn.example.com/2.webp", timeoutMs: 120_000 }]);
+    expect((output.images as JsonValue[])[1]).toMatchObject({
+      name: "image-2.webp",
+      mimeType: "image/webp",
+    });
     expect(output.count).toBe(2);
     expect(output.model).toBe("gpt-image-1");
     expect(output.image).toMatchObject({ name: "image-1.webp", mimeType: "image/webp" });
@@ -641,5 +646,76 @@ describe("openai compatible plugin", () => {
       }),
     ).toBe("Connected to localhost:11434. 1 model available.");
     expect(local.requests[0]?.headers).toEqual({});
+  });
+
+  test("max tokens uses the name the server and model accept", async () => {
+    const sentFor = async (model: string, baseUrl: string) => {
+      const { requests } = await runAction(
+        "openai-compatible.chat",
+        { model, prompt: "Hi", maxTokens: "10" },
+        [{ body: answer }],
+        { baseUrl },
+      );
+      return Object.keys(requests[0]?.json as Record<string, JsonValue>).filter((key) =>
+        key.startsWith("max_"),
+      );
+    };
+    const openai = "https://api.openai.com/v1";
+    const local = "http://localhost:11434/v1";
+    expect(await sentFor("gpt-4o", openai)).toEqual(["max_completion_tokens"]);
+    expect(await sentFor("m", "https://x.openai.azure.com/openai/v1")).toEqual([
+      "max_completion_tokens",
+    ]);
+    for (const model of ["gpt-5-mini", "openai/o3", "openai.gpt-5"]) {
+      expect(await sentFor(model, local)).toEqual(["max_completion_tokens"]);
+    }
+    for (const model of ["gpt-4o", "gpt-oss:20b", "llama3.2"]) {
+      expect(await sentFor(model, local)).toEqual(["max_tokens"]);
+    }
+  });
+
+  test("a base url with a key in its query string is refused", () => {
+    expect(() => endpointOf({ baseUrl: "https://gw.example.com/v1?key=sk-secret" })).toThrow(
+      "Put a key in the API key field",
+    );
+    expect(() =>
+      endpointOf({ baseUrl: "https://gw.example.com/v1?api-version=2&token=t" }),
+    ).toThrow("query string");
+  });
+
+  test("attachments are measured by what is read, not by their declared size", async () => {
+    const real = fileValueOf({
+      name: "a.png",
+      mimeType: "image/png",
+      bytes: new Uint8Array(2 * 1024 * 1024),
+    });
+    const forged = { ...real, size: 1 };
+    await expect(
+      runAction("openai-compatible.chat", {
+        model: "m",
+        prompt: "Hi",
+        attachments: Array.from({ length: 40 }, () => forged),
+      }),
+    ).rejects.toThrow("larger than 5 MB");
+    await expect(
+      runAction("openai-compatible.chat", {
+        model: "m",
+        prompt: "Hi",
+        attachments: Array.from({ length: 51 }, () => "https://example.com/a.png"),
+      }),
+    ).rejects.toThrow("at most 50 attachments");
+  });
+
+  test("blank timeouts fall back to the defaults", async () => {
+    const chat = await runAction(
+      "openai-compatible.chat",
+      { model: "m", prompt: "Hi", timeoutSeconds: "" },
+      [{ body: answer }],
+    );
+    expect(chat.requests[0]?.timeoutMs).toBe(120_000);
+    const list = await runAction("openai-compatible.list_models", { timeoutSeconds: " " }, [
+      { body: { data: [] } },
+    ]);
+    expect(list.requests[0]?.timeoutMs).toBe(60_000);
   });
 });

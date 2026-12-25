@@ -5,7 +5,8 @@ import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
 import { noNet } from "../../test-net.ts";
 import type { InstallValues, PluginHttpRequest } from "../contract.ts";
 import { installOf, nodeOf } from "../registry.ts";
-import { decodeHeader, mailboxesOf, parseMailbox } from "./mime.ts";
+import { emailOf } from "./message.ts";
+import { decodeHeader, mailboxesOf, mailboxesOfHeader, parseMailbox } from "./mime.ts";
 
 type Reply = Partial<HttpResponseOutput>;
 
@@ -45,11 +46,15 @@ async function runAction(
   config: Record<string, JsonValue>,
   route: Route,
   installed: InstallValues = installedValues(),
+  source: Record<string, JsonValue> = config,
+  values: Record<string, JsonValue> = {},
 ) {
   const definition = nodeOf(type);
   if (!definition?.run) throw new Error(`${type} is not registered.`);
   const { http, requests } = fakeHttp(route);
   const result = await definition.run({
+    node: { config: source },
+    evaluate: async (expression: string) => values[expression] ?? null,
     config: definition.config.parse(config),
     installed,
     http,
@@ -379,5 +384,115 @@ describe("gmail plugin", () => {
     expect(await install?.test?.({ values: installedValues(), http, net: noNet })).toBe(
       "Connected as me@example.com.",
     );
+  });
+});
+
+describe("gmail hardening", () => {
+  const sent = () => ({ body: { id: "m1" } });
+
+  test("a value beside an address cannot add recipients", async () => {
+    const name = "x <evil@evil.com>, other@evil.com; more@evil.com\nlast@evil.com";
+    const { requests } = await runAction(
+      "gmail.send_email",
+      { to: `${name.replace(/\n/g, " ")} <support@acme.com>`, subject: "Hi" },
+      sent,
+      installedValues(),
+      { to: "{{ name }} <support@acme.com>" },
+      { name: name.replace(/\n/g, " ") },
+    );
+    const header = rawOf(requests[0] as PluginHttpRequest)
+      .split("\r\n")
+      .find((line) => line.startsWith("To: "));
+    expect(header?.endsWith('" <support@acme.com>')).toBe(true);
+    expect(mailboxesOfHeader(header?.slice(4)).map((item) => item.email)).toEqual([
+      "support@acme.com",
+    ]);
+  });
+
+  test("a value that is a whole entry is still a list", async () => {
+    const { requests } = await runAction(
+      "gmail.send_email",
+      { to: "a@x.com,b@x.com, Ada <c@x.com>", subject: "Hi" },
+      sent,
+      installedValues(),
+      { to: "{{ emails }}, Ada <{{ ada }}>" },
+      { emails: ["a@x.com", "b@x.com"], ada: "c@x.com" },
+    );
+    expect(rawOf(requests[0] as PluginHttpRequest)).toContain(
+      "To: a@x.com, b@x.com, Ada <c@x.com>",
+    );
+  });
+
+  test("an encoded comma in a header does not become a separator", () => {
+    const encoded = Buffer.from("evil@evil.com, Bob").toString("base64");
+    expect(mailboxesOfHeader(`=?UTF-8?B?${encoded}?= <a@x.com>`)).toEqual([
+      { name: "evil@evil.com, Bob", email: "a@x.com" },
+    ]);
+    expect(mailboxesOfHeader('"a\\", evil@evil.com, \\"" <a@x.com>')).toHaveLength(1);
+  });
+
+  test("control characters in an address are refused", () => {
+    expect(() => parseMailbox("a\u0000b@x.com")).toThrow("not an email address");
+    expect(() => parseMailbox("Ad\u0000a <a@x.com>")).toThrow("not an email address");
+  });
+
+  function replyRoute(headers: { name: string; value: string }[]) {
+    return (request: PluginHttpRequest): Reply =>
+      request.method === "POST"
+        ? { body: { id: "m2" } }
+        : { body: { threadId: "t1", payload: { headers } } };
+  }
+
+  test("reply unfolds References and falls back to From for an empty Reply-To", async () => {
+    const { requests } = await runAction(
+      "gmail.reply_to_email",
+      { messageId: "m1", body: "ok" },
+      replyRoute([
+        { name: "From", value: "ada@x.com" },
+        { name: "Reply-To", value: "" },
+        { name: "Message-Id", value: "<c@mail>" },
+        { name: "References", value: "<a@mail>\r\n <b@mail>" },
+      ]),
+    );
+    const raw = rawOf(requests.at(-1) as PluginHttpRequest);
+    expect(raw).toContain("To: ada@x.com\r\n");
+    expect(raw).toContain("References: <a@mail> <b@mail> <c@mail>\r\n");
+  });
+
+  test("reply to everyone is capped", async () => {
+    const many = Array.from({ length: 101 }, (_, index) => `p${index}@x.com`).join(", ");
+    await expect(
+      runAction(
+        "gmail.reply_to_email",
+        { messageId: "m1", body: "ok", recipients: "all" },
+        replyRoute([
+          { name: "From", value: "ada@x.com" },
+          { name: "To", value: many },
+        ]),
+      ),
+    ).rejects.toThrow("at most 100");
+  });
+
+  test("bodies are read in the charset their part declares", () => {
+    const part = (bytes: Buffer) => ({
+      payload: {
+        mimeType: "text/plain",
+        headers: [{ name: "Content-Type", value: 'text/plain; charset="ISO-8859-1"' }],
+        body: { data: bytes.toString("base64url") },
+      },
+    });
+    expect(emailOf(part(Buffer.from("café", "latin1"))).text).toBe("café");
+    expect(emailOf(part(Buffer.from("café", "utf8"))).text).toBe("café");
+  });
+
+  test("a send that fails with 503 is not repeated", async () => {
+    let posts = 0;
+    await expect(
+      runAction("gmail.send_email", { to: "a@x.com", subject: "Hi" }, () => {
+        posts++;
+        return { status: 503 };
+      }),
+    ).rejects.toThrow("rate limiting");
+    expect(posts).toBe(1);
   });
 });

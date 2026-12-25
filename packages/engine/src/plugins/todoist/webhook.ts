@@ -3,7 +3,7 @@ import type { JsonValue } from "../../graph.ts";
 import type { InstallValues } from "../contract.ts";
 import { isRecord, listOf, stringOf } from "./api.ts";
 import type { JsonRecord } from "./api.ts";
-import { idOf, isBlank, labelsOf } from "./input.ts";
+import { idOf, isBlank, labelsOf, linkedIdOf } from "./input.ts";
 import { shapeComment, shapeProject, shapeSection, shapeTask } from "./shape.ts";
 
 export const eventPresets = [
@@ -129,6 +129,20 @@ function taskOf(body: JsonValue): JsonRecord | null {
 
 export function projectFilterOf(value: JsonValue) {
   return isBlank(value) ? null : idOf(value, "project");
+}
+
+// Stricter than the run-time reading, which would take a one-word name for an ID and then match
+// nothing. Some 16-character IDs lack one of the letter cases, so only a digit is asked for.
+export function isProjectReference(text: string) {
+  return linkedIdOf(text) !== null || /^\d+$/.test(text) || /^(?=.*\d)[A-Za-z0-9]{16}$/.test(text);
+}
+
+// An app's webhook carries the events of everyone who authorized it. The connected account is
+// saved as "name (user 123)"; connections made before that have no ID and are not narrowed.
+export function isForAccount(body: JsonValue, account: string | undefined) {
+  const connected = /\(user (\w+)\)$/.exec(account ?? "")?.[1];
+  const recipient = isRecord(body) ? textOf(body.user_id ?? "") : "";
+  return !connected || recipient === connected;
 }
 
 export function isInProject(body: JsonValue, projectId: string | null) {

@@ -1,5 +1,7 @@
-import { textOf } from "../../expressions.ts";
-import type { JsonValue } from "../../graph.ts";
+import { parseTemplate, textOf } from "../../expressions.ts";
+import type { Evaluate } from "../../expressions.ts";
+import type { GraphNode, JsonValue } from "../../graph.ts";
+import { filledTextOf, splitParts } from "../template-parts.ts";
 
 export function requireText(value: JsonValue, message: string) {
   const text = textOf(value).trim();
@@ -21,6 +23,32 @@ export function itemsOf(value: JsonValue, message: string) {
         : [textOf(value)];
   if (items.length === 0) throw new Error(message);
   return items;
+}
+
+// Lines are split as the author typed them, before expressions are filled in, so a value from
+// outside stays one item however many line breaks it holds.
+export async function listItemsOf(
+  context: { node: GraphNode; evaluate: Evaluate },
+  name: string,
+  value: JsonValue,
+  message: string,
+) {
+  const source = context.node.config[name];
+  const parts = typeof source === "string" ? parseTemplate(source) : [];
+  if (typeof value !== "string" || !parts.some((part) => part.kind === "expression")) {
+    return itemsOf(value, message);
+  }
+  const lines: string[] = [];
+  if (parts.length === 1) lines.push(value);
+  else {
+    for (const line of splitParts(parts, /\r?\n/)) {
+      lines.push(await filledTextOf(line, context.evaluate));
+    }
+  }
+  return itemsOf(
+    lines.filter((line) => line.trim() !== ""),
+    message,
+  );
 }
 
 export function fieldArgsOf(pairs: { key: string; value: JsonValue }[]) {

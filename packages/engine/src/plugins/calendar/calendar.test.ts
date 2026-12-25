@@ -658,3 +658,55 @@ describe("calendar plugin", () => {
     ).toBe("Connected as ada@example.com.");
   });
 });
+
+describe("calendar concurrent attendee changes", () => {
+  test("respond to event is sent with the etag and redone once when the event changed", async () => {
+    let reads = 0;
+    let writes = 0;
+    const { requests } = await runAction(
+      "calendar.respond_to_event",
+      { eventId: "evt_1", response: "declined" },
+      (request): Reply => {
+        if (request.method === "PATCH") {
+          writes++;
+          return writes === 1 ? { status: 412 } : { body: { id: "evt_1" } };
+        }
+        reads++;
+        const others = reads === 1 ? "needsAction" : "accepted";
+        return {
+          body: {
+            etag: `"${reads}"`,
+            attendees: [
+              { email: "ada@example.com", self: true },
+              { email: "bob@example.com", responseStatus: others },
+            ],
+          },
+        };
+      },
+    );
+    const patches = requests.filter((request) => request.method === "PATCH");
+    expect(patches.map((request) => request.headers?.["If-Match"])).toEqual(['"1"', '"2"']);
+    expect(patches[1]?.json).toMatchObject({
+      attendees: [
+        { email: "ada@example.com", responseStatus: "declined" },
+        { email: "bob@example.com", responseStatus: "accepted" },
+      ],
+    });
+  });
+
+  test("update event gives up after a second conflict", async () => {
+    let writes = 0;
+    await expect(
+      runAction(
+        "calendar.update_event",
+        { eventId: "evt_1", attendeesMode: "add", attendees: "bob@example.com" },
+        (request) => {
+          if (request.method !== "PATCH") return { body: { etag: '"1"', attendees: [] } };
+          writes++;
+          return { status: 412 };
+        },
+      ),
+    ).rejects.toThrow("changed by someone else");
+    expect(writes).toBe(2);
+  });
+});

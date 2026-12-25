@@ -39,6 +39,7 @@ async function runAction(
   const { http, requests } = fakeHttp(replies);
   const result = await definition.run({
     config: definition.config.parse(config),
+    node: { config },
     installed,
     http,
   } as never);
@@ -67,7 +68,7 @@ describe("discord plugin", () => {
         method: "POST",
         url: "https://discord.com/api/v10/channels/222222222222222222/messages",
         headers: { Authorization: "Bot bot-token-abc" },
-        json: { content: "hello", embeds: [], allowed_mentions: { parse: ["users", "roles"] } },
+        json: { content: "hello", embeds: [], allowed_mentions: { parse: ["users"] } },
         failOnErrorStatus: false,
       },
     ]);
@@ -76,6 +77,42 @@ describe("discord plugin", () => {
       channelId: "222222222222222222",
       content: "hello",
       timestamp: "2026-12-11T10:00:00.000Z",
+    });
+  });
+
+  test("only roles typed into the message are pinged unless any role is allowed", async () => {
+    const definition = nodeOf("discord.send_message")!;
+    const content = "<@&111111111111111111> {{ body.note }}";
+    const resolved = "<@&111111111111111111> <@&999999999999999999> @everyone";
+    for (const [mentions, expected] of [
+      ["users", { parse: ["users"], roles: ["111111111111111111"] }],
+      ["roles", { parse: ["users", "roles"] }],
+    ] as const) {
+      const fake = fakeHttp([{ body: created }]);
+      await definition.run!({
+        config: definition.config.parse({
+          channelId: "222222222222222222",
+          content: resolved,
+          mentions,
+        }),
+        node: { config: { content } },
+        installed: bot,
+        http: fake.http,
+      } as never);
+      expect(fake.requests[0]?.json).toMatchObject({ allowed_mentions: expected });
+    }
+  });
+
+  test("a webhook saved for a thread posts into that thread", async () => {
+    const { requests } = await runAction(
+      "discord.send_webhook_message",
+      { content: "hello" },
+      { url: `${webhook.url}?thread_id=555555555555555555` },
+      [{ body: created }],
+    );
+    expect(requests[0]).toMatchObject({
+      url: webhook.url,
+      query: { wait: "true", thread_id: "555555555555555555" },
     });
   });
 

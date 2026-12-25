@@ -32,6 +32,7 @@ const crawl = {
   expiresAt: "2027-01-15T09:30:00.000Z",
   count: 2,
   hasMore: false,
+  nextCursor: null,
   pages: [
     page,
     {

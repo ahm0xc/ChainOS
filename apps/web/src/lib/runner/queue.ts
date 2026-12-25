@@ -26,6 +26,7 @@ export type EnqueueInput = {
   triggerNodeId: string;
   input: JsonValue;
   parentRunId?: string;
+  sourceRunId?: string;
 };
 
 export async function enqueueRunWithId(id: string, input: EnqueueInput) {
@@ -38,6 +39,7 @@ export async function enqueueRunWithId(id: string, input: EnqueueInput) {
     trigger: input.trigger,
     triggerNodeId: input.triggerNodeId,
     parentRunId: input.parentRunId,
+    sourceRunId: input.sourceRunId,
     input: input.input,
   };
   if (owner) await insertBillableRun(owner, values);
@@ -61,6 +63,25 @@ export async function queueRoomOf(workflowId: string) {
     .from(run)
     .where(and(eq(run.workflowId, workflowId), isUnfinished, eq(run.status, "queued")));
   return env.MAX_QUEUED_RUNS_PER_WORKFLOW - (queued?.total ?? 0);
+}
+
+const admissions = new Map<string, Promise<unknown>>();
+
+// Requests for one workflow take turns, so two of them cannot both take the last place in the queue.
+export function enqueueIfRoom(id: string, input: EnqueueInput) {
+  const previous = admissions.get(input.workflowId) ?? Promise.resolve();
+  const admitted = previous.then(async () => {
+    if (!(await hasQueueRoom(input.workflowId))) return false;
+    await enqueueRunWithId(id, input);
+    return true;
+  });
+  const settled = admitted
+    .catch(() => undefined)
+    .finally(() => {
+      if (admissions.get(input.workflowId) === settled) admissions.delete(input.workflowId);
+    });
+  admissions.set(input.workflowId, settled);
+  return admitted;
 }
 
 export async function cancelRun(runId: string): Promise<void> {

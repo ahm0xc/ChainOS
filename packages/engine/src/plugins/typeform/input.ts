@@ -1,5 +1,7 @@
-import { textOf } from "../../expressions.ts";
+import { parseTemplate, textOf } from "../../expressions.ts";
+import type { Evaluate } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
+import { isOneExpression, splitParts, textOfParts, writtenPartsOf } from "../template-parts.ts";
 import { apiHosts, maxListResults } from "./api.ts";
 
 export const responseStatuses = ["completed", "partial", "both"] as const;
@@ -62,6 +64,25 @@ export function linesOf(value: JsonValue | undefined) {
     ? value.map((item) => textOf(item))
     : textOf(value ?? "").split(/[\n,]/);
   return [...new Set(items.map((item) => item.trim()).filter(Boolean))];
+}
+
+function uniqueOf(items: string[]) {
+  return [...new Set(items.map((item) => item.trim()).filter(Boolean))];
+}
+
+export async function responseIdsOf(
+  source: JsonValue | undefined,
+  value: JsonValue,
+  evaluate: Evaluate,
+) {
+  if (typeof source === "string" && isOneExpression(parseTemplate(source))) {
+    return uniqueOf((Array.isArray(value) ? value : [value]).map((item) => textOf(item)));
+  }
+  const parts = writtenPartsOf(source);
+  if (!parts) return linesOf(value);
+  const ids: string[] = [];
+  for (const item of splitParts(parts, /[\n,]/)) ids.push(await textOfParts(item, evaluate));
+  return uniqueOf(ids);
 }
 
 export function choiceLabelsOf(value: JsonValue | undefined) {

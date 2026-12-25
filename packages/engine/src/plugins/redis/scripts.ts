@@ -18,9 +18,12 @@ end
 return items
 `.trim();
 
-// Taken items wait in a holding list (KEYS[2]) under a batch ID (KEYS[3]) until the next check
-// reports that batch as saved. A batch that was never saved is handed out again instead of being lost.
+// Each trigger has its own holding list (KEYS[2]) and batch ID (KEYS[3]), so triggers on one list
+// never hand out each other's items. Taken items wait there until the next check reports the batch
+// as saved, and a batch that was never saved is handed out again. KEYS[4] records when each trigger
+// last checked.
 export const takeScript = `
+redis.call('HSET', KEYS[4], ARGV[6], ARGV[7])
 local batch = redis.call('GET', KEYS[3])
 if batch and batch == ARGV[4] then
   redis.call('DEL', KEYS[2], KEYS[3])
@@ -55,6 +58,21 @@ end
 if #items == 0 then return {'', items} end
 redis.call('SET', KEYS[3], ARGV[5])
 return {ARGV[5], items}
+`.trim();
+
+// A trigger that stopped checking, because it was turned off, changed or removed, puts its waiting
+// items back in the list. A batch it already saved is dropped instead.
+export const reclaimScript = `
+local seen = redis.call('HGET', KEYS[4], ARGV[1])
+if seen and tonumber(seen) > tonumber(ARGV[2]) then return 0 end
+local batch = redis.call('GET', KEYS[3])
+if batch and batch == ARGV[4] then redis.call('DEL', KEYS[2]) end
+while redis.call('LLEN', KEYS[2]) > 0 do
+  redis.call(ARGV[3], KEYS[1], redis.call('RPOP', KEYS[2]))
+end
+redis.call('DEL', KEYS[3])
+redis.call('HDEL', KEYS[4], ARGV[1])
+return 1
 `.trim();
 
 export const nextStreamIdScript = `

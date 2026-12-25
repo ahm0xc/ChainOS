@@ -8,6 +8,7 @@ import { iconOf } from "~/components/editor/node-icons";
 type Logo = { src: string; tinted?: boolean };
 
 const logos: Record<string, Logo> = {
+  ai_agent: { src: "/plugin-icons/ai-agent.svg", tinted: true },
   airtable: { src: "/plugin-icons/airtable.svg" },
   calendar: { src: "/plugin-icons/calendar.svg" },
   calendly: { src: "/plugin-icons/calendly.svg" },

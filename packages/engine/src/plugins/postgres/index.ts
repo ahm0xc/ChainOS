@@ -55,6 +55,15 @@ function assignmentsOf(pairs: z.output<typeof pairSchema>[], label: string): Ass
   });
 }
 
+function jsonTextOf(value: JsonValue): JsonValue {
+  if (typeof value !== "string" || !/^\s*[[{]/.test(value)) return null;
+  try {
+    return JSON.parse(value) as JsonValue;
+  } catch {
+    return null;
+  }
+}
+
 function wholeNumberOf(value: JsonValue, fallback: number, max: number, label: string) {
   const text = textOf(value).trim();
   if (!text) return fallback;
@@ -122,6 +131,26 @@ async function run(
     maxRows: rowLimit,
     timeoutMs,
   });
+}
+
+// The driver encodes whatever it binds to a json column, so JSON typed as text would be saved as one
+// long string. It is read first, for the json columns only.
+async function withJsonColumns(
+  context: Parameters<typeof run>[0],
+  table: string,
+  lists: Assignment[][],
+) {
+  if (!lists.flat().some(({ value }) => jsonTextOf(value) !== null)) return lists;
+  const { rows } = await run(context, describeTableStatement(table));
+  const jsonColumns = new Set(
+    rows.flatMap((row) => (row.type === "json" || row.type === "jsonb" ? [row.name] : [])),
+  );
+  return lists.map((list) =>
+    list.map(({ column, value }) => ({
+      column,
+      value: jsonColumns.has(column) ? (jsonTextOf(value) ?? value) : value,
+    })),
+  );
 }
 
 const tableField: FieldSpec = {
@@ -225,7 +254,7 @@ export const postgresPlugin = definePlugin({
             { value: "require", label: "Require" },
             { value: "verify-full", label: "Verify full" },
           ],
-          help: "Require encrypts the connection. Verify full also checks the server's certificate.",
+          help: "Require encrypts but does not check who the server is, so someone between you and the database could pose as it. Verify full also checks the certificate and host name against public certificate authorities, so a self-signed certificate is refused. Disable sends everything unencrypted, and so can sslmode=prefer or allow in a connection string.",
           optional: true,
           redact: false,
         },
@@ -357,6 +386,7 @@ export const postgresPlugin = definePlugin({
           label: "Parameters",
           keyPlaceholder: "1",
           valuePlaceholder: "Value",
+          help: "To store JSON text in a json or jsonb column, write $1::text::jsonb in the SQL.",
           showWhen: { field: "paramSource", equals: ["pairs"] },
         },
         {
@@ -422,9 +452,12 @@ export const postgresPlugin = definePlugin({
       run: async (context) => {
         const { config } = context;
         const limit = wholeNumberOf(config.limit, defaultSelectLimit, maxRows, "Limit");
+        const [where] = await withJsonColumns(context, textOf(config.table), [
+          assignmentsOf(config.where, "Where"),
+        ]);
         const statement = selectStatement({
           table: textOf(config.table),
-          where: assignmentsOf(config.where, "Where"),
+          where: where!,
           orderBy: textOf(config.orderBy).trim(),
           direction: config.direction,
           limit,
@@ -523,10 +556,14 @@ export const postgresPlugin = definePlugin({
       ],
       run: async (context) => {
         const { config } = context;
+        const [set, where] = await withJsonColumns(context, textOf(config.table), [
+          assignmentsOf(config.set, "Set"),
+          assignmentsOf(config.where, "Where"),
+        ]);
         const statement = updateStatement({
           table: textOf(config.table),
-          set: assignmentsOf(config.set, "Set"),
-          where: assignmentsOf(config.where, "Where"),
+          set: set!,
+          where: where!,
         });
         return { output: await run(context, statement) };
       },
@@ -549,9 +586,12 @@ export const postgresPlugin = definePlugin({
       ],
       run: async (context) => {
         const { config } = context;
+        const [where] = await withJsonColumns(context, textOf(config.table), [
+          assignmentsOf(config.where, "Where"),
+        ]);
         const statement = deleteStatement({
           table: textOf(config.table),
-          where: assignmentsOf(config.where, "Where"),
+          where: where!,
         });
         return { output: await run(context, statement) };
       },

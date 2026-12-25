@@ -7,6 +7,7 @@ import { defaultLimits } from "../../types.ts";
 import type { HttpFileResponse, InstallValues, PluginHttpRequest } from "../contract.ts";
 import { fileValueOf } from "../files.ts";
 import { installOf, nodeOf, plugins } from "../registry.ts";
+import { responseIdsOf } from "./input.ts";
 import { signatureOf, webhookSecretOf } from "./webhook.ts";
 
 type Reply = Partial<HttpResponseOutput>;
@@ -64,6 +65,7 @@ async function runAction(
   if (!definition?.run) throw new Error(`${type} is not registered.`);
   const { http, requests } = fakeHttp(replies);
   const result = await definition.run({
+    node: { config },
     config: definition.config.parse(config),
     installed,
     http,
@@ -379,6 +381,26 @@ describe("typeform plugin", () => {
         { body: { items: [] } },
       ]),
     ).rejects.toThrow("has no response r9");
+  });
+
+  test("a value filled into a response ID cannot name more responses", async () => {
+    const evaluate = async () => "r1,r2";
+    expect(await responseIdsOf("{{ trigger.id }}", "r1,r2", evaluate)).toEqual(["r1,r2"]);
+    expect(await responseIdsOf("a, {{ trigger.id }}", "a, r1,r2", evaluate)).toEqual([
+      "a",
+      "r1,r2",
+    ]);
+    expect(await responseIdsOf("{{ ids }}", ["r1", "r2"], evaluate)).toEqual(["r1", "r2"]);
+    const definition = nodeOf("typeform.delete_responses")!;
+    await expect(
+      definition.run!({
+        config: definition.config.parse({ formId: "form1", responseIds: "r1,r2" }),
+        node: { config: { responseIds: "{{ trigger.id }}" } },
+        evaluate,
+        installed: install,
+        http: fakeHttp([]).http,
+      } as never),
+    ).rejects.toThrow("is not a response ID");
   });
 
   test("delete responses sends the ids", async () => {

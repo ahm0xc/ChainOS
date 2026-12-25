@@ -1,9 +1,20 @@
 import type { JsonValue } from "../../graph.ts";
 import type { PollResult } from "../contract.ts";
-import { accountOf, apiBase, isRecord, listAll, recordOf, stringOf } from "./api.ts";
+import {
+  accountOf,
+  apiBase,
+  isRecord,
+  listAll,
+  maxListResults,
+  recordOf,
+  stringOf,
+} from "./api.ts";
 import type { CalendlyCall } from "./api.ts";
 import { eventTypeIdOf, isBlank } from "./input.ts";
 import { idFromUri, meetingOf } from "./shape.ts";
+
+// The host gives up on a check after 30 seconds, so waits and further lookups stop before that.
+const pollBudgetMs = 20_000;
 
 type Cursor = { since: string; ids: string[] };
 
@@ -14,9 +25,11 @@ function cursorOf(state: JsonValue): Cursor | null {
 }
 
 export async function pollNewMeetings(
-  call: CalendlyCall,
+  source: CalendlyCall,
   watch: { eventType: JsonValue; state: JsonValue; limit: number },
 ): Promise<PollResult> {
+  const deadline = Date.now() + pollBudgetMs;
+  const call = { ...source, deadline };
   const eventType = isBlank(watch.eventType) ? null : eventTypeIdOf(watch.eventType);
   const account = await accountOf(call);
   const saved = cursorOf(watch.state);
@@ -33,7 +46,7 @@ export async function pollNewMeetings(
         sort: "start_time:asc",
       },
     },
-    Number.POSITIVE_INFINITY,
+    maxListResults,
   );
   const taken = events
     .flatMap((value) => {
@@ -46,10 +59,11 @@ export async function pollNewMeetings(
     })
     .sort((a, b) => a.time - b.time || a.id.localeCompare(b.id))
     .slice(0, watch.limit);
-  const last = taken.at(-1);
-  if (!last) return { items: [], state: saved };
   const items: JsonValue[] = [];
-  for (const { id, event } of taken) {
+  const checked: typeof taken = [];
+  for (const meeting of taken) {
+    if (checked.length > 0 && Date.now() >= deadline) break;
+    const { id, event } = meeting;
     const { items: invitees } = await listAll(
       call,
       {
@@ -58,10 +72,14 @@ export async function pollNewMeetings(
       },
       1,
     );
-    const invitee = recordOf(invitees[0]);
+    checked.push(meeting);
+    if (!isRecord(invitees[0])) continue;
+    const invitee = invitees[0];
     items.push(meetingOf(invitee, event, Boolean(invitee.old_invitee), { event, invitee }));
   }
-  const atLast = taken.filter(({ time }) => time === last.time).map(({ id }) => id);
+  const last = checked.at(-1);
+  if (!last) return { items: [], state: saved };
+  const atLast = checked.filter(({ time }) => time === last.time).map(({ id }) => id);
   const kept = last.time === since ? saved.ids : [];
   return {
     items,

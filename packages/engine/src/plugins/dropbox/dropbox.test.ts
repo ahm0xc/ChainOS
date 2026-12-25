@@ -120,6 +120,7 @@ async function runAction(
     storage?: PluginStorage;
     installed?: InstallValues;
     nodeId?: string;
+    workflowId?: string;
   } = {},
 ) {
   const definition = nodeOf(type);
@@ -134,6 +135,7 @@ async function runAction(
     files: createPluginFiles({ limits }),
     storage: extra.storage ?? memoryStorage().storage,
     node: { id: extra.nodeId ?? "node_1" },
+    workflowId: extra.workflowId,
   } as never);
   return {
     output: result.output,
@@ -422,6 +424,35 @@ describe("dropbox plugin", () => {
     );
   });
 
+  test("share refuses an existing link that is not what was asked for", async () => {
+    const link = {
+      url: "https://www.dropbox.com/scl/fi/abc/Report.csv?rlkey=k1&dl=0",
+      link_permissions: { resolved_visibility: { ".tag": "public" } },
+    };
+    const reply = (_request: unknown, path: string): Reply =>
+      path === "/sharing/create_shared_link_with_settings"
+        ? { status: 409, body: { error_summary: "shared_link_already_exists/metadata/." } }
+        : { body: { links: [link], has_more: false } };
+    const asked: Record<string, JsonValue>[] = [{ audience: "team" }, { expires: "2026-12-31" }];
+    for (const config of asked) {
+      await expect(
+        runAction("dropbox.share_file", { path: "/a.txt", ...config }, reply),
+      ).rejects.toThrow("different audience or expiry");
+    }
+  });
+
+  test("a broken % escape does not surface as a URIError", async () => {
+    await expect(
+      runAction("dropbox.get_file", { path: "https://www.dropbox.com/home/a%zz" }, () => ({})),
+    ).rejects.toThrow("broken % escape");
+    const saved = await runAction(
+      "dropbox.save_url",
+      { url: "https://example.com/a%zz.pdf" },
+      () => ({ body: { ".tag": "complete", name: "a%zz.pdf" } }),
+    );
+    expect(argsOf(saved.requests[0]!)).toMatchObject({ path: "/a%zz.pdf" });
+  });
+
   test("share returns the existing link when the file already has one", async () => {
     const link = {
       ".tag": "file",
@@ -430,6 +461,7 @@ describe("dropbox plugin", () => {
       name: "Report.csv",
       path_lower: "/reports/report.csv",
       link_permissions: { resolved_visibility: { ".tag": "public" } },
+      expires: "2026-12-31T00:00:00Z",
     };
     const { output, requests } = await runAction(
       "dropbox.share_file",
@@ -451,7 +483,7 @@ describe("dropbox plugin", () => {
       path: "/reports/report.csv",
       isFolder: false,
       visibility: "public",
-      expires: null,
+      expires: "2026-12-31T00:00:00Z",
       created: false,
     });
   });
@@ -620,6 +652,29 @@ describe("dropbox list changes", () => {
     expect(moved.output).toMatchObject({ started: true });
     await runAction("dropbox.list_changes", { folder: "/B" }, reply, { ...extra, nodeId: "n2" });
     expect([...store.keys()]).toEqual(["changes:node_1", "changes:n2"]);
+  });
+
+  test("each workflow keeps its own position, and an older position is taken over once", async () => {
+    const { storage, store } = memoryStorage();
+    const watching = JSON.stringify([installed.account, "", true]);
+    store.set("changes:node_1", { cursor: "old", watching });
+    const reply = () => ({ body: { entries: [], cursor: "next", has_more: false } });
+
+    const first = await runAction("dropbox.list_changes", {}, reply, {
+      storage,
+      installed,
+      workflowId: "w1",
+    });
+    expect(argsOf(first.requests[0]!)).toEqual({ cursor: "old" });
+    expect([...store.keys()]).toEqual(["changes:w1:node_1"]);
+
+    const copy = await runAction("dropbox.list_changes", {}, () => ({ body: { cursor: "now" } }), {
+      storage,
+      installed,
+      workflowId: "w2",
+    });
+    expect(copy.output).toMatchObject({ started: true });
+    expect(store.get("changes:w2:node_1")).toMatchObject({ cursor: "now" });
   });
 
   test("a cursor Dropbox dropped starts watching again", async () => {

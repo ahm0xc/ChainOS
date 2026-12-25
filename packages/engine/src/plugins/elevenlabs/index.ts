@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { textOf } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
+import { blankAsUnset } from "../blank-as-unset.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec, InstallValues, PluginHttp } from "../contract.ts";
 import {
@@ -11,6 +12,7 @@ import {
   costOf,
   downloadAudio,
   formDataOf,
+  isPermissionError,
   isRecord,
   maxTimeoutSeconds,
   numberOf,
@@ -117,11 +119,11 @@ const yesNoOptions = [
   { value: "yes", label: "Yes" },
 ];
 
-const timeoutConfig = z.coerce
-  .number()
-  .min(1)
-  .max(maxTimeoutSeconds)
-  .default(defaultTimeoutSeconds);
+function timeoutConfigOf(fallback: number) {
+  return blankAsUnset(z.coerce.number().min(1).max(maxTimeoutSeconds).default(fallback));
+}
+
+const timeoutConfig = timeoutConfigOf(defaultTimeoutSeconds);
 
 const timeoutField: FieldSpec = {
   kind: "text",
@@ -315,7 +317,12 @@ async function connectionMessage(http: PluginHttp, values: InstallValues) {
     return `Connected to ElevenLabs${tier}. ${plan.charactersRemaining.toLocaleString("en-US")} of ${plan.characterLimit.toLocaleString("en-US")} credits left.`;
   } catch (error) {
     if (!(error instanceof Error) || !error.message.startsWith("ElevenLabs refused")) throw error;
-    await callElevenLabs({ http, values, request: { url: `${apiBase}/v1/models` } });
+    try {
+      await callElevenLabs({ http, values, request: { url: `${apiBase}/v1/models` } });
+    } catch (modelsError) {
+      if (!isPermissionError(modelsError)) throw modelsError;
+      return "Connected to ElevenLabs. The key is restricted, so only the actions its permissions cover will work.";
+    }
     return "Connected to ElevenLabs. The key cannot read the subscription, so Get Subscription will not work with it.";
   }
 }
@@ -854,7 +861,7 @@ export const elevenlabsPlugin = definePlugin({
         modelId: z.enum(musicModels).default("music_v1"),
         outputFormat: z.enum(musicFormats).default("default"),
         fileName: z.json().default(""),
-        timeoutSeconds: z.coerce.number().min(1).max(maxTimeoutSeconds).default(300),
+        timeoutSeconds: timeoutConfigOf(300),
       }),
       fields: [
         {

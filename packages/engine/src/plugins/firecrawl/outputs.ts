@@ -125,7 +125,7 @@ export const crawlOutput = out.object(
       "The ID of the crawl. Get Crawl and Cancel Crawl take it.",
       "4f1c9d2e-7a3b-4c5d-9e8f-0a1b2c3d4e5f",
     ),
-    status: out.string("scraping, completed or cancelled.", "completed"),
+    status: out.string("scraping, completed, cancelled or failed.", "completed"),
     finished: out.boolean("Whether the crawl is over."),
     total: out.number("How many pages the crawl has found so far.", 12),
     completed: out.number("How many of them are scraped.", 12),
@@ -135,6 +135,9 @@ export const crawlOutput = out.object(
     ),
     count: out.number("How many pages are in pages.", 12),
     hasMore: out.boolean("Whether the crawl holds more pages than were returned."),
+    nextCursor: out.nullable(
+      out.string("Pass this to Get Crawl as Continue from to read the pages after these."),
+    ),
     pages: out.list(
       out.object(pageFields, "One crawled page."),
       "The pages scraped so far. Empty when the node did not wait.",

@@ -129,6 +129,7 @@ Clerk can deliver an event twice or out of order. Use `id` to skip repeats.
 ## Good to know
 
 - List nodes return up to **Most results** items, 100 by default and 1000 at most.
+- A filter of **Find Users**, **Count Users** or the **Search** of **List Organizations** that is filled from an expression fails the node when it comes out empty. Only a field you leave empty matches everything.
 - An invitation expires after 30 days by default. You can set 1 to 365 days.
 - Clerk limits app invitations to 100 an hour and organization invitations to 250 an hour.
 - There is no node that deletes a user.

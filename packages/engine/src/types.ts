@@ -138,6 +138,8 @@ export type ExecuteOptions = {
   installedPlugins?: Record<string, InstalledPlugin>;
   registry?: Registry;
   run?: RunInfo;
+  workflowId?: string;
+  deadline?: number;
   resume?: ResumeInput;
   host: EngineHost;
   limits: EngineLimits;
@@ -164,6 +166,8 @@ export type NodeTestOptions = {
   limits: EngineLimits;
   signal?: AbortSignal;
   run?: RunInfo;
+  workflowId?: string;
+  deadline?: number;
 };
 
 export type NodeTestResult = {

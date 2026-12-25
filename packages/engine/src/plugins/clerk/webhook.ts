@@ -79,12 +79,19 @@ export async function rejectionOf(
   if (!Number.isFinite(seconds) || Math.abs(now / 1000 - seconds) > toleranceSeconds) {
     return "The request timestamp is too far from the current time.";
   }
-  const expected = await signatureOf(signingKeyOf(values), `${id}.${timestamp}.${request.text}`);
+  const mismatch = "The signature does not match the signing secret of this workflow.";
+  let key: Uint8Array<ArrayBuffer>;
+  try {
+    key = signingKeyOf(values);
+  } catch {
+    return mismatch;
+  }
+  const expected = await signatureOf(key, `${id}.${timestamp}.${request.text}`);
   const matches = signatures
     .split(" ")
     .map((entry) => entry.split(","))
     .some(([version, signature]) => version === "v1" && isSame(signature ?? "", expected));
-  return matches ? null : "The signature does not match the signing secret of this workflow.";
+  return matches ? null : mismatch;
 }
 
 export function eventPatternsOf(preset: EventPreset, custom: JsonValue) {

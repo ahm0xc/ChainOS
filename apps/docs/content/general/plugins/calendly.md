@@ -77,7 +77,7 @@ Calendly reports a reschedule as a cancellation followed by a new booking. **Res
 
 ### New Meeting
 
-**New Meeting** needs no webhook or public address. It checks your upcoming meetings every 5 minutes unless **Check every** says otherwise. See [polling triggers](/general/workflows/triggers/#polling-triggers). Meetings booked while the workflow is off are skipped, and so are meetings canceled before a check. A group event starts one run when it is first booked, with its first invitee.
+**New Meeting** needs no webhook or public address. It checks your upcoming meetings every 5 minutes unless **Check every** says otherwise. See [polling triggers](/general/workflows/triggers/#polling-triggers). Meetings booked while the workflow is off are skipped, and so are meetings canceled before a check. A group event starts one run when it is first booked, with its first invitee. A check reads at most 1000 upcoming meetings, the soonest first, so a meeting beyond those is seen only once it moves within them.
 
 ## Actions
 

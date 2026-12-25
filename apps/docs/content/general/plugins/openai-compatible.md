@@ -49,7 +49,7 @@ A server on your own machine, such as Ollama or LM Studio, only works when Chain
 
 An extra `Authorization` header, in any case, replaces the Bearer header made from **API key**. Use it for gateways with another way to sign in. Extra headers cannot set `Content-Type`, `Content-Length`, `Transfer-Encoding`, `Host` or `Connection`, since each node sets those itself. Header values cannot contain line breaks. Each value in **Extra headers** is hidden in run history like the key, when it is at least 4 characters long.
 
-A query string on the base URL, such as `?api-version=2024-10-21`, is kept and sent on every request. A base URL with a user name or password in it is refused. Put the key in **API key** instead.
+An `api-version` query string on the base URL, such as `?api-version=2024-10-21`, is kept and sent on every request. Any other query string is refused. A base URL with a user name or password in it is refused. Put the key in **API key** instead.
 
 ## Actions
 
@@ -67,18 +67,18 @@ A query string on the base URL, such as `?api-version=2024-10-21`, is kept and s
 
 Calls `POST /chat/completions`.
 
-| Field                  | Notes                                                                                                 |
-| ---------------------- | ----------------------------------------------------------------------------------------------------- |
-| **Model**              | The model name as the server knows it, such as `gpt-5-mini`, `llama-3.3-70b-versatile` or `llama3.2`. |
-| **System prompt**      | Optional instructions for the model.                                                                  |
-| **Prompt**             | What to ask. Can be left empty when **Images** is set.                                                |
-| **Images**             | Optional. An image file from another node, a link to an image, or a list of them.                     |
-| **Temperature**        | Optional. 0 to 2.                                                                                     |
-| **Max tokens**         | Optional. A cap on the length of the answer. Sent as `max_tokens`.                                    |
-| **Reasoning effort**   | **Model default**, `minimal`, `low`, `medium` or `high`. Sent as `reasoning_effort`.                  |
-| **Output**             | **Text**, **JSON**, or **JSON that follows a schema**.                                                |
-| **JSON schema**        | The schema to follow, for the last option.                                                            |
-| **Timeout in seconds** | 1 to 600. 120 by default.                                                                             |
+| Field                  | Notes                                                                                                                                       |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Model**              | The model name as the server knows it, such as `gpt-5-mini`, `llama-3.3-70b-versatile` or `llama3.2`.                                       |
+| **System prompt**      | Optional instructions for the model.                                                                                                        |
+| **Prompt**             | What to ask. Can be left empty when **Images** is set.                                                                                      |
+| **Images**             | Optional. An image file from another node, a link to an image, or a list of them.                                                           |
+| **Temperature**        | Optional. 0 to 2.                                                                                                                           |
+| **Max tokens**         | Optional. A cap on the length of the answer. Sent as `max_completion_tokens` to OpenAI and its newer models, and as `max_tokens` otherwise. |
+| **Reasoning effort**   | **Model default**, `minimal`, `low`, `medium` or `high`. Sent as `reasoning_effort`.                                                        |
+| **Output**             | **Text**, **JSON**, or **JSON that follows a schema**.                                                                                      |
+| **JSON schema**        | The schema to follow, for the last option.                                                                                                  |
+| **Timeout in seconds** | 1 to 600. 120 by default.                                                                                                                   |
 
 ```json
 {
@@ -197,7 +197,6 @@ The path cannot be a full URL, start with `//`, contain `.` or `..` segments, co
 - Not every server supports every node. Ollama has no image or speech endpoint, for example. A node the server does not support fails with the server's own error.
 - Servers that only speak a provider's own API, such as Anthropic's or Gemini's native formats, do not work unless they also offer an OpenAI-compatible endpoint.
 - Chat Completion accepts images only, as files or links. It does not accept PDFs. Image files are sent base64 encoded in a request of at most 5 MB, so they can total about 3.7 MB. Links do not count toward that, since the server fetches them itself.
-- Some OpenAI reasoning models expect `max_completion_tokens` and reject `max_tokens`. Leave **Max tokens** empty for those, or send the request with **Custom Request**.
 - **Reasoning effort** is sent only when it is not **Model default**. Some servers reject it for models without reasoning.
 - `usage` counts tokens only. It has no cost, since prices differ by provider.
 - The API key and the extra headers are only sent to the base URL. A request that is redirected to a different origin fails instead of following it.

@@ -154,11 +154,7 @@ export function createPluginHttp(options: {
         headers["Content-Type"] = "application/json";
       }
     }
-    if (
-      typeof body !== "string" &&
-      body !== null &&
-      body.byteLength > options.limits.maxHttpRequestBytes
-    ) {
+    if (body !== null && Buffer.byteLength(body) > options.limits.maxHttpRequestBytes) {
       throw new Error(
         `The request body is larger than ${Math.round(options.limits.maxHttpRequestBytes / 1024 / 1024)} MB and was not sent.`,
       );

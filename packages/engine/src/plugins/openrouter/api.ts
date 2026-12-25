@@ -26,11 +26,23 @@ export function numberOf(value: JsonValue | undefined) {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
+const headerTextPattern = /^[\t\x20-\x7e\x80-\xff]*$/;
+
+function headerTextOf(value: string | undefined, label: string) {
+  const text = (value ?? "").trim();
+  if (!headerTextPattern.test(text)) {
+    throw new Error(
+      `The ${label} has characters that cannot be sent to OpenRouter. Update the plugin and use plain letters, numbers and punctuation.`,
+    );
+  }
+  return text;
+}
+
 export function headersOf(values: InstallValues | null | undefined) {
   const key = (values?.apiKey ?? "").trim().replace(/^Bearer\s+/i, "");
   if (!key) throw new Error("The plugin has no API key.");
-  const referer = (values?.siteUrl ?? "").trim();
-  const title = (values?.appName ?? "").trim();
+  const referer = headerTextOf(values?.siteUrl, "Site URL");
+  const title = headerTextOf(values?.appName, "App name");
   return {
     Authorization: `Bearer ${key}`,
     ...(referer ? { "HTTP-Referer": referer } : {}),

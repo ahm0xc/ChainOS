@@ -1,8 +1,9 @@
 import type { RedisClient } from "./client.ts";
-import { listOf } from "./input.ts";
-import { popScript, takeScript } from "./scripts.ts";
+import { fieldsOf, listOf } from "./input.ts";
+import { popScript, reclaimScript, takeScript } from "./scripts.ts";
 
 const maxPoppedBytes = 4 * 1024 * 1024;
+export const idleConsumerMs = 60 * 60 * 1000;
 
 type ListEnd = "start" | "end";
 
@@ -22,29 +23,76 @@ export async function popItems(redis: RedisClient, key: string, end: ListEnd, co
 }
 
 // A Redis Cluster only runs a script whose keys share a hash tag, so the holding keys borrow the list's.
-export function holdingKeysOf(key: string) {
+// No consumer names the holding keys that every trigger on a list once shared.
+export function holdingKeysOf(key: string, consumer = "") {
   const base = /\{[^}]+\}/.test(key) ? key : `{${key}}`;
-  return { items: `${base}:chainos:pending`, batch: `${base}:chainos:pending:batch` };
+  const shared = `${base}:chainos:pending`;
+  const items = consumer ? `${shared}:${consumer}` : shared;
+  return { items, batch: `${items}:batch`, consumers: `${shared}:consumers` };
+}
+
+async function reclaimIdleItems(
+  redis: RedisClient,
+  input: { key: string; end: ListEnd; consumer: string; savedBatch: string; now: number },
+) {
+  const shared = holdingKeysOf(input.key);
+  const [seen, sharedCount] = await redis.pipeline([
+    ["HGETALL", shared.consumers],
+    ["LLEN", shared.items],
+  ]);
+  const cutoff = input.now - idleConsumerMs;
+  const idle = Object.entries(fieldsOf(seen ?? null))
+    .filter(([consumer, at]) => consumer !== input.consumer && Number(at) <= cutoff)
+    .map(([consumer]) => consumer);
+  if (Number(sharedCount) > 0) idle.push("");
+  for (const consumer of idle) {
+    const holding = holdingKeysOf(input.key, consumer);
+    await redis.send(
+      "EVAL",
+      reclaimScript,
+      "4",
+      input.key,
+      holding.items,
+      holding.batch,
+      holding.consumers,
+      consumer,
+      String(cutoff),
+      input.end === "start" ? "LPUSH" : "RPUSH",
+      input.savedBatch,
+    );
+  }
 }
 
 export async function takeItems(
   redis: RedisClient,
-  input: { key: string; end: ListEnd; count: number; savedBatch: string; nextBatch: string },
+  input: {
+    key: string;
+    end: ListEnd;
+    count: number;
+    consumer: string;
+    savedBatch: string;
+    nextBatch: string;
+  },
 ) {
-  const holding = holdingKeysOf(input.key);
+  const now = Date.now();
+  await reclaimIdleItems(redis, { ...input, now });
+  const holding = holdingKeysOf(input.key, input.consumer);
   const [batch, items] = listOf(
     await redis.send(
       "EVAL",
       takeScript,
-      "3",
+      "4",
       input.key,
       holding.items,
       holding.batch,
+      holding.consumers,
       String(input.count),
       String(maxPoppedBytes),
       popCommandOf(input.end),
       input.savedBatch,
       input.nextBatch,
+      input.consumer,
+      String(now),
     ),
   );
   return { batch: String(batch ?? ""), items: listOf(items ?? null) as string[] };

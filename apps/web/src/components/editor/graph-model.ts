@@ -1,8 +1,10 @@
 import { defaultHandle, renameKeyReferences } from "@repo/engine/graph";
 import type {
   AnnotationColor,
+  ErrorMode,
   GraphAnnotation,
   JsonValue,
+  NodeRetry,
   NodeType,
   WorkflowGraph,
 } from "@repo/engine/graph";
@@ -25,7 +27,9 @@ export type FlowNodeData = {
   nodeType: NodeType;
   key: string;
   config: Record<string, JsonValue>;
-  onError: "stop" | "continue";
+  onError: ErrorMode;
+  retry?: NodeRetry;
+  timeoutMs?: number;
 };
 
 export type FlowNode = Node<FlowNodeData, "workflow">;
@@ -170,6 +174,8 @@ export function toFlowNodes(graph: WorkflowGraph): FlowNode[] {
       key: node.key,
       config: node.config,
       onError: node.onError,
+      ...(node.retry ? { retry: node.retry } : {}),
+      ...(node.timeoutMs === undefined ? {} : { timeoutMs: node.timeoutMs }),
     },
   }));
 }
@@ -200,6 +206,8 @@ export function toGraph(
       },
       config: node.data.config,
       onError: node.data.onError,
+      ...(node.data.retry ? { retry: node.data.retry } : {}),
+      ...(node.data.timeoutMs === undefined ? {} : { timeoutMs: node.data.timeoutMs }),
     })),
     edges: edges.map((edge) => ({
       id: edge.id,

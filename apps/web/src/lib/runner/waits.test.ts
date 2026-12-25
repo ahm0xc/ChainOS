@@ -178,6 +178,87 @@ describe("waiting runs", () => {
     expect((await handleResumeWebhook(resumeRequest(runId), tokenOf(runId))).status).toBe(409);
   });
 
+  test("a link handed out for one wait cannot resume the next", async () => {
+    const target = await createWorkflow(
+      "two-approvals",
+      chain([
+        node("start", "manual_trigger"),
+        node("first", "wait", { resume: "webhook" }),
+        node("link", "set", { fields: [{ key: "url", value: "{{ run.resumeUrl }}" }] }),
+        node("second", "wait", { resume: "webhook" }),
+      ]),
+    );
+    const runId = await start(target);
+    await settled(runId, "waiting");
+    const firstToken = tokenOf(runId);
+    expect((await handleResumeWebhook(resumeRequest(runId), firstToken)).status).toBe(202);
+    for (let attempt = 0; attempt < 200; attempt++) {
+      const row = await runOf(runId);
+      if (row.status === "waiting" && (await checkpointOf(runId))?.nodeId === "second") break;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+
+    expect((await handleResumeWebhook(resumeRequest(runId), firstToken)).status).toBe(409);
+    expect(await resumeRun(runId, { resumedBy: "webhook" }, 0)).toBe(false);
+    expect((await runOf(runId)).status).toBe("waiting");
+
+    const sent = (await stepsOf(runId)).find((step) => step.nodeId === "link")?.output;
+    const url = (sent as { url: string }).url;
+    expect(url).not.toBe(runInfoOf(runId).resumeUrl);
+    const response = await handleResumeWebhook(
+      new Request(url, { method: "POST" }),
+      url.split("/").pop()!,
+    );
+    expect(response.status).toBe(202);
+    await settled(runId, "success");
+  });
+
+  test("waits reached side by side both take the link that was current then", async () => {
+    const target = await createWorkflow("side-by-side", {
+      nodes: [
+        node("start", "manual_trigger"),
+        node("left", "wait", { resume: "webhook" }),
+        node("right", "wait", { resume: "webhook" }),
+      ],
+      edges: [edge("start", "left"), edge("start", "right")],
+    });
+    const runId = await start(target);
+    await settled(runId, "waiting");
+    const token = tokenOf(runId);
+    const firstNode = (await checkpointOf(runId))?.nodeId;
+    expect((await handleResumeWebhook(resumeRequest(runId), token)).status).toBe(202);
+    for (let attempt = 0; attempt < 200; attempt++) {
+      const row = await runOf(runId);
+      if (row.status === "waiting" && (await checkpointOf(runId))?.nodeId !== firstNode) break;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    expect((await handleResumeWebhook(resumeRequest(runId), token)).status).toBe(202);
+    await settled(runId, "success");
+  });
+
+  test("the resume request never carries the caller's credentials into the run", async () => {
+    const target = await createWorkflow(
+      "credentials",
+      chain([node("start", "manual_trigger"), node("pause", "wait", { resume: "webhook" })]),
+    );
+    const runId = await start(target);
+    await settled(runId, "waiting");
+    const request = new Request(runInfoOf(runId).resumeUrl, {
+      headers: {
+        Cookie: "session=secret",
+        Authorization: "Basic c2VjcmV0",
+        "Proxy-Authorization": "Basic c2VjcmV0",
+        "X-Kept": "yes",
+      },
+    });
+    expect((await handleResumeWebhook(request, tokenOf(runId))).status).toBe(202);
+    await settled(runId, "success");
+    expect((await stepsOf(runId))[1]?.output).toMatchObject({ headers: { "x-kept": "yes" } });
+    expect(JSON.stringify((await stepsOf(runId))[1]?.output)).not.toMatch(
+      /cookie|authorization|c2VjcmV0/i,
+    );
+  });
+
   test("a form submission resumes the run with its values", async () => {
     const field = {
       id: "f1",

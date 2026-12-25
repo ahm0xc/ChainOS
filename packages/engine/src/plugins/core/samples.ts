@@ -56,4 +56,20 @@ export const coreSamples = {
     },
   } satisfies JsonValue,
   if: { result: true } satisfies JsonValue,
+  error_trigger: {
+    workflow: { id: "wf_sample", name: "Sync orders" },
+    run: {
+      id: "run_sample",
+      url: "https://chainos.example.com/p/default/wf_sample/runs/run_sample",
+      trigger: "schedule",
+      startedAt: "2026-01-15T09:00:00.000Z",
+      finishedAt: "2026-01-15T09:00:02.000Z",
+    },
+    error: {
+      message: "The request failed with status 503.",
+      nodeId: "node_sample",
+      nodeKey: "http_1",
+      nodeType: "http_request",
+    },
+  } satisfies JsonValue,
 };

@@ -12,6 +12,7 @@ export type ChangeOptions = {
   call: DropboxCall;
   storage: PluginStorage;
   key: string;
+  legacyKey?: string;
   path: string;
   recursive: boolean;
   include: (typeof includeOptions)[number];
@@ -65,7 +66,13 @@ export async function listChanges(options: ChangeOptions): Promise<JsonValue> {
     return result([], false, true);
   }
 
-  const saved = savedCursorOf(await storage.get(key), watching);
+  let source = key;
+  let stored = await storage.get(key);
+  if (stored === null && options.legacyKey) {
+    stored = await storage.get(options.legacyKey);
+    if (stored !== null) source = options.legacyKey;
+  }
+  const saved = savedCursorOf(stored, watching);
   let page: Page;
   if (saved) {
     const response = await requestDropbox(call, {
@@ -97,8 +104,10 @@ export async function listChanges(options: ChangeOptions): Promise<JsonValue> {
 
   // Two runs can start from the same position when Dropbox notifies twice in a row. The one
   // that finishes second finds the position already moved and returns nothing, not the same files.
-  if (savedCursorOf(await storage.get(key), watching) !== saved) return result([], false, false);
+  if (savedCursorOf(await storage.get(source), watching) !== saved) return result([], false, false);
   await storage.set(key, { cursor: page.cursor, watching });
+  // Left in place, a workflow copied later would pick up this old position and repeat its changes.
+  if (saved && source !== key) await storage.delete(source);
   const changes = entries.map(summaryOf).filter((change) => isWanted(change, options.include));
   return result(changes, page.hasMore, saved === null);
 }

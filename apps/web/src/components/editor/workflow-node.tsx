@@ -1,6 +1,6 @@
 import { defaultHandle } from "@repo/engine/graph";
 import type { OutputHandle } from "@repo/engine/plugins";
-import { installedPluginField, outputHandlesOf } from "@repo/engine/registry";
+import { installedPluginField, nodeHandlesOf } from "@repo/engine/registry";
 import { CheckCircleIcon as CheckCircleBoldIcon } from "@solar-icons/react/bold/check-circle";
 import { CloseCircleIcon as CloseCircleBoldIcon } from "@solar-icons/react/bold/close-circle";
 import { HourglassIcon as HourglassBoldIcon } from "@solar-icons/react/bold/hourglass";
@@ -90,7 +90,11 @@ export function WorkflowNode({ id, data, selected }: NodeProps<FlowNode>) {
   const canvas = useCanvas();
   const updateNodeInternals = useUpdateNodeInternals();
   const view = nodeViewOf(data.nodeType);
-  const handles = outputHandlesOf(data.nodeType, data.config);
+  const handles = nodeHandlesOf({
+    type: data.nodeType,
+    config: data.config,
+    onError: data.onError,
+  });
   const branches = handles.filter((handle) => handle.label !== null);
   const handleIds = handles.map((handle) => handle.id).join(" ");
   const status = canvas.statuses.get(id);

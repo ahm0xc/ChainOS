@@ -118,7 +118,7 @@ ChainOS adds the webhook to the store when you turn the workflow on, and removes
 
 `id` is the ID of the order, customer or product the event is about. Every Shopify node accepts it, so **Get Order** with `{{ trigger.id }}` reads the order in the same form as the other nodes return it, with amounts as numbers.
 
-Every request is checked against the client secret, so only your store can start the workflow. Shopify can deliver an event twice. Use `webhookId` to skip repeats.
+Every request is checked against the client secret and has to name the store in **Store address**, so only your store can start the workflow. Shopify can deliver an event twice. Use `webhookId` to skip repeats.
 
 ## Actions
 
@@ -265,7 +265,8 @@ A SKU made only of digits, such as a barcode, is first tried as a variant ID. St
 - List nodes return `count`, `hasMore` and `items`. **Most results** is 50 by default and 1000 at most. **Find Orders** lists up to 10 line items for each order and **Find Products** up to 10 variants for each product. **Get Order** and **Get Product** return up to 100.
 - **Search** takes plain words or [Shopify's search syntax](https://shopify.dev/docs/api/usage/search-syntax), such as `total_price:>100` or `tag_not:wholesale`.
 - **Cancel Order** runs in the background at Shopify, so the order can take a moment to show as cancelled. A cancellation cannot be undone.
-- **Create Order** takes products from the store only. Each line is a SKU or a variant ID, with a quantity in front when it is more than one, such as `2 x SHIRT-BLU-M`.
+- **Create Order** takes products from the store only. Each line is a SKU or a variant ID, with a quantity in front when it is more than one, such as `2 x SHIRT-BLU-M`. Lines for the same variant are added together.
+- Amounts use a point for decimals, such as `19.99`. A comma only works as a thousands separator, as in `1,234.50`. `19,99` and `1,234` are refused, because they can be read two ways.
 - **Update Variant** replaces every barcode of the variant with the one you enter.
 - **Update Inventory** only works for a variant with **Track quantity** turned on.
 - Shopify limits how much an app can ask for each second. ChainOS waits and tries again when it is told to slow down.

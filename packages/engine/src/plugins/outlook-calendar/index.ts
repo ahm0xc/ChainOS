@@ -41,12 +41,11 @@ import { outlookCalendarSamples } from "./samples.ts";
 import { calendarOf, eventOf, listOf, recordOf, stringOf, timeOf, zonedTextOf } from "./shape.ts";
 import {
   changesOf,
-  clientStateOf,
   eventFilters,
-  isSameText,
   notificationsOf,
   renewSubscription,
   subscribe,
+  trustedNotificationsOf,
   unsubscribe,
 } from "./webhook.ts";
 
@@ -234,7 +233,10 @@ async function ownBusyOf(
       busy.push(...busyBlockOf(item, status, record.isAllDay === true, timeZone));
     }
   }
-  return busy;
+  const error = view.hasNext()
+    ? "There are too many events in this range to check them all. Use a shorter range."
+    : null;
+  return { busy, error };
 }
 
 function peopleOf(value: JsonValue) {
@@ -316,7 +318,7 @@ export const outlookCalendarPlugin = definePlugin({
         },
       ],
       method: () => "POST",
-      parse: async ({ request, config, installed }) => {
+      parse: async ({ request, config, installed, state = null }) => {
         const validationToken = request.query.validationToken;
         if (validationToken) {
           return {
@@ -334,11 +336,10 @@ export const outlookCalendarPlugin = definePlugin({
         if (notifications.length === 0) {
           throw new Error("The request is not a Microsoft Graph change notification.");
         }
-        const expected = await clientStateOf(installed);
-        const trusted = notifications.filter((item) => isSameText(item.clientState, expected));
+        const trusted = await trustedNotificationsOf(notifications, state, installed);
         if (trusted.length === 0) {
           return answerOf(401, {
-            error: "The client state does not match the subscription this workflow set up.",
+            error: "The notification does not match the subscription this workflow set up.",
           });
         }
         const changes = changesOf(trusted, config.events);
@@ -455,7 +456,7 @@ export const outlookCalendarPlugin = definePlugin({
           output: {
             events,
             count: events.length,
-            hasMore,
+            hasMore: hasMore || view.hasNext(),
             from: zonedTextOf(Date.parse(from), timeZone),
             until: zonedTextOf(Date.parse(until), timeZone),
           },
@@ -971,13 +972,8 @@ export const outlookCalendarPlugin = definePlugin({
         const people = peopleOf(config.people);
         let schedules: { person: string; busy: BusyBlock[]; error: string | null }[];
         if (people.length === 0) {
-          schedules = [
-            {
-              person: installed?.account?.trim() || "me",
-              busy: await ownBusyOf(call, { from, until }, timeZone),
-              error: null,
-            },
-          ];
+          const own = await ownBusyOf(call, { from, until }, timeZone);
+          schedules = [{ person: installed?.account?.trim() || "me", ...own }];
         } else {
           const listed = await callCalendar({
             ...call,

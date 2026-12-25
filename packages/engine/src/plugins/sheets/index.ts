@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { Evaluate } from "../../expressions.ts";
 import type { GraphNode, JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec } from "../contract.ts";
@@ -26,6 +27,7 @@ import {
   isBlank,
   matches,
   openSheet,
+  ownFormulasIn,
   quotedTitleOf,
   readTable,
   rowObjectOf,
@@ -36,7 +38,7 @@ import {
   valuesPath,
   wholeNumberOf,
 } from "./sheet.ts";
-import type { OwnFormulas, SheetInfo, Spreadsheet } from "./sheet.ts";
+import type { SheetInfo, Spreadsheet } from "./sheet.ts";
 import { appendTo, updateIn } from "./write.ts";
 import type { Target } from "./write.ts";
 
@@ -138,7 +140,7 @@ const cellFormatField: FieldSpec = {
     { value: "formulas", label: "As if typed, formulas from data too" },
     { value: "raw", label: "Exactly as given" },
   ],
-  help: "As if typed turns 3.5 into a number, 2026-01-31 into a date and a formula written here, such as =SUM(A:A), into a formula. A formula that comes from data is kept as text unless you allow it, because it could send the contents of the sheet elsewhere. Exactly as given stores everything as it is.",
+  help: "As if typed turns 3.5 into a number, 2026-01-31 into a date and a formula written here, such as =SUM(A:A), into a formula. A formula that comes from data is kept as text unless you allow it, because it could send the contents of the sheet elsewhere. So a value put into your formula has to be a number, or sit inside quotes without quotes of its own. Exactly as given stores everything as it is.",
 };
 
 const matchByField: FieldSpec = {
@@ -162,7 +164,7 @@ const matchColumnField: FieldSpec = {
 };
 
 const rowDocs =
-  "Each row is an object keyed by the column names of the header row, plus rowNumber, the row it is on in the sheet.";
+  "Each row is an object keyed by the column names of the header row, plus rowNumber, the row it is on in the sheet. A column of your own called rowNumber is returned as rowNumber_column.";
 
 type CallContext = Omit<SheetsCall, "scope">;
 
@@ -206,27 +208,8 @@ function sheetNamesOf(value: JsonValue) {
   return names;
 }
 
-function ownFormulasOf(
-  source: Record<string, JsonValue>,
-  config: z.output<z.ZodObject<typeof rowFields>>,
-): OwnFormulas {
-  if (config.mapping === "json") {
-    const text = typeof source.data === "string" ? source.data : "";
-    return (value) => text.includes(JSON.stringify(value));
-  }
-  const pairs = Array.isArray(source.columns) ? source.columns : [];
-  const written = new Set(
-    config.columns.flatMap(({ value }, index) => {
-      const pair = pairs[index];
-      const text = isRecord(pair) ? pair.value : null;
-      return typeof text === "string" && /^\s*[=+-]/.test(text) ? [value] : [];
-    }),
-  );
-  return (value) => written.has(value);
-}
-
 async function targetOf(
-  context: CallContext & { node: GraphNode },
+  context: CallContext & { node: GraphNode; evaluate: Evaluate },
   config: z.output<z.ZodObject<typeof rowFields>>,
 ): Promise<Target> {
   const call = callOf(context, writeScope);
@@ -238,7 +221,10 @@ async function targetOf(
     headerRow: headerRowOf(config.headerRow),
     unknownColumns: config.unknownColumns,
     cellFormat: config.cellFormat,
-    ownFormulas: ownFormulasOf(context.node.config, config),
+    ownFormulas:
+      config.cellFormat === "user_entered"
+        ? await ownFormulasIn(context.node.config, config.mapping, context.evaluate)
+        : () => false,
   };
 }
 

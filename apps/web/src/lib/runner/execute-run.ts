@@ -14,6 +14,7 @@ import { resolveInstalledPlugins } from "~/lib/plugins/service";
 import { toRunView, toStepView } from "~/lib/runs/views";
 import { settingsOf } from "~/lib/settings/queries";
 
+import { startErrorWorkflow } from "./error-workflow";
 import { clearRunningNodes, publishRunEvent, setNodeRunning } from "./events";
 import { finishHeldRequest } from "./held-requests";
 import { createHost } from "./host";
@@ -100,6 +101,11 @@ async function finish(
     .returning();
   if (saved) publishRunEvent(row.id, { type: "finished", run: toRunView(saved) });
   finishHeldRequest(row.id, status);
+  if (status === "error" && saved) {
+    await startErrorWorkflow(saved, error).catch((failure: unknown) => {
+      console.error(`Could not start the error workflow for run ${row.id}`, failure);
+    });
+  }
 }
 
 export type RunOutcome = {
@@ -121,7 +127,9 @@ export async function executeRun(row: RunRow, parent?: RunContext): Promise<RunO
 
 async function executeSegment(row: RunRow, parent?: RunContext): Promise<RunOutcome> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(timeoutReason), env.RUN_TIMEOUT_MINUTES * 60_000);
+  const timeoutMs = env.RUN_TIMEOUT_MINUTES * 60_000;
+  const deadline = Math.min(Date.now() + timeoutMs, parent?.deadline ?? Number.POSITIVE_INFINITY);
+  const timer = setTimeout(() => controller.abort(timeoutReason), timeoutMs);
   const onParentAbort = () => controller.abort(parent?.signal.reason);
   if (parent?.signal.aborted) onParentAbort();
   parent?.signal.addEventListener("abort", onParentAbort, { once: true });
@@ -144,6 +152,7 @@ async function executeSegment(row: RunRow, parent?: RunContext): Promise<RunOutc
       rootRunId,
       depth: origin?.depth ?? (parent?.depth ?? -1) + 1,
       signal: controller.signal,
+      deadline,
     };
     const resume = (await loadResume(row.id)) ?? undefined;
 
@@ -167,7 +176,9 @@ async function executeSegment(row: RunRow, parent?: RunContext): Promise<RunOutc
       triggerPayload: row.input ?? null,
       secrets,
       installedPlugins,
-      run: runInfoOf(row.id),
+      run: runInfoOf(row.id, resume?.links.turn),
+      workflowId: row.workflowId,
+      deadline,
       resume,
       host: createHost(context, executeRun),
       limits: engineLimits(),
@@ -196,7 +207,7 @@ async function executeSegment(row: RunRow, parent?: RunContext): Promise<RunOutc
 
     if (result.status === "waiting") {
       clearTimeout(timer);
-      const paused = await saveWait(row, result.journal, result.wait);
+      const paused = await saveWait(row, result.journal, result.wait, resume?.links);
       if ("error" in paused) {
         await deleteCheckpoint(row.id);
         const outcome = { output: result.output, error: paused.error };

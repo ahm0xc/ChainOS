@@ -9,6 +9,7 @@ export type AirtableCall = {
   http: PluginHttp;
   values: InstallValues | null | undefined;
   signal?: AbortSignal;
+  deadline?: number;
 };
 
 export type AirtableRequest = PluginHttpRequest & {
@@ -97,7 +98,8 @@ export async function callAirtable(
     });
     if (response.status < 400) return response.body;
     const delay = retryDelayOf(response, readOnly ?? method === "GET");
-    if (delay === null || delay > rateLimitWaitMs || attempt >= maxAttempts) {
+    const isTooLate = call.deadline !== undefined && Date.now() + (delay ?? 0) >= call.deadline;
+    if (delay === null || delay > rateLimitWaitMs || isTooLate || attempt >= maxAttempts) {
       throw new Error(failureOf(response, missing));
     }
     await sleep(delay, call.signal);
@@ -128,6 +130,9 @@ export async function listAll(
       };
     }
     if (!offset) return { items, hasMore: false };
+    if (call.deadline !== undefined && Date.now() >= call.deadline && items.length > 0) {
+      return { items, hasMore: true };
+    }
     await sleep(paceMs, call.signal);
   }
 }

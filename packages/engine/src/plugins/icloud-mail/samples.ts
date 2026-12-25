@@ -46,6 +46,7 @@ export const icloudMailSamples = {
     from: "john.smith@icloud.com",
     to: ["Jane Doe <jane.doe@example.com>"],
     cc: [],
+    warning: null,
   },
   reply: {
     sent: true,
@@ -54,6 +55,7 @@ export const icloudMailSamples = {
     subject: "Re: Invoice INV-1042 for January",
     to: ["Jane Doe <jane.doe@example.com>"],
     cc: [],
+    warning: null,
   },
   draft: {
     id: "Drafts:1712345679:57",

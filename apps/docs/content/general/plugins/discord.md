@@ -86,7 +86,12 @@ In ChainOS, open your project, go to the **Plugins** tab and choose the **+** on
 
 A message needs **Message**, **Embeds** or both.
 
-**Mentions** has three options: **Users and roles** (the default), **Users, roles, @everyone and @here**, and **Nobody**.
+**Mentions** has four options:
+
+- **Users, and roles typed in the message** (the default): users are notified, and so are the roles you wrote into **Message** as `<@&ID>`. A role mention filled in by an expression does not notify anyone.
+- **Users and any role**: roles filled in by an expression are notified too.
+- **Users, roles, @everyone and @here**
+- **Nobody**
 
 ### Output
 

@@ -137,7 +137,9 @@ function durationOf(text: string, unit: WaitUnit, label: string) {
 }
 
 function timeOf(text: string) {
-  const value = text.trim();
+  const value = text
+    .trim()
+    .replace(/^(\d{4}-\d{2}-\d{2}) +(?=\d{2}:\d{2}(:\d{2}(\.\d+)?)?$)/, "$1T");
   const hasZone = /(z|[+-]\d{2}:?\d{2})$/i.test(value);
   const time = Date.parse(hasZone || !value.includes("T") ? value : `${value}Z`);
   if (!value || Number.isNaN(time)) {

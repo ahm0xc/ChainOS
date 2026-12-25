@@ -33,7 +33,9 @@ export const runStatuses = [
   "cancelled",
 ] as const;
 
-const repositoryPattern = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
+const repositoryPattern = /^[A-Za-z0-9_-]+\/[A-Za-z0-9._-]+$/;
+
+const digitsPattern = /^\d+$/;
 
 const maxFileBytes = 1024 * 1024;
 
@@ -77,7 +79,7 @@ export function repositoryUrl(config: { repository: JsonValue }, path = "") {
 export function numberOf(value: JsonValue | undefined, label: string) {
   const text = requiredText(value, label).replace(/^#/, "");
   const number = Number(text);
-  if (!Number.isInteger(number) || number < 1) {
+  if (!digitsPattern.test(text) || !Number.isSafeInteger(number) || number < 1) {
     throw new Error(`${text} is not a number. Enter ${label}, such as 42.`);
   }
   return number;

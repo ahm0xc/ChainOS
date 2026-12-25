@@ -74,22 +74,24 @@ Pauses the run, then carries on from the same place.
 | **On a webhook call**     | **Method**, **Give up after**                            | Something calls the run's resume address.        |
 | **On a form submission**  | The form's title, fields and messages, **Give up after** | Someone submits the run's form.                  |
 
+A **Date and time** without a time zone, such as `2027-01-31 09:00`, is read as UTC.
+
 ```json
 { "resumedBy": "time", "waitedSeconds": 7200 }
 ```
 
-`resumedBy` is `time`, `webhook`, `form`, `timeout` or `manual`. After a webhook call the result also holds `method`, `headers`, `query` and `body`. After a form it holds the submitted values by field name.
+`resumedBy` is `time`, `webhook`, `form`, `timeout` or `manual`. After a webhook call the result also holds `method`, `headers`, `query` and `body`, where `headers` leaves out `cookie`, `authorization` and `proxy-authorization`. After a form it holds the submitted values by field name.
 
 ### Resume addresses
 
-Every run has its own two addresses, which any node can read:
+Each webhook or form Wait of a run has its own two addresses. Any node can read the ones for the next such Wait:
 
 ```text
 {{ run.resumeUrl }}
 {{ run.resumeFormUrl }}
 ```
 
-Send one from a node before the Wait, for example in an email or a chat message. Anyone with the address can resume that run, so treat it like a password. It works only while the run is paused at a Wait node of the matching kind.
+Send one from a node before the Wait, for example in an email or a chat message. Anyone with the address can resume that run, so treat it like a password. It works only while the run is paused at the Wait it is for, of the matching kind. Once that Wait is over, the address does not resume a later one, so send the new one before each Wait, including each pass of a Loop.
 
 ### Long pauses
 

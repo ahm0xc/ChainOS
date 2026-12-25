@@ -132,6 +132,8 @@ Create templates in WhatsApp Manager and wait for approval. **List Templates** s
 
 `0 | 1042` is short for `0 | url | 1042`. The value of a `quick_reply` button comes back as `buttonId`.
 
+The lines and the `|` that split variables are the ones you type, so a value filled in by `{{ }}` stays inside its own variable. An expression that is the whole field gives a list, or one variable for **Body variables** and **Header variable**. A line you leave blank is skipped, but a variable that comes out blank among other lines or in a list is an error.
+
 ### Send Media
 
 **File** takes a file from an earlier node, a public link or a media ID. Limits are 5 MB for images, 16 MB for video and audio, 100 MB for documents and 500 KB for stickers, and no more than the server's request limit. Stickers are WebP. **Caption** is for images, videos and documents, up to 1024 characters.
@@ -143,6 +145,8 @@ Create templates in WhatsApp Manager and wait for approval. **List Templates** s
 | **Reply buttons** | Up to 3, titles up to 20 characters. One per line as `Title \| ID`.               |
 | **List**          | Up to 10 rows, titles up to 24 characters. One per line as `Title \| ID \| text`. |
 | **Link button**   | One button with a link, text up to 20 characters.                                 |
+
+For **Reply buttons** and **List**, the lines and the `|` that split them are the ones you type. A value filled in by `{{ }}` stays inside the title, ID or text you put it in. An expression that is the whole field gives the whole list.
 
 **Header** and **Footer** take up to 60 characters. The message takes up to 1024 characters, or 4096 for a list. Without an ID, the title is the ID. The ID comes back in `buttonId`.
 

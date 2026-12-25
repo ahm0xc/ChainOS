@@ -8,8 +8,8 @@ import { keyField, redisAction } from "./define.ts";
 import {
   fieldArgsOf,
   fieldsOf,
-  itemsOf,
   keyOf,
+  listItemsOf,
   listOf,
   optionalNumberOf,
   requireText,
@@ -85,11 +85,12 @@ export const collectionActions = {
         help: "Optional. One field name per line. All fields when empty.",
       },
     ],
-    plan: (config) => {
+    plan: async (config, context) => {
       const key = keyOf(config.key);
-      const names = textOf(config.fieldNames).trim()
-        ? itemsOf(config.fieldNames, "Enter a field name.").map((name) => name.trim())
+      const items = textOf(config.fieldNames).trim()
+        ? await listItemsOf(context, "fieldNames", config.fieldNames, "Enter a field name.")
         : [];
+      const names = items.map((name) => name.trim());
       return async (redis) => {
         if (names.length === 0) {
           const fields = fieldsOf(await redis.send("HGETALL", key));
@@ -138,9 +139,14 @@ export const collectionActions = {
         help: "One field name per line, or a list from another node.",
       },
     ],
-    plan: (config) => {
+    plan: async (config, context) => {
       const key = keyOf(config.key);
-      const names = itemsOf(config.fieldNames, "Enter at least one field name.");
+      const names = await listItemsOf(
+        context,
+        "fieldNames",
+        config.fieldNames,
+        "Enter at least one field name.",
+      );
       return async (redis) => done({ key, removed: await redis.send("HDEL", key, ...names) });
     },
   }),
@@ -168,9 +174,14 @@ export const collectionActions = {
         help: "Optional. Items at the other end are dropped once the list is longer than this.",
       },
     ],
-    plan: (config) => {
+    plan: async (config, context) => {
       const key = keyOf(config.key);
-      const values = itemsOf(config.values, "Enter at least one value to add.");
+      const values = await listItemsOf(
+        context,
+        "values",
+        config.values,
+        "Enter at least one value to add.",
+      );
       const maxLength = optionalNumberOf(config.maxLength, { label: "Most items", min: 1 });
       const push = [config.end === "start" ? "LPUSH" : "RPUSH", key, ...values];
       return async (redis) => {
@@ -269,9 +280,14 @@ export const collectionActions = {
     sample: redisSamples.addedToSet,
     config: z.object({ key: z.json().default(""), values: z.json().default("") }),
     fields: [keyField, valuesField("Members", valuesHelp)],
-    plan: (config) => {
+    plan: async (config, context) => {
       const key = keyOf(config.key);
-      const members = itemsOf(config.values, "Enter at least one member to add.");
+      const members = await listItemsOf(
+        context,
+        "values",
+        config.values,
+        "Enter at least one member to add.",
+      );
       return async (redis) => {
         const added = Number(await redis.send("SADD", key, ...members));
         return done({ key, added, isNew: added > 0 });
@@ -287,9 +303,14 @@ export const collectionActions = {
     sample: redisSamples.removed,
     config: z.object({ key: z.json().default(""), values: z.json().default("") }),
     fields: [keyField, valuesField("Members", valuesHelp)],
-    plan: (config) => {
+    plan: async (config, context) => {
       const key = keyOf(config.key);
-      const members = itemsOf(config.values, "Enter at least one member to remove.");
+      const members = await listItemsOf(
+        context,
+        "values",
+        config.values,
+        "Enter at least one member to remove.",
+      );
       return async (redis) => done({ key, removed: await redis.send("SREM", key, ...members) });
     },
   }),
@@ -420,9 +441,14 @@ export const collectionActions = {
     sample: redisSamples.removed,
     config: z.object({ key: z.json().default(""), values: z.json().default("") }),
     fields: [keyField, valuesField("Members", "One per line, or a list from another node.")],
-    plan: (config) => {
+    plan: async (config, context) => {
       const key = keyOf(config.key);
-      const members = itemsOf(config.values, "Enter at least one member to remove.");
+      const members = await listItemsOf(
+        context,
+        "values",
+        config.values,
+        "Enter at least one member to remove.",
+      );
       return async (redis) => done({ key, removed: await redis.send("ZREM", key, ...members) });
     },
   }),

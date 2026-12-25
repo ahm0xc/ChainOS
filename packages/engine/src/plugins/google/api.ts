@@ -142,6 +142,16 @@ function isRateLimit(response: HttpResponseOutput) {
   );
 }
 
+function canRetry(response: HttpResponseOutput, method: HttpMethod) {
+  // A 503 can arrive after Google has already done the work, so a POST is only sent again on a 429,
+  // which Google answers before acting. Sending twice could deliver an email or add a row twice.
+  return method === "POST" ? response.status === 429 : isRateLimit(response);
+}
+
+export function statusOf(error: unknown) {
+  return error instanceof Error && "status" in error ? error.status : null;
+}
+
 export function failureOf(service: GoogleService, response: HttpResponseOutput, scope: string) {
   const error = errorOf(response);
   const detail = typeof error?.message === "string" ? error.message : null;
@@ -180,8 +190,9 @@ async function send(
   let retried = false;
   for (;;) {
     const token = await accessTokenOf(http, installed);
+    const method = request.method ?? "GET";
     const input = {
-      method: request.method ?? "GET",
+      method,
       url: urlOf(service, request),
       headers: { ...request.headers, Authorization: `Bearer ${token}` },
       ...(request.json !== undefined ? { json: request.json } : {}),
@@ -201,12 +212,14 @@ async function send(
       forgetAccessToken(installed);
       continue;
     }
-    if (isRateLimit(response) && !retried) {
+    if (canRetry(response, method) && !retried) {
       retried = true;
       await sleep(retryDelayMs, signal);
       continue;
     }
-    throw new Error(failureOf(service, response, scope));
+    throw Object.assign(new Error(failureOf(service, response, scope)), {
+      status: response.status,
+    });
   }
 }
 

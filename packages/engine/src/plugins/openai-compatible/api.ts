@@ -45,6 +45,11 @@ export function endpointOf(values: InstallValues | null | undefined): Endpoint {
   if (url.username || url.password) {
     throw new Error("Put the key in the API key field, not in the base URL.");
   }
+  if ([...url.searchParams.keys()].some((name) => name.toLowerCase() !== "api-version")) {
+    throw new Error(
+      "The base URL cannot have a query string other than api-version. Put a key in the API key field, or in Extra headers.",
+    );
+  }
   url.hash = "";
   url.pathname = url.pathname.replace(/\/+$/, "");
   return { url, host: url.host };

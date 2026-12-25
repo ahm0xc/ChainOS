@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { JsonValue } from "../../graph.ts";
+import { blankAsUnset } from "../blank-as-unset.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec, InstallValues, PluginHttp } from "../contract.ts";
 import {
@@ -15,6 +16,7 @@ import {
   listOf,
   maxTimeoutSeconds,
   maxWaitSeconds,
+  keepingId,
   numberOf,
   readAgentRun,
   readTimeoutMs,
@@ -108,7 +110,9 @@ const yesNoOptions = [
   { value: "yes", label: "Yes" },
 ];
 
-const waitConfig = z.coerce.number().min(1).max(maxWaitSeconds).default(defaultWaitSeconds);
+const waitConfig = blankAsUnset(
+  z.coerce.number().min(1).max(maxWaitSeconds).default(defaultWaitSeconds),
+);
 
 function waitFields(what: string, help: string | null, getter: string): FieldSpec[] {
   return [
@@ -941,7 +945,11 @@ export const exaPlugin = definePlugin({
           signal,
           id,
           waitMs: config.waitSeconds * 1000,
-        });
+        }).catch(
+          keepingId(
+            `The agent run ${id} was started and may still be running. Read it with Get Agent Run instead of starting another one.`,
+          ),
+        );
         return { output: waitedRunOf(run) };
       },
     },
@@ -1164,7 +1172,11 @@ export const exaPlugin = definePlugin({
           id,
           waitMs: config.waitSeconds * 1000,
           items: true,
-        });
+        }).catch(
+          keepingId(
+            `The webset ${id} was created and may still be running. Read it with Get Webset instead of creating another one.`,
+          ),
+        );
         return { output: websetWithItemsOf(webset) };
       },
     },

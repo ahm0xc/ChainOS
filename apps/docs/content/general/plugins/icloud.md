@@ -55,7 +55,7 @@ Changing your Apple Account password revokes every app-specific password. Create
 
 **List Events** returns one event for each occurrence in the range, with moved and cancelled occurrences applied. Every occurrence of a series has the same `id`. Set **Expand recurring events** to **No** to get each series once, with its rules in `recurrence`.
 
-Daily, weekly, monthly and yearly rules are expanded. A series with a rule outside that, such as an hourly one, is returned once.
+Daily, weekly, monthly and yearly rules are expanded. A series with a rule outside that, such as an hourly one, is returned once, with `unexpandedSeries` set to `true` and the start and end of its first occurrence. `hasMore` is then `true`. A listing expands at most about 5,000 occurrences, and also sets `hasMore` when it stops early.
 
 **Update Event** and **Delete Event** act on the whole series.
 

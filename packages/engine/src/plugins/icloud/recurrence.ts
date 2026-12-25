@@ -30,6 +30,7 @@ const maxSteps = 50_000;
 const maxWeekdayOrdinal = 5;
 
 export const maxOccurrences = 2000;
+export const occurrenceCost = 20;
 
 function numbersOf(value: string | undefined, lowest: number, highest: number) {
   if (!value) return [];
@@ -156,58 +157,83 @@ function matchesDay(rule: Rule, day: number) {
   return rule.byMonthDay.some((item) => (item < 0 ? total + 1 + item : item) === date.getUTCDate());
 }
 
-function* periodsOf(rule: Rule, firstDay: number): Generator<number[]> {
+function weekStartOf(rule: Rule, day: number) {
+  return day - ((weekdayOf(day) - rule.weekStart + 7) % 7) * dayMs;
+}
+
+function periodsBefore(rule: Rule, firstDay: number, threshold: number) {
+  const first = new Date(firstDay);
+  const target = new Date(threshold);
+  const years = target.getUTCFullYear() - first.getUTCFullYear();
+  const elapsed = {
+    DAILY: (threshold - firstDay) / dayMs,
+    WEEKLY: (threshold - weekStartOf(rule, firstDay)) / (7 * dayMs),
+    MONTHLY: years * 12 + target.getUTCMonth() - first.getUTCMonth(),
+    YEARLY: years,
+  }[rule.frequency];
+  return Math.max(0, Math.floor(elapsed / rule.interval) - 1);
+}
+
+function* periodsOf(
+  rule: Rule,
+  firstDay: number,
+  skipped: number,
+): Generator<{ from: number; days: number[] }> {
   const first = new Date(firstDay);
   const year = first.getUTCFullYear();
   const month = first.getUTCMonth();
   const date = first.getUTCDate();
   if (rule.frequency === "DAILY") {
-    for (let step = 0; ; step++) {
+    for (let step = skipped; ; step++) {
       const day = firstDay + step * rule.interval * dayMs;
-      yield matchesDay(rule, day) ? [day] : [];
+      yield { from: day, days: matchesDay(rule, day) ? [day] : [] };
     }
   }
   if (rule.frequency === "WEEKLY") {
-    const weekStart = firstDay - ((weekdayOf(firstDay) - rule.weekStart + 7) % 7) * dayMs;
+    const weekStart = weekStartOf(rule, firstDay);
     const chosen = rule.byDay.length > 0 ? rule.byDay.map((item) => item.day) : [first.getUTCDay()];
     const offsets = [...new Set(chosen.map((day) => (day - rule.weekStart + 7) % 7))].sort(
       (a, b) => a - b,
     );
     const monthsOnly: Rule = { ...rule, byDay: [], byMonthDay: [] };
-    for (let step = 0; ; step++) {
+    for (let step = skipped; ; step++) {
       const base = weekStart + step * rule.interval * 7 * dayMs;
-      yield offsets.map((offset) => base + offset * dayMs).filter((d) => matchesDay(monthsOnly, d));
+      const days = offsets.map((offset) => base + offset * dayMs);
+      yield { from: base, days: days.filter((day) => matchesDay(monthsOnly, day)) };
     }
   }
   if (rule.frequency === "MONTHLY") {
-    for (let step = 0; ; step++) {
+    for (let step = skipped; ; step++) {
       const index = month + step * rule.interval;
       const targetYear = year + Math.floor(index / 12);
       const targetMonth = index % 12;
-      if (rule.byMonth.length > 0 && !rule.byMonth.includes(targetMonth + 1)) {
-        yield [];
-        continue;
-      }
-      yield monthDaysOf(rule, targetYear, targetMonth, date).map((d) =>
-        Date.UTC(targetYear, targetMonth, d),
-      );
+      const isListed = rule.byMonth.length === 0 || rule.byMonth.includes(targetMonth + 1);
+      const days = isListed ? monthDaysOf(rule, targetYear, targetMonth, date) : [];
+      yield {
+        from: Date.UTC(targetYear, targetMonth, 1),
+        days: days.map((day) => Date.UTC(targetYear, targetMonth, day)),
+      };
     }
   }
   const months =
     rule.byMonth.length > 0 ? [...rule.byMonth].sort((a, b) => a - b).map((m) => m - 1) : [month];
-  for (let step = 0; ; step++) {
+  for (let step = skipped; ; step++) {
     const targetYear = year + step * rule.interval;
-    yield months.flatMap((targetMonth) =>
-      monthDaysOf(rule, targetYear, targetMonth, date).map((d) =>
-        Date.UTC(targetYear, targetMonth, d),
+    yield {
+      from: Date.UTC(targetYear, months[0]!, 1),
+      days: months.flatMap((targetMonth) =>
+        monthDaysOf(rule, targetYear, targetMonth, date).map((day) =>
+          Date.UTC(targetYear, targetMonth, day),
+        ),
       ),
-    );
+    };
   }
 }
 
 function isPastUntil(until: Until | null, local: number, start: IcsMoment) {
   if (!until) return false;
-  if (until.isInstant && start.kind === "zoned") {
+  const isClose = Math.abs(local - until.ms) <= dayMs;
+  if (isClose && until.isInstant && start.kind === "zoned") {
     return instantOfWall(local, start.zone) > until.ms;
   }
   return local > until.ms;
@@ -227,10 +253,19 @@ export function expandRule(input: {
   const timeOfDay = ((start.local % dayMs) + dayMs) % dayMs;
   const firstDay = start.local - timeOfDay;
   const starts: number[] = [];
-  let produced = 0;
+  const isStartMatched =
+    rule.count === null || periodsOf(rule, firstDay, 0).next().value?.days.includes(firstDay);
+  let produced = isStartMatched ? 0 : 1;
   let steps = 0;
-  const stepCost = (1 + rule.byDay.length) * Math.max(1, rule.byMonth.length);
-  for (const days of periodsOf(rule, firstDay)) {
+  const listSize = rule.byDay.length + rule.byMonthDay.length + rule.bySetPos.length;
+  const stepCost = (1 + listSize) * Math.max(1, rule.byMonth.length);
+  const lastWall = Math.min(untilMs, rule.until?.ms ?? untilMs) + dayMs;
+  const skipped =
+    rule.count === null
+      ? periodsBefore(rule, firstDay, fromMs - dayMs - Math.max(0, input.durationMs))
+      : 0;
+  for (const { from, days } of periodsOf(rule, firstDay, skipped)) {
+    if (from > lastWall) return { starts, isComplete: true };
     budget.steps -= stepCost;
     if (++steps > maxSteps || budget.steps < 0) return { starts, isComplete: false };
     for (const day of days) {
@@ -241,10 +276,13 @@ export function expandRule(input: {
       produced++;
       if (local > untilMs + dayMs) return { starts, isComplete: true };
       if (local + input.durationMs < fromMs - dayMs) continue;
-      const instant = instantOf({ ...start, local }, fallbackZone);
-      if (instant >= untilMs) return { starts, isComplete: true };
-      if (instant + input.durationMs <= fromMs && instant < fromMs) continue;
+      if (local < fromMs + dayMs || local >= untilMs - dayMs) {
+        const instant = instantOf({ ...start, local }, fallbackZone);
+        if (instant >= untilMs) return { starts, isComplete: true };
+        if (instant + input.durationMs <= fromMs && instant < fromMs) continue;
+      }
       starts.push(local);
+      budget.steps -= occurrenceCost;
       if (starts.length >= maxOccurrences) return { starts, isComplete: false };
     }
     if (rule.count !== null && produced >= rule.count) return { starts, isComplete: true };

@@ -160,6 +160,7 @@ Takes the **URL** of a site and returns up to **Most links** of its pages, 500 b
   "expiresAt": "2027-01-15T09:30:00.000Z",
   "count": 2,
   "hasMore": false,
+  "nextCursor": null,
   "pages": [{ "url": "https://example.com/", "markdown": "# Example Domain" }]
 }
 ```
@@ -168,9 +169,13 @@ Each page in `pages` has the same fields as the output of **Scrape**. Loop over 
 
 A crawl that is not over when the wait ends does not fail the node. It returns with `finished` set to `false` and the pages scraped so far, and the crawl keeps running at Firecrawl. Read it later with **Get Crawl**, for example after a **Wait** node.
 
+A crawl that fails after it read some pages returns them with `status` set to `failed`. The node only fails when there are no pages.
+
 ### Get Crawl
 
 Takes the **Crawl ID** from a **Crawl** node and returns the same output. It reads up to **Most pages** pages, 100 by default, and `hasMore` is true when the crawl holds more. **Wait for the crawl to finish** is off by default here, so the node reports the status as it is.
+
+When `hasMore` is true, `nextCursor` says where to read on. Pass it to **Continue from** in another **Get Crawl** node, such as `{{ nodes.crawl_1.nextCursor }}`, to get the pages after those.
 
 Firecrawl keeps the results of a crawl for 24 hours.
 

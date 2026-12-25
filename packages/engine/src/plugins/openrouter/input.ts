@@ -14,6 +14,7 @@ type ContentPart = {
 type NumberRule = { label: string; min: number; max: number; integer?: boolean };
 
 const requestOverheadBytes = 64 * 1024;
+const maxAttachments = 50;
 const urlPattern = /^(https?:\/\/|data:)/i;
 
 export function isBlank(value: JsonValue | undefined) {
@@ -111,25 +112,43 @@ export async function attachmentsOf(
   imagesOnly = false,
 ): Promise<ContentPart[]> {
   const items = listOf(value);
-  const bytes = items.reduce<number>(
-    (total, item) => total + (isFileValue(item) ? encodedBytesOf(item.size) : 0),
-    requestOverheadBytes,
-  );
-  if (bytes > limits.maxHttpRequestBytes) {
+  if (items.length > maxAttachments) {
+    throw new Error(
+      `A node can send at most ${maxAttachments} attachments, and this has ${items.length}.`,
+    );
+  }
+  const assertFits = (bytes: number) => {
+    if (bytes <= limits.maxHttpRequestBytes) return;
     const megabytes = Math.floor(limits.maxHttpRequestBytes / 1024 / 1024);
     throw new Error(
       `The attached files are larger than ${megabytes} MB once encoded, which is the most a node can send. Attach smaller files or pass links instead.`,
     );
-  }
+  };
+  assertFits(
+    items.reduce<number>(
+      (total, item) => total + (isFileValue(item) ? encodedBytesOf(item.size) : 0),
+      requestOverheadBytes,
+    ),
+  );
+  let sent = requestOverheadBytes;
+  const count = (bytes: number) => {
+    sent += bytes;
+    assertFits(sent);
+  };
+  const linkPart = (url: string) => {
+    count(url.length);
+    return partOfUrl(url, imagesOnly);
+  };
   const parts: ContentPart[] = [];
   for (const item of items) {
     if (isFileValue(item)) {
       const content = await files.bytes(item, limits.maxHttpRequestBytes);
+      count(encodedBytesOf(content.byteLength));
       parts.push(partOfFile(item, content, imagesOnly));
     } else if (typeof item === "string") {
-      parts.push(partOfUrl(item.trim(), imagesOnly));
+      parts.push(linkPart(item.trim()));
     } else if (isRecord(item) && typeof item.url === "string") {
-      parts.push(partOfUrl(item.url.trim(), imagesOnly));
+      parts.push(linkPart(item.url.trim()));
     } else {
       throw new Error("An attachment must be a file from another node or a link to one.");
     }

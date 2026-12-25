@@ -1579,4 +1579,52 @@ describe("exa input and shared rules", () => {
       node.fields.find((item) => item.name === name)?.label;
     expect(labelOf(search, "answerFrom")).toBe(labelOf(monitor, "answerFrom"));
   });
+
+  test("pollUntil retries passing errors but not lasting ones", async () => {
+    let reads = 0;
+    const done = await pollUntil({
+      read: async () => {
+        reads++;
+        if (reads === 1) throw Object.assign(new Error("bad gateway"), { status: 502 });
+        if (reads === 2) throw new Error("socket hang up");
+        return "completed";
+      },
+      isRunning: (status) => status === "running",
+      waitMs: 1000,
+      pollMs: [1],
+    });
+    expect(done).toBe("completed");
+    let refused = 0;
+    await expect(
+      pollUntil({
+        read: async () => {
+          refused++;
+          throw Object.assign(new Error("refused"), { status: 401 });
+        },
+        isRunning: () => true,
+        waitMs: 1000,
+        pollMs: [1],
+      }),
+    ).rejects.toThrow("refused");
+    expect(refused).toBe(1);
+  });
+
+  test("a failed wait names the job that was started", async () => {
+    await expect(
+      runAction("exa.run_agent", { query: "q", wait: "yes" }, [
+        { body: { id: "run_1", status: "queued" } },
+        { status: 401 },
+      ]),
+    ).rejects.toThrow("The agent run run_1 was started");
+    await expect(
+      runAction("exa.create_webset", { query: "q", wait: "yes" }, [
+        { body: { id: "webset_1", status: "running" } },
+        { status: 401 },
+      ]),
+    ).rejects.toThrow("The webset webset_1 was created");
+  });
+
+  test("a blank wait falls back to the default", () => {
+    expect(nodeOf("exa.run_agent")!.config.parse({ waitSeconds: "" }).waitSeconds).toBe(300);
+  });
 });

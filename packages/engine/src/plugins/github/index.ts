@@ -366,20 +366,37 @@ export const githubPlugin = definePlugin({
       enable: async ({ config, installed, http, signal, webhookUrl }) => {
         const repository = repositoryOf(config.repository);
         const secret = newWebhookSecret();
-        const body = await callGitHub({
+        const events = eventNamesOf(config.events, config.customEvents);
+        const call = {
           http,
           values: installed,
           signal,
           permission: "Webhooks",
           writes: true,
           missing: `the repository ${repository}`,
+        } as const;
+        const hooks = await listItems({
+          ...call,
+          max: maxListResults,
+          request: { url: repositoryUrl(config, "/hooks") },
+        });
+        for (const hook of hooks.items) {
+          if (!isRecord(hook) || !isRecord(hook.config) || hook.config.url !== webhookUrl) continue;
+          await callGitHub({
+            ...call,
+            allowMissing: true,
+            request: { method: "DELETE", url: repositoryUrl(config, `/hooks/${Number(hook.id)}`) },
+          });
+        }
+        const body = await callGitHub({
+          ...call,
           request: {
             method: "POST",
             url: repositoryUrl(config, "/hooks"),
             json: {
               name: "web",
               active: true,
-              events: eventNamesOf(config.events, config.customEvents),
+              events,
               config: {
                 url: webhookUrl,
                 content_type: "json",
@@ -677,16 +694,40 @@ export const githubPlugin = definePlugin({
       validate: (config) =>
         requireIssue(config) ?? (isBlank(config.label) ? "Enter a label." : null),
       run: async ({ config, installed, http, signal }) => {
-        const label = encodeURIComponent(requiredText(config.label, "a label"));
-        const body = await callGitHub({
+        const label = requiredText(config.label, "a label");
+        const call = {
           http,
           values: installed,
           signal,
           permission: "Issues",
+          missing: "that issue or pull request",
+        } as const;
+        const body = await callGitHub({
+          ...call,
           writes: true,
           allowMissing: true,
-          request: { method: "DELETE", url: issueUrl(config, `/labels/${label}`) },
+          request: {
+            method: "DELETE",
+            url: issueUrl(config, `/labels/${encodeURIComponent(label)}`),
+          },
         });
+        if (body === null) {
+          // GitHub also answers 404 for a wrong repository or missing access, so the labels of
+          // the issue are read to tell those apart from a label it does not have.
+          const current = await listItems({
+            ...call,
+            max: maxListResults,
+            request: { url: issueUrl(config, "/labels") },
+          });
+          const isStillThere = current.items.some(
+            (item) => isRecord(item) && stringOf(item.name)?.toLowerCase() === label.toLowerCase(),
+          );
+          if (isStillThere) {
+            throw new Error(
+              `GitHub did not remove the label ${label}. Check that the token has the Issues permission set to Read and write.`,
+            );
+          }
+        }
         const items = Array.isArray(body) ? body.map(shapeOf) : [];
         return { output: { removed: body !== null, count: items.length, items } };
       },

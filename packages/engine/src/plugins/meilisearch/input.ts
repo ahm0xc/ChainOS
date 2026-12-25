@@ -1,6 +1,8 @@
-import { textOf } from "../../expressions.ts";
+import { parseTemplate, resolveJsonSource, textOf } from "../../expressions.ts";
+import type { Evaluate } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
 import type { Pair } from "../contract.ts";
+import { isOneExpression, splitParts, textOfParts } from "../template-parts.ts";
 import { isRecord } from "./api.ts";
 import type { JsonRecord } from "./api.ts";
 
@@ -121,6 +123,26 @@ export function documentIdsOf(value: JsonValue | undefined) {
   const ids = listFieldOf(value, "Document IDs");
   if (!ids) throw new Error("Enter the document IDs.");
   return ids.map((id) => documentIdOf(id));
+}
+
+// IDs are only separated where the author typed a comma or a line break, so a value from outside
+// cannot name more documents. An expression that is the whole field can still hand over a list.
+export async function templatedDocumentIdsOf(
+  value: JsonValue | undefined,
+  source: JsonValue | undefined,
+  evaluate: Evaluate,
+) {
+  const parts = typeof source === "string" ? parseTemplate(source) : [];
+  if (!parts.some((part) => part.kind === "expression")) return documentIdsOf(value);
+  if (isOneExpression(parts)) {
+    const isOneId = typeof value === "string" && !value.trim().startsWith("[");
+    return documentIdsOf(isOneId ? [value] : value);
+  }
+  const written = String(source).trim();
+  if (written.startsWith("[")) return documentIdsOf(await resolveJsonSource(written, evaluate));
+  const ids: string[] = [];
+  for (const item of splitParts(parts, /[\n,]/)) ids.push(await textOfParts(item, evaluate));
+  return documentIdsOf(ids);
 }
 
 export function taskUidOf(value: JsonValue | undefined) {

@@ -53,6 +53,7 @@ These apply to your account. See [Runs](/general/workflows/runs/#how-long-runs-a
 | HTTP Request timeout               | 30 seconds, up to 120 |
 | HTTP Request retries               | Up to 3               |
 | Response size                      | 5 MB                  |
+| Request body a node sends          | 5 MB                  |
 | Redirects followed                 | 5                     |
 | Wait for a Respond to Webhook node | 30 seconds            |
 | Listening for a test request       | 2 minutes             |

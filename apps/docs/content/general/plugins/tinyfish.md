@@ -41,12 +41,12 @@ In ChainOS, open your project, go to the **Plugins** tab and choose the **+** on
 | **Browser**                     | **Standard**, or **Stealth** for sites that block bots.                                 |
 | **Mode**                        | **Default**, or **Strict**, which gives up as soon as something goes wrong.             |
 | **Most steps**                  | Optional. From 1 to 500. 150 when empty.                                                |
-| **Timeout in seconds**          | 300 by default, 1800 at most.                                                           |
+| **Timeout in seconds**          | 300 by default, 1800 at most. The node itself waits no longer than 13 minutes.          |
 | **Proxy country**               | Optional. A two-letter code to browse from that country.                                |
 | **Use a saved browser profile** | Reuses the sign-ins saved in a TinyFish browser profile. **Profile ID** picks one.      |
 | **Use vault credentials**       | Lets the agent log in with credentials from the password manager connected to TinyFish. |
 
-A failed run stops the workflow with the reason TinyFish gave.
+A failed run stops the workflow with the reason TinyFish gave. When the agent is still working after the node stops waiting, the node fails and reports the run ID. The run is not stopped at TinyFish.
 
 ```json
 {

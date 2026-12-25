@@ -29,6 +29,11 @@ export const renameWorkflowInput = z.object({
   name: workflowNameSchema,
 });
 
+export const setErrorWorkflowInput = z.object({
+  workflowId: z.string(),
+  errorWorkflowId: z.string().nullable(),
+});
+
 export const setWorkflowActiveInput = z.object({
   workflowId: z.string(),
   isActive: z.boolean(),

@@ -102,6 +102,10 @@ function qDecode(text: string) {
 
 const encodedWord = /=\?([^?\s]+)\?([bBqQ])\?([^?]*)\?=/g;
 
+function withoutControls(value: string) {
+  return value.replace(/[^\P{Cc}\t]+/gu, " ");
+}
+
 // Adjacent encoded words in the same charset are joined as bytes first, because many senders split a
 // multi-byte character across two words.
 export function decodeEncodedWords(value: string) {
@@ -123,13 +127,15 @@ export function decodeEncodedWords(value: string) {
     else pieces.push({ charset, bytes });
     last = (match.index ?? 0) + match[0].length;
   }
-  if (last === 0) return value;
+  if (last === 0) return withoutControls(value);
   if (last < value.length) pieces.push({ charset: null, bytes: value.slice(last) });
-  return pieces
-    .map((piece) =>
-      piece.charset ? decodeBytes(bytesOfLatin1(piece.bytes), piece.charset) : piece.bytes,
-    )
-    .join("");
+  return withoutControls(
+    pieces
+      .map((piece) =>
+        piece.charset ? decodeBytes(bytesOfLatin1(piece.bytes), piece.charset) : piece.bytes,
+      )
+      .join(""),
+  );
 }
 
 function splitHead(text: string) {
@@ -157,7 +163,10 @@ function parseHeaderBlock(block: string): HeaderField[] {
     if (!name || /\s/.test(name)) continue;
     fields.push({ name, value: line.slice(colon + 1) });
   }
-  return fields.map((field) => ({ name: field.name, value: field.value.trim() }));
+  return fields.map((field) => ({
+    name: field.name,
+    value: withoutControls(field.value).trim(),
+  }));
 }
 
 export function headerOf(headers: HeaderField[], name: string) {
@@ -511,7 +520,8 @@ export function htmlToText(html: string) {
           ? String.fromCodePoint(code)
           : whole;
       }
-      return entities[entity.toLowerCase()] ?? whole;
+      const name = entity.toLowerCase();
+      return Object.hasOwn(entities, name) ? (entities[name] ?? whole) : whole;
     })
     .replace(/[ \t\u00a0]+/g, " ")
     .replace(/ ?\n ?/g, "\n")

@@ -8,6 +8,7 @@ import { createPluginFiles } from "../context.ts";
 import type { InstallValues, PluginHttpRequest } from "../contract.ts";
 import { bytesOfText } from "../files.ts";
 import { installOf, nodeOf, plugins } from "../registry.ts";
+import { unixSecondsOf } from "./input.ts";
 import { slackSignatureOf } from "./webhook.ts";
 
 type Reply = {
@@ -105,6 +106,7 @@ async function runAction(
     suspend: () => {
       throw new Error("Slack actions do not suspend.");
     },
+    tools: [],
     triggerPayload: null,
     evaluate: async () => null,
     runCode: async () => null,
@@ -800,6 +802,7 @@ describe("slack plugin", () => {
       installed: botValues,
     });
     expect(accepted).toMatchObject({
+      dedupeKey: "Ev2",
       payload: {
         event: "message",
         eventId: "Ev2",
@@ -1138,5 +1141,48 @@ describe("slack plugin", () => {
       body: { ok: true, emoji: { shipit: "https://example.com/shipit.png" } },
     }));
     expect(emoji.output).toMatchObject({ count: 1 });
+  });
+
+  test("a channel found by name is looked up once", async () => {
+    const installed = { ...botValues, token: "xoxb-cache-token" };
+    const route: Route = (_req, url) =>
+      url.pathname === "/api/conversations.list"
+        ? { body: { ok: true, channels: [{ id: channelId, name: "cached" }] } }
+        : { body: { ok: true, channel: channelId, ts } };
+    const send = () =>
+      runAction("slack.send_message", { channel: "#cached", text: "hi" }, route, installed);
+    expect((await send()).requests).toHaveLength(2);
+    expect((await send()).requests).toHaveLength(1);
+  });
+
+  test("a file too large to upload fails before a slot is reserved", async () => {
+    const content = "x".repeat(defaultLimits.maxHttpRequestBytes + 1);
+    const requests: string[] = [];
+    await expect(
+      runAction("slack.upload_file", { source: "text", content, filename: "big.txt" }, (req) => {
+        requests.push(req.url);
+        return undefined;
+      }),
+    ).rejects.toThrow("can be at most 5 MB");
+    expect(requests).toHaveLength(0);
+  });
+
+  test("a date without a timezone is read as UTC", () => {
+    expect(unixSecondsOf("2026-01-15 09:30", "Time")).toBe(Date.UTC(2026, 0, 15, 9, 30) / 1000);
+    expect(unixSecondsOf("January 15, 2026 09:30", "Time")).toBe(
+      Date.UTC(2026, 0, 15, 9, 30) / 1000,
+    );
+    expect(unixSecondsOf("2026-01-15T09:30:00+01:00", "Time")).toBe(
+      Date.UTC(2026, 0, 15, 8, 30) / 1000,
+    );
+    expect(unixSecondsOf("2026-01-15", "Time")).toBe(Date.UTC(2026, 0, 15) / 1000);
+  });
+
+  test("an error code that names an object property is reported as it is", async () => {
+    await expect(
+      runAction("slack.send_message", { channel: channelId, text: "hi" }, () => ({
+        body: { ok: false, error: "constructor" },
+      })),
+    ).rejects.toThrow("Slack rejected the request (constructor).");
   });
 });

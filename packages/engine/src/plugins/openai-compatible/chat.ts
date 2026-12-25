@@ -12,6 +12,16 @@ import { modelOf } from "./input.ts";
 export const outputFormats = ["text", "json_object", "json_schema"] as const;
 export const reasoningEfforts = ["default", "minimal", "low", "medium", "high"] as const;
 
+const openaiHostPattern = /^api\.openai\.com$|\.openai\.azure\.com$/i;
+const completionTokensModelPattern = /(?:^|\/|openai\.)(?:o\d|gpt-(?:[5-9]|\d{2,}))(?![a-z])/i;
+
+// OpenAI's newer models refuse max_tokens, while many compatible servers only know that name.
+function tokenLimitNameOf(host: string, model: string) {
+  return openaiHostPattern.test(host) || completionTokensModelPattern.test(model)
+    ? "max_completion_tokens"
+    : "max_tokens";
+}
+
 export type ChatConfig = {
   model: JsonValue;
   systemPrompt: JsonValue;
@@ -28,6 +38,7 @@ export async function chatBodyOf(
   config: ChatConfig,
   limits: EngineLimits,
   files: PluginFiles,
+  host: string,
 ): Promise<JsonRecord> {
   const model = modelOf(config.model);
   const prompt = textOf(config.prompt);
@@ -56,7 +67,7 @@ export async function chatBodyOf(
       },
     ],
     ...(temperature !== null ? { temperature } : {}),
-    ...(maxTokens !== null ? { max_tokens: maxTokens } : {}),
+    ...(maxTokens !== null ? { [tokenLimitNameOf(host, model)]: maxTokens } : {}),
     ...(config.reasoning !== "default" ? { reasoning_effort: config.reasoning } : {}),
     ...(format ? { response_format: format } : {}),
   };

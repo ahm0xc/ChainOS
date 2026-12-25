@@ -28,6 +28,8 @@ import { isFinished } from "~/lib/runs/types";
 
 import { ShareTemplateButton } from "./share-template";
 import type { TemplateState } from "./share-template";
+import { WorkflowSettingsButton } from "./workflow-settings";
+import type { ErrorWorkflowOption } from "./workflow-settings";
 
 const saveLabels: Record<SaveStatus, string> = {
   saved: "Saved",
@@ -212,6 +214,9 @@ export function EditorTopBar({
   onPublish,
   onPublishAndUpdateTemplate,
   onRefreshTemplate,
+  errorWorkflowId,
+  workflows,
+  onErrorWorkflowChange,
 }: {
   workflowId: string;
   projectSlug: string;
@@ -237,6 +242,9 @@ export function EditorTopBar({
   onPublish: () => void;
   onPublishAndUpdateTemplate: () => void;
   onRefreshTemplate: () => Promise<void>;
+  errorWorkflowId: string | null;
+  workflows: ErrorWorkflowOption[];
+  onErrorWorkflowChange: (errorWorkflowId: string | null) => void;
 }) {
   const isPublished = published !== null;
   const runInProgress =
@@ -338,6 +346,11 @@ export function EditorTopBar({
             Active
           </Label>
         </div>
+        <WorkflowSettingsButton
+          errorWorkflowId={errorWorkflowId}
+          workflows={workflows}
+          onErrorWorkflowChange={onErrorWorkflowChange}
+        />
         <RunControl
           triggers={triggers}
           busy={starting || listening || runInProgress}

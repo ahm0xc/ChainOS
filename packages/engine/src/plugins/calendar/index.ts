@@ -3,10 +3,17 @@ import { z } from "zod";
 import type { JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec } from "../contract.ts";
-import { accountOf, googleAuthorizeUrl, googleTokenUrl, isRecord } from "../google/api.ts";
+import {
+  accountOf,
+  googleAuthorizeUrl,
+  googleTokenUrl,
+  isRecord,
+  statusOf,
+} from "../google/api.ts";
 import type { JsonRecord } from "../google/api.ts";
 import { googleSetup } from "../google/setup.ts";
 import { callCalendar } from "./api.ts";
+import type { CalendarCall } from "./api.ts";
 import {
   attendeesOf,
   calendarIdOf,
@@ -141,6 +148,40 @@ function assertChronologicalRange(start: EventEndpoint, end: EventEndpoint, allD
       if (end.dateTime <= start.dateTime) {
         throw new Error("End time must be after Start time.");
       }
+    }
+  }
+}
+
+type AttendeeChange = (current: JsonRecord[]) => JsonValue[];
+
+// The whole attendee list is written back, so it is only accepted while the event is still the one
+// that was read. Without this a reply arriving in between would be overwritten.
+async function patchEvent(
+  call: Omit<CalendarCall, "scope">,
+  path: string,
+  query: Record<string, string>,
+  payload: JsonRecord,
+  attendeesFrom: AttendeeChange | null,
+) {
+  let retried = false;
+  for (;;) {
+    let json = payload;
+    let headers: Record<string, string> | null = null;
+    if (attendeesFrom) {
+      const event = recordOf(await callCalendar({ ...call, scope: readScope, request: { path } }));
+      const current = Array.isArray(event.attendees) ? event.attendees.filter(isRecord) : [];
+      json = { ...payload, attendees: attendeesFrom(current) };
+      if (typeof event.etag === "string") headers = { "If-Match": event.etag };
+    }
+    try {
+      return await callCalendar({
+        ...call,
+        scope: eventsScope,
+        request: { method: "PATCH", path, query, json, ...(headers ? { headers } : {}) },
+      });
+    } catch (error) {
+      if (retried || statusOf(error) !== 412) throw error;
+      retried = true;
     }
   }
 }
@@ -907,40 +948,34 @@ export const calendarPlugin = definePlugin({
           if (end) payload.end = endpointPatchOf(end, allDay);
         }
 
+        let attendeesFrom: AttendeeChange | null = null;
         if (config.attendeesMode === "clear") {
           payload.attendees = [];
         } else if (config.attendeesMode === "replace" || config.attendeesMode === "add") {
           const requested = attendeesOf(config.attendees);
           if (!requested) throw new Error("Enter at least one attendee.");
-          const existing = await callCalendar({
-            ...call,
-            scope: readScope,
-            request: { path },
-          });
-          const current = Array.isArray(recordOf(existing).attendees)
-            ? (recordOf(existing).attendees as JsonValue[]).filter(isRecord)
-            : [];
-          const byEmail = new Map<string, JsonRecord>();
-          for (const item of current) {
-            if (typeof item.email === "string" && item.email.trim()) {
-              byEmail.set(item.email.trim().toLowerCase(), item);
+          attendeesFrom = (current) => {
+            const byEmail = new Map<string, JsonRecord>();
+            for (const item of current) {
+              if (typeof item.email === "string" && item.email.trim()) {
+                byEmail.set(item.email.trim().toLowerCase(), item);
+              }
             }
-          }
-          if (config.attendeesMode === "replace") {
-            payload.attendees = requested.map((entry) => {
-              const previous = byEmail.get(entry.email.toLowerCase());
-              return previous ? { ...previous, ...entry } : entry;
-            });
-          } else {
-            const merged = [...current];
+            if (config.attendeesMode === "replace") {
+              return requested.map((entry) => {
+                const previous = byEmail.get(entry.email.toLowerCase());
+                return previous ? { ...previous, ...entry } : entry;
+              });
+            }
+            const merged: JsonValue[] = [...current];
             for (const entry of requested) {
               const key = entry.email.toLowerCase();
               if (byEmail.has(key)) continue;
               byEmail.set(key, entry);
               merged.push(entry);
             }
-            payload.attendees = merged;
-          }
+            return merged;
+          };
         }
 
         if (config.addMeet === "yes") {
@@ -954,23 +989,20 @@ export const calendarPlugin = definePlugin({
           payload.conferenceData = null;
         }
 
-        if (Object.keys(payload).length === 0) {
+        if (Object.keys(payload).length === 0 && !attendeesFrom) {
           throw new Error("Choose at least one field to update.");
         }
 
-        const updated = await callCalendar({
-          ...call,
-          scope: eventsScope,
-          request: {
-            method: "PATCH",
-            path,
-            query: {
-              sendUpdates: config.sendUpdates,
-              ...(config.addMeet !== "keep" ? { conferenceDataVersion: "1" } : {}),
-            },
-            json: payload,
+        const updated = await patchEvent(
+          call,
+          path,
+          {
+            sendUpdates: config.sendUpdates,
+            ...(config.addMeet !== "keep" ? { conferenceDataVersion: "1" } : {}),
           },
-        });
+          payload,
+          attendeesFrom,
+        );
         return { output: eventOf(updated) };
       },
     },
@@ -1047,46 +1079,35 @@ export const calendarPlugin = definePlugin({
         const call = { http, installed, signal };
         const calendarId = calendarIdOf(config.calendarId);
         const eventId = eventIdOf(config.eventId);
-        const path = eventPath(calendarId, eventId);
-        const event = await callCalendar({
-          ...call,
-          scope: readScope,
-          request: { path },
-        });
-        const attendees = Array.isArray(recordOf(event).attendees)
-          ? (recordOf(event).attendees as JsonValue[]).filter(isRecord)
-          : [];
         const accountEmail = installed?.account?.trim().toLowerCase() ?? "";
-        const targetIndex = attendees.findIndex(
-          (item) =>
-            item.self === true ||
-            (accountEmail !== "" &&
-              typeof item.email === "string" &&
-              item.email.trim().toLowerCase() === accountEmail),
-        );
-        if (targetIndex === -1) {
-          throw new Error("This Google account is not listed as an attendee on that event.");
-        }
         const comment = optionalTextOf(config.comment);
-        const updatedAttendees = attendees.map((item, index) =>
-          index === targetIndex
-            ? {
-                ...item,
-                responseStatus: config.response,
-                ...(comment !== null ? { comment } : {}),
-              }
-            : item,
-        );
-        const updated = await callCalendar({
-          ...call,
-          scope: eventsScope,
-          request: {
-            method: "PATCH",
-            path,
-            query: { sendUpdates: config.sendUpdates },
-            json: { attendees: updatedAttendees },
+        const updated = await patchEvent(
+          call,
+          eventPath(calendarId, eventId),
+          { sendUpdates: config.sendUpdates },
+          {},
+          (attendees) => {
+            const targetIndex = attendees.findIndex(
+              (item) =>
+                item.self === true ||
+                (accountEmail !== "" &&
+                  typeof item.email === "string" &&
+                  item.email.trim().toLowerCase() === accountEmail),
+            );
+            if (targetIndex === -1) {
+              throw new Error("This Google account is not listed as an attendee on that event.");
+            }
+            return attendees.map((item, index) =>
+              index === targetIndex
+                ? {
+                    ...item,
+                    responseStatus: config.response,
+                    ...(comment !== null ? { comment } : {}),
+                  }
+                : item,
+            );
           },
-        });
+        );
         return { output: eventOf(updated) };
       },
     },

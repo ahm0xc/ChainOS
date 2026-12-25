@@ -176,7 +176,7 @@ There are two ways to run it:
 
 Good to know:
 
-- The position is kept per node. Two **List Changes** nodes each get every change.
+- The position is kept per workflow and node. Two **List Changes** nodes each get every change, and so does a duplicated workflow.
 - Running the node in the editor moves its position forward too, so the live workflow does not see those changes again.
 - Changing **Folder** or **Subfolders** starts watching again.
 - Dropbox can notify several times in a row. A run with no new changes returns `count` 0, so add an [If](/general/nodes/logic/) node when later steps should be skipped.
@@ -225,7 +225,7 @@ To copy a file from another node into Dropbox, pass the file value as **Content*
 
 **Action** is one of: Get a link, List links, Remove a link.
 
-**Get a link** returns the link the file already has when there is one, with `created` set to `false`. `directUrl` is the same link set to download the file instead of showing a preview page.
+**Get a link** returns the link the file already has when there is one, with `created` set to `false`. The existing link has to match the audience you asked for, and the expiry when you set **Expires**. Otherwise the node fails, so remove that link first or change the fields to match it. `directUrl` is the same link set to download the file instead of showing a preview page.
 
 ```json
 {

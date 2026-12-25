@@ -53,6 +53,7 @@ const triggerLabels: Record<RunTrigger, string> = {
   mcp: "Started by an AI agent",
   form: "Started by a form",
   poll: "Started when a poll found a new item",
+  error: "Started because another workflow failed",
 };
 
 function StepRow({
@@ -221,6 +222,21 @@ function Replay({ data }: { data: ReplayRun }) {
             {data.version === null ? "Draft copy" : `Version ${data.version}`}
           </Badge>
           <span className="truncate">{triggerLabels[run.trigger]}</span>
+          {data.source ? (
+            <Link
+              to="/p/$projectSlug/$workflowId/runs/$runId"
+              params={{
+                projectSlug: data.projectSlug,
+                workflowId: data.source.workflowId,
+                runId: data.source.id,
+              }}
+              className="text-fg-tertiary hover:text-fg-primary focus-visible:outline-ring truncate rounded-[6px] underline-offset-2 transition-colors duration-150 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              {run.trigger === "error"
+                ? `Failure of ${data.source.workflowName}`
+                : `Replay of ${data.source.id.slice(-8)}`}
+            </Link>
+          ) : null}
           <span className="tabular-nums">{formatDateTime(run.startedAt ?? run.createdAt)}</span>
           <span className="tabular-nums">
             {formatDuration(durationOf(run.startedAt, run.finishedAt))}

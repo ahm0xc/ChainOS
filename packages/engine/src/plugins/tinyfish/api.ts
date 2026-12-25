@@ -11,9 +11,13 @@ export const searchBase = "https://api.search.tinyfish.ai";
 export const fetchBase = "https://api.fetch.tinyfish.ai";
 
 export const maxAgentSeconds = 1800;
+// Kept under the run timeout, 15 minutes by default, so the node can still report the run ID.
+export const maxRunWaitMs = 13 * 60_000;
 
 const timeoutMarginMs = 30_000;
 const maxRateLimitWaitMs = 5000;
+const statusTimeoutMs = 30_000;
+const pollSteps = [2000, 2000, 3000, 5000];
 
 export function isRecord(value: JsonValue | undefined): value is JsonRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -63,10 +67,25 @@ export function listOptionOf(value: JsonValue | undefined) {
   return parts.map((part) => part.trim()).filter((part) => part !== "");
 }
 
+// A comma can be part of a path or query, but never of a host name.
+function urlsInLine(line: string) {
+  return line.split(/,(?=\s|https?:\/\/|$)/i).flatMap((part) => {
+    const urls: string[] = [];
+    let rest = part.trim();
+    let match: RegExpExecArray | null;
+    while ((match = /^((?:https?:\/\/)?[^/?#,]+),(.*)$/i.exec(rest))) {
+      urls.push(match[1]!);
+      rest = match[2]!.trim();
+    }
+    return [...urls, rest];
+  });
+}
+
 export function urlListOf(value: JsonValue | undefined) {
   if (Array.isArray(value)) return listOptionOf(value);
-  const text = textOf(value ?? "");
-  const parts = text.includes("\n") ? text.split("\n") : text.split(/,\s+/);
+  const parts = textOf(value ?? "")
+    .split("\n")
+    .flatMap(urlsInLine);
   return parts.map((part) => part.trim()).filter((part) => part !== "");
 }
 
@@ -153,7 +172,6 @@ export async function callTinyfish(call: {
   values: InstallValues | null | undefined;
   request: PluginHttpRequest;
   signal?: AbortSignal;
-  acceptStatus?: (status: number, body: JsonValue) => boolean;
 }): Promise<JsonRecord> {
   const headers = headersOf(call.values);
   for (let attempt = 0; ; attempt++) {
@@ -162,12 +180,68 @@ export async function callTinyfish(call: {
       headers: { ...headers, ...call.request.headers },
       failOnErrorStatus: false,
     });
-    const body = isRecord(response.body) ? response.body : {};
-    if (response.status < 400 || call.acceptStatus?.(response.status, response.body)) return body;
+    if (response.status < 400) {
+      if (isRecord(response.body)) return response.body;
+      throw new Error("TinyFish sent a reply that could not be read, because it is not JSON.");
+    }
     const delay = retryDelayOf(response);
     const canRetry =
       response.status === 429 && attempt === 0 && delay !== null && delay <= maxRateLimitWaitMs;
-    if (!canRetry) throw new Error(failureOf(response.status, response.body));
+    if (!canRetry) {
+      throw Object.assign(new Error(failureOf(response.status, response.body)), {
+        status: response.status,
+      });
+    }
     await sleep(delay, call.signal);
+  }
+}
+
+function isTransient(error: unknown) {
+  const status = error instanceof Error && "status" in error ? error.status : null;
+  if (typeof status !== "number") return true;
+  return status === 408 || status === 429 || status >= 500;
+}
+
+function isRunGoing(run: JsonRecord) {
+  return run.status === "PENDING" || run.status === "RUNNING";
+}
+
+export async function waitForRun(call: {
+  http: PluginHttp;
+  values: InstallValues | null | undefined;
+  runId: string;
+  waitMs: number;
+  signal?: AbortSignal;
+}): Promise<JsonRecord> {
+  const deadline = Date.now() + call.waitMs;
+  for (let poll = 0; ; poll++) {
+    let failure: unknown = null;
+    try {
+      const run = await callTinyfish({
+        http: call.http,
+        values: call.values,
+        signal: call.signal,
+        request: {
+          url: `${agentBase}/runs/${encodeURIComponent(call.runId)}`,
+          query: { screenshots: "none", html: "none" },
+          timeoutMs: statusTimeoutMs,
+        },
+      });
+      if (!isRunGoing(run)) return run;
+    } catch (error) {
+      if (call.signal?.aborted || !isTransient(error)) throw error;
+      failure = error;
+    }
+    const left = deadline - Date.now();
+    if (left <= 0) {
+      if (failure) throw failure;
+      throw new Error(
+        `TinyFish was still working after ${Math.round(call.waitMs / 1000)} seconds, so the node stopped waiting. The run was not stopped.`,
+      );
+    }
+    await sleep(
+      Math.min(pollSteps[Math.min(poll, pollSteps.length - 1)] ?? 5000, left),
+      call.signal,
+    );
   }
 }

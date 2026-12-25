@@ -13,6 +13,7 @@ type Part = {
   data: string | null;
   attachmentId: string | null;
   size: number;
+  charset: string | null;
   parts: Part[];
 };
 
@@ -36,18 +37,39 @@ export function headerOf(message: JsonValue, name: string) {
 function partOf(value: JsonValue): Part {
   const part = isRecord(value) ? value : {};
   const body = isRecord(part.body) ? part.body : {};
+  const contentType = headersOf(part).get("content-type") ?? "";
   return {
     mimeType: typeof part.mimeType === "string" ? part.mimeType : "",
     filename: typeof part.filename === "string" ? part.filename : "",
     data: typeof body.data === "string" ? body.data : null,
     attachmentId: typeof body.attachmentId === "string" ? body.attachmentId : null,
     size: typeof body.size === "number" ? body.size : 0,
+    charset: /;\s*charset\s*=\s*"?([^";\s]+)/i.exec(contentType)?.[1] ?? null,
     parts: Array.isArray(part.parts) ? part.parts.map(partOf) : [],
   };
 }
 
-function decodeBody(data: string) {
-  return Buffer.from(data, "base64url").toString("utf8");
+function isUtf8(bytes: Uint8Array) {
+  try {
+    new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Gmail can hand over a body already converted to UTF-8 while the part still declares its original
+// charset, so the declared one is only used when the bytes are evidently not UTF-8.
+function decodeBody(data: string, charset: string | null) {
+  const bytes = Buffer.from(data, "base64url");
+  const isEscaped =
+    /^(iso-2022|utf-16)/i.test(charset ?? "") && (bytes.includes(0x1b) || bytes.includes(0));
+  if (!charset || (!isEscaped && isUtf8(bytes))) return bytes.toString("utf8");
+  try {
+    return new TextDecoder(charset as ConstructorParameters<typeof TextDecoder>[0]).decode(bytes);
+  } catch {
+    return bytes.toString("utf8");
+  }
 }
 
 function collect(part: Part, found: { text: string[]; html: string[]; attachments: JsonRecord[] }) {
@@ -59,9 +81,9 @@ function collect(part: Part, found: { text: string[]; html: string[]; attachment
       attachmentId: part.attachmentId,
     });
   } else if (part.data !== null && part.mimeType === "text/plain") {
-    found.text.push(decodeBody(part.data));
+    found.text.push(decodeBody(part.data, part.charset));
   } else if (part.data !== null && part.mimeType === "text/html") {
-    found.html.push(decodeBody(part.data));
+    found.html.push(decodeBody(part.data, part.charset));
   }
   for (const child of part.parts) collect(child, found);
 }

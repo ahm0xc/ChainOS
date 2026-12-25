@@ -70,7 +70,7 @@ Starts a workflow when Todoist sends an event. Create the app first. See [Set up
 | Field                    | Notes                                                                                                                                                          |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Events**               | Every event the app sends, Task added, Task completed, Task updated, Any task event, Comment added, Project events, Section events, Reminder fired, or a list. |
-| **Only this project**    | Runs only for tasks, comments and sections in this project. Takes the project's ID or link, not its name.                                                      |
+| **Only this project**    | Runs only for tasks, comments and sections in this project. Takes the project's ID or link. A name is refused.                                                 |
 | **Only with this label** | Runs only for tasks that have this label. Separate several with commas to run for any of them.                                                                 |
 
 A list of events takes one Todoist event on each line, such as `item:added`. End a line with `:*` for every event of a kind, such as `note:*`. Todoist calls tasks `item` and comments `note`.
@@ -93,6 +93,8 @@ A list of events takes one Todoist event on each line, such as `item:added`. End
   "payload": {}
 }
 ```
+
+A Todoist app sends the events of everyone who signed in to it, and only the connected account's events start the workflow. The account on the install ends in `(user …)`. If it does not, choose **Reconnect**, or events of other users start the workflow too.
 
 `task` is set for task events and for comments on a task. `comment`, `project` and `section` are set for their own events. For **Task updated**, `previous` is the task as it was before and `changed` lists the fields that differ, so a **Condition** on `changed` can run a workflow only when the due date moved. Label, filter and reminder events keep their data in `payload.event_data`.
 
@@ -154,7 +156,7 @@ A task looks like this:
 
 **Quick Add Task** reads everything out of one line: `Call the bank tomorrow at 10 #Personal @phone p1`. It suits text that a person typed into a form or chat, or that an AI node wrote.
 
-**List Tasks** takes a [Todoist filter](https://www.todoist.com/help/articles/introduction-to-filters-V98wIH), such as `today | overdue`, `p1 & 7 days`, `no date` or `search: invoice`. Run it on a schedule to send a morning summary or to chase overdue tasks.
+**List Tasks** takes a [Todoist filter](https://www.todoist.com/help/articles/introduction-to-filters-V98wIH), such as `today | overdue`, `p1 & 7 days`, `no date` or `search: invoice`. With a filter, leave **Label**, **Project**, **Section** and **Subtasks of** empty, and put them in the filter instead, such as `#Work & @errand`. Run it on a schedule to send a morning summary or to chase overdue tasks.
 
 In **Update Task**, fields left empty stay as they are. **Labels** can add labels, remove some, replace them all or remove them all.
 
