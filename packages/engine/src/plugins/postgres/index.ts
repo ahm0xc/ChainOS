@@ -221,7 +221,7 @@ export const postgresPlugin = definePlugin({
     database: {
       label: "PostgreSQL database",
       description: "Connect with a connection string, or with a host, user and password.",
-      setupGuide: "/general/plugins/postgresql/#set-up",
+      setupGuide: "/plugins/postgresql/#set-up",
       setup: postgresSetup,
       fields: [
         {

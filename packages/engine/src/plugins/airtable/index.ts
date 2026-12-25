@@ -280,7 +280,7 @@ export const airtablePlugin = definePlugin({
     token: {
       label: "Airtable account",
       description: "Read and write records in the bases a personal access token can access.",
-      setupGuide: "/general/plugins/airtable/#set-up",
+      setupGuide: "/plugins/airtable/#set-up",
       setup: airtableSetup,
       fields: [
         { kind: "secret", name: "token", label: "Personal access token", placeholder: "pat..." },

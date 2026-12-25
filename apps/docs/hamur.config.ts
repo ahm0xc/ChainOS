@@ -45,8 +45,9 @@ export default defineConfig(() => ({
   runtimeConfig: { public: { sidebar, release: `v${releases[0]!.version}` } },
   markdown: { highlight: false },
   routeRules: {
-    "/": { redirect: "/general/getting-started/introduction/" },
-    "/general": { redirect: "/general/getting-started/introduction/" },
+    "/": { redirect: "/guides/getting-started/introduction/" },
+    "/guides": { redirect: "/guides/getting-started/introduction/" },
+    "/plugins": { redirect: "/plugins/overview/" },
     "/cloud": { redirect: "/cloud/overview/" },
     "/self-hosted": { redirect: "/self-hosted/overview/" },
   },

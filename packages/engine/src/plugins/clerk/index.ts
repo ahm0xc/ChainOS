@@ -227,7 +227,7 @@ export const clerkPlugin = definePlugin({
     api_key: {
       label: "Clerk instance",
       description: "Manage the users, organizations and invitations of one Clerk instance.",
-      setupGuide: "/general/plugins/clerk/#set-up-an-instance",
+      setupGuide: "/plugins/clerk/#set-up-an-instance",
       setup: clerkSetup,
       fields: [{ kind: "secret", name: "secretKey", label: "Secret key", placeholder: "sk_..." }],
       test: async ({ values, http, signal }) => {
@@ -245,7 +245,7 @@ export const clerkPlugin = definePlugin({
     webhook: {
       label: "Clerk webhook endpoint",
       description: "Lets the Clerk Event trigger receive events from Clerk, such as sign-ups.",
-      setupGuide: "/general/plugins/clerk/#set-up-a-webhook-endpoint",
+      setupGuide: "/plugins/clerk/#set-up-a-webhook-endpoint",
       setup: clerkWebhookSetup,
       fields: [
         {

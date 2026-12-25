@@ -417,7 +417,7 @@ export const todoistPlugin = definePlugin({
     token: {
       label: "Todoist account",
       description: "Read and change the tasks, projects and comments of one Todoist account.",
-      setupGuide: "/general/plugins/todoist/#set-up-an-account",
+      setupGuide: "/plugins/todoist/#set-up-an-account",
       setup: todoistSetup,
       fields: [{ kind: "secret", name: "token", label: "API token" }],
       test: async ({ values, http, signal }) => {
@@ -429,7 +429,7 @@ export const todoistPlugin = definePlugin({
     app: {
       label: "Todoist app",
       description: "Lets the Todoist Event trigger receive events from one Todoist app.",
-      setupGuide: "/general/plugins/todoist/#set-up-an-app-for-the-trigger",
+      setupGuide: "/plugins/todoist/#set-up-an-app-for-the-trigger",
       setup: todoistAppSetup,
       fields: [
         { kind: "text", name: "clientId", label: "Client ID" },

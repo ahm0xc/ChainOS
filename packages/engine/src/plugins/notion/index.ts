@@ -640,7 +640,7 @@ export const notionPlugin = definePlugin({
     token: {
       label: "Notion workspace",
       description: "Update pages and databases, and add blocks, in one Notion workspace.",
-      setupGuide: "/general/plugins/notion/#set-up-an-integration",
+      setupGuide: "/plugins/notion/#set-up-an-integration",
       setup: notionSetup,
       fields: [
         {
@@ -668,7 +668,7 @@ export const notionPlugin = definePlugin({
       label: "Notion webhook",
       description:
         "Lets the Notion Event trigger receive events from one Notion webhook subscription.",
-      setupGuide: "/general/plugins/notion/#set-up-a-webhook",
+      setupGuide: "/plugins/notion/#set-up-a-webhook",
       setup: notionWebhookSetup,
       fields: [
         {

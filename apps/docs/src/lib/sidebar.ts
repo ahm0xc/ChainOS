@@ -22,115 +22,124 @@ export interface SidebarSection {
   groups: SidebarGroup[];
 }
 
+const plugins = (names: string[]) => names.map((name) => `plugins/${name}`);
+
 const sidebar: { label: string; groups: Group[] }[] = [
   {
-    label: "General",
+    label: "Guides",
     groups: [
       {
         label: "Getting started",
-        items: ["general/getting-started/introduction", "general/getting-started/concepts"],
+        items: [
+          "guides/getting-started/introduction",
+          "guides/getting-started/quickstart",
+          "guides/getting-started/concepts",
+        ],
       },
       {
-        label: "Workflows",
+        label: "Build",
         items: [
-          "general/workflows/editor",
-          "general/workflows/triggers",
-          "general/workflows/expressions",
-          "general/workflows/publishing",
-          "general/workflows/templates",
-          "general/workflows/runs",
-          "general/workflows/errors",
+          "guides/workflows/editor",
+          "guides/workflows/triggers",
+          "guides/workflows/expressions",
+          "guides/workflows/errors",
         ],
       },
       {
         label: "Nodes",
         items: [
-          "general/nodes/http-request",
-          "general/nodes/code",
-          "general/nodes/logic",
-          "general/nodes/data",
-          "general/nodes/webhook-replies",
-          "general/nodes/run-workflow",
+          "guides/nodes/http-request",
+          "guides/nodes/code",
+          "guides/nodes/logic",
+          "guides/nodes/data",
+          "guides/nodes/webhook-replies",
+          "guides/nodes/run-workflow",
         ],
+      },
+      {
+        label: "Test and ship",
+        items: [
+          "guides/workflows/runs",
+          "guides/workflows/publishing",
+          "guides/workflows/templates",
+        ],
+      },
+      {
+        label: "Build with AI",
+        items: ["guides/agents/connect", "guides/agents/tools"],
       },
       {
         label: "Projects",
         items: [
-          { label: "Overview", slug: "general/projects/overview" },
-          "general/projects/secrets",
-          "general/projects/storage",
-          "general/projects/trash",
+          { label: "Overview", slug: "guides/projects/overview" },
+          "guides/projects/secrets",
+          "guides/projects/storage",
+          "guides/projects/trash",
         ],
-      },
-      {
-        label: "Plugins",
-        items: [
-          { label: "Overview", slug: "general/plugins/overview" },
-          "general/plugins/google-cloud",
-          "general/plugins/ai-agent",
-          "general/plugins/airtable",
-          "general/plugins/calendly",
-          "general/plugins/clerk",
-          "general/plugins/discord",
-          "general/plugins/dropbox",
-          "general/plugins/elevenlabs",
-          "general/plugins/exa",
-          "general/plugins/firecrawl",
-          "general/plugins/github",
-          "general/plugins/gmail",
-          "general/plugins/google-calendar",
-          "general/plugins/google-drive",
-          "general/plugins/google-forms",
-          "general/plugins/google-sheets",
-          "general/plugins/icloud",
-          "general/plugins/icloud-mail",
-          "general/plugins/linear",
-          "general/plugins/meilisearch",
-          "general/plugins/notion",
-          "general/plugins/openai-compatible",
-          "general/plugins/openrouter",
-          "general/plugins/outlook",
-          "general/plugins/outlook-calendar",
-          "general/plugins/redis",
-          "general/plugins/revenuecat",
-          "general/plugins/s3",
-          "general/plugins/shopify",
-          "general/plugins/slack",
-          "general/plugins/supabase",
-          "general/plugins/telegram",
-          "general/plugins/tinyfish",
-          "general/plugins/postgresql",
-          "general/plugins/todoist",
-          "general/plugins/typeform",
-          "general/plugins/vercel",
-          "general/plugins/whatsapp",
-          "general/plugins/youtube",
-        ],
-      },
-      {
-        label: "Coding agents",
-        items: ["general/agents/connect", "general/agents/tools"],
       },
       {
         label: "Reference",
-        items: ["general/reference/limits", "general/reference/faq"],
+        items: ["guides/reference/limits", "guides/reference/faq"],
       },
     ],
   },
   {
-    label: "Cloud",
+    label: "Plugins",
     groups: [
       {
         label: "Getting started",
-        items: [{ label: "Overview", slug: "cloud/overview" }, "cloud/account"],
+        items: [{ label: "Overview", slug: "plugins/overview" }, "plugins/google-cloud"],
       },
       {
-        label: "Plans and billing",
-        items: ["cloud/subscription", "cloud/billing", "cloud/usage"],
+        label: "AI",
+        items: plugins([
+          "ai-agent",
+          "openrouter",
+          "openai-compatible",
+          "elevenlabs",
+          "exa",
+          "firecrawl",
+          "tinyfish",
+        ]),
       },
       {
-        label: "Help",
-        items: ["cloud/support"],
+        label: "Messaging",
+        items: plugins(["slack", "discord", "telegram", "whatsapp"]),
+      },
+      {
+        label: "Email and calendar",
+        items: plugins([
+          "gmail",
+          "outlook",
+          "icloud-mail",
+          "google-calendar",
+          "outlook-calendar",
+          "icloud",
+          "calendly",
+        ]),
+      },
+      {
+        label: "Files and media",
+        items: plugins(["google-drive", "dropbox", "s3", "youtube"]),
+      },
+      {
+        label: "Databases and data",
+        items: plugins([
+          "postgresql",
+          "supabase",
+          "redis",
+          "airtable",
+          "google-sheets",
+          "meilisearch",
+        ]),
+      },
+      {
+        label: "Productivity and forms",
+        items: plugins(["notion", "linear", "todoist", "google-forms", "typeform"]),
+      },
+      {
+        label: "Developer and commerce",
+        items: plugins(["github", "vercel", "clerk", "shopify", "revenuecat"]),
       },
     ],
   },
@@ -139,11 +148,7 @@ const sidebar: { label: string; groups: Group[] }[] = [
     groups: [
       {
         label: "Getting started",
-        items: [
-          { label: "Overview", slug: "self-hosted/overview" },
-          "self-hosted/installation",
-          "self-hosted/upgrading",
-        ],
+        items: [{ label: "Overview", slug: "self-hosted/overview" }, "self-hosted/first-steps"],
       },
       {
         label: "Install",
@@ -156,13 +161,29 @@ const sidebar: { label: string; groups: Group[] }[] = [
         ],
       },
       {
-        label: "Run it",
+        label: "Set up",
         items: [
           "self-hosted/public-address",
           "self-hosted/configuration",
           "self-hosted/scheduling",
-          "self-hosted/backups-and-upgrades",
         ],
+      },
+      {
+        label: "Maintain",
+        items: ["self-hosted/backups", "self-hosted/upgrading"],
+      },
+    ],
+  },
+  {
+    label: "Cloud",
+    groups: [
+      {
+        label: "Getting started",
+        items: [{ label: "Overview", slug: "cloud/overview" }, "cloud/account", "cloud/support"],
+      },
+      {
+        label: "Plans and billing",
+        items: ["cloud/subscription", "cloud/billing", "cloud/usage"],
       },
     ],
   },

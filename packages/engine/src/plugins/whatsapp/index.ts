@@ -200,7 +200,7 @@ export const whatsappPlugin = definePlugin({
     account: {
       label: "WhatsApp Business account",
       description: "A phone number on the WhatsApp Business Cloud API.",
-      setupGuide: "/general/plugins/whatsapp/#set-up",
+      setupGuide: "/plugins/whatsapp/#set-up",
       setup: whatsappSetup,
       fields: [
         { kind: "secret", name: "accessToken", label: "Access token" },

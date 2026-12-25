@@ -141,7 +141,7 @@ export const revenuecatPlugin = definePlugin({
     api_key: {
       label: "RevenueCat project",
       description: "Look up customers and subscriptions in one RevenueCat project.",
-      setupGuide: "/general/plugins/revenuecat/#set-up",
+      setupGuide: "/plugins/revenuecat/#set-up",
       setup: revenuecatSetup,
       fields: [
         { kind: "secret", name: "secretKey", label: "Secret API key", placeholder: "sk_..." },

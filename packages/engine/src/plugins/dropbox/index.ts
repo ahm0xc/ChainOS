@@ -238,7 +238,7 @@ export const dropboxPlugin = definePlugin({
     account: {
       label: "Dropbox account",
       description: "Watch, read, upload and share files in one Dropbox.",
-      setupGuide: "/general/plugins/dropbox/#set-up",
+      setupGuide: "/plugins/dropbox/#set-up",
       setup: dropboxSetup,
       fields: [
         { kind: "text", name: "clientId", label: "App key", placeholder: "a1b2c3d4e5f6g7h" },

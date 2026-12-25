@@ -365,7 +365,7 @@ export const supabasePlugin = definePlugin({
     api_key: {
       label: "Supabase project",
       description: "Work with one project using its secret or service_role key.",
-      setupGuide: "/general/plugins/supabase/#set-up",
+      setupGuide: "/plugins/supabase/#set-up",
       setup: supabaseSetup,
       fields: [
         {
@@ -397,7 +397,7 @@ export const supabasePlugin = definePlugin({
     webhook: {
       label: "Supabase webhook",
       description: "Receive Database Webhooks, protected by a secret header.",
-      setupGuide: "/general/plugins/supabase/#add-the-database-webhook",
+      setupGuide: "/plugins/supabase/#add-the-database-webhook",
       setup: supabaseWebhookSetup,
       fields: [{ kind: "secret", name: "webhookSecret", label: "Webhook secret" }],
       test: async ({ values }) => {

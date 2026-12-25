@@ -12,13 +12,13 @@ ChainOS Cloud is ChainOS hosted for you at [app.chainos.run](https://app.chainos
 - Upgrades and backups done for you
 - A free plan, and paid plans when you need more runs
 
-Everything in the [General](/general/getting-started/introduction/) docs applies to Cloud. These pages cover only what is different: your account, the plans and billing.
+Everything in the [Guides](/guides/getting-started/introduction/) and [Plugins](/plugins/overview/) applies to Cloud. These pages cover only what is different: your account, the plans and billing.
 
 ## Get started
 
 1. Open [app.chainos.run](https://app.chainos.run) and sign up. See [Your account](/cloud/account/).
 2. Choose a plan. Free needs no card. See [Subscription](/cloud/subscription/).
-3. Build your first workflow. See [Concepts](/general/getting-started/concepts/) and [The editor](/general/workflows/editor/).
+3. Build your first workflow. The [Quickstart](/guides/getting-started/quickstart/) walks you through one.
 
 ## Cloud or self-hosted
 
@@ -36,6 +36,6 @@ The software is the same in both. If you would rather run it yourself, see [Self
 
 ## Moving between the two
 
-There is no export or import yet, so a workflow cannot be moved between Cloud and a self-hosted install as a file. For now you rebuild it on the other side. A coding agent connected to both can read a workflow from one and create it in the other. See [Connect an agent](/general/agents/connect/).
+There is no export or import yet, so a workflow cannot be moved between Cloud and a self-hosted install as a file. For now you rebuild it on the other side. A coding agent connected to both can read a workflow from one and create it in the other. See [Connect an agent](/guides/agents/connect/).
 
 Secrets and plugin connections never move. Add them again where the workflow now lives.

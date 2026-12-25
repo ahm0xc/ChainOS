@@ -259,7 +259,7 @@ export const icloudMailPlugin = definePlugin({
     account: {
       label: "iCloud Mail account",
       description: "Send, read, search and organize email in one iCloud Mail account.",
-      setupGuide: "/general/plugins/icloud-mail/#set-up",
+      setupGuide: "/plugins/icloud-mail/#set-up",
       setup: icloudMailSetup,
       fields: [
         {

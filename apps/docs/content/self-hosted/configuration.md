@@ -117,6 +117,8 @@ With `AUTO_MIGRATE=false`, a new version does not change the database by itself,
 
 ## Limits
 
+Every limit, including the fixed ones you cannot change, is listed on the [Limits](/guides/reference/limits/) page.
+
 | Variable                        | Default | Range       | What it limits                                        |
 | ------------------------------- | ------- | ----------- | ----------------------------------------------------- |
 | `MAX_CONCURRENT_RUNS`           | `3`     | 1 to 32     | Runs in progress at once. The rest wait in the queue. |
@@ -218,7 +220,7 @@ Files are sent in parts of 5 MB, so a large file needs about 10 MB of memory whi
 
 By default a workflow cannot call `localhost`, private address ranges such as `192.168.x.x` and `10.x.x.x`, or names that end in `.internal`. This stops a workflow, or someone who can trigger one, from reaching services that were never meant to be public.
 
-Set it to `true` when your workflows need to call services on your own network, such as a home server, or a model running in Ollama or LM Studio for the [OpenAI Compatible](/general/plugins/openai-compatible/) plugin.
+Set it to `true` when your workflows need to call services on your own network, such as a home server, or a model running in Ollama or LM Studio for the [OpenAI Compatible](/plugins/openai-compatible/) plugin.
 
 ## Reverse proxies
 
@@ -255,4 +257,4 @@ When someone has ChainOS open, the server asks GitHub for the latest release, at
 
 On a self-hosted instance, Browse loads the public directory from ChainOS Cloud. The request sends no instance, user or project details. Share links and template files still work if the directory is off or Cloud cannot be reached.
 
-Set `TEMPLATE_DIRECTORY_URL` to another Cloud address if you need to, or to an empty value to turn the directory off. Listing a template in the directory is done from ChainOS Cloud: download the template file, import it into a Cloud account and submit it there. See [Templates](/general/workflows/templates/).
+Set `TEMPLATE_DIRECTORY_URL` to another Cloud address if you need to, or to an empty value to turn the directory off. Listing a template in the directory is done from ChainOS Cloud: download the template file, import it into a Cloud account and submit it there. See [Templates](/guides/workflows/templates/).

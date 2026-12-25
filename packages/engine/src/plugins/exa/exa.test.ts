@@ -103,7 +103,7 @@ describe("exa plugin", () => {
     expect(plugin?.http.maxTimeoutMs).toBe(310_000);
     const install = installOf("exa", "api_key");
     expect(install?.fields.map((field) => field.name)).toEqual(["apiKey"]);
-    expect(install?.setupGuide).toBe("/general/plugins/exa/#set-up");
+    expect(install?.setupGuide).toBe("/plugins/exa/#set-up");
   });
 
   test("the install test lists monitors with the key", async () => {

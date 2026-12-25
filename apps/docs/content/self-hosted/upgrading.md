@@ -14,7 +14,7 @@ To hear about releases outside the app, watch the [GitHub repository](https://gi
 ## Before you upgrade
 
 1. Read the [release notes](https://github.com/ahm0xc/ChainOS/releases) for the versions between yours and the new one.
-2. Make a [backup](/self-hosted/backups-and-upgrades/#make-a-backup) of the data folder, including `secrets.env`.
+2. Make a [backup](/self-hosted/backups/#make-a-backup) of the data folder, including `secrets.env`.
 3. Let important runs finish. Runs that are in progress when the server stops are marked Failed.
 
 ::caution
@@ -73,7 +73,7 @@ With `AUTO_MIGRATE=false`, a new version does not change the database when it st
 A rollback restores the backup you made before the upgrade. Going back to an older version alone is not enough once the database has changed.
 
 1. Stop ChainOS.
-2. Unpack the backup into an empty data folder. See [Restore](/self-hosted/backups-and-upgrades/#restore).
+2. Unpack the backup into an empty data folder. See [Restore](/self-hosted/backups/#restore).
 3. Install the older version with the steps above, using its version tag.
 4. Start ChainOS.
 

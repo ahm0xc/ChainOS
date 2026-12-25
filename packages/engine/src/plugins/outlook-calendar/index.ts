@@ -260,7 +260,7 @@ export const outlookCalendarPlugin = definePlugin({
     account: {
       label: "Outlook Calendar account",
       description: "Read and manage the calendar events of one Microsoft account.",
-      setupGuide: "/general/plugins/outlook-calendar/#set-up",
+      setupGuide: "/plugins/outlook-calendar/#set-up",
       setup: microsoftSetup,
       fields: [
         {

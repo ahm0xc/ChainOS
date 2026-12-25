@@ -27,9 +27,9 @@ Do not send secret values or API keys. We never need them.
 
 ## Before you write
 
-- A failed run shows which node failed and why. See [Runs](/general/workflows/runs/) and [Errors](/general/workflows/errors/).
+- A failed run shows which node failed and why. See [Runs](/guides/workflows/runs/) and [Errors](/guides/workflows/errors/).
 - Runs that stopped, or a workflow that will not turn on, are often a plan limit. See [Usage and limits](/cloud/usage/).
-- Common questions are answered in the [FAQ](/general/reference/faq/).
+- Common questions are answered in the [FAQ](/guides/reference/faq/).
 
 ## Privacy requests
 

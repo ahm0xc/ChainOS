@@ -266,7 +266,7 @@ export const githubPlugin = definePlugin({
       label: "GitHub account",
       description:
         "Work with issues, pull requests, files, releases and Actions in your repositories.",
-      setupGuide: "/general/plugins/github/#set-up",
+      setupGuide: "/plugins/github/#set-up",
       setup: githubSetup,
       fields: [
         {

@@ -118,7 +118,7 @@ export const drivePlugin = definePlugin({
     account: {
       label: "Google Drive account",
       description: "Search, read, upload and share files in one Google Drive.",
-      setupGuide: "/general/plugins/google-drive/#set-up",
+      setupGuide: "/plugins/google-drive/#set-up",
       setup: googleSetup({ name: "Google Drive API", id: "drive.googleapis.com" }),
       fields: [
         {

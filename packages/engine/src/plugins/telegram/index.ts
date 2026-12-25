@@ -219,7 +219,7 @@ export const telegramPlugin = definePlugin({
     bot: {
       label: "Telegram bot",
       description: "A bot created with BotFather.",
-      setupGuide: "/general/plugins/telegram/#set-up",
+      setupGuide: "/plugins/telegram/#set-up",
       setup: telegramSetup,
       fields: [{ kind: "secret", name: "token", label: "Bot token" }],
       test: async ({ values, http, signal }) => {

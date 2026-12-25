@@ -15,7 +15,7 @@ Click the button, sign in to Railway, and deploy the template. Railway asks for 
 
 If you left it empty, set it under the service's **Variables**, then redeploy. Until it is set, sign-in links point at `localhost`.
 
-Open the address and create your account.
+Open the address and [create your account](/self-hosted/first-steps/).
 
 ::caution
 Anyone who can open the address can create an account. Sign up straight away, or see [The public address](/self-hosted/public-address/) to limit who can reach the sign-up page.
