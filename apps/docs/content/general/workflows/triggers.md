@@ -51,6 +51,7 @@ The token in the URL is the only thing protecting a webhook. Treat the URL like 
 ```
 
 - Header names are lowercase.
+- `headers` never includes `cookie`, `authorization` or `proxy-authorization`. To have a caller prove who it is, ask it to send a header of your own, such as `x-api-key`.
 - `body` is an object for JSON and form posts, text for anything else, and `null` when the request has no body.
 
 ### Replies

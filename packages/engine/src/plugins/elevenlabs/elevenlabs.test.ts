@@ -8,6 +8,7 @@ import { createPluginFiles } from "../context.ts";
 import type { HttpFileResponse, InstallValues, PluginHttpRequest } from "../contract.ts";
 import { fileValueOf, textOfBytes } from "../files.ts";
 import { installOf, nodeOf, plugins } from "../registry.ts";
+import { formDataOf } from "./api.ts";
 
 type Reply = Partial<HttpResponseOutput>;
 
@@ -526,5 +527,49 @@ describe("elevenlabs plugin", () => {
     await expect(install?.test?.({ values: key, http: rejected.http, net: noNet })).rejects.toThrow(
       "did not accept",
     );
+  });
+
+  test("a restricted key is not reported as an invalid key", async () => {
+    const restricted = {
+      status: 401,
+      body: {
+        detail: {
+          status: "missing_permissions",
+          message: "The API key you used is missing the permission user_read.",
+        },
+      },
+    };
+    await expect(runAction("elevenlabs.get_subscription", {}, [restricted])).rejects.toThrow(
+      "ElevenLabs refused the request: The API key you used is missing the permission user_read.",
+    );
+    const install = installOf("elevenlabs", "api_key");
+    const readsModels = fakeHttp([restricted, { body: [] }]);
+    expect(await install?.test?.({ values: key, http: readsModels.http, net: noNet })).toContain(
+      "cannot read the subscription",
+    );
+    const readsNothing = fakeHttp([restricted, restricted]);
+    expect(await install?.test?.({ values: key, http: readsNothing.http, net: noNet })).toContain(
+      "The key is restricted",
+    );
+  });
+
+  test("a file name cannot break out of the multipart header", () => {
+    const form = formDataOf([
+      {
+        name: "audio",
+        file: { name: 'a"b\\', mimeType: "audio/wav", bytes: new Uint8Array([1]) },
+      },
+    ]);
+    expect(textOfBytes(form.bytes)).toContain('filename="a_b_"\r\n');
+  });
+
+  test("blank timeouts fall back to the defaults", () => {
+    for (const [type, seconds] of [
+      ["elevenlabs.text_to_speech", 120],
+      ["elevenlabs.compose_music", 300],
+    ] as const) {
+      expect(nodeOf(type)!.config.parse({ timeoutSeconds: "" }).timeoutSeconds).toBe(seconds);
+      expect(nodeOf(type)!.config.parse({}).timeoutSeconds).toBe(seconds);
+    }
   });
 });

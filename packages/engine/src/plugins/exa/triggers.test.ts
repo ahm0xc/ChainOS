@@ -511,6 +511,7 @@ describe("exa search monitor trigger", () => {
 
   test("a signed run starts the workflow with the results", async () => {
     expect(await deliver("search_monitor", searchRun())).toEqual({
+      dedupeKey: "event_1",
       payload: {
         eventId: "event_1",
         eventType: "monitor.run.completed",
@@ -709,6 +710,7 @@ describe("exa page change trigger", () => {
   test("a check with a change lists the changes and every page", async () => {
     const body = urlRun([changedPage, { ...unchangedPage, error: { tag: "CRAWL_TIMEOUT" } }]);
     expect(await deliver("page_change", body)).toEqual({
+      dedupeKey: "event_2",
       payload: {
         eventId: "event_2",
         eventType: "monitor.run.completed",
@@ -896,6 +898,7 @@ describe("exa webset event trigger", () => {
   test("a new item is shaped and filtered by webset", async () => {
     const body = websetEvent("webset.item.created", item);
     const expected = {
+      dedupeKey: "event_3",
       payload: {
         eventId: "event_3",
         eventType: "webset.item.created",
@@ -985,6 +988,7 @@ describe("exa webset event trigger", () => {
     });
     const config = { event: "webset.idle" };
     expect(await deliver("webset_event", body, { state: websetState, config })).toEqual({
+      dedupeKey: "event_3",
       payload: {
         eventId: "event_3",
         eventType: "webset.idle",
@@ -1042,6 +1046,7 @@ describe("exa webset event trigger", () => {
         config: { event: "webset.search.completed", webset: "webset_1" },
       }),
     ).toEqual({
+      dedupeKey: "event_3",
       payload: {
         eventId: "event_3",
         eventType: "webset.search.completed",

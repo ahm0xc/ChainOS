@@ -9,22 +9,22 @@ import { run } from "~/lib/db/schema";
 
 import { fieldsOf, valuesPayload } from "./form";
 import type { FormPage, SubmitOutcome } from "./form";
-import { resumeRun, runIdOfResumeToken, waitOf } from "./waits";
-import { parseBody, readLimited, reply } from "./webhook";
+import { resumeClaimOf, resumeRun, waitOf } from "./waits";
+import { inboundHeadersOf, parseBody, readLimited, reply } from "./webhook";
 
 const formFields = z.array(formFieldSchema).catch([]);
 
 async function waitingRunOf(token: string) {
-  const runId = runIdOfResumeToken(token);
-  if (!runId) return null;
-  const wait = await waitOf(runId);
-  return wait ? { runId, ...wait } : null;
+  const claim = resumeClaimOf(token);
+  if (!claim) return null;
+  const wait = await waitOf(claim.runId);
+  return wait && wait.turn === claim.turn ? { runId: claim.runId, ...wait } : null;
 }
 
 async function runExists(token: string) {
-  const runId = runIdOfResumeToken(token);
-  if (!runId) return false;
-  const [found] = await db.select({ id: run.id }).from(run).where(eq(run.id, runId));
+  const claim = resumeClaimOf(token);
+  if (!claim) return false;
+  const [found] = await db.select({ id: run.id }).from(run).where(eq(run.id, claim.runId));
   return Boolean(found);
 }
 
@@ -51,11 +51,11 @@ export async function handleResumeWebhook(request: Request, token: string) {
   const url = new URL(request.url);
   const data: JsonValue = {
     method: request.method,
-    headers: Object.fromEntries(request.headers.entries()),
+    headers: inboundHeadersOf(request),
     query: Object.fromEntries(url.searchParams.entries()),
     body: parseBody(text, request.headers.get("content-type") ?? ""),
   };
-  if (!(await resumeRun(found.runId, { resumedBy: "webhook", data }))) {
+  if (!(await resumeRun(found.runId, { resumedBy: "webhook", data }, found.turn))) {
     return reply(409, { error: "This run is not waiting to be resumed." });
   }
   return reply(202, { runId: found.runId, resumed: true });
@@ -73,7 +73,7 @@ async function resumeFormOf(token: string) {
     completionMessage: form.completionMessage,
     redirectUrl: "",
   };
-  return { runId: found.runId, page };
+  return { runId: found.runId, turn: found.turn, page };
 }
 
 export async function resumeFormPageOf(token: string): Promise<FormPage | null> {
@@ -104,7 +104,7 @@ export async function submitResumeForm(
   const fieldErrors: Record<string, string> = {};
   const data = valuesPayload(found.page.fields, values, fieldErrors);
   if (!data) return { ok: false, status: 400, error: "Some fields need a value.", fieldErrors };
-  if (!(await resumeRun(found.runId, { resumedBy: "form", data }))) return gone;
+  if (!(await resumeRun(found.runId, { resumedBy: "form", data }, found.turn))) return gone;
 
   return {
     ok: true,

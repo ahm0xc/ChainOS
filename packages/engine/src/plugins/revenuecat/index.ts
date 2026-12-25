@@ -247,11 +247,32 @@ export const revenuecatPlugin = definePlugin({
         const appId = textOf(config.appId).trim();
         const secret = newWebhookSecret();
         const suffix = new URL(webhookUrl).pathname.split("/").pop()?.slice(0, 8) ?? "";
-        const body = await callRevenueCat({
+        const eventTypes = eventTypesOf(config.events, config.customEvents);
+        const call = {
           http,
           values: installed,
           signal,
           permission: "project_configuration:integrations:read_write",
+        } as const;
+        const existing = await listItems({
+          ...call,
+          max: maxListResults,
+          request: { url: projectUrl(installed, "/integrations/webhooks") },
+        });
+        for (const item of existing.items) {
+          if (!isRecord(item) || item.url !== webhookUrl) continue;
+          const staleId = encodeURIComponent(stringOf(item.id) ?? "");
+          await callRevenueCat({
+            ...call,
+            allowMissing: true,
+            request: {
+              method: "DELETE",
+              url: projectUrl(installed, `/integrations/webhooks/${staleId}`),
+            },
+          });
+        }
+        const body = await callRevenueCat({
+          ...call,
           request: {
             method: "POST",
             url: projectUrl(installed, "/integrations/webhooks"),
@@ -260,7 +281,7 @@ export const revenuecatPlugin = definePlugin({
               url: webhookUrl,
               authorization_header: secret,
               environment: config.environment === "both" ? null : config.environment,
-              event_types: eventTypesOf(config.events, config.customEvents),
+              event_types: eventTypes,
               ...(appId ? { app_id: appId } : {}),
             },
           },
@@ -348,8 +369,14 @@ export const revenuecatPlugin = definePlugin({
         },
         limitField,
       ],
-      run: async ({ config, installed, http, signal }) => {
+      run: async ({ node, config, installed, http, signal }) => {
         const search = textOf(config.search).trim();
+        // Only a field the author left empty lists everyone, not one that resolved to nothing.
+        if (!search && !isBlank(node.config.search)) {
+          throw new Error(
+            "Search came out empty. Check what it is filled from, or clear the field to list every customer.",
+          );
+        }
         const result = await listItems({
           http,
           values: installed,

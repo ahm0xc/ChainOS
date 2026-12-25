@@ -17,9 +17,9 @@ import {
   stringOf,
 } from "./api.ts";
 import type { JsonRecord, MeilisearchRequest } from "./api.ts";
+import { safeFilter, safeJsonFilters } from "./filters.ts";
 import {
   documentIdOf,
-  documentIdsOf,
   documentsOf,
   filterOf,
   indexUidOf,
@@ -32,6 +32,7 @@ import {
   ratioOf,
   swapsOf,
   taskUidOf,
+  templatedDocumentIdsOf,
 } from "./input.ts";
 import {
   documentListOutput,
@@ -96,7 +97,7 @@ const filterField: FieldSpec = {
   name: "filter",
   label: "Filter",
   placeholder: "genres = Action AND rating > 3",
-  help: "Optional. A Meilisearch filter expression. The attributes must be filterable.",
+  help: "Optional. A Meilisearch filter expression. The attributes must be filterable. A value from an expression is quoted so it stays one value. An expression that is the whole field is used as the filter itself, so never fill it with text from outside.",
 };
 
 const limitField: FieldSpec = {
@@ -473,13 +474,18 @@ export const meilisearchPlugin = definePlugin({
         },
       ],
       validate: requireIndex,
-      run: async ({ config, installed, http }) => {
+      run: async ({ config, installed, http, node, evaluate }) => {
+        const context = { node, evaluate };
         const body = await callMeilisearch(
           { http, values: installed },
           {
             method: "POST",
             path: `${indexPathOf(config.index)}/search`,
-            json: searchBodyOf(config),
+            json: searchBodyOf({
+              ...config,
+              filter: await safeFilter(context, "filter", config.filter),
+              options: await safeJsonFilters(context, "options", config.options),
+            }),
           },
         );
         return { output: searchResultOf(body) };
@@ -516,14 +522,15 @@ export const meilisearchPlugin = definePlugin({
         },
       ],
       validate: (config) => (isBlank(config.queries) ? "Enter the queries." : null),
-      run: async ({ config, installed, http }) => {
+      run: async ({ config, installed, http, node, evaluate }) => {
         const federation = objectOf(config.federation, "Federation");
+        const queries = await safeJsonFilters({ node, evaluate }, "queries", config.queries);
         const body = await callMeilisearch(
           { http, values: installed },
           {
             method: "POST",
             path: "/multi-search",
-            json: { queries: queriesOf(config.queries), ...(federation ? { federation } : {}) },
+            json: { queries: queriesOf(queries), ...(federation ? { federation } : {}) },
           },
         );
         if (federation) return { output: searchResultOf(body) };
@@ -565,11 +572,11 @@ export const meilisearchPlugin = definePlugin({
         requireIndex(config) ??
         (isBlank(config.documentId) ? "Enter a document ID." : null) ??
         (isBlank(config.embedder) ? "Enter an embedder." : null),
-      run: async ({ config, installed, http }) => {
+      run: async ({ config, installed, http, node, evaluate }) => {
         const id = documentIdOf(config.documentId);
         const embedder = optionalTextOf(config.embedder);
         if (!embedder) throw new Error("Enter an embedder.");
-        const filter = filterOf(config.filter);
+        const filter = filterOf(await safeFilter({ node, evaluate }, "filter", config.filter));
         const body = await callMeilisearch(
           { http, values: installed },
           {
@@ -689,8 +696,8 @@ export const meilisearchPlugin = definePlugin({
       }),
       fields: [indexField, filterField, limitField, offsetField, attributesField],
       validate: requireIndex,
-      run: async ({ config, installed, http }) => {
-        const filter = filterOf(config.filter);
+      run: async ({ config, installed, http, node, evaluate }) => {
+        const filter = filterOf(await safeFilter({ node, evaluate }, "filter", config.filter));
         const fields = listFieldOf(config.fields, "Fields to return");
         const limit = limitOf(config.limit);
         const offset = offsetOf(config.offset);
@@ -754,12 +761,12 @@ export const meilisearchPlugin = definePlugin({
           name: "ids",
           label: "Document IDs",
           placeholder: "1, 2, 3",
-          help: "Separated by commas or lines, or a list from an earlier node.",
+          help: "Separated by commas or lines, or a list from an earlier node. A value from an expression is one ID and is not split.",
           showWhen: { field: "mode", equals: ["ids"] },
         },
         {
           ...filterField,
-          help: "A Meilisearch filter expression. The attributes must be filterable.",
+          help: "A Meilisearch filter expression. The attributes must be filterable. A value from an expression is quoted so it stays one value. An expression that is the whole field is used as the filter itself, so never fill it with text from outside: it can match, and delete, every document.",
           showWhen: { field: "mode", equals: ["filter"] },
         },
         ...waitFields,
@@ -770,13 +777,13 @@ export const meilisearchPlugin = definePlugin({
           ? "Enter the document IDs."
           : null) ??
         (config.mode === "filter" && isBlank(config.filter) ? "Enter a filter." : null),
-      run: ({ config, ...context }) => {
+      run: async ({ config, ...context }) => {
         const path = `${indexPathOf(config.index)}/documents`;
         if (config.mode === "all") {
           return writeTask(context, config, { method: "DELETE", path });
         }
         if (config.mode === "filter") {
-          const filter = filterOf(config.filter);
+          const filter = filterOf(await safeFilter(context, "filter", config.filter));
           if (filter === null) throw new Error("Enter a filter.");
           return writeTask(context, config, {
             method: "POST",
@@ -787,7 +794,7 @@ export const meilisearchPlugin = definePlugin({
         return writeTask(context, config, {
           method: "POST",
           path: `${path}/delete-batch`,
-          json: documentIdsOf(config.ids),
+          json: await templatedDocumentIdsOf(config.ids, context.node.config.ids, context.evaluate),
         });
       },
     },

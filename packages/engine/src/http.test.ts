@@ -6,6 +6,7 @@ import type { HttpRequestInput } from "./http.ts";
 let server: ReturnType<typeof Bun.serve>;
 
 const payload = new Uint8Array([0, 1, 2, 254, 255, 128]);
+let counted = 0;
 
 beforeAll(() => {
   server = Bun.serve({
@@ -25,6 +26,24 @@ beforeAll(() => {
         return new Response(new Uint8Array(await request.arrayBuffer()), {
           headers: { "X-Content-Type": request.headers.get("content-type") ?? "" },
         });
+      }
+      if (url.pathname === "/moved") {
+        const target = new URL("/echo", request.url);
+        if (url.searchParams.has("away")) target.hostname = "localhost";
+        return Response.redirect(target.toString(), Number(url.searchParams.get("status")));
+      }
+      if (url.pathname === "/counted") {
+        counted++;
+        return new Response(payload);
+      }
+      if (url.pathname === "/stall") {
+        return new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(payload);
+            },
+          }),
+        );
       }
       return new Response("plain text");
     },
@@ -112,5 +131,85 @@ describe("http redirects", () => {
     expect(body).toMatchObject({ accept: "text/html" });
     expect(body).not.toHaveProperty("x-api-key");
     expect(body).not.toHaveProperty("authorization");
+  });
+});
+
+describe("http redirects with a body", () => {
+  const post = { method: "POST", body: '{"token":"secret-body"}' };
+
+  test("sends the body again on the same origin", async () => {
+    const response = await sendHttpRequest(input("/moved?status=307", post));
+    expect(response.body).toBe(post.body);
+  });
+
+  test("does not send the body to another origin", async () => {
+    for (const status of [307, 308]) {
+      await expect(sendHttpRequest(input(`/moved?status=${status}&away`, post))).rejects.toThrow(
+        "its body is not sent to another site",
+      );
+    }
+    await expect(
+      sendHttpRequest(input("/moved?status=301&away", { ...post, method: "PUT" })),
+    ).rejects.toThrow("its body is not sent to another site");
+  });
+
+  test("still follows a redirect that turns into a GET", async () => {
+    const response = await sendHttpRequest(input("/moved?status=303&away", post));
+    expect(response.status).toBe(200);
+    expect(response.body).toBe("");
+  });
+});
+
+describe("http retries and timeouts", () => {
+  test("does not retry a response that is too large", async () => {
+    counted = 0;
+    await expect(
+      sendHttpRequest(input("/counted", { maxResponseBytes: 3, retries: 3 })),
+    ).rejects.toThrow("larger than");
+    expect(counted).toBe(1);
+  });
+
+  test("does not retry a blocked host or a bad header", async () => {
+    let checks = 0;
+    const startedAt = performance.now();
+    await expect(
+      sendHttpRequest(
+        input("/bytes", {
+          retries: 3,
+          allowHost: () => {
+            checks++;
+            throw new Error("Not this host.");
+          },
+        }),
+      ),
+    ).rejects.toThrow("Not this host.");
+    await expect(
+      sendHttpRequest(input("/bytes", { retries: 3, headers: { "bad header": "x" } })),
+    ).rejects.toThrow("valid HTTP token");
+    expect(checks).toBe(1);
+    expect(performance.now() - startedAt).toBeLessThan(400);
+  });
+
+  test("says a stalled body timed out", async () => {
+    await expect(sendHttpRequest(input("/stall", { timeoutMs: 1000 }))).rejects.toThrow(
+      "took longer than 1 seconds",
+    );
+  });
+
+  test("ends a streamed body that stops arriving", async () => {
+    const { stream } = await sendHttpRequest(
+      input("/stall", { timeoutMs: 1000, responseType: "stream" }),
+    );
+    const reader = stream!.getReader();
+    expect((await reader.read()).value).toEqual(payload);
+    await expect(reader.read()).rejects.toThrow("stopped arriving");
+  });
+
+  test("gives a whole streamed body to a slow reader", async () => {
+    const { stream } = await sendHttpRequest(
+      input("/bytes", { timeoutMs: 100, responseType: "stream" }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(new Uint8Array(await new Response(stream).arrayBuffer())).toEqual(payload);
   });
 });

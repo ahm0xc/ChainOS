@@ -28,11 +28,17 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 
 const issueUrlPattern = /\/issue\/([A-Za-z][A-Za-z0-9]*-\d+)/;
 
-const issueIdentifierPattern = /(?:^|[^A-Za-z0-9])([A-Za-z][A-Za-z0-9]{0,9}-\d+)(?![A-Za-z0-9])/;
+const issueIdentifierPattern = /(?:^|[^A-Za-z0-9])([A-Za-z][A-Za-z0-9]{0,9}-\d+)(?![A-Za-z0-9])/g;
+
+const standardNamePattern = /^(?:utf|iso|sha|rfc|cve|covid|md|aes|rsa|tls|ssl|http|gpt)-\d+$/i;
 
 const durationPattern = /^-?P(?=\d|T\d)[\dYMWDTHS.]+$/i;
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+
+const writtenDatePattern = /^(\d{4}-\d{2}-\d{2})[T ]/;
+
+const zonePattern = /(?:\d(?:Z)|GMT|UTC|[+-]\d{2}:?\d{2})$/i;
 
 const priorities: Record<string, number> = {
   "0": 0,
@@ -82,7 +88,11 @@ export function isClearing(value: JsonValue | undefined) {
 export function issueRefOf(value: JsonValue | undefined) {
   const text = requiredText(value, "an issue");
   if (isUuid(text)) return text;
-  const found = issueUrlPattern.exec(text)?.[1] ?? issueIdentifierPattern.exec(text)?.[1];
+  const named = [...text.matchAll(issueIdentifierPattern)].map((match) => match[1]!);
+  const found =
+    issueUrlPattern.exec(text)?.[1] ??
+    named.find((item) => !standardNamePattern.test(item)) ??
+    named[0];
   if (!found) {
     throw new Error(
       `${text} is not an issue. Use its identifier, such as ENG-123, its link or its ID.`,
@@ -143,7 +153,13 @@ export function dueDateOf(value: JsonValue | undefined) {
   if (Number.isNaN(time)) {
     throw new Error(`${text} is not a date. Use a format like 2026-12-31.`);
   }
-  return new Date(time).toISOString().slice(0, 10);
+  const written = writtenDatePattern.exec(text)?.[1];
+  if (written) return written;
+  // Read without a zone, a date is in the server's own time, so its parts are taken there too.
+  const date = new Date(time);
+  if (zonePattern.test(text)) return date.toISOString().slice(0, 10);
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
 // Linear reads ISO 8601 durations as times relative to now, so -P7D means a week ago.

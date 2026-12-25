@@ -4,7 +4,7 @@ import type { JsonValue } from "../../graph.ts";
 import type { HttpResponseOutput } from "../../http.ts";
 import type { InstallValues, PluginHttpRequest } from "../contract.ts";
 import { installOf, nodeOf } from "../registry.ts";
-import { clientStateOf } from "./webhook.ts";
+import { sharedClientStateOf } from "./webhook.ts";
 
 type Reply = Partial<HttpResponseOutput>;
 
@@ -70,6 +70,7 @@ async function parse(
   request: { query?: Record<string, string>; body?: JsonValue },
   events = "any",
   installed: InstallValues = installedValues(),
+  state: JsonValue = { subscriptionId: "sub_1", expiresAt: "", clientState: "state-1" },
 ) {
   return triggerOf().parse({
     request: {
@@ -81,6 +82,7 @@ async function parse(
     },
     config: { events },
     installed,
+    state,
   });
 }
 
@@ -457,6 +459,26 @@ describe("outlook calendar plugin", () => {
     });
   });
 
+  test("says when a range holds more events than can be read", async () => {
+    const page = `${me}/calendarView?$skip=100`;
+    const route: Route = () => ({ body: { value: [], "@odata.nextLink": page } });
+    const listed = await runAction(
+      "outlook-calendar.list_events",
+      { from: "2026-01-15", until: "2026-02-15", query: "review" },
+      route,
+    );
+    expect(listed.requests).toHaveLength(10);
+    expect(listed.output).toMatchObject({ count: 0, hasMore: true });
+
+    const checked = await runAction(
+      "outlook-calendar.check_availability",
+      { from: "2026-01-15T09:00:00Z", until: "2026-01-15T17:00:00Z" },
+      route,
+    );
+    expect(checked.output).toMatchObject({ available: false, busyCount: 0 });
+    expect((checked.output.schedules as { error: string }[])[0]!.error).toContain("shorter range");
+  });
+
   test("check availability asks Graph for other people's schedules", async () => {
     const { output, requests } = await runAction(
       "outlook-calendar.check_availability",
@@ -578,7 +600,7 @@ describe("outlook calendar trigger", () => {
 
   test("turns notifications into one payload and drops repeats", async () => {
     const installed = installedValues();
-    const clientState = await clientStateOf(installed);
+    const clientState = "state-1";
     const result = await parse(
       {
         body: {
@@ -603,7 +625,18 @@ describe("outlook calendar trigger", () => {
               clientState,
               resource: "Users/u1/Events/evt%2F2",
             },
-            { changeType: "updated", clientState: "forged", resourceData: { id: "evt_9" } },
+            {
+              subscriptionId: "sub_1",
+              changeType: "updated",
+              clientState: "forged",
+              resourceData: { id: "evt_9" },
+            },
+            {
+              subscriptionId: "sub_other",
+              changeType: "updated",
+              clientState,
+              resourceData: { id: "evt_8" },
+            },
           ],
         },
       },
@@ -625,16 +658,22 @@ describe("outlook calendar trigger", () => {
 
   test("skips unwanted changes and refuses a wrong client state", async () => {
     const installed = installedValues();
-    const clientState = await clientStateOf(installed);
     const body = {
-      value: [{ changeType: "updated", clientState, resourceData: { id: "evt_1" } }],
+      value: [
+        {
+          subscriptionId: "sub_1",
+          changeType: "updated",
+          clientState: "state-1",
+          resourceData: { id: "evt_1" },
+        },
+      ],
     };
     expect(await parse({ body }, "created", installed)).toEqual({
       response: { status: 202, headers: {}, body: { skipped: true } },
     });
     expect(await parse({ body }, "created_updated", installed)).toHaveProperty("payload");
     const forged = await parse(
-      { body: { value: [{ changeType: "updated", clientState: "nope" }] } },
+      { body: { value: [{ subscriptionId: "sub_1", changeType: "updated", clientState: "no" }] } },
       "any",
       installed,
     );
@@ -642,6 +681,51 @@ describe("outlook calendar trigger", () => {
     await expect(parse({ body: { hello: "world" } })).rejects.toThrow(
       "not a Microsoft Graph change notification",
     );
+  });
+
+  test("a notification only starts the hook whose subscription it belongs to", async () => {
+    const installed = installedValues();
+    const clientState = await sharedClientStateOf(installed);
+    const body = {
+      value: [{ subscriptionId: "sub_1", changeType: "created", clientState, resource: "x" }],
+    };
+    const shared = { subscriptionId: "sub_1", expiresAt: "" };
+    expect(await parse({ body }, "any", installed, shared)).toHaveProperty("payload");
+    for (const state of [
+      { ...shared, subscriptionId: "sub_2" },
+      { ...shared, clientState: "its-own" },
+      null,
+    ]) {
+      expect(await parse({ body }, "any", installed, state)).toMatchObject({
+        response: { status: 401 },
+      });
+    }
+  });
+
+  test("a badly encoded resource is refused like any other forgery", async () => {
+    const body = { value: [{ changeType: "created", resource: "Users/u1/Events/%E0%A4%A" }] };
+    expect(await parse({ body })).toMatchObject({ response: { status: 401 } });
+  });
+
+  test("renew replaces a subscription that still has the shared client state", async () => {
+    const { http, requests } = fakeHttp((request): Reply =>
+      request.method === "POST"
+        ? { status: 201, body: { id: "sub_2", expirationDateTime: "2026-02-01T00:00:00Z" } }
+        : { status: 204 },
+    );
+    const renewed = await triggerOf().renew?.({
+      config: { events: "any" },
+      installed: installedValues(),
+      http,
+      webhookUrl: hookUrl,
+      state: { subscriptionId: "sub_1", expiresAt: new Date(Date.now() + day).toISOString() },
+    } as never);
+    expect(renewed).toMatchObject({ subscriptionId: "sub_2" });
+    expect(renewed).toHaveProperty("clientState");
+    expect(requests.map((request) => [request.method, request.url])).toEqual([
+      ["POST", `${graph}/subscriptions`],
+      ["DELETE", `${graph}/subscriptions/sub_1`],
+    ]);
   });
 
   test("turning the workflow on subscribes and turning it off unsubscribes", async () => {
@@ -654,14 +738,20 @@ describe("outlook calendar trigger", () => {
     const context = { config: { events: "created_updated" }, installed, http, webhookUrl: hookUrl };
     const before = Date.now();
     const state = await triggerOf().enable?.(context as never);
-    expect(state).toEqual({ subscriptionId: "sub_1", expiresAt: "2026-01-21T00:00:00Z" });
-    expect(requests[0]?.url).toBe(`${graph}/subscriptions`);
     const sent = requests[0]?.json as Record<string, string>;
+    expect(sent.clientState).toMatch(/^[0-9a-f]{64}$/);
+    expect(state).toEqual({
+      subscriptionId: "sub_1",
+      expiresAt: "2026-01-21T00:00:00Z",
+      clientState: sent.clientState!,
+    });
+    await triggerOf().enable?.(context as never);
+    expect((requests.pop()!.json as Record<string, string>).clientState).not.toBe(sent.clientState);
+    expect(requests[0]?.url).toBe(`${graph}/subscriptions`);
     expect(sent).toMatchObject({
       changeType: "created,updated",
       notificationUrl: hookUrl,
       resource: "me/events",
-      clientState: await clientStateOf(installed),
     });
     const lifetime = Date.parse(sent.expirationDateTime!) - before;
     expect(lifetime).toBeGreaterThan(5 * day);
@@ -711,10 +801,15 @@ describe("outlook calendar trigger", () => {
     expect(await triggerOf().renew?.({ ...context, state: fresh } as never)).toBeUndefined();
     expect(requests).toHaveLength(0);
 
-    const ending = { subscriptionId: "sub_1", expiresAt: new Date(Date.now() + day).toISOString() };
+    const ending = {
+      subscriptionId: "sub_1",
+      expiresAt: new Date(Date.now() + day).toISOString(),
+      clientState: "state-1",
+    };
     expect(await triggerOf().renew?.({ ...context, state: ending } as never)).toEqual({
       subscriptionId: "sub_1",
       expiresAt: "2026-02-01T00:00:00Z",
+      clientState: "state-1",
     });
     expect(requests[0]?.method).toBe("PATCH");
     expect(requests[0]?.url).toBe(`${graph}/subscriptions/sub_1`);
@@ -726,7 +821,11 @@ describe("outlook calendar trigger", () => {
         ? { status: 404, body: { error: { code: "ResourceNotFound", message: "Gone." } } }
         : { status: 201, body: { id: "sub_2", expirationDateTime: "2026-02-01T00:00:00Z" } },
     );
-    const state = { subscriptionId: "sub_1", expiresAt: new Date(Date.now() - day).toISOString() };
+    const state = {
+      subscriptionId: "sub_1",
+      expiresAt: new Date(Date.now() - day).toISOString(),
+      clientState: "state-1",
+    };
     const renewed = await triggerOf().renew?.({
       config: { events: "any" },
       installed: installedValues(),
@@ -734,7 +833,8 @@ describe("outlook calendar trigger", () => {
       webhookUrl: hookUrl,
       state,
     } as never);
-    expect(renewed).toEqual({ subscriptionId: "sub_2", expiresAt: "2026-02-01T00:00:00Z" });
+    expect(renewed).toMatchObject({ subscriptionId: "sub_2", expiresAt: "2026-02-01T00:00:00Z" });
+    expect(renewed).not.toMatchObject({ clientState: "state-1" });
     expect(requests.map((request) => request.method)).toEqual(["PATCH", "POST"]);
   });
 });

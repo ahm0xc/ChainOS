@@ -364,6 +364,16 @@ describe("outlook plugin", () => {
     ).rejects.toThrow("no folder called Nope");
   });
 
+  test("a folder named like an object property is looked up by name", async () => {
+    await expect(
+      runAction(
+        "outlook.update_email",
+        { messageId: "m1", action: "move_to_folder", folder: "constructor" },
+        () => ({ body: { value: [] } }),
+      ),
+    ).rejects.toThrow("no folder called constructor");
+  });
+
   test("list folders walks child folders and builds paths", async () => {
     const { output } = await runAction("outlook.list_folders", {}, (request) =>
       request.url.includes("/mailFolders/inbox-id/childFolders")

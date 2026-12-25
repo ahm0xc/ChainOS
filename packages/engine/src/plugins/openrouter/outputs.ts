@@ -89,6 +89,10 @@ export const imageOutput = out.object(
     images: out.list(out.file("One generated image."), "Every image the model made."),
     image: out.file("The first image."),
     count: out.number("How many images were made.", 1),
+    links: out.list(
+      out.string("One image address."),
+      "Addresses of images the model returned that could not be downloaded here.",
+    ),
     model: out.string("The model that was asked.", "google/gemini-2.5-flash-image"),
     usage: usageOutput,
   },

@@ -5,8 +5,8 @@ import { done } from "../core/resolve.ts";
 import { keyField, redisAction } from "./define.ts";
 import {
   fieldArgsOf,
-  itemsOf,
   keyOf,
+  listItemsOf,
   listOf,
   optionalNumberOf,
   requireText,
@@ -205,8 +205,10 @@ export const flowActions = {
         help: "One argument per line, or a list from another node.",
       },
     ],
-    plan: (config) => {
-      const args = textOf(config.args).trim() ? itemsOf(config.args, "Enter the arguments.") : [];
+    plan: async (config, context) => {
+      const args = textOf(config.args).trim()
+        ? await listItemsOf(context, "args", config.args, "Enter the arguments.")
+        : [];
       const command = commandOf(requireText(config.command, "Enter a command."), args);
       return async (redis) => done({ command, reply: await redis.send(command, ...args) });
     },

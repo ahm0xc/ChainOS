@@ -150,6 +150,15 @@ describe("connection", () => {
     ).toBe("require");
   });
 
+  test.each([
+    ["verify-ca", "verify-full"],
+    ["verify-full", "verify-full"],
+    ["allow", "prefer"],
+  ])("sslmode=%s connects with %s", (given, ssl) => {
+    const connectionString = `postgres://u@h/d?sslmode=${given}`;
+    expect(connectionOf({ connectionString }).ssl as string).toBe(ssl);
+  });
+
   test("bad values are refused", () => {
     expect(() => connectionOf({})).toThrow("Enter a connection string");
     expect(() => connectionOf({ connectionString: "mysql://u@h/d" })).toThrow("not valid");
@@ -311,6 +320,30 @@ describe("actions", () => {
       onConflict: "update",
     });
     expect(uneven.result.error).toContain("same columns");
+  });
+
+  test("JSON typed as text is sent to json columns as JSON and to others as text", async () => {
+    const columns = [
+      { name: "meta", type: "jsonb" },
+      { name: "raw", type: "json" },
+      { name: "note", type: "text" },
+    ];
+    const set = ["meta", "raw", "note"].map((key) => ({ key, value: '{"a":1}' }));
+    const { queries } = await runNode(
+      "update_rows",
+      { table: "users", set, where: [{ key: "meta", value: "[1]" }] },
+      { answers: [columns] },
+    );
+    expect(queries).toHaveLength(2);
+    expect(queries[1]?.params).toEqual([{ a: 1 }, { a: 1 }, '{"a":1}', [1]]);
+  });
+
+  test("columns are only looked up when a value looks like JSON", async () => {
+    const { queries } = await runNode("delete_rows", {
+      table: "users",
+      where: [{ key: "note", value: "[draft] title" }],
+    });
+    expect(queries).toHaveLength(1);
   });
 
   test("Insert Rows with an empty list does not query", async () => {

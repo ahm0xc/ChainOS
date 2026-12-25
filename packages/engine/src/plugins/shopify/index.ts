@@ -10,6 +10,7 @@ import {
   callShopify,
   callShopifyWithCost,
   clientSecretOf,
+  hasNextPageOf,
   isRecord,
   listNodes,
   listOf,
@@ -17,6 +18,7 @@ import {
   mutate,
   nodesOf,
   recordOf,
+  shopOf,
   stringOf,
 } from "./api.ts";
 import type { Call, JsonRecord } from "./api.ts";
@@ -97,6 +99,8 @@ const allVariants = 100;
 const customerPageSize = 50;
 
 const fulfillAction = "CREATE_FULFILLMENT";
+
+const threeDecimalCurrencies = ["BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND"];
 
 const orderStatuses = ["any", "open", "closed", "cancelled"] as const;
 
@@ -374,13 +378,38 @@ async function findProduct(call: Call, value: JsonValue, variants: number) {
   return found;
 }
 
+async function withAllLevels(call: Call, variant: JsonRecord): Promise<JsonRecord> {
+  const item = recordOf(variant.inventoryItem);
+  let connection = recordOf(item?.inventoryLevels);
+  if (!hasNextPageOf(connection)) return variant;
+  const nodes = nodesOf(connection);
+  while (hasNextPageOf(connection)) {
+    const after = stringOf(recordOf(connection?.pageInfo)?.endCursor);
+    if (!after) throw new Error("Shopify did not return every location of this variant.");
+    const data = await ask(call, queries.stockLevels, { id: variant.id ?? null, after });
+    connection = recordOf(recordOf(recordOf(data.productVariant)?.inventoryItem)?.inventoryLevels);
+    nodes.push(...nodesOf(connection));
+  }
+  return { ...variant, inventoryItem: { ...item, inventoryLevels: { nodes } } };
+}
+
+async function moneyOf(call: Call, value: JsonValue, label: string) {
+  const amount = amountOf(value, label);
+  if (amount === null || !/\.\d{3}$/.test(amount)) return amount;
+  const { shop } = await ask(call, queries.shopCurrency);
+  const currency = stringOf(recordOf(shop)?.currencyCode) ?? "";
+  if (threeDecimalCurrencies.includes(currency)) return amount;
+  return String(Math.round(Math.round(Number(amount) * 1000) / 10) / 100);
+}
+
 async function findVariant(call: Call, value: JsonValue, detail: "variant" | "stock") {
+  const complete = (found: JsonRecord) => (detail === "stock" ? withAllLevels(call, found) : found);
   const ref = variantRefOf(value);
   const entered = textOf(value).trim();
   if ("gid" in ref) {
     const query = detail === "stock" ? queries.stock : queries.variant;
     const found = recordOf((await ask(call, query, { id: ref.gid })).productVariant);
-    if (found) return found;
+    if (found) return complete(found);
     if (ref.isCertain) throw new Error(`Shopify has no variant with the ID ${entered}.`);
   }
   const sku = "sku" in ref ? ref.sku : entered;
@@ -400,7 +429,7 @@ async function findVariant(call: Call, value: JsonValue, detail: "variant" | "st
         : `Shopify has no variant with the SKU ${sku}.`,
     );
   }
-  return found;
+  return complete(found);
 }
 
 async function resourceGidOf(call: Call, kind: ResourceKind, value: JsonValue) {
@@ -582,9 +611,11 @@ export const shopifyPlugin = definePlugin({
         const rejection = await rejectionOf(request, clientSecretOf(installed));
         if (rejection) return answerOf(401, { error: rejection });
         const topic = request.headers["x-shopify-topic"];
-        const isOther = topic
-          ? topicOf("custom", topic) !== topicOf(config.event, config.topic)
-          : false;
+        if (!topic) return answerOf(401, { error: "The request has no Shopify topic." });
+        if (request.headers["x-shopify-shop-domain"]?.toLowerCase() !== shopOf(installed)) {
+          return answerOf(401, { error: "The request is not from the store of this plugin." });
+        }
+        const isOther = topicOf("custom", topic) !== topicOf(config.event, config.topic);
         if (isOther || !isRecord(request.body)) return answerOf(200, { skipped: true });
         return { payload: eventPayloadOf(request.body, request.headers) };
       },
@@ -1029,11 +1060,15 @@ export const shopifyPlugin = definePlugin({
       validate: requireField("items", "Enter at least one item."),
       run: async ({ config, installed, http, signal }) => {
         const call = { http, installed, signal };
-        const lineItems: JsonValue[] = [];
+        const quantities = new Map<JsonValue, number>();
         for (const item of orderItemsOf(config.items)) {
-          const variant = await findVariant(call, item.variant, "variant");
-          lineItems.push({ variantId: variant.id ?? null, quantity: item.quantity });
+          const variantId = (await findVariant(call, item.variant, "variant")).id ?? null;
+          quantities.set(variantId, (quantities.get(variantId) ?? 0) + item.quantity);
         }
+        const lineItems = Array.from(quantities, ([variantId, quantity]) => ({
+          variantId,
+          quantity,
+        }));
         const email = optionalText(config.email);
         const tags = tagsOf(config.tags);
         const payload = await change(
@@ -1420,8 +1455,8 @@ export const shopifyPlugin = definePlugin({
         const call = { http, installed, signal };
         const tags = tagsOf(config.tags);
         const variantChanges = withoutEmpty({
-          price: amountOf(config.price, "Price"),
-          compareAtPrice: amountOf(config.compareAtPrice, "Compare-at price"),
+          price: await moneyOf(call, config.price, "Price"),
+          compareAtPrice: await moneyOf(call, config.compareAtPrice, "Compare-at price"),
           inventoryItem: optionalText(config.sku) ? { sku: optionalText(config.sku) } : null,
         });
         const payload = await change(
@@ -1438,7 +1473,7 @@ export const shopifyPlugin = definePlugin({
               tags: tags.length > 0 ? tags : null,
               status: config.status.toUpperCase(),
             }),
-            media: linesOf(config.images).map((link) => ({
+            media: [...new Set(linesOf(config.images))].map((link) => ({
               originalSource: link,
               mediaContentType: "IMAGE",
             })),
@@ -1450,13 +1485,32 @@ export const shopifyPlugin = definePlugin({
         if (!created || !variantId || Object.keys(variantChanges).length === 0) {
           return { output: productOf(installed, created) };
         }
-        await change(
-          call,
-          "productVariantsBulkUpdate",
-          "set the price and the SKU of the new product",
-          mutations.variantsUpdate,
-          { productId: created.id ?? null, variants: [{ id: variantId, ...variantChanges }] },
-        );
+        try {
+          await change(
+            call,
+            "productVariantsBulkUpdate",
+            "set the price and the SKU of the new product",
+            mutations.variantsUpdate,
+            { productId: created.id ?? null, variants: [{ id: variantId, ...variantChanges }] },
+          );
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : String(error);
+          const isRemoved = await change(
+            call,
+            "productDelete",
+            "delete the new product",
+            mutations.productDelete,
+            { input: { id: created.id ?? null } },
+          ).then(
+            () => true,
+            () => false,
+          );
+          throw new Error(
+            isRemoved
+              ? `${reason} The new product was deleted again, so nothing was added.`
+              : `${reason} The product ${legacyIdOf(stringOf(created.id))} was still created without them. Delete it, or set them with Update Variant.`,
+          );
+        }
         const data = await ask(call, queries.product, {
           id: created.id ?? null,
           variants: allVariants,
@@ -1595,8 +1649,8 @@ export const shopifyPlugin = definePlugin({
         const call = { http, installed, signal };
         const sku = optionalText(config.sku);
         const changes = withoutEmpty({
-          price: amountOf(config.price, "Price"),
-          compareAtPrice: amountOf(config.compareAtPrice, "Compare-at price"),
+          price: await moneyOf(call, config.price, "Price"),
+          compareAtPrice: await moneyOf(call, config.compareAtPrice, "Compare-at price"),
           barcodes: optionalText(config.barcode) ? [{ value: optionalText(config.barcode) }] : null,
           inventoryItem: sku ? { sku } : null,
         });
@@ -1987,7 +2041,10 @@ export const shopifyPlugin = definePlugin({
       validate: requireField("value", "Enter a value."),
       run: async ({ config, installed, http, signal }) => {
         const code = optionalText(config.code) ?? randomCode();
-        const amount = config.type === "amount" ? amountOf(config.value, "Value") : null;
+        const amount =
+          config.type === "amount"
+            ? await moneyOf({ http, installed, signal }, config.value, "Value")
+            : null;
         if (config.type === "amount" && (amount === null || Number(amount) === 0)) {
           throw new Error("Value must be an amount above zero.");
         }

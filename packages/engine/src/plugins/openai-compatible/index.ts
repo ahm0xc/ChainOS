@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { textOf } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
+import { blankAsUnset } from "../blank-as-unset.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec, HttpMethod } from "../contract.ts";
 import type { FileValue } from "../files.ts";
@@ -12,6 +13,7 @@ import {
   callApi,
   dataOf,
   downloadApi,
+  endpointOf,
   hostOf,
   maxTimeoutSeconds,
   sendApi,
@@ -56,11 +58,11 @@ const imageTypes: Record<string, { mimeType: string; extension: string }> = {
   webp: { mimeType: "image/webp", extension: "webp" },
 };
 
-const timeoutConfig = z.coerce
-  .number()
-  .min(1)
-  .max(maxTimeoutSeconds)
-  .default(defaultTimeoutSeconds);
+function timeoutConfigOf(fallback: number) {
+  return blankAsUnset(z.coerce.number().min(1).max(maxTimeoutSeconds).default(fallback));
+}
+
+const timeoutConfig = timeoutConfigOf(defaultTimeoutSeconds);
 
 const pairsConfig = z.array(z.object({ key: z.string(), value: z.json() })).default([]);
 
@@ -256,7 +258,7 @@ export const openaiCompatiblePlugin = definePlugin({
           name: "maxTokens",
           label: "Max tokens",
           placeholder: "1024",
-          help: "Optional. Caps the answer length. Sent as max_tokens.",
+          help: "Optional. Caps the answer length. Sent as max_completion_tokens to OpenAI and its newer models, and as max_tokens otherwise.",
         },
         {
           kind: "select",
@@ -302,7 +304,7 @@ export const openaiCompatiblePlugin = definePlugin({
           request: {
             method: "POST",
             path: "/chat/completions",
-            json: await chatBodyOf(config, limits, files),
+            json: await chatBodyOf(config, limits, files, endpointOf(installed).url.hostname),
             timeoutMs: secondsOf(config.timeoutSeconds),
           },
         });
@@ -412,11 +414,20 @@ export const openaiCompatiblePlugin = definePlugin({
             images.push(await files.create({ name, ...inline }));
           } else if (link) {
             try {
-              const { file } = await http.downloadFile(
-                { url: link },
-                { name: nameOf(type.extension) },
-              );
-              if (file) images.push(file);
+              const response = await http.download({
+                url: link,
+                timeoutMs: secondsOf(config.timeoutSeconds),
+              });
+              if (response.bytes) {
+                const contentType = response.headers["content-type"]?.split(";")[0]?.trim();
+                images.push(
+                  await files.create({
+                    name: nameOf(type.extension),
+                    mimeType: contentType || "application/octet-stream",
+                    bytes: response.bytes,
+                  }),
+                );
+              }
             } catch (error) {
               failure = error instanceof Error ? error.message : String(error);
             }
@@ -731,7 +742,7 @@ export const openaiCompatiblePlugin = definePlugin({
       config: z.object({
         search: z.json().default(""),
         limit: z.json().default("50"),
-        timeoutSeconds: timeoutConfig.default(listTimeoutSeconds),
+        timeoutSeconds: timeoutConfigOf(listTimeoutSeconds),
       }),
       fields: [
         {

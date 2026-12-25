@@ -155,6 +155,18 @@ export async function callExa(call: ExaCall): Promise<JsonRecord> {
   }
 }
 
+function isTransient(error: unknown) {
+  const status = statusOf(error);
+  return status === null || status === 408 || status === 429 || status >= 500;
+}
+
+export function keepingId(hint: string) {
+  return (error: unknown): never => {
+    if (!(error instanceof Error)) throw error;
+    throw new Error(`${error.message} ${hint}`, { cause: error });
+  };
+}
+
 export async function pollUntil<T>(input: {
   read: () => Promise<T>;
   isRunning: (body: T) => boolean;
@@ -164,14 +176,23 @@ export async function pollUntil<T>(input: {
 }): Promise<T> {
   const steps = input.pollMs ?? pollSteps;
   const deadline = Date.now() + input.waitMs;
-  let body = await input.read();
-  for (let poll = 0; input.isRunning(body); poll++) {
+  let last: { body: T } | null = null;
+  for (let poll = 0; ; poll++) {
+    let failure: unknown = null;
+    try {
+      last = { body: await input.read() };
+      if (!input.isRunning(last.body)) return last.body;
+    } catch (error) {
+      if (input.signal?.aborted || !isTransient(error)) throw error;
+      failure = error;
+    }
     const left = deadline - Date.now();
-    if (left <= 0) break;
+    if (left <= 0) {
+      if (last) return last.body;
+      throw failure;
+    }
     await sleep(Math.min(steps[Math.min(poll, steps.length - 1)] ?? 5000, left), input.signal);
-    body = await input.read();
   }
-  return body;
 }
 
 type ReadCall = Omit<ExaCall, "request" | "missing" | "conflict"> & {

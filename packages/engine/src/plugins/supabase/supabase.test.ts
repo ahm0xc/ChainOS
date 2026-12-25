@@ -251,6 +251,35 @@ describe("supabase database actions", () => {
 });
 
 describe("supabase storage, auth and functions", () => {
+  test("a write whose rows are too large to read still succeeds", async () => {
+    const definition = nodeOf("supabase.delete_rows")!;
+    const result = await definition.run!({
+      config: definition.config.parse({
+        table: "orders",
+        filters: [{ column: "id", operator: "gt", value: 0 }],
+      }),
+      installed: project,
+      http: {
+        request: async () => {
+          throw new Error("The response is larger than 5 MB and was not read.");
+        },
+      },
+    } as never);
+    expect(result.output).toEqual({ rows: [], count: null, tooLarge: true });
+  });
+
+  test("a file too large to send is refused before it is read", async () => {
+    const definition = nodeOf("supabase.upload_file")!;
+    const file = fileValueOf({ name: "big.bin", mimeType: "", bytes: new Uint8Array(3) });
+    await expect(
+      definition.run!({
+        config: definition.config.parse({ bucket: "docs", path: "big.bin", file }),
+        installed: project,
+        limits: { ...defaultLimits, maxHttpRequestBytes: 2 },
+      } as never),
+    ).rejects.toThrow("the most Upload File can send");
+  });
+
   test("uploads the bytes of a file", async () => {
     const file = fileValueOf({
       name: "a.txt",
@@ -391,6 +420,61 @@ describe("supabase new row trigger", () => {
     expect(params.getAll("id")).toEqual(["not.is.null", "gt.9"]);
     expect(params.get("order")).toBe("id.asc");
     expect((await poll({ cursor: 11 }, [])).state).toEqual({ cursor: 11 });
+  });
+
+  type Row = Record<string, string | number>;
+
+  async function drain(rows: Row[], limit: number) {
+    const definition = nodeOf("supabase.new_row")!;
+    const delivered: Row[] = [];
+    let state: JsonValue = { cursor: "2026-01-01" };
+    for (let check = 0; check < 10; check++) {
+      const http = {
+        request: async (input: PluginHttpRequest) => {
+          const params = new URL(input.url).searchParams;
+          let found = rows.filter((row) =>
+            [...params].every(([name, condition]) => {
+              const [operator, ...rest] = condition.split(".");
+              if (operator === "eq") return String(row[name]) === rest.join(".");
+              if (operator !== "gt") return true;
+              const value = rest.join(".");
+              return typeof row[name] === "number" ? row[name] > Number(value) : row[name]! > value;
+            }),
+          );
+          const [key] = params.get("order")!.split(",").at(-1)!.split(".");
+          found = found.sort((a, b) => (a[key!]! < b[key!]! ? -1 : a[key!]! > b[key!]! ? 1 : 0));
+          const offset = Number(params.get("offset") ?? 0);
+          const body = found.slice(offset, offset + Number(params.get("limit")));
+          return { status: 200, headers: {}, body };
+        },
+      };
+      const result = await definition.trigger!.poll!.poll({
+        config: definition.config.parse({ table: "orders", cursorColumn: "created_at" }),
+        installed: project,
+        http,
+        state,
+        limit,
+      } as never);
+      expect(result.items.length).toBeLessThanOrEqual(limit);
+      delivered.push(...(result.items as Row[]));
+      state = result.state;
+    }
+    return { delivered, state };
+  }
+
+  test.each([
+    ["with an id", "id", 30],
+    ["with an id, ending on a full batch", "id", 40],
+    ["without an id", "number", 30],
+  ])("delivers every row of a bulk insert %s", async (_, key, count) => {
+    const rows: Row[] = Array.from({ length: count }, (_, index) => ({
+      [key]: index + 1,
+      created_at: "2026-02-01",
+    }));
+    rows.push({ [key]: 100, created_at: "2026-03-01" });
+    const { delivered, state } = await drain(rows, 20);
+    expect(delivered.map((row) => row[key])).toEqual(rows.map((row) => row[key]!));
+    expect(state).toEqual({ cursor: "2026-03-01" });
   });
 
   test("rows sharing a value are not split between checks", async () => {

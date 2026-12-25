@@ -2,6 +2,8 @@ import type { JsonValue } from "../../graph.ts";
 import type { HttpResponseOutput } from "../../http.ts";
 import { sleep } from "../../sleep.ts";
 import type { InstallValues, PluginHttp, PluginHttpRequest } from "../contract.ts";
+import { cacheToken } from "../token-cache.ts";
+import type { CachedToken } from "../token-cache.ts";
 
 export type JsonRecord = { [key: string]: JsonValue };
 
@@ -10,6 +12,10 @@ export const slackHosts = ["slack.com", "*.slack.com", "slack-files.com", "*.sla
 export const maxListResults = 1000;
 
 const maxRateLimitWaitMs = 5000;
+const channelCacheMs = 10 * 60 * 1000;
+const channelPageSize = 999;
+const maxChannelPages = 50;
+const channelCache = new Map<string, CachedToken>();
 const webhookUrlPattern = /^https:\/\/hooks\.slack\.com\/(?:services|triggers)\/[A-Za-z0-9/_-]+$/;
 const responseUrlPattern =
   /^https:\/\/hooks\.slack\.com\/(?:commands|actions|app)\/[A-Za-z0-9/_-]+$/;
@@ -116,7 +122,9 @@ function slackErrorOf(response: HttpResponseOutput): string {
   if (isRecord(response.body)) {
     const code = stringOf(response.body.error);
     if (code) {
-      const custom = errorMessages[code]?.(response.body);
+      const custom = Object.hasOwn(errorMessages, code)
+        ? errorMessages[code]?.(response.body)
+        : undefined;
       if (custom) return custom;
       const metadata = isRecord(response.body.response_metadata)
         ? listOf(response.body.response_metadata.messages).filter(
@@ -295,7 +303,7 @@ async function searchChannelsByName(options: {
   signal?: AbortSignal;
 }) {
   let cursor = "";
-  for (let page = 0; page < 50; page++) {
+  for (let page = 0; page < maxChannelPages; page++) {
     const body = await callSlack({
       http: options.http,
       installed: options.installed,
@@ -303,7 +311,7 @@ async function searchChannelsByName(options: {
       query: {
         types: options.types,
         exclude_archived: options.excludeArchived ? "true" : "false",
-        limit: "200",
+        limit: String(channelPageSize),
         ...(cursor ? { cursor } : {}),
       },
       signal: options.signal,
@@ -319,7 +327,9 @@ async function searchChannelsByName(options: {
     if (!nextCursor) return null;
     cursor = nextCursor;
   }
-  return null;
+  throw new Error(
+    `#${options.targetName} is not among the channels that can be searched by name here. Use the channel ID.`,
+  );
 }
 
 export async function resolveChannelId(options: {
@@ -337,6 +347,9 @@ export async function resolveChannelId(options: {
 
   const targetName = value.replace(/^#/, "").toLowerCase();
   const excludeArchived = options.excludeArchived ?? true;
+  const key = JSON.stringify([botTokenOf(options.installed), excludeArchived, targetName]);
+  const cached = channelCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.token;
   let found: string | null = null;
   try {
     found = await searchChannelsByName({
@@ -365,7 +378,10 @@ export async function resolveChannelId(options: {
       signal: options.signal,
     });
   }
-  if (found) return found;
+  if (found) {
+    cacheToken(channelCache, key, { token: found, expiresAt: Date.now() + channelCacheMs });
+    return found;
+  }
   throw new Error(`Slack could not find a channel named #${targetName}.`);
 }
 

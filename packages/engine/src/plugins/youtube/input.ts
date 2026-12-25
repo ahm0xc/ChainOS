@@ -29,7 +29,11 @@ function linkOf(text: string) {
 }
 
 function segmentsOf(link: URL) {
-  return link.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  try {
+    return link.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  } catch {
+    throw new Error(`${link.href} is not a valid link. Check it for a stray % sign.`);
+  }
 }
 
 function videoIdOfLink(link: URL) {

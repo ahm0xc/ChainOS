@@ -5,7 +5,7 @@ import type { JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec, InstallValues, PluginHttp, WebhookParseResult } from "../contract.ts";
 import { pairSchema } from "../core/schemas.ts";
-import { isFileValue, mimeHeaderOf } from "../files.ts";
+import { isFileValue, megabytesOf, mimeHeaderOf } from "../files.ts";
 import {
   callSupabase,
   failureOf,
@@ -69,6 +69,7 @@ const defaultExpirySeconds = 3600;
 const maxExpirySeconds = 31_536_000;
 const defaultPerPage = 50;
 const transferTimeoutMs = 120_000;
+const replyTooLarge = "The response is larger than";
 
 const yesNoOptions = [
   { value: "yes", label: "Yes" },
@@ -177,20 +178,28 @@ async function writeRows(call: {
   prefer: string[];
   returnRows: boolean;
 }) {
-  const response = await callSupabase({
-    http: call.http,
-    values: call.values,
-    request: {
-      ...call.request,
-      headers: {
-        "Content-Profile": schemaNameOf(call.schema),
-        Prefer: [...call.prefer, call.returnRows ? "return=representation" : "return=minimal"].join(
-          ",",
-        ),
+  try {
+    const response = await callSupabase({
+      http: call.http,
+      values: call.values,
+      request: {
+        ...call.request,
+        headers: {
+          "Content-Profile": schemaNameOf(call.schema),
+          Prefer: [
+            ...call.prefer,
+            call.returnRows ? "return=representation" : "return=minimal",
+          ].join(","),
+        },
       },
-    },
-  });
-  return rowsResult(response.body);
+    });
+    return rowsResult(response.body);
+  } catch (error) {
+    // The change is already saved by the time the reply is read, so failing here would invite a retry
+    // that writes it twice.
+    if (!(error instanceof Error && error.message.startsWith(replyTooLarge))) throw error;
+    return { output: { rows: [], count: null, tooLarge: true } };
+  }
 }
 
 function userOf(value: JsonValue) {
@@ -234,6 +243,23 @@ function cursorValueOf(row: JsonValue | undefined, column: string) {
   return value;
 }
 
+const plainColumnPattern = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+function idOf(row: JsonValue | undefined) {
+  const id = isRecord(row) ? row.id : undefined;
+  return typeof id === "string" || typeof id === "number" ? id : null;
+}
+
+// Without an id, ordering by every plain column keeps rows in the same place from one batch to the next.
+function stableOrderOf(row: JsonValue | undefined, column: string) {
+  const others = Object.entries(isRecord(row) ? row : {}).flatMap(([name, value]) =>
+    name !== column && value !== null && typeof value !== "object" && plainColumnPattern.test(name)
+      ? [name]
+      : [],
+  );
+  return [column, ...others].map((name) => `${name}.asc`).join(",");
+}
+
 async function pollNewRows(call: {
   http: PluginHttp;
   values: InstallValues | null;
@@ -245,35 +271,85 @@ async function pollNewRows(call: {
   limit: number;
 }) {
   const column = columnOf(optionalTextOf(call.cursorColumn) ?? "id", "a column");
-  const isFirstCheck = !isRecord(call.state);
-  const cursor = isRecord(call.state) ? (call.state.cursor ?? null) : null;
-  const params = filterParamsOf(filtersOf(call.filters));
-  params.append(column, "not.is.null");
-  if (cursor !== null) params.append(column, `gt.${textOf(cursor)}`);
-  params.set("select", "*");
-  params.set("order", `${column}.${isFirstCheck ? "desc" : "asc"}`);
-  params.set("limit", String(isFirstCheck ? 1 : call.limit + 1));
-  const response = await callSupabase({
-    http: call.http,
-    values: call.values,
-    request: {
-      path: tablePathOf(call.table),
-      params,
-      headers: { "Accept-Profile": schemaNameOf(call.schema) },
-    },
-  });
-  const rows = listOf(response.body);
-  if (isFirstCheck) {
+  const state = isRecord(call.state) ? call.state : null;
+  const cursor = state?.cursor ?? null;
+
+  async function rowsWhere(
+    conditions: [column: string, condition: string][],
+    order: string,
+    limit: number,
+    offset = 0,
+  ) {
+    const params = filterParamsOf(filtersOf(call.filters));
+    params.append(column, "not.is.null");
+    for (const [name, condition] of conditions) params.append(name, condition);
+    params.set("select", "*");
+    params.set("order", order);
+    params.set("limit", String(limit));
+    if (offset > 0) params.set("offset", String(offset));
+    const response = await callSupabase({
+      http: call.http,
+      values: call.values,
+      request: {
+        path: tablePathOf(call.table),
+        params,
+        headers: { "Accept-Profile": schemaNameOf(call.schema) },
+      },
+    });
+    return listOf(response.body);
+  }
+
+  // More rows share one value than a check may return, so that value is read in batches,
+  // by id where there is one, until every row holding it has been passed on.
+  async function tiedBatch(
+    value: string | number,
+    mark: { after: string | number | null } | { skip: number; order: string },
+  ) {
+    const equal: [string, string] = [column, `eq.${textOf(value)}`];
+    if ("skip" in mark) {
+      const items = await rowsWhere([equal], mark.order, call.limit, mark.skip);
+      const next = { cursor: value, skip: mark.skip + items.length, order: mark.order };
+      return { items, state: items.length < call.limit ? { cursor: value } : next };
+    }
+    const after: [string, string][] =
+      mark.after === null ? [] : [["id", `gt.${textOf(mark.after)}`]];
+    const items = await rowsWhere([equal, ...after], "id.asc", call.limit);
+    const next = { cursor: value, after: idOf(items.at(-1)) };
+    return { items, state: items.length < call.limit ? { cursor: value } : next };
+  }
+
+  if (!state) {
+    const newest = await rowsWhere([], `${column}.desc`, 1);
     return {
       items: [],
-      state: { cursor: rows.length > 0 ? cursorValueOf(rows[0], column) : null },
+      state: { cursor: newest.length > 0 ? cursorValueOf(newest[0], column) : null },
     };
   }
+  if (typeof cursor === "string" || typeof cursor === "number") {
+    const { after, skip, order } = state;
+    const mark =
+      typeof after === "string" || typeof after === "number"
+        ? { after }
+        : typeof skip === "number" && typeof order === "string"
+          ? { skip, order }
+          : null;
+    if (mark) {
+      const tied = await tiedBatch(cursor, mark);
+      if (tied.items.length > 0) return tied;
+    }
+  }
+  const newer: [string, string][] = cursor === null ? [] : [[column, `gt.${textOf(cursor)}`]];
+  const rows = await rowsWhere(newer, `${column}.asc`, call.limit + 1);
   let items = rows.slice(0, call.limit);
   if (rows.length > call.limit) {
     const next = cursorValueOf(rows[call.limit], column);
     const complete = items.filter((row) => cursorValueOf(row, column) !== next);
-    if (complete.length > 0) items = complete;
+    if (complete.length === 0) {
+      return column !== "id" && rows.every((row) => idOf(row) !== null)
+        ? tiedBatch(next, { after: null })
+        : tiedBatch(next, { skip: 0, order: stableOrderOf(rows[0], column) });
+    }
+    items = complete;
   }
   const last = items.at(-1);
   return { items, state: { cursor: last ? cursorValueOf(last, column) : cursor } };
@@ -538,7 +614,10 @@ export const supabasePlugin = definePlugin({
       description: "Add one or more rows to a table.",
       keyPrefix: "supabase_insert",
       install: "api_key",
-      docs: { result: "{ rows, count }. Both are empty when Return the rows is off." },
+      docs: {
+        result:
+          "{ rows, count }. Both are empty when Return the rows is off. When the rows are over 5 MB they are saved but not returned: count is null and tooLarge is true.",
+      },
       output: rowsOutput,
       sample: supabaseSamples.rows,
       config: z.object({
@@ -563,7 +642,10 @@ export const supabasePlugin = definePlugin({
       description: "Insert rows, or update the ones that already exist.",
       keyPrefix: "supabase_upsert",
       install: "api_key",
-      docs: { result: "{ rows, count }. Rows skipped as duplicates are not returned." },
+      docs: {
+        result:
+          "{ rows, count }. Rows skipped as duplicates are not returned. When the rows are over 5 MB they are saved but not returned: count is null and tooLarge is true.",
+      },
       output: rowsOutput,
       sample: supabaseSamples.rows,
       config: z.object({
@@ -617,7 +699,10 @@ export const supabasePlugin = definePlugin({
       description: "Change the rows that match the filters.",
       keyPrefix: "supabase_update",
       install: "api_key",
-      docs: { result: "{ rows, count } with the rows after the change." },
+      docs: {
+        result:
+          "{ rows, count } with the rows after the change. When they are over 5 MB the change is made but they are not returned: count is null and tooLarge is true.",
+      },
       output: rowsOutput,
       sample: supabaseSamples.rows,
       config: z.object({
@@ -659,7 +744,10 @@ export const supabasePlugin = definePlugin({
       description: "Delete the rows that match the filters.",
       keyPrefix: "supabase_delete",
       install: "api_key",
-      docs: { result: "{ rows, count } with the deleted rows." },
+      docs: {
+        result:
+          "{ rows, count } with the deleted rows. When they are over 5 MB they are deleted but not returned: count is null and tooLarge is true.",
+      },
       output: rowsOutput,
       sample: supabaseSamples.rows,
       config: z.object({ ...tableConfig, filters: z.json().default("") }),
@@ -742,7 +830,7 @@ export const supabasePlugin = definePlugin({
           name: "file",
           label: "File",
           placeholder: "{{ download.file }}",
-          help: "A file from an earlier node.",
+          help: "A file from an earlier node, of at most 5 MB. For larger files, create a signed URL or use Supabase's own upload tools.",
         },
         {
           kind: "text",
@@ -765,6 +853,11 @@ export const supabasePlugin = definePlugin({
         const { path, encoded } = objectPathOf(config.path);
         if (!isFileValue(config.file)) {
           throw new Error("File must be a file from an earlier node, such as {{ download.file }}.");
+        }
+        if (config.file.size > limits.maxHttpRequestBytes) {
+          throw new Error(
+            `${config.file.name || "The file"} is larger than ${megabytesOf(limits.maxHttpRequestBytes)} MB, which is the most Upload File can send.`,
+          );
         }
         const bytes = await files.bytes(config.file, limits.maxHttpRequestBytes);
         const mimeType = mimeHeaderOf(

@@ -29,7 +29,7 @@ import {
   isBlank,
   jsonListOf,
   limitOf,
-  linesOf,
+  responseIdsOf,
   orders,
   responseStatuses,
   timeOf,
@@ -466,9 +466,10 @@ export const typeformPlugin = definePlugin({
       validate: (config) =>
         requireForm(config) ??
         (isBlank(config.responseIds) ? "Enter at least one response ID." : null),
-      run: async ({ config, installed, http, signal }) => {
+      run: async ({ config, installed, http, signal, node, evaluate }) => {
         const formId = formIdOf(config.formId);
-        const responseIds = linesOf(config.responseIds).map((id) => idOf(id, "response ID"));
+        const found = await responseIdsOf(node.config.responseIds, config.responseIds, evaluate);
+        const responseIds = found.map((id) => idOf(id, "response ID"));
         if (responseIds.length === 0) throw new Error("Enter at least one response ID.");
         if (responseIds.length > maxDeletedResponses) {
           throw new Error(

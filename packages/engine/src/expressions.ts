@@ -87,18 +87,23 @@ export async function resolveTemplate(
   return output;
 }
 
-// Fills a template that is JSON source. A value placed inside quotes is escaped, so it cannot end
-// the string and add keys of its own. A value placed outside quotes is inserted as it is.
+// Fills a template that is JSON source. A value placed inside quotes is escaped and one placed
+// outside them is written as JSON, so neither can add keys of its own. A template that is only one
+// expression has no surrounding JSON to break out of, so its value is used as it is.
 export async function resolveJsonSource(source: string, evaluate: Evaluate): Promise<JsonValue> {
   const parts = parseTemplate(source);
   if (!parts.some((part) => part.kind === "expression")) return source;
   if (parts.length === 1) return evaluate(parts[0]!.value);
+  const isWholeValue =
+    parts.filter((part) => part.kind === "expression").length === 1 &&
+    parts.every((part) => part.kind === "expression" || !part.value.trim());
   let output = "";
   let isQuoted = false;
   for (const part of parts) {
     if (part.kind === "expression") {
-      const value = textOf(await evaluate(part.value));
-      output += isQuoted ? JSON.stringify(value).slice(1, -1) : value;
+      const value = await evaluate(part.value);
+      if (isQuoted) output += JSON.stringify(textOf(value)).slice(1, -1);
+      else output += isWholeValue ? textOf(value) : JSON.stringify(value ?? null);
       continue;
     }
     output += part.value;

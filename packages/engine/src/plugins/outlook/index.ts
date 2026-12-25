@@ -314,7 +314,8 @@ async function foldersOf(call: Call) {
 async function folderIdOf(call: Call, value: JsonValue) {
   const wanted = textOf(value).trim();
   if (!wanted) throw new Error("Enter a folder.");
-  const known = wellKnownFolders[wanted.toLowerCase()];
+  const alias = wanted.toLowerCase();
+  const known = Object.hasOwn(wellKnownFolders, alias) ? wellKnownFolders[alias] : null;
   if (known) return known;
   const { folders, isComplete } = await foldersOf(call);
   const lower = wanted.toLowerCase();

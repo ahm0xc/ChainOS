@@ -99,7 +99,7 @@ const operationNotes =
   "Runs only while the workflow is published and on, and ChainOS must be reachable from the internet at a public https address so Exa can deliver events. Exa delivers only to the live URL of a published workflow that is on, so testing the trigger in the editor shows sample data.";
 
 const repeatNotes =
-  "Exa retries a delivery that fails up to 20 times with the same eventId, so use eventId to skip repeats. After replacing the API key, turn the workflow off and on again.";
+  "Exa retries a delivery that fails up to 20 times with the same eventId. A repeat of an event that already started a run is skipped for a day. After replacing the API key, turn the workflow off and on again.";
 
 const monitorNotes = `${operationNotes} Turning the workflow on creates a monitor in Exa and turning it off deletes it. Turning it on also deletes any monitor an earlier activation of this trigger left behind. Exa bills each run of the monitor. A failed run starts the workflow only when When a check fails says so, with status and failReason filled in. ${repeatNotes}`;
 
@@ -372,7 +372,7 @@ export const exaTriggers = {
       if (config.start === "results" && payload.count === 0 && !isFailedRun(event)) {
         return skipped();
       }
-      return { payload };
+      return { payload, dedupeKey: event.id ?? undefined };
     },
     enable: async ({ config, installed, http, signal, webhookUrl }) => {
       const query = requireText(config.query, "Enter what to search for.");
@@ -477,7 +477,7 @@ export const exaTriggers = {
       const payload = urlRunPayloadOf(event);
       const quiet = !payload.changed && !payload.hasMore && !isFailedRun(event);
       if (config.start === "changed" && quiet) return skipped();
-      return { payload };
+      return { payload, dedupeKey: event.id ?? undefined };
     },
     enable: async ({ config, installed, http, signal, webhookUrl }) => {
       const urls = urlListOf(config.urls, maxMonitorUrls);
@@ -540,7 +540,7 @@ export const exaTriggers = {
       const event = eventOf(request.body);
       if (event.type !== config.event) return skipped();
       if (!matchesWebset(event, optionalTextOf(config.webset))) return skipped();
-      return { payload: websetPayloadOf(event) };
+      return { payload: websetPayloadOf(event), dedupeKey: event.id ?? undefined };
     },
     enable: async ({ config, installed, http, signal, webhookUrl }) => {
       const hook = { http, installed, signal };

@@ -42,6 +42,8 @@ Both check Airtable on a timer, every 5 minutes unless **Check every** says othe
 
 You can narrow either trigger with a **View** or a **Filter formula**. A record that was added before the last one seen, and only later starts to match, does not start **New Record**.
 
+**New Record** reads up to 500 records at a time. When more are waiting, such as after a large import, it works through them in shorter stretches of time, so their runs can take several checks to start.
+
 **Record Updated** needs a field of the type **Last modified time** in the table, with **Include time** turned on. Put its name in **Last modified time field**.
 
 ```json

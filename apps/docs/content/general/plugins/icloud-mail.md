@@ -65,9 +65,11 @@ Changing your Apple Account password revokes every app-specific password. Create
 | **Reply-To**              | Optional.                                                 |
 | **Copy to Sent Messages** | Optional. Files a copy in **Sent Messages** when **Yes**. |
 
-iCloud Mail does not return an ID for sent email, so the result is `{ sent, messageId, subject, from, to, cc }`, where `messageId` is the email's `Message-ID` header.
+iCloud Mail does not return an ID for sent email, so the result is `{ sent, messageId, subject, from, to, cc, warning }`, where `messageId` is the email's `Message-ID` header.
 
 iCloud usually files email sent this way in **Sent Messages** by itself. Set **Copy to Sent Messages** to **Yes** only if your sent emails are missing there, or you will get two copies.
+
+If the email is sent but the copy cannot be saved, the node still succeeds and `warning` says why, so that the email is not sent twice. Otherwise `warning` is `null`. **Reply to Email** does the same.
 
 ### Reply to Email
 

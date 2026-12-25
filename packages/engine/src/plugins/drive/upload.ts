@@ -4,6 +4,7 @@ import type { FileValue } from "../files.ts";
 import type { JsonRecord } from "../google/api.ts";
 import { driveUploadBase, requestDrive } from "./api.ts";
 import type { DriveCall } from "./api.ts";
+import { headerMimeTypeOf } from "./files.ts";
 
 // Google only accepts resumable chunks in multiples of 256 KB, and each one has to fit in a single request.
 const chunkBytes = 4 * 1024 * 1024;
@@ -20,6 +21,7 @@ export async function uploadInChunks(options: {
   file: FileValue;
 }): Promise<JsonValue> {
   const { call, file } = options;
+  const mimeType = headerMimeTypeOf(options.mimeType);
   const started = await requestDrive({
     ...call,
     request: {
@@ -28,7 +30,7 @@ export async function uploadInChunks(options: {
       path: options.path,
       query: { ...options.query, uploadType: "resumable" },
       headers: {
-        "X-Upload-Content-Type": options.mimeType,
+        "X-Upload-Content-Type": mimeType,
         "X-Upload-Content-Length": String(file.size),
       },
       json: options.metadata,

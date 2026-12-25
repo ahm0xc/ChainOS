@@ -1,10 +1,11 @@
 import { z } from "zod";
 
 import { textOf } from "../../expressions.ts";
-import type { JsonValue } from "../../graph.ts";
+import type { Evaluate } from "../../expressions.ts";
+import type { GraphNode, JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec, PluginNet } from "../contract.ts";
-import { mailboxesOf } from "../gmail/mime.ts";
+import { templatedMailboxesOf } from "../gmail/mime.ts";
 import type { Mailbox } from "../gmail/mime.ts";
 import type { JsonRecord } from "../google/api.ts";
 import { icloudMailSetup } from "../icloud/setup.ts";
@@ -200,6 +201,28 @@ async function saveSentCopy(client: ImapClient, message: OutgoingMessage) {
   });
 }
 
+// The email has already left, so a failure here must not make the node fail and send it again.
+async function sentCopyWarningOf(save: () => Promise<void>) {
+  try {
+    await save();
+    return null;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    return `The email was sent, but no copy was saved in Sent Messages. ${reason}`;
+  }
+}
+
+async function recipientsOf(
+  { node, evaluate }: { node: GraphNode; evaluate: Evaluate },
+  config: { to: JsonValue; cc: JsonValue; bcc: JsonValue },
+) {
+  return {
+    to: await templatedMailboxesOf(config.to, node.config.to, evaluate, "To"),
+    cc: await templatedMailboxesOf(config.cc, node.config.cc, evaluate, "Cc"),
+    bcc: await templatedMailboxesOf(config.bcc, node.config.bcc, evaluate, "Bcc"),
+  };
+}
+
 async function send(
   context: { net: PluginNet; signal?: AbortSignal },
   account: Account,
@@ -366,7 +389,7 @@ export const icloudMailPlugin = definePlugin({
       install: "account",
       docs: {
         result:
-          "{ sent, messageId, subject, from, to, cc }. messageId is the Message-ID header. iCloud Mail does not return an ID for sent email.",
+          "{ sent, messageId, subject, from, to, cc, warning }. messageId is the Message-ID header. iCloud Mail does not return an ID for sent email. warning is set when the email was sent but the copy in Sent Messages could not be saved.",
       },
       output: sentOutput,
       sample: icloudMailSamples.sent,
@@ -388,11 +411,9 @@ export const icloudMailPlugin = definePlugin({
         saveToSentField,
       ],
       validate: validateCompose,
-      run: async ({ config, installed, net, files, limits, signal }) => {
+      run: async ({ config, installed, net, files, limits, signal, node, evaluate }) => {
         const account = accountOf(installed);
-        const to = mailboxesOf(config.to, "To");
-        const cc = mailboxesOf(config.cc, "Cc");
-        const bcc = mailboxesOf(config.bcc, "Bcc");
+        const { to, cc, bcc } = await recipientsOf({ node, evaluate }, config);
         if (to.length + cc.length + bcc.length === 0) {
           throw new Error("Enter at least one recipient.");
         }
@@ -402,17 +423,25 @@ export const icloudMailPlugin = definePlugin({
           to,
           cc,
           bcc,
-          replyTo: mailboxesOf(config.replyTo, "Reply-To"),
+          replyTo: await templatedMailboxesOf(
+            config.replyTo,
+            node.config.replyTo,
+            evaluate,
+            "Reply-To",
+          ),
           subject,
           ...bodyOf(config.body, config.format),
           attachments: await attachmentsOf(config.attachments, files, limits),
           date: new Date(),
         });
-        if (config.saveToSent === "yes") {
-          await withImap(net, credentialsOf(account), signal, (client) =>
-            saveSentCopy(client, sent),
-          );
-        }
+        const warning =
+          config.saveToSent === "yes"
+            ? await sentCopyWarningOf(() =>
+                withImap(net, credentialsOf(account), signal, (client) =>
+                  saveSentCopy(client, sent),
+                ),
+              )
+            : null;
         return {
           output: {
             sent: true,
@@ -421,6 +450,7 @@ export const icloudMailPlugin = definePlugin({
             from: labelOf(account.from),
             to: to.map(labelOf),
             cc: cc.map(labelOf),
+            warning,
           },
         };
       },
@@ -432,7 +462,7 @@ export const icloudMailPlugin = definePlugin({
       install: "account",
       docs: {
         result:
-          "{ sent, messageId, repliedTo, subject, to, cc } of the reply. repliedTo is the ID of the email that was answered, which is marked as answered.",
+          "{ sent, messageId, repliedTo, subject, to, cc, warning } of the reply. repliedTo is the ID of the email that was answered, which is marked as answered. warning is set when the reply was sent but the copy in Sent Messages could not be saved.",
       },
       output: replyOutput,
       sample: icloudMailSamples.reply,
@@ -505,7 +535,10 @@ export const icloudMailPlugin = definePlugin({
             date: new Date(),
           });
           await client.addFlags(ref.mailbox, [ref.uid], ["\\Answered"]).catch(() => undefined);
-          if (config.saveToSent === "yes") await saveSentCopy(client, sent);
+          const warning =
+            config.saveToSent === "yes"
+              ? await sentCopyWarningOf(() => saveSentCopy(client, sent))
+              : null;
           return {
             output: {
               sent: true,
@@ -514,6 +547,7 @@ export const icloudMailPlugin = definePlugin({
               subject,
               to: to.map(labelOf),
               cc: cc.map(labelOf),
+              warning,
             },
           };
         });
@@ -531,13 +565,11 @@ export const icloudMailPlugin = definePlugin({
       fields: [...recipientFields, ...bodyFields, attachmentsField],
       validate: (config) =>
         isBlank(config.subject) && isBlank(config.body) ? "Enter a subject or a message." : null,
-      run: async ({ config, installed, net, files, limits, signal }) => {
+      run: async ({ config, installed, net, files, limits, signal, node, evaluate }) => {
         const account = accountOf(installed);
         const built = buildMessage({
           from: account.from,
-          to: mailboxesOf(config.to, "To"),
-          cc: mailboxesOf(config.cc, "Cc"),
-          bcc: mailboxesOf(config.bcc, "Bcc"),
+          ...(await recipientsOf({ node, evaluate }, config)),
           subject: textOf(config.subject),
           ...bodyOf(config.body, config.format),
           attachments: await attachmentsOf(config.attachments, files, limits),

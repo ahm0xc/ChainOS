@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setSystemTime, test } from "bun:test";
 
 import type { JsonValue } from "../../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
@@ -100,6 +100,7 @@ describe("tinyfish plugin", () => {
         profileId: "prof_1",
       },
       [
+        { body: { run_id: "r1", error: null } },
         {
           body: {
             run_id: "r1",
@@ -114,7 +115,7 @@ describe("tinyfish plugin", () => {
     );
     expect(requests[0]).toEqual({
       method: "POST",
-      url: "https://agent.tinyfish.ai/v1/automation/run",
+      url: "https://agent.tinyfish.ai/v1/automation/run-async",
       headers: auth,
       json: {
         url: "https://example.com",
@@ -127,8 +128,13 @@ describe("tinyfish plugin", () => {
         use_profile: true,
         profile_id: "prof_1",
       },
-      timeoutMs: 150_000,
+      timeoutMs: 60_000,
       failOnErrorStatus: false,
+    });
+    expect(requests[1]).toMatchObject({
+      url: "https://agent.tinyfish.ai/v1/runs/r1",
+      headers: auth,
+      query: { screenshots: "none", html: "none" },
     });
     expect(output).toEqual({
       runId: "r1",
@@ -144,8 +150,8 @@ describe("tinyfish plugin", () => {
     const config = { url: "https://example.com", goal: "Do it" };
     await expect(
       runAction("tinyfish.run_agent", config, [
+        { body: { run_id: "r" } },
         {
-          status: 500,
           body: {
             status: "FAILED",
             run_id: "r",
@@ -153,7 +159,7 @@ describe("tinyfish plugin", () => {
           },
         },
       ]),
-    ).rejects.toThrow("The TinyFish agent failed: Site blocked");
+    ).rejects.toThrow("The TinyFish agent failed: Site blocked TinyFish run ID: r.");
     await expect(runAction("tinyfish.run_agent", config, [{ status: 401 }])).rejects.toThrow(
       "did not accept the API key",
     );
@@ -274,13 +280,68 @@ describe("tinyfish plugin", () => {
       urls: ["https://x.com/a,b", "https://y.com"],
       format: "markdown",
     });
+    const bare = await runAction("tinyfish.fetch", { urls: "a.com,b.com,https://c.com/x,y" }, [
+      { body: {} },
+    ]);
+    expect(bare.requests[0]?.json).toMatchObject({
+      urls: ["https://a.com", "https://b.com", "https://c.com/x,y"],
+    });
     const blank = await runAction(
       "tinyfish.run_agent",
       { url: "a.com", goal: "g", timeoutSeconds: "" },
-      [{ body: {} }],
+      [{ body: { run_id: "r" } }, { body: { run_id: "r", status: "COMPLETED" } }],
     );
-    expect(blank.requests[0]?.timeoutMs).toBe(330_000);
+    expect(blank.requests[0]?.json).toMatchObject({
+      agent_config: { max_duration_seconds: 300 },
+    });
     const many = Array.from({ length: 11 }, (_, index) => `https://a${index}.com`).join("\n");
     await expect(runAction("tinyfish.fetch", { urls: many })).rejects.toThrow("at most 10");
+  });
+
+  test("run agent refuses a reply that is not JSON", async () => {
+    const config = { url: "https://example.com", goal: "Do it" };
+    await expect(
+      runAction("tinyfish.run_agent", config, [{ body: "<html>gateway</html>" }]),
+    ).rejects.toThrow("not JSON");
+    await expect(
+      runAction("tinyfish.search", { query: "x" }, [{ body: "<html>gateway</html>" }]),
+    ).rejects.toThrow("not JSON");
+  });
+
+  test("run agent polls through a passing error until the run ends", async () => {
+    const { output, requests } = await runAction(
+      "tinyfish.run_agent",
+      { url: "a.com", goal: "g" },
+      [
+        { body: { run_id: "r2" } },
+        { status: 502 },
+        { body: { run_id: "r2", status: "COMPLETED", result: 1 } },
+      ],
+    );
+    expect(requests).toHaveLength(3);
+    expect(output).toMatchObject({ runId: "r2", status: "COMPLETED", result: 1 });
+  });
+
+  test("run agent stops waiting before the run timeout and names the run", async () => {
+    const started = Date.now();
+    const definition = nodeOf("tinyfish.run_agent")!;
+    const http = {
+      request: async (input: PluginHttpRequest): Promise<HttpResponseOutput> => {
+        if (input.method === "POST") return { status: 200, headers: {}, body: { run_id: "r3" } };
+        setSystemTime(new Date(started + 13 * 60_000 + 1000));
+        return { status: 200, headers: {}, body: { run_id: "r3", status: "RUNNING" } };
+      },
+    };
+    try {
+      await expect(
+        definition.run!({
+          config: definition.config.parse({ url: "a.com", goal: "g", timeoutSeconds: "1800" }),
+          installed: key,
+          http,
+        } as never),
+      ).rejects.toThrow("still working after 780 seconds, so the node stopped waiting.");
+    } finally {
+      setSystemTime();
+    }
   });
 });

@@ -196,6 +196,8 @@ describe("data from services is not trusted more than it should be", () => {
     };
     expect(await parse("other", "secret_1")).toMatchObject({ response: { status: 401 } });
     expect(await parse("secret_1", "secret_1")).toMatchObject({ response: { status: 200 } });
-    expect(await parse("new", "")).toMatchObject({ payload: { verificationToken: "new" } });
+    const first = await parse("new", "");
+    expect(first).toMatchObject({ response: { status: 200 }, store: { value: "new" } });
+    expect(first).not.toHaveProperty("payload");
   });
 });

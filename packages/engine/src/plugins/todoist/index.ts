@@ -66,7 +66,9 @@ import {
   eventPayloadOf,
   eventPresets,
   hasLabel,
+  isForAccount,
   isInProject,
+  isProjectReference,
   isWantedEvent,
   projectFilterOf,
   rejectionOf,
@@ -302,8 +304,13 @@ async function projectIdOf(call: Call, value: JsonValue) {
   const text = optionalText(value);
   if (!text) return null;
   if (linkedIdOf(text)) return idOf(text, "project");
-  if (looksLikeId(text)) return text;
+  const isId = looksLikeId(text);
+  if (isId && !/^\d+$/.test(text)) return text;
   const { items } = await list(call, "/projects", maxListResults);
+  const isListed = items.some(
+    (item) => isRecord(item) && (item.id === text || stringOf(item.name)?.trim() === text),
+  );
+  if (isId && !isListed) return text;
   return stringOf(namedOf(items, text, "project", "List Projects").id);
 }
 
@@ -391,7 +398,9 @@ async function accountOf({ values, http, signal }: InstallTestContext) {
     if (response.status >= 400 || !token) return accountFallback;
     const user = await callTodoist({ http, values: { token }, signal, path: "/user" });
     if (!isRecord(user)) return accountFallback;
-    return stringOf(user.email) ?? stringOf(user.full_name) ?? accountFallback;
+    const name = stringOf(user.email) ?? stringOf(user.full_name) ?? accountFallback;
+    const id = stringOf(user.id);
+    return id ? `${name} (user ${id})` : name;
   } catch {
     return accountFallback;
   }
@@ -505,10 +514,15 @@ export const todoistPlugin = definePlugin({
           help: "Optional. Run only for tasks that have this label. Separate several with commas to run for any of them.",
         },
       ],
-      validate: (config) =>
-        config.events === "custom" && isBlank(config.customEvents)
-          ? "Enter at least one event."
-          : null,
+      validate: (config) => {
+        if (config.events === "custom" && isBlank(config.customEvents)) {
+          return "Enter at least one event.";
+        }
+        const project = optionalText(config.project);
+        return project && !isProjectReference(project)
+          ? "Only this project takes the project's ID or link, not its name. List Projects shows the IDs."
+          : null;
+      },
       method: () => "POST",
       parse: async ({ request, config, installed }) => {
         const secret = clientSecretOf(installed);
@@ -517,6 +531,9 @@ export const todoistPlugin = definePlugin({
         }
         const rejection = await rejectionOf(request, secret);
         if (rejection) return answerOf(401, { error: rejection });
+        if (!isForAccount(request.body, installed?.account)) {
+          return answerOf(200, { skipped: true });
+        }
         const name = isRecord(request.body) ? stringOf(request.body.event_name) : null;
         const wanted =
           isWantedEvent(name, eventPatternsOf(config.events, config.customEvents)) &&
@@ -735,7 +752,7 @@ export const todoistPlugin = definePlugin({
           name: "filter",
           label: "Filter",
           placeholder: "today | overdue",
-          help: "Optional. A Todoist filter, such as today, overdue, p1 & 7 days, no date, assigned to: me or search: invoice. Empty lists every active task.",
+          help: "Optional. A Todoist filter, such as today, overdue, p1 & 7 days, no date, assigned to: me or search: invoice. With a filter, leave Label, Project, Section and Subtasks of empty. Empty lists every active task.",
         },
         { ...projectField, help: "Optional. The name of the project, its ID or its link." },
         sectionField,
@@ -763,6 +780,11 @@ export const todoistPlugin = definePlugin({
         if (filter && label) {
           throw new Error(
             `Leave Label empty when there is a filter, and add @${label} to the filter.`,
+          );
+        }
+        if (filter && [config.project, config.section, config.parent].some((v) => !isBlank(v))) {
+          throw new Error(
+            "Todoist does not apply a project, section or parent task together with a filter. Leave them empty, and add #Project or /Section to the filter.",
           );
         }
         const projectId = await projectIdOf(call, config.project);

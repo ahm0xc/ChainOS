@@ -9,6 +9,7 @@ export type CalendlyCall = {
   http: PluginHttp;
   values: InstallValues | null | undefined;
   signal?: AbortSignal;
+  deadline?: number;
 };
 
 export type CalendlyRequest = PluginHttpRequest & {
@@ -121,7 +122,9 @@ export async function requestCalendly(
     });
     if (response.status < 400 || allowStatuses.includes(response.status)) return response;
     const delay = retryDelayOf(response, readOnly);
-    if (delay === null || delay > rateLimitWaitMs || attempt >= maxAttempts) {
+    const isPastDeadline =
+      delay !== null && call.deadline !== undefined && Date.now() + delay >= call.deadline;
+    if (delay === null || delay > rateLimitWaitMs || isPastDeadline || attempt >= maxAttempts) {
       throw new Error(failureOf(response, missing));
     }
     await sleep(delay, call.signal);

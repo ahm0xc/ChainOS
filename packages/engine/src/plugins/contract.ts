@@ -181,6 +181,9 @@ export type NodeContext<TConfig> = PluginContext & {
   installed: InstallValues | null;
   saveInstalled: (values: InstallValues) => Promise<void>;
   triggerPayload: JsonValue;
+  workflowId?: string;
+  // Epoch milliseconds at which the run is stopped.
+  deadline?: number;
   evaluate: Evaluate;
   runCode: (code: string) => Promise<JsonValue>;
   host: EngineHost;
@@ -226,9 +229,11 @@ export type WebhookRequest = {
   text: string;
 };
 
+// A delivery whose dedupeKey the trigger has already seen is answered without starting a run.
+// store saves a value in the project's storage, under the plugin's id, for a request that starts no run.
 export type WebhookParseResult =
-  | { payload: JsonValue; response?: WebhookResponse }
-  | { response: WebhookResponse };
+  | { payload: JsonValue; response?: WebhookResponse; dedupeKey?: string }
+  | { response: WebhookResponse; store?: { key: string; value: JsonValue } };
 
 export type WebhookParseContext<TConfig> = {
   request: WebhookRequest;

@@ -310,7 +310,7 @@ export async function getRunWait(userId: string, runId: string) {
   const waiting = await waitOf(found.id);
   if (!waiting) return null;
   const { wait, nodeId } = waiting;
-  const links = runInfoOf(found.id);
+  const links = runInfoOf(found.id, waiting.turn);
   return {
     kind: wait.kind,
     nodeId,

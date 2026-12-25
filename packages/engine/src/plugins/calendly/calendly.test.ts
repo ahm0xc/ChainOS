@@ -383,6 +383,22 @@ describe("calendly new meeting", () => {
     expect(second.state).toEqual({ since: later, ids: ["E3"] });
   });
 
+  test("a meeting nobody is booked into is passed over", async () => {
+    const { items, state } = await poll({}, { since, ids: [] }, [
+      me,
+      page([scheduled("E1", later)]),
+      page([]),
+    ]);
+    expect(items).toEqual([]);
+    expect(state).toEqual({ since: later, ids: ["E1"] });
+  });
+
+  test("a check does not wait out a rate limit longer than it has", async () => {
+    await expect(
+      poll({}, { since, ids: [] }, [me, { status: 429, headers: { "retry-after": "45" } }]),
+    ).rejects.toThrow("rate limiting");
+  });
+
   test("only meetings of the chosen event type start a run", async () => {
     const { items, state } = await poll({ eventType: "T2" }, { since, ids: [] }, [
       me,

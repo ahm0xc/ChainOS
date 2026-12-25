@@ -17,6 +17,7 @@ import {
   blocksFromJson,
   blocksFromMarkdown,
   blocksFromText,
+  plainRichText,
   simplifyBlock,
   textBlockTypes,
 } from "./blocks.ts";
@@ -58,7 +59,8 @@ import {
   isVerificationPayload,
   isWantedEvent,
   rejectionOf,
-  verificationEvent,
+  maxVerificationTokenLength,
+  verificationStorageKey,
   verificationOf,
   verificationTokenOf,
 } from "./webhook.ts";
@@ -72,6 +74,10 @@ type Context = {
 const defaultLimit = 50;
 
 const maxChildrenPerRequest = 100;
+const maxElementsPerRequest = 1000;
+// Notion takes 500 KB per request, and this leaves room for what goes around the blocks.
+const maxBlockBytesPerRequest = 450_000;
+const downloadTotalMultiple = 4;
 
 const outputModes = ["simple", "raw"] as const;
 
@@ -357,11 +363,37 @@ function blocksOf(config: {
   return [];
 }
 
-function chunksOf<T>(items: T[], size: number) {
-  const chunks: T[][] = [];
-  for (let index = 0; index < items.length; index += size)
-    chunks.push(items.slice(index, index + size));
-  return chunks;
+function elementCountOf(block: JsonValue): number {
+  if (!isRecord(block)) return 1;
+  const body = block[stringOf(block.type) ?? ""];
+  const children = isRecord(body) && Array.isArray(body.children) ? body.children : [];
+  return children.reduce<number>((total, child) => total + elementCountOf(child), 1);
+}
+
+function batchesOf(blocks: JsonRecord[]) {
+  const batches: JsonRecord[][] = [];
+  let batch: JsonRecord[] = [];
+  let elements = 0;
+  let bytes = 0;
+  for (const block of blocks) {
+    const count = elementCountOf(block);
+    const size = new TextEncoder().encode(JSON.stringify(block)).byteLength;
+    const isFull =
+      batch.length >= maxChildrenPerRequest ||
+      elements + count > maxElementsPerRequest ||
+      bytes + size > maxBlockBytesPerRequest;
+    if (batch.length > 0 && isFull) {
+      batches.push(batch);
+      batch = [];
+      elements = 0;
+      bytes = 0;
+    }
+    batch.push(block);
+    elements += count;
+    bytes += size;
+  }
+  if (batch.length > 0) batches.push(batch);
+  return batches;
 }
 
 async function appendChildren(
@@ -372,7 +404,7 @@ async function appendChildren(
 ) {
   const results: JsonValue[] = [];
   let next = position;
-  for (const chunk of chunksOf(blocks, maxChildrenPerRequest)) {
+  for (const chunk of batchesOf(blocks)) {
     const body = await callNotion({
       http: context.http,
       values: context.installed,
@@ -473,9 +505,16 @@ async function writtenProperties(
   return { ...properties, ...recordOf(config.propertiesJson, "Properties (JSON)") };
 }
 
+type DownloadBudget = { used: number; max: number };
+
+function downloadBudgetOf(maxFileBytes: number): DownloadBudget {
+  return { used: 0, max: maxFileBytes * downloadTotalMultiple };
+}
+
 async function downloadedFiles(
   context: Context & { files: PluginFiles },
   page: JsonValue,
+  budget: DownloadBudget,
 ): Promise<Record<string, FileValue[]>> {
   const downloaded: Record<string, FileValue[]> = {};
   if (!isRecord(page) || !isRecord(page.properties)) return downloaded;
@@ -495,6 +534,12 @@ async function downloadedFiles(
           `Notion could not send the file ${stringOf(file.name) ?? ""} (status ${response.status}).`,
         );
       }
+      budget.used += response.file.size;
+      if (budget.used > budget.max) {
+        throw new Error(
+          `The files are larger than ${Math.round(budget.max / 1024 / 1024)} MB together, which is the most one step can download here. Read fewer pages, or turn off Download files.`,
+        );
+      }
       (downloaded[name] ??= []).push(response.file);
     }
   }
@@ -504,11 +549,15 @@ async function downloadedFiles(
 async function pageOutput(
   context: Context & { files: PluginFiles },
   page: JsonValue,
-  options: { output: (typeof outputModes)[number]; download: boolean },
+  options: {
+    output: (typeof outputModes)[number];
+    download: boolean;
+    budget: DownloadBudget;
+  },
 ): Promise<JsonValue> {
   const shaped = shapeWith(options.output, page);
   if (!options.download || !isRecord(shaped)) return shaped;
-  return { ...shaped, files: await downloadedFiles(context, page) };
+  return { ...shaped, files: await downloadedFiles(context, page, options.budget) };
 }
 
 async function collectBlocks(
@@ -645,7 +694,7 @@ export const notionPlugin = definePlugin({
       keyPrefix: "notion_event",
       install: "webhook",
       docs: {
-        result: `{ event, id, timestamp, entityId, entityType, workspaceId, workspaceName, subscriptionId, authors, attemptNumber, data, payload }. event is the Notion event type, such as page.created, page.properties_updated or comment.created. entityId is the page, database, data source or comment the event is about, and entityType says which. data holds details such as data.parent and data.updated_properties. Notion events say what changed, not the new values, so use Get Database Page or Get Page as Markdown to read them. payload is the full Notion payload. The first request, when Notion verifies the subscription, has event set to ${verificationEvent} and verificationToken set to the token; that run stops after this trigger. Notion can send an event twice, so use id to skip repeats.`,
+        result: `{ event, id, timestamp, entityId, entityType, workspaceId, workspaceName, subscriptionId, authors, attemptNumber, data, payload }. event is the Notion event type, such as page.created, page.properties_updated or comment.created. entityId is the page, database, data source or comment the event is about, and entityType says which. data holds details such as data.parent and data.updated_properties. Notion events say what changed, not the new values, so use Get Database Page or Get Page as Markdown to read them. payload is the full Notion payload. The request Notion sends to verify a subscription starts no run: while the plugin has no token, the token is saved in the project's Storage under notion:${verificationStorageKey}. Notion can send an event twice, so use id to skip repeats.`,
       },
       output: eventOutput,
       sample: notionSamples.event,
@@ -706,7 +755,13 @@ export const notionPlugin = definePlugin({
                     "This Notion webhook plugin already has another verification token. Clear the token in the plugin to verify a new subscription.",
                 });
           }
-          return { payload: { event: verificationEvent, verificationToken: verification } };
+          if (verification.length > maxVerificationTokenLength) {
+            throw new Error("The verification token is too long to be one from Notion.");
+          }
+          return {
+            response: { status: 200, headers: {}, body: { ok: true } },
+            store: { key: verificationStorageKey, value: verification },
+          };
         }
         if (!token) {
           return answerOf(401, {
@@ -989,7 +1044,7 @@ export const notionPlugin = definePlugin({
         const title = optionalText(config.title);
         const titleName = titleNameOf(schema);
         if (title && titleName && properties[titleName] === undefined) {
-          properties[titleName] = { title: [{ type: "text", text: { content: title } }] };
+          properties[titleName] = { title: plainRichText(title) };
         }
         const page = await createPage(context, {
           parent: { type: "data_source_id", data_source_id: id },
@@ -1016,7 +1071,7 @@ export const notionPlugin = definePlugin({
       }),
       fields: [pageField, downloadField, outputField],
       validate: requirePage,
-      run: async ({ config, installed, http, signal, files }) => {
+      run: async ({ config, installed, http, signal, files, limits }) => {
         const page = await callNotion({
           http,
           values: installed,
@@ -1028,6 +1083,7 @@ export const notionPlugin = definePlugin({
           output: await pageOutput({ http, installed, signal, files }, page, {
             output: config.output,
             download: config.downloadFiles === "yes",
+            budget: downloadBudgetOf(limits.maxFileBytes),
           }),
         };
       },
@@ -1115,7 +1171,7 @@ export const notionPlugin = definePlugin({
         }
         return null;
       }),
-      run: async ({ config, installed, http, signal, files }) => {
+      run: async ({ config, installed, http, signal, files, limits }) => {
         const context = { http, installed, signal };
         const { id, source } = await resolveDataSource(context, config.dataSource);
         const schema = schemaOf(isRecord(source) ? source.properties : null);
@@ -1144,11 +1200,13 @@ export const notionPlugin = definePlugin({
           },
         });
         const items: JsonValue[] = [];
+        const budget = downloadBudgetOf(limits.maxFileBytes);
         for (const page of result.items) {
           items.push(
             await pageOutput({ ...context, files }, page, {
               output: config.output,
               download: config.downloadFiles === "yes",
+              budget,
             }),
           );
         }
@@ -1248,9 +1306,7 @@ export const notionPlugin = definePlugin({
           {
             parent: { type: "page_id", page_id: idOf(config.page, "page") },
             properties: {
-              title: {
-                title: [{ type: "text", text: { content: requiredText(config.title, "a title") } }],
-              },
+              title: { title: plainRichText(requiredText(config.title, "a title")) },
             },
             config,
           },
@@ -1559,7 +1615,7 @@ async function createPage(
   const icon = iconOf(config.icon);
   const markdown = config.contentType === "markdown" ? (optionalText(config.markdown) ?? "") : null;
   const blocks = markdown === null ? blocksOf(config) : [];
-  const [first = [], ...rest] = chunksOf(blocks, maxChildrenPerRequest);
+  const [first = [], ...rest] = batchesOf(blocks);
   const page = await callNotion({
     http: context.http,
     values: context.installed,

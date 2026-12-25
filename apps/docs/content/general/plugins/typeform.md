@@ -124,6 +124,7 @@ Each item has the same `answers`, `byRef`, `byTitle`, `hidden`, `variables` and 
 - List nodes return `count`, `hasMore` and `items`. **Most results** is 100 by default and 1000 at most.
 - Typeform can take up to 30 minutes to list a new response. The trigger does not have this delay.
 - **Form ID** also accepts the whole address of a form.
+- **Delete Responses** splits ids on the lines and commas you type. An expression that is the whole field gives one id or a list, so a single text such as `a,b` is not split, and fails as an id.
 - **Set Question Choices** finds the question by its title, ref or id. A choice whose label stays the same keeps its id, so logic that points at it keeps working.
 - **Update Form** with **Close the form** stops new responses, which is useful once a form has enough of them.
 - Accounts in the EU data center use another API address. Enter `https://api.eu.typeform.com`, or `https://api.typeform.eu` for accounts in the new EU data center.

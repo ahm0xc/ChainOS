@@ -4,7 +4,7 @@ import { textOf } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
 import { done } from "../core/resolve.ts";
 import { expiryField, keyField, parseJsonField, redisAction, yesNo } from "./define.ts";
-import { itemsOf, keyOf, listOf, optionalNumberOf, wholeNumberOf } from "./input.ts";
+import { keyOf, listItemsOf, listOf, optionalNumberOf, wholeNumberOf } from "./input.ts";
 import {
   deletedOutput,
   expiryOutput,
@@ -121,10 +121,14 @@ export const keyActions = {
         help: "One key per line, or a list from another node.",
       },
     ],
-    plan: (config) => {
-      const keys = itemsOf(config.keys, "Enter at least one key to delete.").map((key) =>
-        key.trim(),
+    plan: async (config, context) => {
+      const items = await listItemsOf(
+        context,
+        "keys",
+        config.keys,
+        "Enter at least one key to delete.",
       );
+      const keys = items.map((key) => key.trim());
       return async (redis) => done({ deleted: await redis.send("DEL", ...keys) });
     },
   }),

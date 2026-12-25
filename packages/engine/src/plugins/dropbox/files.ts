@@ -79,7 +79,11 @@ function homePathOf(text: string) {
     throw new Error(`${text} is not a Dropbox path.`);
   }
   if (/(^|\.)dropbox\.com$/i.test(url.hostname) && url.pathname.startsWith("/home")) {
-    return decodeURIComponent(url.pathname.slice("/home".length));
+    try {
+      return decodeURIComponent(url.pathname.slice("/home".length));
+    } catch {
+      throw new Error(`${text} is not a Dropbox path, because it has a broken % escape.`);
+    }
   }
   throw new Error(
     "A shared link cannot be used as a path. Use the path, such as /Reports/2026.pdf, or the id from another Dropbox node.",

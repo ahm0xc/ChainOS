@@ -53,6 +53,9 @@ const eventFields = {
     out.string("Whether the event blocks time: opaque or transparent.", "opaque"),
   ),
   etag: out.nullable(out.string("The version of the event on iCloud. It changes on every edit.")),
+  unexpandedSeries: out.boolean(
+    "Whether this is a repeating series whose rule cannot be expanded, so start and end are those of its first occurrence.",
+  ),
 };
 
 export const calendarsOutput = out.object(

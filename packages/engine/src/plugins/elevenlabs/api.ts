@@ -59,15 +59,32 @@ function detailOf(body: JsonValue) {
   return null;
 }
 
+function lacksPermission(body: JsonValue) {
+  const detail = isRecord(body) && isRecord(body.detail) ? body.detail : null;
+  return [detail?.status, detail?.code].some(
+    (code) => code === "missing_permissions" || code === "insufficient_permissions",
+  );
+}
+
+export function isPermissionError(error: unknown) {
+  return error instanceof Error && "lacksPermission" in error && error.lacksPermission === true;
+}
+
+function errorOf(status: number, body: JsonValue) {
+  return Object.assign(new Error(failureOf(status, body)), {
+    lacksPermission: lacksPermission(body),
+  });
+}
+
 export function failureOf(status: number, body: JsonValue) {
   const detail = detailOf(body);
-  if (status === 401) {
+  if (status === 401 && !lacksPermission(body)) {
     return "ElevenLabs did not accept the API key. Update the plugin with a current key.";
   }
   if (status === 402) {
     return "The ElevenLabs account does not have enough credits for this request. Upgrade the plan or wait for the credits to reset.";
   }
-  if (status === 403) {
+  if (status === 403 || lacksPermission(body)) {
     return detail
       ? `ElevenLabs refused the request: ${detail}`
       : "ElevenLabs refused the request. The key may lack the permission for this endpoint, or the plan may not include this feature.";
@@ -95,7 +112,7 @@ export async function callElevenLabs({
     headers: { ...headersOf(values), ...request.headers },
     failOnErrorStatus: false,
   });
-  if (response.status >= 400) throw new Error(failureOf(response.status, response.body));
+  if (response.status >= 400) throw errorOf(response.status, response.body);
   return response.body;
 }
 
@@ -116,13 +133,13 @@ export async function downloadAudio({
     },
     { name },
   );
-  if (response.status >= 400) throw new Error(failureOf(response.status, response.body));
+  if (response.status >= 400) throw errorOf(response.status, response.body);
   if (!response.file) throw new Error("ElevenLabs did not return any audio.");
   return { file: response.file, headers: response.headers };
 }
 
 function headerValue(value: string) {
-  return value.replace(/["\r\n]/g, "_");
+  return value.replace(/["\\\r\n]/g, "_");
 }
 
 export function formDataOf(parts: FormPart[]) {

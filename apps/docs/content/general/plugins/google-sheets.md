@@ -76,6 +76,8 @@ Get Rows, Append Row, Update Row and Append or Update Row return rows as objects
 
 **Header row** is `1` by default. Data starts on the row below it.
 
+`rowNumber` is always the row's place in the sheet. A column of your own called `rowNumber` comes back as `rowNumber_column`, and you write to it under that name.
+
 ### Values
 
 The nodes that write rows take their values in one of two ways:
@@ -89,7 +91,7 @@ The nodes that write rows take their values in one of two ways:
 
 **Columns not in the sheet** decides what happens to a key with no matching column: add it as a new column (the default), leave it out, or stop with an error.
 
-**Cell format** is **As if typed in Sheets** by default, so `3.5` becomes a number, `2026-01-31` a date and a formula you write in the node, such as `=SUM(A:A)`, a formula. A formula that comes from data, such as a form answer, is kept as text, because it could send the contents of the sheet elsewhere. Choose **As if typed, formulas from data too** only when you trust where the data comes from. **Exactly as given** stores the text as it is.
+**Cell format** is **As if typed in Sheets** by default, so `3.5` becomes a number, `2026-01-31` a date and a formula you write in the node, such as `=SUM(A:A)`, a formula. A formula that comes from data, such as a form answer, is kept as text, because it could send the contents of the sheet elsewhere. So a formula only runs when you typed its leading `=`, `+` or `-` yourself, and every value filled in by `{{ }}` is empty, a number, `true` or `false`, or sits inside double quotes you wrote and has no double quote of its own. Choose **As if typed, formulas from data too** only when you trust where the data comes from. **Exactly as given** stores the text as it is.
 
 ### Update Row
 

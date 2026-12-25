@@ -134,19 +134,20 @@ const requireCopy = (config: Record<string, JsonValue>) => {
 
 function copyTargetsOf(
   config: Record<keyof typeof copyConfig, JsonValue>,
+  source: Record<string, JsonValue>,
   connection: ReturnType<typeof connectionOf>,
 ) {
   const from = {
     bucket: bucketOf(config.sourceBucket, connection),
-    key: keyOf(config.sourceKey, "the source key"),
+    key: keyOf(config.sourceKey, source.sourceKey, "the source key"),
   };
   const to = {
     bucket: optionalTextOf(config.destinationBucket)
       ? bucketOf(config.destinationBucket, connection)
       : from.bucket,
-    key: keyOf(config.destinationKey, "the destination key"),
+    key: keyOf(config.destinationKey, source.destinationKey, "the destination key"),
   };
-  return { from, to, source: `/${from.bucket}/${uriEncode(from.key, true)}` };
+  return { from, to, copySource: `/${from.bucket}/${uriEncode(from.key, true)}` };
 }
 
 function contentTypeOf(value: JsonValue, fallback: string) {
@@ -409,10 +410,10 @@ export const s3Plugin = definePlugin({
         },
       ],
       validate: (config) => requireKey(config) ?? (isBlank(config.file) ? "Choose a file." : null),
-      run: async ({ config, installed, http, files, limits }) => {
+      run: async ({ config, installed, http, files, limits, node }) => {
         const connection = connectionOf(installed);
         const bucket = bucketOf(config.bucket, connection);
-        const key = keyOf(config.key);
+        const key = keyOf(config.key, node.config.key);
         const { file } = config;
         if (!isFileValue(file)) {
           throw new Error("File must be a file from an earlier node, such as {{ download.file }}.");
@@ -483,10 +484,10 @@ export const s3Plugin = definePlugin({
         cacheControlField,
       ],
       validate: requireKey,
-      run: async ({ config, installed, http }) => {
+      run: async ({ config, installed, http, node }) => {
         const connection = connectionOf(installed);
         const bucket = bucketOf(config.bucket, connection);
-        const key = keyOf(config.key);
+        const key = keyOf(config.key, node.config.key);
         const isStructured = config.content !== null && typeof config.content === "object";
         const bytes = new TextEncoder().encode(
           isStructured ? JSON.stringify(config.content, null, 2) : textOf(config.content),
@@ -528,10 +529,10 @@ export const s3Plugin = definePlugin({
       config: z.object({ bucket: z.json().default(""), key: z.json().default("") }),
       fields: [bucketField, keyField],
       validate: requireKey,
-      run: async ({ config, installed, http }) => {
+      run: async ({ config, installed, http, node }) => {
         const connection = connectionOf(installed);
         const bucket = bucketOf(config.bucket, connection);
-        const key = keyOf(config.key);
+        const key = keyOf(config.key, node.config.key);
         const response = await http.downloadFile(
           await requestOf(connection, { bucket, key, timeoutMs: transferTimeoutMs }),
           { name: key.split("/").filter(Boolean).at(-1) ?? "file" },
@@ -561,10 +562,10 @@ export const s3Plugin = definePlugin({
         { id: "found", label: "Found" },
         { id: "not_found", label: "Not found" },
       ],
-      run: async ({ config, installed, http }) => {
+      run: async ({ config, installed, http, node }) => {
         const connection = connectionOf(installed);
         const bucket = bucketOf(config.bucket, connection);
-        const key = keyOf(config.key);
+        const key = keyOf(config.key, node.config.key);
         const response = await http.request(
           await requestOf(connection, { method: "HEAD", bucket, key }),
         );
@@ -681,10 +682,10 @@ export const s3Plugin = definePlugin({
       config: z.object(copyConfig),
       fields: copyFields,
       validate: requireCopy,
-      run: async ({ config, installed, http }) => {
+      run: async ({ config, installed, http, node }) => {
         const connection = connectionOf(installed);
-        const { from, to, source } = copyTargetsOf(config, connection);
-        return { output: await copyObject(http, connection, from, to, source) };
+        const { from, to, copySource } = copyTargetsOf(config, node.config, connection);
+        return { output: await copyObject(http, connection, from, to, copySource) };
       },
     },
     move_file: {
@@ -698,13 +699,13 @@ export const s3Plugin = definePlugin({
       config: z.object(copyConfig),
       fields: copyFields,
       validate: requireCopy,
-      run: async ({ config, installed, http }) => {
+      run: async ({ config, installed, http, node }) => {
         const connection = connectionOf(installed);
-        const { from, to, source } = copyTargetsOf(config, connection);
+        const { from, to, copySource } = copyTargetsOf(config, node.config, connection);
         if (from.bucket === to.bucket && from.key === to.key) {
           throw new Error("The source and destination are the same file.");
         }
-        const copied = await copyObject(http, connection, from, to, source);
+        const copied = await copyObject(http, connection, from, to, copySource);
         await callS3(http, connection, { method: "DELETE", ...from });
         return { output: copied };
       },
@@ -720,10 +721,10 @@ export const s3Plugin = definePlugin({
       config: z.object({ bucket: z.json().default(""), key: z.json().default("") }),
       fields: [bucketField, keyField],
       validate: requireKey,
-      run: async ({ config, installed, http }) => {
+      run: async ({ config, installed, http, node }) => {
         const connection = connectionOf(installed);
         const bucket = bucketOf(config.bucket, connection);
-        const key = keyOf(config.key);
+        const key = keyOf(config.key, node.config.key);
         await callS3(http, connection, { method: "DELETE", bucket, key });
         return { output: { deleted: true, bucket, key } };
       },
@@ -749,10 +750,10 @@ export const s3Plugin = definePlugin({
         },
       ],
       validate: (config) => (isBlank(config.keys) ? "Enter the file keys." : null),
-      run: async ({ config, installed, http }) => {
+      run: async ({ config, installed, http, node, evaluate }) => {
         const connection = connectionOf(installed);
         const bucket = bucketOf(config.bucket, connection);
-        const keys = keyListOf(config.keys);
+        const keys = await keyListOf(config.keys, node.config.keys, evaluate);
         if (keys.length > maxDeleteKeys) {
           throw new Error(`Delete at most ${maxDeleteKeys} files at a time.`);
         }
@@ -802,10 +803,10 @@ export const s3Plugin = definePlugin({
         },
       ],
       validate: requireKey,
-      run: async ({ config, installed }) => {
+      run: async ({ config, installed, node }) => {
         const connection = connectionOf(installed);
         const bucket = bucketOf(config.bucket, connection);
-        const key = keyOf(config.key);
+        const key = keyOf(config.key, node.config.key);
         const expiresIn = integerOf(config.expiresIn, {
           label: "Expires in seconds",
           min: 1,

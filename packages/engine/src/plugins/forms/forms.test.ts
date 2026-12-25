@@ -5,6 +5,7 @@ import type { HttpResponseOutput } from "../../http.ts";
 import { noNet } from "../../test-net.ts";
 import type { InstallValues, PluginHttpRequest } from "../contract.ts";
 import { installOf, nodeOf, plugins } from "../registry.ts";
+import { rfc3339Of, wholeNumberOf } from "./input.ts";
 
 type Reply = { status?: number; headers?: Record<string, string>; body?: unknown };
 type Route = (request: PluginHttpRequest, url: URL) => Reply | undefined;
@@ -134,6 +135,21 @@ function fakeHttp(route: Route) {
         };
       },
     },
+  };
+}
+
+function memoryStorage() {
+  const entries = new Map<string, JsonValue>();
+  return {
+    entries,
+    get: async (key: string) => entries.get(key) ?? null,
+    set: async (key: string, value: JsonValue) => {
+      entries.set(key, value);
+    },
+    delete: async (key: string) => {
+      entries.delete(key);
+    },
+    increment: async () => 0,
   };
 }
 
@@ -729,6 +745,7 @@ describe("forms plugin", () => {
       state: null,
     });
     expect(accepted).toMatchObject({
+      dedupeKey: "m1",
       payload: {
         messageId: "m1",
         formId,
@@ -769,6 +786,7 @@ describe("forms plugin", () => {
       return { body: {} };
     });
 
+    const storage = memoryStorage();
     const state = await webhook!.enable!({
       config,
       installed: installedValues(),
@@ -776,15 +794,15 @@ describe("forms plugin", () => {
       net: {} as never,
       postgres: undefined as never,
       files: {} as never,
-      storage: {} as never,
+      storage,
       limits: {} as never,
       webhookUrl: "https://app.example.com/api/hooks/abc",
     });
     expect(state).toEqual({
       formId,
       watches: [
-        { eventType: "RESPONSES", watchId: "w_resp_existing" },
-        { eventType: "SCHEMA", watchId: "w_schema" },
+        { eventType: "RESPONSES", watchId: "w_resp_existing", created: false },
+        { eventType: "SCHEMA", watchId: "w_schema", created: true },
       ],
     });
 
@@ -795,15 +813,135 @@ describe("forms plugin", () => {
       net: {} as never,
       postgres: undefined as never,
       files: {} as never,
-      storage: {} as never,
+      storage,
       limits: {} as never,
       webhookUrl: "https://app.example.com/api/hooks/abc",
       state: state ?? null,
     });
     const deletedUrls = requests.filter((r) => r.method === "DELETE").map((r) => r.url);
     expect(deletedUrls).toEqual([
-      `https://forms.googleapis.com/v1/forms/${formId}/watches/w_resp_existing`,
       `https://forms.googleapis.com/v1/forms/${formId}/watches/w_schema`,
     ]);
+  });
+});
+
+describe("forms hardening", () => {
+  const topicName = "projects/p1/topics/t1";
+
+  function hookOf(storage: ReturnType<typeof memoryStorage>, route: Route, hook: string) {
+    const { http, requests } = fakeHttp(route);
+    return {
+      requests,
+      context: {
+        config: nodeOf("forms.form_event")!.config.parse({ formId, topicName }),
+        installed: installedValues(),
+        http: http as never,
+        net: noNet,
+        postgres: undefined as never,
+        files: {} as never,
+        storage,
+        limits: {} as never,
+        webhookUrl: `https://app.example.com/api/hooks/${hook}`,
+      },
+    };
+  }
+
+  const webhook = () => nodeOf("forms.form_event")!.trigger!.webhook!;
+
+  const sharedRoute = (): Route => {
+    let created = false;
+    return (request) => {
+      if (request.method === "DELETE") return { body: {} };
+      if (request.url.endsWith(":renew")) return { body: { id: "w1" } };
+      if (request.method === "POST") {
+        if (!created) {
+          created = true;
+          return { body: { id: "w1" } };
+        }
+        return { status: 409, body: { error: { message: "Watch already exists" } } };
+      }
+      return {
+        body: {
+          watches: [{ id: "w1", eventType: "RESPONSES", target: { topic: { topicName } } }],
+        },
+      };
+    };
+  };
+
+  test("a shared watch is only deleted when its last workflow is turned off", async () => {
+    const storage = memoryStorage();
+    const route = sharedRoute();
+    const first = hookOf(storage, route, "first");
+    const second = hookOf(storage, route, "second");
+    const firstState = (await webhook().enable!(first.context)) ?? null;
+    const secondState = (await webhook().enable!(second.context)) ?? null;
+    await webhook().disable!({ ...first.context, state: firstState });
+    expect(first.requests.some((request) => request.method === "DELETE")).toBe(false);
+    await webhook().disable!({ ...second.context, state: secondState });
+    expect(second.requests.filter((request) => request.method === "DELETE")).toHaveLength(1);
+    expect(storage.entries.size).toBe(0);
+  });
+
+  test("renew extends a watch and recreates one that expired", async () => {
+    const state = { formId, watches: [{ eventType: "RESPONSES", watchId: "w1", created: true }] };
+    const alive = hookOf(memoryStorage(), () => ({ body: { id: "w1" } }), "a");
+    expect(await webhook().renew!({ ...alive.context, state })).toBeUndefined();
+    expect(alive.requests.at(-1)?.url).toEndWith("/watches/w1:renew");
+
+    const expired = hookOf(
+      memoryStorage(),
+      (request) => (request.url.endsWith(":renew") ? { status: 404 } : { body: { id: "w2" } }),
+      "b",
+    );
+    expect(await webhook().renew!({ ...expired.context, state })).toEqual({
+      formId,
+      watches: [{ eventType: "RESPONSES", watchId: "w2", created: true }],
+    });
+  });
+
+  test("a partly failed enable removes the watch it made", async () => {
+    let posts = 0;
+    const found = hookOf(
+      memoryStorage(),
+      (request) => {
+        if (request.method === "DELETE") return { body: {} };
+        posts++;
+        return posts === 1 ? { body: { id: "w1" } } : { status: 400, body: {} };
+      },
+      "c",
+    );
+    const config = nodeOf("forms.form_event")!.config.parse({
+      formId,
+      topicName,
+      eventType: "ANY",
+    });
+    await expect(webhook().enable!({ ...found.context, config })).rejects.toThrow("400");
+    expect(found.requests.at(-1)?.method).toBe("DELETE");
+  });
+
+  test("indexes must be written as decimal numbers", () => {
+    for (const value of ["", " ", "0x10", "1e2", "-1", "1.5"]) {
+      expect(() => wholeNumberOf(value, "Index", { min: 0, max: 5000 })).toThrow("whole number");
+    }
+    expect(wholeNumberOf("16", "Index", { min: 0, max: 5000 })).toBe(16);
+  });
+
+  test("since is read strictly, as UTC without a time zone", () => {
+    expect(rfc3339Of("2026-01-15", "Since")).toBe("2026-01-15T00:00:00.000Z");
+    expect(rfc3339Of("2026-01-15 09:30", "Since")).toBe("2026-01-15T09:30:00.000Z");
+    expect(rfc3339Of("2026-01-15T09:30:00+0530", "Since")).toBe("2026-01-15T04:00:00.000Z");
+    for (const value of ["1", "March 5", "2026-02-30", "01/02/2026"]) {
+      expect(() => rfc3339Of(value, "Since")).toThrow("date or time");
+    }
+  });
+
+  test("create form fails when publishing does", async () => {
+    await expect(
+      runAction("forms.create_form", { title: "Survey", publish: "yes" }, (request) =>
+        request.url.endsWith(":setPublishSettings")
+          ? { status: 400, body: {} }
+          : { body: { formId, info: { title: "Survey" } } },
+      ),
+    ).rejects.toThrow(`created with the ID ${formId}, but publishing it failed`);
   });
 });

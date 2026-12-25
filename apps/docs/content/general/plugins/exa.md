@@ -47,7 +47,7 @@ Exa delivers events only to the live URL of a published workflow that is on. Tes
 
 Exa must be able to reach your ChainOS at a [public address](/self-hosted/public-address/) over HTTPS. Exa refuses `localhost` and private network addresses, and turning the workflow on then fails with a message that says so.
 
-Every request is checked against the signature Exa adds, so only the monitor or webhook ChainOS set up can start the workflow. Exa tries a failed delivery again up to 20 times with the same `eventId`. Use `eventId` to skip repeats.
+Every request is checked against the signature Exa adds, so only the monitor or webhook ChainOS set up can start the workflow. Exa tries a failed delivery again up to 20 times with the same `eventId`. A delivery that repeats an `eventId` within a day does not start another run.
 
 ::note
 After replacing the API key, turn the workflow off and on again.

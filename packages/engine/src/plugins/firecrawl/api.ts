@@ -104,6 +104,23 @@ function retryDelayOf(response: HttpResponseOutput) {
   return Number.isFinite(seconds) && seconds >= 0 ? Math.ceil(seconds * 1000) : null;
 }
 
+function firecrawlError(status: number, body: JsonValue, missing?: string) {
+  return Object.assign(new Error(failureOf(status, body, missing)), { status });
+}
+
+function isTransient(error: unknown) {
+  const status = error instanceof Error && "status" in error ? error.status : null;
+  if (typeof status !== "number") return true;
+  return status === 408 || status === 429 || status >= 500;
+}
+
+export function keepingId(hint: string) {
+  return (error: unknown): never => {
+    if (!(error instanceof Error)) throw error;
+    throw new Error(`${error.message} ${hint}`, { cause: error });
+  };
+}
+
 export async function callFirecrawl(call: FirecrawlCall): Promise<JsonRecord> {
   const headers = headersOf(call.values);
   for (let attempt = 0; ; attempt++) {
@@ -114,13 +131,13 @@ export async function callFirecrawl(call: FirecrawlCall): Promise<JsonRecord> {
     });
     const body = isRecord(response.body) ? response.body : {};
     if (response.status < 400) {
-      if (body.success === false) throw new Error(failureOf(response.status, body, call.missing));
+      if (body.success === false) throw firecrawlError(response.status, body, call.missing);
       return body;
     }
     const delay = retryDelayOf(response);
     const canRetry =
       response.status === 429 && attempt === 0 && delay !== null && delay <= maxRateLimitWaitMs;
-    if (!canRetry) throw new Error(failureOf(response.status, response.body, call.missing));
+    if (!canRetry) throw firecrawlError(response.status, response.body, call.missing);
     await sleep(delay, call.signal);
   }
 }
@@ -133,10 +150,16 @@ export type CrawlRead = {
   expiresAt: string | null;
   pages: JsonValue[];
   hasMore: boolean;
+  nextCursor: string | null;
 };
 
 export function isCrawlRunning(status: string) {
   return status === "scraping";
+}
+
+function skipOf(url: string) {
+  const skip = Number(new URL(url, apiBase).searchParams.get("skip") ?? Number.NaN);
+  return Number.isInteger(skip) && skip >= 0 ? skip : null;
 }
 
 // A crawl is read by polling. While it runs Firecrawl always hands back a next link, so the
@@ -146,6 +169,7 @@ export async function readCrawl(
     id: string;
     waitMs: number;
     maxPages: number;
+    skip?: number;
     pollMs?: number[];
   },
 ): Promise<CrawlRead> {
@@ -161,28 +185,55 @@ export async function readCrawl(
       request: { url, timeoutMs: statusTimeoutMs },
     });
   const first = `${apiBase}/crawl/${encodeURIComponent(call.id)}`;
-  let body = await read(first);
-  for (let poll = 0; isCrawlRunning(stringOf(body.status) ?? ""); poll++) {
+  const skip = call.skip ?? 0;
+  const start = skip > 0 ? `${first}?skip=${skip}` : first;
+  let latest: JsonRecord | null = null;
+  for (let poll = 0; ; poll++) {
+    let failure: unknown = null;
+    try {
+      latest = await read(start);
+      if (!isCrawlRunning(stringOf(latest.status) ?? "")) break;
+    } catch (error) {
+      if (signal?.aborted || !isTransient(error)) throw error;
+      failure = error;
+    }
     const left = deadline - Date.now();
-    if (left <= 0) break;
+    if (left <= 0) {
+      if (latest) break;
+      throw failure;
+    }
     await sleep(Math.min(steps[Math.min(poll, steps.length - 1)] ?? 5000, left), signal);
-    body = await read(first);
   }
-  const status = stringOf(body.status) ?? "";
-  const summary = body;
-  const pages = [...listOf(body.data)];
+  const summary = latest;
+  const status = stringOf(summary.status) ?? "";
+  const pages = [...listOf(summary.data)];
   let bytes = JSON.stringify(pages).length;
-  let next = stringOf(body.next);
+  let next = stringOf(summary.next);
+  let replyStart = skip;
+  let beforeReply = 0;
   if (!isCrawlRunning(status)) {
     for (let page = 1; next && pages.length < call.maxPages && page < maxStatusPages; page++) {
       if (bytes > maxCrawlBytes) break;
-      body = await read(`${first}${new URL(next, first).search}`);
+      let body: JsonRecord;
+      try {
+        body = await read(`${first}${new URL(next, first).search}`);
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        break;
+      }
+      replyStart = skipOf(next) ?? skip + pages.length;
+      beforeReply = pages.length;
       const found = listOf(body.data);
       bytes += JSON.stringify(found).length;
       pages.push(...found);
       next = stringOf(body.next);
     }
   }
+  const isCut = pages.length > call.maxPages;
+  const hasMore = isCut || (!isCrawlRunning(status) && next !== null);
+  const resume = isCut
+    ? replyStart + call.maxPages - beforeReply
+    : ((next ? skipOf(next) : null) ?? skip + pages.length);
   return {
     status,
     total: numberOf(summary.total) ?? 0,
@@ -190,6 +241,7 @@ export async function readCrawl(
     creditsUsed: numberOf(summary.creditsUsed) ?? 0,
     expiresAt: stringOf(summary.expiresAt),
     pages: pages.slice(0, call.maxPages),
-    hasMore: pages.length > call.maxPages || (!isCrawlRunning(status) && next !== null),
+    hasMore,
+    nextCursor: hasMore ? String(resume) : null,
   };
 }

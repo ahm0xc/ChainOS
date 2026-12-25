@@ -7,7 +7,16 @@ import { defaultLimits } from "../../types.ts";
 import type { HttpFileResponse, InstallValues, PluginHttpRequest } from "../contract.ts";
 import { installOf, nodeOf, plugins } from "../registry.ts";
 import { forgetAllTokens, shopOf } from "./api.ts";
-import { customerRefOf, gidOf, orderRefOf, productRefOf, variantRefOf } from "./input.ts";
+import {
+  amountOf,
+  customerRefOf,
+  gidOf,
+  orderRefOf,
+  percentOf,
+  productRefOf,
+  variantRefOf,
+  wholeNumberOf,
+} from "./input.ts";
 import { signatureOf, topicOf } from "./webhook.ts";
 
 type Reply = Partial<HttpResponseOutput>;
@@ -191,6 +200,28 @@ describe("ids", () => {
       handle: "blue-cotton-shirt",
     });
     expect(productRefOf("8412937650372")).toEqual({ gid: "gid://shopify/Product/8412937650372" });
+  });
+
+  test("a product handle can use letters of any alphabet", () => {
+    expect(productRefOf("一辆车")).toEqual({ handle: "一辆车" });
+    expect(productRefOf("https://shop.example.com/products/%D1%91%D0%B6%D0%B8%D0%BA")).toEqual({
+      handle: "ёжик",
+    });
+    expect(() => productRefOf("blue shirt")).toThrow("is not a product");
+  });
+
+  test("amounts are read without guessing what a comma means", () => {
+    for (const value of ["19,99", "1,234", "1.234,56", "1e3", "0x10", "-1"]) {
+      expect(() => amountOf(value, "Price")).toThrow("Price must be a number");
+    }
+    expect(amountOf("1.005", "Price")).toBe("1.005");
+    expect(amountOf("1,234.5", "Price")).toBe("1234.5");
+    expect(amountOf("1,234,567", "Price")).toBe("1234567");
+    expect(amountOf(0.1 + 0.2, "Price")).toBe("0.3");
+    expect(wholeNumberOf("+5", "Quantity")).toBe(5);
+    expect(wholeNumberOf("1,000", "Quantity")).toBe(1000);
+    expect(() => wholeNumberOf("1,5", "Quantity")).toThrow("whole number");
+    expect(() => percentOf("0,5", "Value")).toThrow("above 0");
   });
 
   test("a variant given as a number may be an ID or a SKU", () => {
@@ -399,6 +430,23 @@ describe("shopify.event", () => {
     });
     expect(result.response?.status).toBe(401);
     expect("payload" in result).toBe(false);
+  });
+
+  test("a delivery from another store or without a topic is refused", async () => {
+    const { definition, webhook } = webhookOf();
+    const request = await requestOf("secret_456");
+    const { "x-shopify-topic": _topic, ...untitled } = request.headers;
+    for (const headers of [
+      untitled,
+      { ...request.headers, "x-shopify-shop-domain": "other-store.myshopify.com" },
+    ]) {
+      const result = await webhook.parse({
+        request: { ...request, headers: headers as Record<string, string> },
+        config: definition.config.parse({}),
+        installed: install,
+      });
+      expect(result.response?.status).toBe(401);
+    }
   });
 
   test("a delivery without a signature is refused", async () => {
@@ -751,20 +799,86 @@ describe("products and stock", () => {
         status: "active",
       },
       [
+        data({ shop: { currencyCode: "USD" } }),
         data({ productCreate: { product: created, userErrors: [] } }),
         data({ productVariantsBulkUpdate: { productVariants: [], userErrors: [] } }),
         data({ product: { ...created, status: "ACTIVE" } }),
       ],
     );
-    expect(sentOf(requests[0]).variables).toMatchObject({
+    expect(sentOf(requests[1]).variables).toMatchObject({
       product: { title: "Cap", status: "ACTIVE" },
       media: [{ originalSource: "https://example.com/cap.jpg", mediaContentType: "IMAGE" }],
     });
-    expect(sentOf(requests[1]).variables).toEqual({
+    expect(sentOf(requests[2]).variables).toEqual({
       productId: "gid://shopify/Product/8",
       variants: [{ id: variantGid, price: "20", inventoryItem: { sku: "CAP-RED" } }],
     });
     expect(output).toMatchObject({ id: "8", status: "active" });
+  });
+
+  test("a store with a three decimal currency keeps the third decimal", async () => {
+    const { requests } = await runAction(
+      "shopify.create_product",
+      { title: "Cap", price: "1.005" },
+      [
+        data({ shop: { currencyCode: "KWD" } }),
+        data({
+          productCreate: {
+            product: { id: "gid://shopify/Product/8", variants: { nodes: [{ id: variantGid }] } },
+            userErrors: [],
+          },
+        }),
+        data({ productVariantsBulkUpdate: { productVariants: [], userErrors: [] } }),
+        data({ product: { id: "gid://shopify/Product/8" } }),
+      ],
+    );
+    expect(sentOf(requests[2]).variables.variants).toEqual([{ id: variantGid, price: "1.005" }]);
+  });
+
+  test("a product whose price cannot be set is deleted again", async () => {
+    const created = { id: "gid://shopify/Product/8", variants: { nodes: [{ id: variantGid }] } };
+    const failing = data({
+      productVariantsBulkUpdate: { userErrors: [{ field: ["price"], message: "Too high" }] },
+    });
+    const replies = [data({ productCreate: { product: created, userErrors: [] } }), failing];
+    const config = { title: "Cap", price: "5" };
+    const removed = runAction("shopify.create_product", config, [
+      ...replies,
+      data({ productDelete: { deletedProductId: created.id, userErrors: [] } }),
+    ]);
+    await expect(removed).rejects.toThrow("Too high The new product was deleted again");
+    const kept = runAction("shopify.create_product", config, [
+      ...replies,
+      data({ productDelete: { userErrors: [{ message: "No" }] } }),
+    ]);
+    await expect(kept).rejects.toThrow("The product 8 was still created");
+  });
+
+  test("the same variant on two order lines is ordered twice", async () => {
+    const found = data({ productVariant: { id: variantGid } });
+    const { requests } = await runAction(
+      "shopify.create_order",
+      { items: "45121008763076\n2 x 45121008763076" },
+      [found, found, data({ orderCreate: { order: rawOrder, userErrors: [] } })],
+    );
+    expect(sentOf(requests[2]).variables.order).toMatchObject({
+      lineItems: [{ variantId: variantGid, quantity: 3 }],
+    });
+  });
+
+  test("stock is read at every location", async () => {
+    const first = stockOf([{ name: "Main", available: 4 }]) as {
+      inventoryItem: { inventoryLevels: Record<string, JsonValue> };
+    };
+    first.inventoryItem.inventoryLevels.pageInfo = { hasNextPage: true, endCursor: "next" };
+    const rest = stockOf([{ name: "Outlet", available: 1 }]);
+    const { requests, output } = await runAction(
+      "shopify.get_inventory",
+      { variant: "SHIRT-BLU-M" },
+      [data({ productVariants: { nodes: [first] } }), data({ productVariant: rest })],
+    );
+    expect(sentOf(requests[1]).variables).toEqual({ id: variantGid, after: "next" });
+    expect(output).toMatchObject({ available: 5 });
   });
 
   test("a number is tried as a variant ID and then as a SKU", async () => {

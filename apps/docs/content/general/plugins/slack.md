@@ -24,7 +24,7 @@ Starts a workflow from the Slack Events API (`message`, `app_mention`, `reaction
 - Point your Slack app's **Event Subscriptions → Request URL** to the trigger's **Production URL**. ChainOS verifies `X-Slack-Signature` and answers `url_verification` challenges automatically.
 - **Ignore bot messages** is on by default and checks both top-level `bot_id` and nested `message.bot_id` (such as link unfurl edits).
 - **Message subtypes** defaults to filtering out `message_changed`, `message_deleted`, and channel system notices while keeping regular messages, `file_share`, `thread_broadcast`, and `me_message`.
-- **Slack retries** delivers retries by default (use `eventId` to deduplicate), or can skip `http_timeout` retries or all retries.
+- **Slack retries** delivers retries by default, or can skip `http_timeout` retries or all retries. An event Slack sends again with the same `eventId` within a day never starts a second run.
 
 ### Slash Command
 
@@ -119,4 +119,6 @@ Starts a workflow when a user clicks a Block Kit button, chooses from a select m
 
 - Channel fields accept a channel ID (`C0123456789`), a Slack link, a user ID (`U...` for direct messages in **Send Message**), or a channel name like `#general`.
 - Message timestamp fields accept either a Slack `ts` (`1700000000.123456`) or a Slack message permalink URL.
+- A date or time without a time zone, such as `2026-01-15 09:30`, is read as UTC.
+- **Upload File** takes files up to the server's request limit of 5 MB, and refuses larger ones before anything is sent to Slack.
 - **Search Messages**, **Search Files**, **Set User Status**, **Unarchive Channel**, and **Reminders** require a Slack User OAuth Token (`xoxp-...`).

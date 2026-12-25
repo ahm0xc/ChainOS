@@ -323,7 +323,7 @@ describe("IMAP client", () => {
         { client: "Café" },
         c(" UNSEEN"),
         s("* SEARCH 42 44 43\r\nA3 OK SEARCH completed\r\n"),
-        c("A4 UID FETCH 42,44 (UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[HEADER])"),
+        c("A4 UID FETCH 42,44 (UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[HEADER]<0.262144>)"),
         s(
           `* 1 FETCH (UID 42 FLAGS (\\Seen) INTERNALDATE "05-Jan-2026 10:00:00 +0100" RFC822.SIZE 2048 BODY[HEADER] {${Buffer.byteLength(header42)}}\r\n${header42})\r\n` +
             `* 3 FETCH (FLAGS () UID 44 RFC822.SIZE 99 INTERNALDATE " 6-Jan-2026 23:59:59 -0800" BODY[HEADER] {${Buffer.byteLength(header44)}}\r\n${header44})\r\n` +
@@ -385,7 +385,7 @@ describe("IMAP client", () => {
         s(
           `* 1 FETCH (UID 42 BODY[] {${Buffer.byteLength(body42)}}\r\n${body42})\r\nA4 OK done\r\n`,
         ),
-        c("A5 UID FETCH 44 (UID BODY.PEEK[HEADER])"),
+        c("A5 UID FETCH 44 (UID BODY.PEEK[HEADER]<0.262144>)"),
         s(
           `* 3 FETCH (UID 44 BODY[HEADER] {${Buffer.byteLength(header44)}}\r\n${header44})\r\nA5 OK done\r\n`,
         ),
@@ -574,6 +574,18 @@ describe("IMAP client", () => {
         maxResponseBytes: 4096,
       }),
     ).rejects.toThrow("more data than allowed");
+  });
+
+  test("a mailbox named like an object property gets no special use", async () => {
+    const steps = signedIn(
+      "",
+      [c(`A2 LIST "" "*"`), s('* LIST (\\HasNoChildren) "/" "constructor"\r\nA2 OK done\r\n')],
+      "A3",
+    );
+    const { result } = await run(steps, (client) => client.listMailboxes());
+    expect(result.map((mailbox) => [mailbox.name, mailbox.specialUse])).toEqual([
+      ["constructor", null],
+    ]);
   });
 
   test("runs one command at a time when called concurrently", async () => {

@@ -5,12 +5,33 @@ export type XmlNode = {
   text: string;
 };
 
-const entities: Record<string, string> = { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" };
+const entities = new Map([
+  ["lt", "<"],
+  ["gt", ">"],
+  ["amp", "&"],
+  ["quot", '"'],
+  ["apos", "'"],
+]);
 
-const tokenPattern =
-  /<!\[CDATA\[([\s\S]*?)\]\]>|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<![^>]*>|<\/([^\s>]+)\s*>|<([^\s>/]+)((?:"[^"]*"|'[^']*'|[^<>"'])*?)(\/?)>|([^<]+)/g;
+// Servers choose what is parsed, so every step stays linear: a tag cannot run past the next "<",
+// and a section that never ends stops the parse instead of being scanned for again.
+const skippedSections = [
+  ["<![CDATA[", "]]>"],
+  ["<!--", "-->"],
+  ["<?", "?>"],
+  ["<!", ">"],
+] as const;
 
-const attributePattern = /([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+const closingTagPattern = /<\/([^\s<>]+)\s*>/y;
+
+const openingTagPattern = /<([^\s<>/"']+)(?![^\s<>/"'])((?:"[^"<]*"|'[^'<]*'|[^<>"'])*)>/y;
+
+const attributePattern = /(?<![^\s="'])([^\s="']+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+
+function matchAt(pattern: RegExp, source: string, position: number) {
+  pattern.lastIndex = position;
+  return pattern.exec(source);
+}
 
 function codePointOf(code: number, fallback: string) {
   try {
@@ -24,7 +45,7 @@ export function decodeXml(text: string) {
   return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, code: string) => {
     if (/^#x/i.test(code)) return codePointOf(Number.parseInt(code.slice(2), 16), whole);
     if (code.startsWith("#")) return codePointOf(Number(code.slice(1)), whole);
-    return entities[code.toLowerCase()] ?? whole;
+    return entities.get(code.toLowerCase()) ?? whole;
   });
 }
 
@@ -52,25 +73,46 @@ function attributesOf(source: string) {
 export function parseXml(source: string): XmlNode {
   const root: XmlNode = { name: "", attributes: {}, children: [], text: "" };
   const stack = [root];
-  for (const match of source.matchAll(tokenPattern)) {
+  let position = 0;
+  while (position < source.length) {
     const top = stack[stack.length - 1]!;
-    const [, cdata, closing, opening, attributes, selfClosing, text] = match;
-    if (cdata !== undefined) {
-      top.text += cdata;
-    } else if (closing !== undefined) {
-      if (stack.length > 1) stack.pop();
-    } else if (opening !== undefined) {
-      const node: XmlNode = {
-        name: localNameOf(opening),
-        attributes: attributesOf(attributes ?? ""),
-        children: [],
-        text: "",
-      };
-      top.children.push(node);
-      if (!selfClosing) stack.push(node);
-    } else if (text !== undefined) {
-      top.text += decodeXml(text);
+    if (source[position] !== "<") {
+      const next = source.indexOf("<", position);
+      const end = next === -1 ? source.length : next;
+      top.text += decodeXml(source.slice(position, end));
+      position = end;
+      continue;
     }
+    const section = skippedSections.find(([open]) => source.startsWith(open, position));
+    if (section) {
+      const [open, close] = section;
+      const end = source.indexOf(close, position + open.length);
+      if (end === -1) break;
+      if (open === "<![CDATA[") top.text += source.slice(position + open.length, end);
+      position = end + close.length;
+      continue;
+    }
+    const closing = matchAt(closingTagPattern, source, position);
+    if (closing) {
+      if (stack.length > 1) stack.pop();
+      position += closing[0].length;
+      continue;
+    }
+    const opening = matchAt(openingTagPattern, source, position);
+    if (!opening) {
+      position += 1;
+      continue;
+    }
+    const [tag, name = "", attributes = ""] = opening;
+    const node: XmlNode = {
+      name: localNameOf(name),
+      attributes: attributesOf(attributes),
+      children: [],
+      text: "",
+    };
+    top.children.push(node);
+    if (!attributes.endsWith("/")) stack.push(node);
+    position += tag.length;
   }
   return root;
 }

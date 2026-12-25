@@ -141,6 +141,8 @@ export async function testNode(userId: string, input: TestNodeInput): Promise<Te
     const signal = AbortSignal.timeout(timeoutMs);
     const result = await runSingleNode({
       graph,
+      workflowId: found.workflow.id,
+      deadline: Date.now() + timeoutMs,
       nodeId: input.nodeId,
       scope: input.scope,
       secrets,

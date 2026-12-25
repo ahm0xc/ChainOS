@@ -65,7 +65,7 @@ async function readBytes(response: Response, maxBytes: number) {
     total += value.byteLength;
     if (total > maxBytes) {
       await reader.cancel();
-      throw new Error(
+      throw finalError(
         `The response is larger than ${Math.round(maxBytes / 1024 / 1024)} MB and was not read.`,
       );
     }
@@ -88,13 +88,70 @@ function bodyOf(body: string | Uint8Array | null) {
   return new Uint8Array(body);
 }
 
-async function sendOnce(input: HttpRequestInput, signal: AbortSignal): Promise<HttpBytesResponse> {
+function finalError(message: string) {
+  return Object.assign(new Error(message), { isFinal: true });
+}
+
+function isFinal(error: unknown) {
+  if (!(error instanceof Error)) return false;
+  if ("isFinal" in error) return true;
+  const code = "code" in error ? String(error.code) : "";
+  return code.startsWith("ERR_INVALID") || code.startsWith("ERR_HTTP_INVALID");
+}
+
+function assertAllowedHost(input: HttpRequestInput, url: URL) {
+  try {
+    input.allowHost?.(url);
+  } catch (error) {
+    throw finalError(error instanceof Error ? error.message : String(error));
+  }
+}
+
+// The timer runs only while a read is waiting, so a large download or a slow consumer is not cut off.
+function withIdleTimeout(
+  source: ReadableStream<Uint8Array>,
+  timeoutMs: number,
+  abort: (reason: Error) => void,
+) {
+  const reader = source.getReader();
+  return new ReadableStream<Uint8Array>(
+    {
+      async pull(controller) {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const stalled = new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            const error = new Error(
+              `The response stopped arriving for ${Math.round(timeoutMs / 1000)} seconds.`,
+            );
+            reject(error);
+            abort(error);
+          }, timeoutMs);
+        });
+        try {
+          const { done, value } = await Promise.race([reader.read(), stalled]);
+          if (done) controller.close();
+          else controller.enqueue(value);
+        } finally {
+          clearTimeout(timer);
+        }
+      },
+      cancel: (reason) => reader.cancel(reason),
+    },
+    { highWaterMark: 0 },
+  );
+}
+
+async function sendOnce(
+  input: HttpRequestInput,
+  signal: AbortSignal,
+  abort: (reason: Error) => void,
+): Promise<HttpBytesResponse> {
   let url = new URL(input.url);
   let method = input.method;
   let body = input.body;
   let headers = input.headers;
   for (let hop = 0; hop <= maxRedirects; hop++) {
-    input.allowHost?.(url);
+    assertAllowedHost(input, url);
     await assertPublicUrl(url, input.allowPrivateNetwork);
     const response = await pinnedFetch(url, {
       method,
@@ -108,7 +165,6 @@ async function sendOnce(input: HttpRequestInput, signal: AbortSignal): Promise<H
       await response.body?.cancel();
       const next = new URL(location, url);
       headers = headersForRedirect(headers, url, next);
-      url = next;
       if (
         response.status === 303 ||
         ((response.status === 301 || response.status === 302) && method === "POST")
@@ -116,11 +172,21 @@ async function sendOnce(input: HttpRequestInput, signal: AbortSignal): Promise<H
         method = "GET";
         body = null;
       }
+      if (method !== "GET" && body?.length && !isSameSite(url, next)) {
+        throw finalError(
+          `The request was redirected to ${next.host}, and its body is not sent to another site. Use that address directly.`,
+        );
+      }
+      url = next;
       continue;
     }
     const received = Object.fromEntries(response.headers.entries());
     if (input.responseType === "stream" && response.status < 400) {
-      const stream = response.body ?? new Response(new Uint8Array()).body!;
+      const stream = withIdleTimeout(
+        response.body ?? new Response(new Uint8Array()).body!,
+        input.timeoutMs,
+        abort,
+      );
       return { status: response.status, headers: received, body: "", bytes: null, stream };
     }
     const bytes = await readBytes(response, input.maxResponseBytes);
@@ -134,7 +200,7 @@ async function sendOnce(input: HttpRequestInput, signal: AbortSignal): Promise<H
       bytes: null,
     };
   }
-  throw new Error(`The request was redirected more than ${maxRedirects} times.`);
+  throw finalError(`The request was redirected more than ${maxRedirects} times.`);
 }
 
 function describe(error: unknown, timeoutMs: number) {
@@ -151,7 +217,7 @@ function describe(error: unknown, timeoutMs: number) {
 export async function sendHttpRequest(input: HttpRequestInput): Promise<HttpBytesResponse> {
   let attempt = 0;
   for (;;) {
-    // A streamed response is read after this returns, so the timer only covers the wait for it to start.
+    // A streamed response is read after this returns, so this timer only covers the wait for it to start.
     const timeout = new AbortController();
     const timer = setTimeout(
       () => timeout.abort(new DOMException("The request timed out.", "TimeoutError")),
@@ -161,14 +227,17 @@ export async function sendHttpRequest(input: HttpRequestInput): Promise<HttpByte
     let failure: string;
     let retryable = true;
     try {
-      const response = await sendOnce(input, signal).finally(() => clearTimeout(timer));
+      const response = await sendOnce(input, signal, (reason) => timeout.abort(reason)).finally(
+        () => clearTimeout(timer),
+      );
       if (!input.failOnErrorStatus || response.status < 400) return response;
       failure = `The request failed with status ${response.status}.`;
       retryable = response.status >= 500 || response.status === 429;
     } catch (error) {
       if (input.signal?.aborted) throw input.signal.reason;
-      failure = describe(error, input.timeoutMs);
-      retryable = !failure.includes("blocked because") && !failure.startsWith("Only http");
+      failure = describe(timeout.signal.aborted ? timeout.signal.reason : error, input.timeoutMs);
+      retryable =
+        !isFinal(error) && !failure.includes("blocked because") && !failure.startsWith("Only http");
     }
     if (!retryable || attempt >= input.retries) throw new Error(failure);
     await sleep(500 * 2 ** attempt, input.signal);

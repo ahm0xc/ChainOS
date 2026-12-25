@@ -1,4 +1,5 @@
-import { textOf } from "../../expressions.ts";
+import { parseTemplate, textOf } from "../../expressions.ts";
+import type { Evaluate, TemplatePart } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
 import { isRecord } from "../google/api.ts";
 import type { JsonRecord } from "../google/api.ts";
@@ -31,7 +32,12 @@ export type OwnFormulas = (value: string) => boolean;
 
 export type ColumnPair = { key: JsonValue; value: JsonValue };
 
+export const rowNumberKey = "rowNumber";
+export const rowNumberColumnKey = "rowNumber_column";
+
 const idPattern = /^[\w-]{10,}$/;
+const formulaStart = /^\s*[=+-]/;
+const numberPattern = /^\s*-?(\d+(\.\d+)?|\.\d+)([eE][+-]?\d+)?\s*$/;
 export const maxColumns = 18278;
 
 export const renderOptions = {
@@ -238,9 +244,10 @@ export async function readTable(
 export function rowObjectOf(headers: string[], cells: JsonValue[], rowNumber: number): JsonRecord {
   const row: JsonRecord = {};
   headers.forEach((header, index) => {
-    if (header && !Object.hasOwn(row, header)) row[header] = cells[index] ?? "";
+    const key = header === rowNumberKey ? rowNumberColumnKey : header;
+    if (key && !Object.hasOwn(row, key)) row[key] = cells[index] ?? "";
   });
-  row.rowNumber = rowNumber;
+  row[rowNumberKey] = rowNumber;
   return row;
 }
 
@@ -261,6 +268,117 @@ export function matches(cell: JsonValue | undefined, value: JsonValue) {
 function isFormula(text: string) {
   if (/^\s*=/.test(text)) return true;
   return /^\s*[+-]/.test(text) && /[\p{L}(]/u.test(text) && Number.isNaN(Number(text));
+}
+
+function quoteAfter(text: string, open: string | null) {
+  let quote = open;
+  for (const character of text) {
+    if (quote) {
+      if (character === quote) quote = null;
+    } else if (character === '"' || character === "'") {
+      quote = character;
+    }
+  }
+  return quote;
+}
+
+// The text a template from the node produces, or null when it cannot be trusted as a formula. The
+// author has to type the =, + or - that starts it, and a value put into it has to be a number or
+// stay inside a quoted string the author wrote, so data can change an argument but not add a call.
+async function ownTextOf(parts: TemplatePart[], evaluate: Evaluate) {
+  if (parts.every((part) => part.kind === "text")) return parts.map((part) => part.value).join("");
+  const [first] = parts;
+  if (first?.kind !== "text" || !formulaStart.test(first.value)) return null;
+  let output = "";
+  let quote: string | null = null;
+  for (const part of parts) {
+    if (part.kind === "text") {
+      output += part.value;
+      quote = quoteAfter(part.value, quote);
+      continue;
+    }
+    const value = await evaluate(part.value);
+    const text = textOf(value);
+    const isInert =
+      text === "" ||
+      typeof value === "boolean" ||
+      numberPattern.test(text) ||
+      (quote === '"' && !text.includes('"'));
+    if (!isInert) return null;
+    output += text;
+  }
+  return output;
+}
+
+function decodedPartOf(part: TemplatePart): TemplatePart {
+  if (part.kind === "expression") return part;
+  return { kind: "text", value: JSON.parse(`"${part.value}"`) as string };
+}
+
+function jsonStringsOf(source: string) {
+  const strings: TemplatePart[][] = [];
+  let current = null as TemplatePart[] | null;
+  for (const part of parseTemplate(source)) {
+    if (part.kind === "expression") {
+      current?.push(part);
+      continue;
+    }
+    let text = "";
+    for (let index = 0; index < part.value.length; index++) {
+      const character = part.value[index]!;
+      if (character === '"') {
+        if (current) {
+          current.push({ kind: "text", value: text });
+          strings.push(current);
+          current = null;
+        } else {
+          current = [];
+        }
+        text = "";
+      } else if (current) {
+        text += character === "\\" ? `${character}${part.value[++index] ?? ""}` : character;
+      }
+    }
+    current?.push({ kind: "text", value: text });
+  }
+  return strings.flatMap((parts) => {
+    try {
+      return [parts.map(decodedPartOf)];
+    } catch {
+      return [];
+    }
+  });
+}
+
+function stringsIn(value: JsonValue | undefined): string[] {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) return value.flatMap(stringsIn);
+  return isRecord(value) ? Object.values(value).flatMap(stringsIn) : [];
+}
+
+export async function ownFormulasIn(
+  source: Record<string, JsonValue>,
+  mapping: "columns" | "json",
+  evaluate: Evaluate,
+): Promise<OwnFormulas> {
+  let templates: TemplatePart[][];
+  if (mapping === "json") {
+    templates =
+      typeof source.data === "string"
+        ? jsonStringsOf(source.data)
+        : stringsIn(source.data).map(parseTemplate);
+  } else {
+    const pairs = Array.isArray(source.columns) ? source.columns : [];
+    templates = pairs.flatMap((pair) =>
+      isRecord(pair) && typeof pair.value === "string" ? [parseTemplate(pair.value)] : [],
+    );
+  }
+  const written = new Set<string>();
+  for (const parts of templates) {
+    const text = await ownTextOf(parts, evaluate);
+    if (text !== null) written.add(text);
+  }
+  return (value) => written.has(value);
 }
 
 // Google Sheets runs a typed value that starts like a formula, and a formula can send the sheet's
@@ -316,6 +434,7 @@ export function a1RowRangeOf(sheet: SheetInfo, start: number, end: number) {
 }
 
 export function firstRowOf(updatedRange: JsonValue | undefined) {
-  const match = typeof updatedRange === "string" ? /![A-Z]+(\d+)/.exec(updatedRange) : null;
+  const match =
+    typeof updatedRange === "string" ? /![A-Z]+(\d+)(?::[A-Z]+\d*)?$/.exec(updatedRange) : null;
   return match ? Number(match[1]) : null;
 }

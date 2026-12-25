@@ -56,6 +56,8 @@ export async function runSingleNode(options: NodeTestOptions): Promise<NodeTestR
     signal,
     today: todayOf(triggerType, scope.trigger),
     run: options.run ?? { id: "", resumeUrl: "", resumeFormUrl: "" },
+    workflowId: options.workflowId,
+    deadline: options.deadline,
   });
   const { redactor } = runner;
   let input: JsonValue = null;

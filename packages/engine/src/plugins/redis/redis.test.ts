@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import { resolveDeep } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
 import { textOfBytes } from "../files.ts";
 import { s, scriptedNet } from "../icloud-mail/test-socket.ts";
@@ -24,12 +25,17 @@ async function runAction(
   config: Record<string, JsonValue>,
   steps: ScriptStep[],
   values = installed,
+  variables: Record<string, JsonValue> = {},
 ) {
   const definition = nodeOf(type);
   if (!definition?.run) throw new Error(`${type} is not registered.`);
   const fake = scriptedNet([steps]);
+  const evaluate = async (expression: string) => variables[expression] ?? null;
+  const resolved = (await resolveDeep(config, evaluate)) as Record<string, JsonValue>;
   const result = await definition.run({
-    config: definition.config.parse(config),
+    config: definition.config.parse(resolved),
+    node: { config },
+    evaluate,
     installed: values,
     net: fake.net,
   } as never);
@@ -340,6 +346,27 @@ describe("redis plugin", () => {
     expect(output).toEqual({ command: "HINCRBY", reply: 2 });
   });
 
+  test("line breaks in a value never add keys, members or arguments", async () => {
+    const injected = "1\nadmin:secret";
+    const run = (type: string, config: Record<string, JsonValue>, steps: ScriptStep[]) =>
+      runAction(type, config, [...ping, ...steps], installed, { id: injected, more: ["x", "y"] });
+
+    await run("redis.delete_keys", { keys: "session:{{ id }}\ncache" }, [
+      command("DEL", `session:${injected}`, "cache"),
+      s(":2\r\n"),
+    ]);
+    await run("redis.delete_keys", { keys: "{{ id }}" }, [command("DEL", injected), s(":1\r\n")]);
+    await run("redis.delete_keys", { keys: "{{ more }}" }, [command("DEL", "x", "y"), s(":2\r\n")]);
+    await run("redis.add_to_set", { key: "k", values: "{{ id }}\n\nb" }, [
+      command("SADD", "k", injected, "b"),
+      s(":2\r\n"),
+    ]);
+    await run("redis.run_command", { command: "hset", args: "h\nname\n{{ id }}" }, [
+      command("HSET", "h", "name", injected),
+      s(":1\r\n"),
+    ]);
+  });
+
   test.each([
     ["subscribe", "news"],
     ["BLPOP", "l\n0"],
@@ -353,6 +380,7 @@ describe("redis plugin", () => {
     await expect(
       definition.run!({
         config: definition.config.parse({ command: name, args }),
+        node: { config: { command: name, args } },
         installed,
         net: fake.net,
       } as never),
@@ -401,20 +429,30 @@ describe("redis triggers", () => {
     });
   });
 
+  const registry = "{l}:chainos:pending:consumers";
+  const registryCheck = (...entries: string[]): ScriptStep[] => [
+    command("HGETALL", registry),
+    command("LLEN", "{l}:chainos:pending"),
+    s(`${array(...entries.map(bulk))}:0\r\n`),
+  ];
+
   test("new list item removes nothing on the first check", async () => {
     const first = await poll("redis.new_list_item", { key: "l" }, null, [
       ...ping,
       command("LLEN", "l"),
       s(":3\r\n"),
     ]);
-    expect(first).toEqual({ items: [], state: { batch: "" } });
+    const { consumer } = first.state as { consumer: string };
+    expect(first).toEqual({ items: [], state: { consumer: expect.any(String), batch: "" } });
     const next = await poll(
       "redis.new_list_item",
       { key: "l", parseJson: "yes" },
       first.state,
       [
         ...ping,
-        { capture: "{l}:chainos:pending:batch" },
+        ...registryCheck(),
+        { capture: `{l}:chainos:pending:${consumer}:batch` },
+        { capture: registry },
         s(array(bulk("b1"), array(bulk('{"id":1}'), bulk("plain")))),
       ],
       2,
@@ -424,13 +462,52 @@ describe("redis triggers", () => {
         { list: "l", value: { id: 1 } },
         { list: "l", value: "plain" },
       ],
-      state: { batch: "b1" },
+      state: { consumer, batch: "b1" },
     });
+  });
+
+  test("new list item keeps a saved batch ID when it gives an older trigger a holding list", async () => {
+    const first = await poll("redis.new_list_item", { key: "l" }, { batch: "b0" }, [
+      ...ping,
+      command("LLEN", "l"),
+      s(":3\r\n"),
+    ]);
+    expect(first).toEqual({ items: [], state: { consumer: expect.any(String), batch: "b0" } });
+  });
+
+  test("new list item returns what an idle trigger was holding, and leaves a busy one alone", async () => {
+    const now = String(Date.now());
+    const fake = scriptedNet([
+      [
+        ...ping,
+        ...registryCheck("me", "1", "idle", "1", "busy", now),
+        { capture: "{l}:chainos:pending:idle:batch" },
+        s(":1\r\n"),
+        { capture: "{l}:chainos:pending:me:batch" },
+        { capture: registry },
+        s(array(bulk(""), array())),
+      ],
+    ]);
+    const spec = nodeOf("redis.new_list_item")!.trigger!.poll!;
+    await spec.poll({
+      config: nodeOf("redis.new_list_item")!.config.parse({ key: "l" }),
+      installed,
+      net: fake.net,
+      state: { consumer: "me", batch: "" },
+      limit: 2,
+    } as never);
+    expect(fake.sockets[0]?.remaining()).toBe(0);
+    expect(fake.captured.join("")).not.toContain("pending:busy");
   });
 
   test("holding keys share the list's hash tag", () => {
     expect(holdingKeysOf("jobs").items).toBe("{jobs}:chainos:pending");
     expect(holdingKeysOf("{app}:jobs").items).toBe("{app}:jobs:chainos:pending");
+    expect(holdingKeysOf("jobs", "a")).toEqual({
+      items: "{jobs}:chainos:pending:a",
+      batch: "{jobs}:chainos:pending:a:batch",
+      consumers: "{jobs}:chainos:pending:consumers",
+    });
   });
 
   test("increment sets the expiry only when it creates the key", async () => {

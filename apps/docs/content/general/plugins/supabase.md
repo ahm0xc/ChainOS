@@ -102,6 +102,8 @@ The first check remembers the newest value and starts no runs. Later checks star
 | **Delete Rows**   | Deletes the rows that match. Needs a filter.         | `{ rows, count }` |
 | **Call Function** | Runs a database function with a JSON object of args. | `{ result }`      |
 
+When the rows that **Insert Rows**, **Upsert Rows**, **Update Rows** or **Delete Rows** would return are over 5 MB, the change is still made and the node succeeds, with `rows` empty, `count` set to `null` and `tooLarge` set to `true`. Do not run it again.
+
 **Schema** is `public` by default. Any other schema must be listed under **Exposed schemas** in the Data API settings.
 
 ### Filters
@@ -138,7 +140,7 @@ Choose **Columns** separated by commas, **Order by** with a **Direction**, **Mos
 | **List Files**        | Lists one folder of a bucket.                          | `{ files, count }`                     |
 | **Delete File**       | Deletes one file.                                      | `{ deleted, bucket, path }`            |
 
-**Upload File** fails when a file already exists at the path, unless **Replace an existing file** is on.
+**Upload File** fails when a file already exists at the path, unless **Replace an existing file** is on. It takes files up to 5 MB and refuses larger ones before sending anything.
 
 ## Auth actions
 

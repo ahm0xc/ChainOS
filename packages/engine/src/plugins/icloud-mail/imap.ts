@@ -297,7 +297,8 @@ function withInferredUses(mailboxes: ImapMailbox[]) {
   const claimed = new Set(mailboxes.map((mailbox) => mailbox.specialUse).filter(Boolean));
   return mailboxes.map((mailbox) => {
     if (mailbox.specialUse || !mailbox.selectable) return mailbox;
-    const inferred = specialUseNames[mailbox.name.toLowerCase()];
+    const name = mailbox.name.toLowerCase();
+    const inferred = Object.hasOwn(specialUseNames, name) ? specialUseNames[name] : null;
     if (!inferred || claimed.has(inferred)) return mailbox;
     claimed.add(inferred);
     return { ...mailbox, specialUse: inferred };
@@ -719,13 +720,13 @@ export function createImapClient(socket: PluginSocket, options: ImapOptions = {}
     const batchSize = Math.max(1, fetchOptions.batchSize ?? defaultBatchSize);
     const maxMessageBytes = fetchOptions.maxMessageBytes ?? defaultMaxMessageBytes;
     const entries = new Map<number, FetchEntry>();
-    const headerLimit = fetchOptions.maxHeaderBytes;
-    const headerSection = headerLimit ? `BODY.PEEK[HEADER]<0.${headerLimit}>` : "BODY.PEEK[HEADER]";
+    const headerLimit = fetchOptions.maxHeaderBytes ?? headerAllowanceBytes;
+    const headerSection = `BODY.PEEK[HEADER]<0.${headerLimit}>`;
     const metaItems =
       body === "headers"
         ? `(UID FLAGS INTERNALDATE RFC822.SIZE ${headerSection})`
         : "(UID FLAGS INTERNALDATE RFC822.SIZE)";
-    const perMessageBytes = headerLimit ? headerLimit + 1024 : headerAllowanceBytes;
+    const perMessageBytes = headerLimit + 1024;
     for (const batch of chunked(wanted, batchSize)) {
       await fetchItems(batch, metaItems, batch.length * perMessageBytes + smallReplyBytes, entries);
     }
@@ -763,8 +764,8 @@ export function createImapClient(socket: PluginSocket, options: ImapOptions = {}
       for (const group of chunked(large, batchSize)) {
         await fetchItems(
           group,
-          "(UID BODY.PEEK[HEADER])",
-          group.length * headerAllowanceBytes + smallReplyBytes,
+          `(UID ${headerSection})`,
+          group.length * perMessageBytes + smallReplyBytes,
           entries,
         );
         for (const uid of group) truncated.add(uid);

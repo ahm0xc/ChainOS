@@ -58,10 +58,10 @@ Google Forms notifications carry only IDs (`formId`, `eventType`, `watchId`) and
 
 1. Create a Google Cloud Pub/Sub topic and grant the **Pub/Sub Publisher** role to `forms-notifications@system.gserviceaccount.com`.
 2. Create a Pub/Sub push subscription pointing to this trigger's webhook URL (add `?token=<value>` if you set **Push token**).
-3. Enter your **Pub/Sub topic** in the trigger if you want ChainOS to create the watch automatically when you turn the workflow on, and delete it when you turn the workflow off.
+3. Enter your **Pub/Sub topic** in the trigger if you want ChainOS to create the watch when you turn the workflow on and keep it renewed. Turning the workflow off deletes a watch ChainOS created once no other workflow uses it. A watch that was already there is left in place.
 
 ::caution
-Google Forms watches expire after **7 days**. Set up a second workflow with a Schedule Trigger and **Renew Watch** (using `watchId` from **List Watches**) to keep the watch active.
+Google Forms watches expire after **7 days**. ChainOS renews only the watches of a trigger with a **Pub/Sub topic**, while the workflow is on. For a watch you create another way, such as with **Create Watch**, run **Renew Watch** on a schedule, using `watchId` from **List Watches**.
 ::
 
 ## Actions
@@ -89,5 +89,7 @@ Google Forms watches expire after **7 days**. Set up a second workflow with a Sc
 
 - Use the editor link (`https://docs.google.com/forms/d/<formId>/edit`) or its ID, not the public responder link (`/forms/d/e/...`).
 - Forms created through the API start unpublished until published via **Create Form** (**Publish immediately** = Yes) or **Set Publish Settings**.
+- If publishing fails in **Create Form**, the node fails and names the ID of the form it made. Publish that form with **Set Publish Settings**. Running **Create Form** again makes a second form.
+- **Position**, **Index**, **Current index** and **New index** are whole numbers written in digits, starting at 0. Only **Position** can be left blank, which adds the item at the end.
 - File upload answers return Google Drive `fileId` values. Use the [Google Drive](/general/plugins/google-drive/) plugin's **Download File** node to download those files.
 - To search for Google Forms by name, use the [Google Drive](/general/plugins/google-drive/) plugin's **Search Files** with `mimeType = 'application/vnd.google-apps.form'`.
