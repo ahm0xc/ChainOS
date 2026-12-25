@@ -27,6 +27,7 @@ const triggerLabels: Record<RunTrigger, string> = {
   mcp: "AI agent",
   form: "Form",
   poll: "Poll",
+  error: "Failed workflow",
 };
 
 export const runStatusOptions = Object.keys(statusLabels) as RunStatus[];

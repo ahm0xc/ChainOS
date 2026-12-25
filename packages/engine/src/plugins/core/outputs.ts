@@ -91,6 +91,28 @@ export const coreOutputs = {
     "The response to the request.",
   ),
   code: out.unknown("Whatever the code returns."),
+  error_trigger: out.object(
+    {
+      workflow: out.object({
+        id: out.string("The id of the workflow that failed."),
+        name: out.string("The name of the workflow that failed.", "Sync orders"),
+      }),
+      run: out.object({
+        id: out.string("The id of the failed run."),
+        url: out.string("A link to the failed run."),
+        trigger: out.string("What started the failed run.", "schedule"),
+        startedAt: out.nullable(out.string("When the failed run started.")),
+        finishedAt: out.string("When the failed run ended."),
+      }),
+      error: out.object({
+        message: out.string("The error message.", "The request failed with status 503."),
+        nodeId: out.nullable(out.string("The id of the node that failed.")),
+        nodeKey: out.nullable(out.string("The key of the node that failed.", "http_1")),
+        nodeType: out.nullable(out.string("The type of the node that failed.", "http_request")),
+      }),
+    },
+    "The workflow and run that failed, and the error.",
+  ),
   stop_and_error: out.unknown("Nothing. The run stops here with an error."),
   set: (config: ConfigOf<"set">) => {
     if (config.mode === "json") return jsonTextShape(config.json, "The JSON value that was built.");

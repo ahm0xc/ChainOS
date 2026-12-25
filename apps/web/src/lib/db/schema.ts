@@ -54,6 +54,7 @@ export const runTriggers = [
   "mcp",
   "form",
   "poll",
+  "error",
 ] as const;
 export const runStatuses = [
   "queued",
@@ -105,6 +106,9 @@ export const workflow = sqliteTable(
       { onDelete: "set null" },
     ),
     isActive: integer("is_active", { mode: "boolean" }).default(false).notNull(),
+    errorWorkflowId: text("error_workflow_id").references((): AnySQLiteColumn => workflow.id, {
+      onDelete: "set null",
+    }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     deletedAt: integer("deleted_at", { mode: "timestamp_ms" }),

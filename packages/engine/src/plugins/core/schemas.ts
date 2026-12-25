@@ -34,6 +34,7 @@ export const coreConfigSchemas = {
   manual_trigger: z.object({
     input: z.string().default("{}"),
   }),
+  error_trigger: z.object({}),
   webhook_trigger: z.object({
     method: z.enum(["ANY", ...httpMethods]).default("ANY"),
     respond: z.enum(["immediately", "node"]).default("immediately"),

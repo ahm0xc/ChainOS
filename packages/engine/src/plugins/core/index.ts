@@ -188,6 +188,22 @@ export const corePlugin = definePlugin({
         },
       ],
     },
+    error_trigger: {
+      kind: "error",
+      label: "Error Trigger",
+      description: "Start when another workflow fails.",
+      category: "trigger",
+      keyPrefix: "error",
+      icon: "Warning",
+      docs: {
+        result:
+          "{ workflow: { id, name }, run: { id, url, trigger, startedAt, finishedAt }, error: { message, nodeId, nodeKey, nodeType } }. Pick this workflow as the error workflow in another workflow's settings, and publish it. It runs when that workflow fails, except for runs started by hand.",
+      },
+      config: coreConfigSchemas.error_trigger,
+      output: coreOutputs.error_trigger,
+      sample: coreSamples.error_trigger,
+      fields: [],
+    },
     schedule_trigger: {
       kind: "schedule",
       label: "Schedule Trigger",

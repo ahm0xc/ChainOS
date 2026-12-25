@@ -53,6 +53,7 @@ const triggerLabels: Record<RunTrigger, string> = {
   mcp: "Started by an AI agent",
   form: "Started by a form",
   poll: "Started when a poll found a new item",
+  error: "Started because another workflow failed",
 };
 
 function StepRow({

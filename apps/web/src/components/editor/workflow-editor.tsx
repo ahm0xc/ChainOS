@@ -32,6 +32,7 @@ import {
   getWorkflow,
   publishWorkflow,
   renameWorkflow,
+  setErrorWorkflow,
   setWorkflowActive,
 } from "~/lib/workflows/functions";
 import { edgeIdOf } from "~/lib/workflows/graph-ids";
@@ -141,6 +142,7 @@ function Editor({
   );
   const [name, setName] = useState(workflow.name);
   const [isActive, setIsActive] = useState(workflow.isActive);
+  const [errorWorkflowId, setErrorWorkflowId] = useState(workflow.errorWorkflowId);
   const [published, setPublished] = useState(workflow.published);
   const [savedDraftHash, setSavedDraftHash] = useState(workflow.draftHash);
   const [triggers, setTriggers] = useState(workflow.triggers);
@@ -797,6 +799,17 @@ function Editor({
     }
   }
 
+  async function changeErrorWorkflow(next: string | null) {
+    const previous = errorWorkflowId;
+    setErrorWorkflowId(next);
+    try {
+      await setErrorWorkflow({ data: { workflowId: workflow.id, errorWorkflowId: next } });
+    } catch (error) {
+      setErrorWorkflowId(previous);
+      report("Couldn’t change the error workflow", error);
+    }
+  }
+
   const settingsActions: NodeSettingsActions = {
     onConfigChange: changeConfig,
     onKeyChange: (nodeId, key) => setNodes((existing) => renameNodeKey(existing, nodeId, key)),
@@ -853,6 +866,9 @@ function Editor({
         templateState={templateState}
         onRename={(next) => void rename(next)}
         onActiveChange={(next) => void changeActive(next)}
+        errorWorkflowId={errorWorkflowId}
+        workflows={workflow.workflows}
+        onErrorWorkflowChange={(next) => void changeErrorWorkflow(next)}
         onRun={(nodeId) => void run(nodeId)}
         onListen={(nodeId) => void listen(nodeId)}
         onCancelListen={cancelListen}

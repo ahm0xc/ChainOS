@@ -10,6 +10,7 @@ import { installedPlugin, project, run, secret, workflow, workflowSnapshot } fro
 import type { RunStatus } from "~/lib/db/schema";
 import { uuidv7 } from "~/lib/id";
 import { installedPluginOptionsOf } from "~/lib/plugins/service";
+import { errorTriggerOf } from "~/lib/runner/error-workflow";
 import { syncPluginWebhooks } from "~/lib/runner/plugin-webhooks";
 import { syncSchedules } from "~/lib/runner/schedules";
 import { graphHash, upsertSnapshot } from "~/lib/runner/snapshots";
@@ -108,7 +109,7 @@ export async function getWorkflow(userId: string, workflowId: string) {
       .where(eq(secret.projectId, found.project.id))
       .orderBy(secret.name),
     db
-      .select({ id: workflow.id, name: workflow.name })
+      .select({ id: workflow.id, name: workflow.name, draftGraph: workflow.draftGraph })
       .from(workflow)
       .where(
         and(
@@ -125,6 +126,7 @@ export async function getWorkflow(userId: string, workflowId: string) {
     id: found.workflow.id,
     name: found.workflow.name,
     isActive: found.workflow.isActive,
+    errorWorkflowId: found.workflow.errorWorkflowId,
     draftGraph: found.workflow.draftGraph,
     draftRevision: found.workflow.draftRevision,
     draftHash: graphHash(found.workflow.draftGraph),
@@ -137,7 +139,11 @@ export async function getWorkflow(userId: string, workflowId: string) {
     triggers,
     secretNames: secrets.map((row) => row.name),
     installedPlugins,
-    workflows: siblings,
+    workflows: siblings.map((sibling) => ({
+      id: sibling.id,
+      name: sibling.name,
+      hasErrorTrigger: errorTriggerOf(sibling.draftGraph) !== null,
+    })),
   };
 }
 
@@ -162,6 +168,29 @@ export async function renameWorkflow(userId: string, workflowId: string, name: s
   const found = await ownedWorkflow(userId, workflowId);
   await db.update(workflow).set({ name }).where(eq(workflow.id, found.workflow.id));
   return { name };
+}
+
+export async function setErrorWorkflow(
+  userId: string,
+  workflowId: string,
+  errorWorkflowId: string | null,
+) {
+  const found = await ownedWorkflow(userId, workflowId);
+  if (errorWorkflowId !== null) {
+    const [target] = await db
+      .select({ id: workflow.id })
+      .from(workflow)
+      .where(
+        and(
+          eq(workflow.id, errorWorkflowId),
+          eq(workflow.projectId, found.project.id),
+          isNull(workflow.deletedAt),
+        ),
+      );
+    if (!target) throw new Error("Pick a workflow from the same project.");
+  }
+  await db.update(workflow).set({ errorWorkflowId }).where(eq(workflow.id, found.workflow.id));
+  return { errorWorkflowId };
 }
 
 export async function publishWorkflow(
