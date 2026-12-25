@@ -30,12 +30,23 @@ function issuesOf(graph: WorkflowGraph) {
   return [...validateGraph(graph), ...configIssues(graph)];
 }
 
-function webhookUrls(triggers: { nodeId: string; token: string }[]) {
-  return triggers.map((trigger) => ({
-    nodeId: trigger.nodeId,
-    url: `${origin}/api/hooks/${trigger.token}`,
-    testUrl: `${origin}/api/hooks/test/${trigger.token}`,
-  }));
+function triggerUrls(triggers: { nodeId: string; token: string; type: string }[]) {
+  return {
+    webhooks: triggers
+      .filter((trigger) => trigger.type !== "form")
+      .map((trigger) => ({
+        nodeId: trigger.nodeId,
+        url: `${origin}/api/hooks/${trigger.token}`,
+        testUrl: `${origin}/api/hooks/test/${trigger.token}`,
+      })),
+    forms: triggers
+      .filter((trigger) => trigger.type === "form")
+      .map((trigger) => ({
+        nodeId: trigger.nodeId,
+        url: `${origin}/f/${trigger.token}`,
+        testUrl: `${origin}/f/test/${trigger.token}`,
+      })),
+  };
 }
 
 function draftPollsOf(graph: WorkflowGraph) {
@@ -109,7 +120,7 @@ async function workflowView(userId: string, id: string) {
     graph: found.draftGraph,
     ...annotationNoticeOf(found.draftGraph),
     issues: issuesOf(found.draftGraph),
-    webhooks: webhookUrls(found.triggers),
+    ...triggerUrls(found.triggers),
     schedules: draftSchedulesOf(found.draftGraph),
     liveSchedules: await liveSchedulesOf(found.id),
     secretNames: found.secretNames,
@@ -179,7 +190,7 @@ export const workflowTools = [
     name: "get_workflow",
     title: "Get a workflow",
     description:
-      "Get a workflow draft: its graph (nodes with config, connections, and annotations, which are the sticky notes and sections people see on the canvas), revision, published version, validation issues, webhook URLs, schedules, the secret names it can use and the installed plugins its nodes can pick. schedules previews the next runs of the draft; liveSchedules lists the schedules that are actually armed, which exist only while the workflow is published and on. liveSchedules also lists poll triggers (kind poll), which check a service for new items on a timer and start one run per new item; lastError is the error from their last check, or null.",
+      "Get a workflow draft: its graph (nodes with config, connections, and annotations, which are the sticky notes and sections people see on the canvas), revision, published version, validation issues, webhook URLs, form URLs, schedules, the secret names it can use and the installed plugins its nodes can pick. schedules previews the next runs of the draft; liveSchedules lists the schedules that are actually armed, which exist only while the workflow is published and on. liveSchedules also lists poll triggers (kind poll), which check a service for new items on a timer and start one run per new item; lastError is the error from their last check, or null.",
     scope: "chainos:read",
     input: z.object({ workflowId }),
     annotations: readOnly,
@@ -244,7 +255,7 @@ export const workflowTools = [
         issues: issuesOf(parsed),
         ...outline(parsed),
         ...annotationNoticeOf(current.draftGraph, parsed),
-        webhooks: webhookUrls(saved.triggers),
+        ...triggerUrls(saved.triggers),
         schedules: draftSchedulesOf(parsed),
       };
     },
@@ -305,6 +316,36 @@ export const workflowTools = [
     run: (context, args) => workflows.renameWorkflow(context.userId, args.workflowId, args.name),
   }),
   defineTool({
+    name: "duplicate_workflow",
+    title: "Duplicate a workflow",
+    description:
+      "Copy a workflow draft into a new workflow in the same project, named after the original with (copy) added. The copy is an unpublished draft that is off, with its own webhook and form URLs. Runs and the published version are not copied.",
+    scope: "chainos:write",
+    input: z.object({ workflowId }),
+    annotations: additive,
+    run: async (context, args) => {
+      const created = await workflows.duplicateWorkflow(context.userId, args.workflowId);
+      return { copyOf: args.workflowId, ...(await workflowView(context.userId, created.id)) };
+    },
+  }),
+  defineTool({
+    name: "move_workflow",
+    title: "Move a workflow to another project",
+    description:
+      "Move a workflow and its runs to another project. The workflow is turned off, so turn it on again with set_workflow_active. Secrets, installed plugins and stored values stay in the old project: nodes that used a plugin or called another workflow there lose that choice, and needsPublish is then true, meaning the draft changed and must be set up and published again. Refused while the workflow has a run in progress.",
+    scope: "chainos:write",
+    input: z.object({
+      workflowId,
+      project: projectRef.describe("Project id or slug to move the workflow to."),
+    }),
+    annotations: additive,
+    run: async (context, args) => {
+      const target = await resolveProject(context.userId, args.project);
+      const moved = await workflows.moveWorkflow(context.userId, args.workflowId, target.id);
+      return { moved: true, workflowId: args.workflowId, isActive: false, ...moved };
+    },
+  }),
+  defineTool({
     name: "publish_workflow",
     title: "Publish a workflow",
     description:
@@ -336,7 +377,7 @@ export const workflowTools = [
       });
       return {
         version: published.version,
-        webhooks: webhookUrls(published.triggers),
+        ...triggerUrls(published.triggers),
         liveSchedules: await liveSchedulesOf(args.workflowId),
         templateVersion: published.templateVersion,
         ...(published.templateError ? { templateError: published.templateError } : {}),

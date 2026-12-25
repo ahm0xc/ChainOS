@@ -17,7 +17,11 @@ function urlTriggersOf(graph: WorkflowGraph) {
 
 export async function listTriggers(workflowId: string) {
   return db
-    .select({ nodeId: workflowTrigger.nodeId, token: workflowTrigger.token })
+    .select({
+      nodeId: workflowTrigger.nodeId,
+      token: workflowTrigger.token,
+      type: workflowTrigger.type,
+    })
     .from(workflowTrigger)
     .where(eq(workflowTrigger.workflowId, workflowId));
 }

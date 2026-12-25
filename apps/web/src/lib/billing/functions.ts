@@ -3,39 +3,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireUser } from "~/lib/auth/session";
 
 import { billingEnabled } from "./config";
-import type { BillingInterval, PlanId } from "./plans";
 import * as service from "./service";
-import { getUsageDetails } from "./usage";
-import type { UsageDetails } from "./usage";
+import { billingStateFor, usageStateFor } from "./state";
+import type { BillingState, UsageState } from "./state";
 
-export type BillingState =
-  | { enabled: false }
-  | {
-      enabled: true;
-      chosen: boolean;
-      plan: PlanId;
-      interval: BillingInterval | null;
-      subscriptionStatus: string | null;
-      currentPeriodEnd: number | null;
-      runsThisMonth: number;
-    };
-
-async function billingStateFor(userId: string): Promise<BillingState> {
-  if (!billingEnabled) return { enabled: false };
-  const [account, runsThisMonth] = await Promise.all([
-    service.getBillingAccount(userId),
-    service.getMonthlyRuns(userId),
-  ]);
-  return {
-    enabled: true,
-    chosen: account !== null,
-    plan: account?.plan ?? "free",
-    interval: account?.interval ?? null,
-    subscriptionStatus: account?.subscriptionStatus ?? null,
-    currentPeriodEnd: account?.currentPeriodEnd?.getTime() ?? null,
-    runsThisMonth,
-  };
-}
+export type { BillingState, UsageState } from "./state";
 
 export const getBillingState = createServerFn({ method: "GET" }).handler(
   async (): Promise<BillingState> => {
@@ -45,16 +17,9 @@ export const getBillingState = createServerFn({ method: "GET" }).handler(
   },
 );
 
-export type UsageState =
-  | { enabled: false }
-  | (Extract<BillingState, { enabled: true }> & { details: UsageDetails });
-
 export const getUsage = createServerFn({ method: "GET" }).handler(async (): Promise<UsageState> => {
-  if (!billingEnabled) return { enabled: false };
   const user = await requireUser();
-  const [state, details] = await Promise.all([billingStateFor(user.id), getUsageDetails(user.id)]);
-  if (!state.enabled) return { enabled: false };
-  return { ...state, details };
+  return usageStateFor(user.id);
 });
 
 export const continueWithFree = createServerFn({ method: "POST" }).handler(async () => {

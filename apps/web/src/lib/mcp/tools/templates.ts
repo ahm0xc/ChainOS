@@ -9,6 +9,7 @@ import {
   createTemplateInput,
   importTemplatePayloadInput,
   listDirectoryInput,
+  templateRequirementNotesSchema,
   templatePayloadSchema,
   updateTemplateDetailsInput,
 } from "~/lib/templates/schemas";
@@ -273,6 +274,26 @@ export const templateTools = [
       const { templateId: id, ...details } = args;
       return templates.updateTemplateDetails(context.userId, id, details);
     },
+  }),
+  defineTool({
+    name: "check_template_text",
+    title: "Check template text for leaks",
+    description:
+      "Check a template's public text for secret values and other credentials before saving it, without changing anything. Pass workflowId before share_workflow, or templateId before update_template_details, with the text you plan to use. Leaks that block must be removed from the text.",
+    scope: "chainos:share",
+    input: z.object({
+      workflowId: workflowId.optional(),
+      templateId: templateId.optional(),
+      name: z.string().optional(),
+      summary: z.string().optional(),
+      description: z.string().optional(),
+      creatorName: z.string().optional(),
+      requirementNotes: templateRequirementNotesSchema.optional(),
+    }),
+    annotations: readOnly,
+    run: async (context, args) => ({
+      leaks: await templates.previewTemplateTextLeaks(context.userId, args),
+    }),
   }),
   defineTool({
     name: "share_workflow",
