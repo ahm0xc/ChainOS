@@ -138,6 +138,9 @@ describe("sandbox", () => {
   });
 
   test("a thread is kept for reuse and ends once it has been idle for a minute", async () => {
+    // Threads left idle by earlier tests have real timers, which fake time cannot expire.
+    const drained = [];
+    while (idleSandboxCount() > 0) drained.push(await open());
     jest.useFakeTimers();
     try {
       const sandbox = await open();
@@ -153,6 +156,7 @@ describe("sandbox", () => {
       next.dispose();
     } finally {
       jest.useRealTimers();
+      for (const sandbox of drained) sandbox.dispose();
     }
   });
 
