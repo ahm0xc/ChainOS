@@ -1400,3 +1400,105 @@ describe("parallel branches", () => {
     expect(new Set(steps.map((s) => s.seq)).size).toBe(3);
   });
 });
+
+describe("retries and timeouts", () => {
+  function flakyServer(failures: number) {
+    let hits = 0;
+    const server = Bun.serve({
+      port: 0,
+      fetch: async (request) => {
+        hits++;
+        if (new URL(request.url).pathname === "/slow") {
+          await Bun.sleep(2000);
+          return Response.json({ slow: true });
+        }
+        return hits <= failures ? new Response("nope", { status: 503 }) : Response.json({ hits });
+      },
+    });
+    return { server, base: `http://127.0.0.1:${server.port}`, hits: () => hits };
+  }
+
+  function callGraph(url: string, extra: Partial<GraphNode> = {}): WorkflowGraph {
+    return {
+      nodes: [
+        node("start", "manual_trigger"),
+        { ...node("call", "http_request", { url }), ...extra },
+      ],
+      edges: [edge("start", "call")],
+    };
+  }
+
+  const allow = { limits: { allowPrivateNetwork: true } };
+
+  test("a node that fails is tried again and its last success is used", async () => {
+    const flaky = flakyServer(2);
+    try {
+      const { result, byNode } = await run(
+        callGraph(flaky.base, { retry: { maxTries: 3, waitMs: 0 } }),
+        allow,
+      );
+      expect(result.status).toBe("success");
+      expect(result.output).toMatchObject({ body: { hits: 3 } });
+      expect(byNode("call")).toHaveLength(1);
+    } finally {
+      flaky.server.stop(true);
+    }
+  });
+
+  test("a node that keeps failing reports how many tries it made", async () => {
+    const flaky = flakyServer(10);
+    try {
+      const { result } = await run(
+        callGraph(flaky.base, { retry: { maxTries: 2, waitMs: 10 } }),
+        allow,
+      );
+      expect(result.status).toBe("error");
+      expect(result.error?.message).toContain("failed after 2 tries");
+      expect(flaky.hits()).toBe(2);
+    } finally {
+      flaky.server.stop(true);
+    }
+  });
+
+  test("a node without retry is tried once", async () => {
+    const flaky = flakyServer(1);
+    try {
+      const { result } = await run(callGraph(flaky.base), allow);
+      expect(result.status).toBe("error");
+      expect(flaky.hits()).toBe(1);
+    } finally {
+      flaky.server.stop(true);
+    }
+  });
+
+  test("a node that runs past its timeout fails and can continue", async () => {
+    const flaky = flakyServer(0);
+    try {
+      const { result, byNode } = await run(
+        callGraph(`${flaky.base}/slow`, { timeoutMs: 1000, onError: "continue" }),
+        allow,
+      );
+      expect(result.status).toBe("success");
+      expect(byNode("call")[0]?.error).toContain("timed out after 1 second");
+    } finally {
+      flaky.server.stop(true);
+    }
+  });
+
+  test("canceling the run stops the wait between tries", async () => {
+    const flaky = flakyServer(10);
+    const controller = new AbortController();
+    try {
+      setTimeout(() => controller.abort(), 100);
+      const started = Date.now();
+      const { result } = await run(
+        callGraph(flaky.base, { retry: { maxTries: 5, waitMs: 5000 } }),
+        { ...allow, signal: controller.signal },
+      );
+      expect(result.status).toBe("canceled");
+      expect(Date.now() - started).toBeLessThan(2000);
+    } finally {
+      flaky.server.stop(true);
+    }
+  });
+});
