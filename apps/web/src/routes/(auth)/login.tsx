@@ -1,6 +1,7 @@
-import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import type { FormEvent } from "react";
 
+import { Link } from "~/components/app/link";
 import { AuthForm, AuthSubmitButton, useAuthAction } from "~/components/auth/auth-form";
 import { AuthShell } from "~/components/auth/auth-shell";
 import { EmailOtpForm } from "~/components/auth/email-otp-form";

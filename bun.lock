@@ -107,6 +107,7 @@
         "dotenv": "^18.0.10",
         "drizzle-orm": "^1.0.0-rc.6",
         "input-otp": "^1.5.0",
+        "js.foresight": "^5.0.0",
         "loops": "^8.1.0",
         "nitro": "3.0.260610-beta",
         "postgres": "^4.3.0",
@@ -1356,6 +1357,8 @@
 
     "js-yaml": ["js-yaml@4.3.3", "", { "dependencies": { "argparse": "^2.0.1" }, "bin": { "js-yaml": "bin/js-yaml.js" } }, "sha512-Ba8qCsNXxvfnGJyExbqwstn5IFwq8XC2HkzWmJasttDy0B+wDPhZ6CfwcSpSUcgjChic8VBPQG0yumFhofT0rQ=="],
 
+    "js.foresight": ["js.foresight@5.0.0", "", { "dependencies": { "tabbable": "^6.5.2" } }, "sha512-aAqnnpc2xAddl96AGQgjkY+2Ikp6HHlPw7xCsSa0wKKnDEy4jnv41ZkYd1rja1TDZLM/tOm6GGgI2LCZYQvABQ=="],
+
     "jsesc": ["jsesc@3.1.0", "", { "bin": { "jsesc": "bin/jsesc" } }, "sha512-/sM3dO2FOzXjKQhJuo0Q173wf2KOo8t4I8vHy6lF9poUp7bKT0/NHE8fPX23PwfhnykfqnC2xRxOnVw5XuGIaA=="],
 
     "json-schema-traverse": ["json-schema-traverse@1.0.0", "", {}, "sha512-NM8/P9n3XjXhIZn1lLhkFaACTOURQXjWhV4BA/RnOv8xvgqtqpAX9IO4mRQxSx1Rlo4tqzeqb0sOlruaOy3dug=="],
@@ -1685,6 +1688,8 @@
     "supports-color": ["supports-color@10.2.2", "", {}, "sha512-SS+jx45GF1QjgEXQx4NJZV9ImqmO2NPz5FNsIHrsDjh2YsHnawpan7SNQ1o8NuhrbHZy9AZhIoCUiCeaW/C80g=="],
 
     "systeminformation": ["systeminformation@5.33.33", "", { "os": "!aix", "bin": { "systeminformation": "lib/cli.js" } }, "sha512-vr2BnFiUWaCFAo01wOjWuH51xCtZamN8otLtGEKhyUQ0BQEZCtu+vm+TI0wRt9rMELTUO9WT2HgQ+v2/lL8z4g=="],
+
+    "tabbable": ["tabbable@6.5.3", "", {}, "sha512-j4SIctxVKG30ZFqT+NETm1f6NS5fiE6WGCXvwvwnUTKB1GptoRzY1oHbBroG2B7aAalbCOVwXZouUXqgbwnEAQ=="],
 
     "tailwindcss": ["tailwindcss@4.3.5", "", {}, "sha512-FcQk9BuffmEHJP2G0XmB2SplU1aLTI7j07Kunk+U74Ny+XiWOtzXz9aujFZ/avntw1e2cOv/3PkgzflQ7gX2vQ=="],
 

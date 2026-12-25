@@ -1,7 +1,8 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
+import { Link } from "~/components/app/link";
 import type { ProjectChoice } from "~/components/app/new-workflow-dialog";
 import { PageBody, PageHeader } from "~/components/app/page";
 import { PluginStack } from "~/components/app/plugin-stack";

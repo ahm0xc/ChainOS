@@ -1,4 +1,6 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+
+import { Link } from "~/components/app/link";
 
 export const Route = createFileRoute("/(public)/welcome")({
   component: Home,

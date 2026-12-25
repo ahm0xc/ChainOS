@@ -3,10 +3,11 @@ import { CalendarIcon as CalendarBoldIcon } from "@solar-icons/react/bold/calend
 import { ChartSquareIcon as ChartSquareBoldIcon } from "@solar-icons/react/bold/chart-square";
 import { RankingIcon as RankingBoldIcon } from "@solar-icons/react/bold/ranking";
 import { WorkflowIcon as WorkflowBoldIcon } from "@solar-icons/react/bold/workflow";
-import { Link, createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, ReferenceLine, XAxis } from "recharts";
 
+import { Link } from "~/components/app/link";
 import { PageBody, PageHeader } from "~/components/app/page";
 import { runTriggerLabel } from "~/components/app/run-status";
 import { formatCount, formatPrice } from "~/components/billing/plan-cards";

@@ -1,8 +1,8 @@
 import { PlayIcon as PlayBoldIcon } from "@solar-icons/react/bold/play";
 import { ArrowLeftIcon } from "@solar-icons/react/outline/arrow-left";
 import { PenIcon } from "@solar-icons/react/outline/pen";
-import { Link } from "@tanstack/react-router";
 
+import { Link } from "~/components/app/link";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
 

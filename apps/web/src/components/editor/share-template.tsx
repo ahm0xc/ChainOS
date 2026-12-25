@@ -1,9 +1,9 @@
 import { plugins } from "@repo/engine/registry";
 import { CopyIcon } from "@solar-icons/react/outline/copy";
 import { ShareIcon } from "@solar-icons/react/outline/share";
-import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
+import { Link } from "~/components/app/link";
 import { notifyError, notifySuccess } from "~/components/app/notify";
 import { PluginLogo } from "~/components/app/plugin-logo";
 import { Button } from "~/components/ui/button";

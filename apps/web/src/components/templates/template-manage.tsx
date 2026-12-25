@@ -1,8 +1,9 @@
-import { Link, useRouter } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { useEffect, useState, useTransition } from "react";
 import type { FormEvent } from "react";
 
 import { ConfirmDialog } from "~/components/app/confirm-dialog";
+import { Link } from "~/components/app/link";
 import { notifyError, notifySuccess } from "~/components/app/notify";
 import { PageBody, PageHeader } from "~/components/app/page";
 import { PluginLogo } from "~/components/app/plugin-logo";

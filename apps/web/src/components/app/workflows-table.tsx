@@ -5,9 +5,10 @@ import { PenIcon } from "@solar-icons/react/outline/pen";
 import { SquareArrowRightUpIcon } from "@solar-icons/react/outline/square-arrow-right-up";
 import { TrashBinTrashIcon } from "@solar-icons/react/outline/trash-bin-trash";
 import { UploadMinimalisticIcon } from "@solar-icons/react/outline/upload-minimalistic";
-import { Link, getRouteApi, useRouter } from "@tanstack/react-router";
+import { getRouteApi, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { Link } from "~/components/app/link";
 import { notifyError, notifySuccess } from "~/components/app/notify";
 import { RenameWorkflowDialog } from "~/components/app/rename-workflow-dialog";
 import { RunStatusBadge } from "~/components/app/run-status";
