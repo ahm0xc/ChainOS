@@ -7,12 +7,12 @@ import { env } from "~/env";
 import { deleteRunFiles } from "~/lib/binary-data/run-files";
 import { decryptSecret } from "~/lib/crypto";
 import { db } from "~/lib/db";
-import { project, run, runStep, secret, workflowSnapshot } from "~/lib/db/schema";
+import { project, run, runStep, secret, userSettings, workflowSnapshot } from "~/lib/db/schema";
 import type { RunError, RunStatus } from "~/lib/db/schema";
 import { uuidv7 } from "~/lib/id";
 import { resolveInstalledPlugins } from "~/lib/plugins/service";
-import { toRunView, toStepView } from "~/lib/runs/views";
-import { settingsOf } from "~/lib/settings/queries";
+import { toRunView } from "~/lib/runs/views";
+import { defaultSettings } from "~/lib/settings/limits";
 
 import { startErrorWorkflow } from "./error-workflow";
 import { clearRunningNodes, publishRunEvent, setNodeRunning } from "./events";
@@ -23,6 +23,8 @@ import { engineLimits } from "./limits";
 import { cancelRun } from "./queue";
 import { kickScheduler } from "./scheduler";
 import { runnerState } from "./state";
+import { createStepRecorder } from "./step-recorder";
+import type { StepRecorder } from "./step-recorder";
 import {
   deleteCheckpoint,
   deliverOutcome,
@@ -56,13 +58,17 @@ function withoutFileData(value: JsonValue): JsonValue {
   );
 }
 
-export function limitPayload(input: JsonValue, limitBytes: number): JsonValue {
+function limitedPayload(input: JsonValue, limitBytes: number): { value: JsonValue; bytes: number } {
   const value = withoutFileData(input);
   const serialized = Buffer.from(JSON.stringify(value ?? null));
-  if (serialized.byteLength <= limitBytes) return value;
+  if (serialized.byteLength <= limitBytes) return { value, bytes: serialized.byteLength };
   // Streaming mode leaves out a character that the limit cuts in half.
   const preview = new TextDecoder().decode(serialized.subarray(0, limitBytes), { stream: true });
-  return { truncated: true, preview };
+  return { value: { truncated: true, preview }, bytes: limitBytes };
+}
+
+export function limitPayload(input: JsonValue, limitBytes: number): JsonValue {
+  return limitedPayload(input, limitBytes).value;
 }
 
 export async function projectSecrets(projectId: string) {
@@ -88,8 +94,9 @@ async function finish(
   status: RunStatus,
   error: RunError | null,
   outcome?: ChildOutcome,
+  recorder?: StepRecorder,
 ) {
-  const [saved] = await db
+  const ending = db
     .update(run)
     .set({
       status,
@@ -99,6 +106,13 @@ async function finish(
     })
     .where(eq(run.id, row.id))
     .returning();
+  const [saved] = recorder
+    ? await recorder.saveWith(async (steps) =>
+        steps.length > 0
+          ? (await db.batch([db.insert(runStep).values(steps), ending]))[1]
+          : await ending,
+      )
+    : await ending;
   if (saved) publishRunEvent(row.id, { type: "finished", run: toRunView(saved) });
   finishHeldRequest(row.id, status);
   if (status === "error" && saved) {
@@ -141,6 +155,7 @@ async function executeSegment(row: RunRow, parent?: RunContext): Promise<RunOutc
 
   let rootRunId = parent?.rootRunId ?? row.id;
   let waiting = false;
+  const recorder = createStepRecorder(row.id);
   // A called workflow that ends after a pause has no caller in memory, so its result is kept for the caller to pick up.
   const kept = (outcome: ChildOutcome) => (!parent && row.parentRunId ? outcome : undefined);
 
@@ -154,17 +169,23 @@ async function executeSegment(row: RunRow, parent?: RunContext): Promise<RunOutc
       signal: controller.signal,
       deadline,
     };
-    const resume = (await loadResume(row.id)) ?? undefined;
-
-    const [source] = await db
-      .select({ graph: workflowSnapshot.graph, ownerId: project.ownerId })
-      .from(workflowSnapshot)
-      .innerJoin(project, eq(project.id, row.projectId))
-      .where(eq(workflowSnapshot.id, row.snapshotId));
+    const [resumed, [source], secrets] = await Promise.all([
+      loadResume(row.id),
+      db
+        .select({
+          graph: workflowSnapshot.graph,
+          stepPayloadLimitKb: userSettings.stepPayloadLimitKb,
+        })
+        .from(workflowSnapshot)
+        .innerJoin(project, eq(project.id, row.projectId))
+        .leftJoin(userSettings, eq(userSettings.userId, project.ownerId))
+        .where(eq(workflowSnapshot.id, row.snapshotId)),
+      projectSecrets(row.projectId),
+    ]);
+    const resume = resumed ?? undefined;
     if (!source) throw new Error("The copy of the workflow this run was started from is missing.");
 
-    const payloadLimit = (await settingsOf(source.ownerId)).stepPayloadLimitKb * 1024;
-    const secrets = await projectSecrets(row.projectId);
+    const payloadLimit = (source.stepPayloadLimitKb ?? defaultSettings.stepPayloadLimitKb) * 1024;
     const installedPlugins = await resolveInstalledPlugins(
       row.projectId,
       installedPluginIdsOf(source.graph),
@@ -185,28 +206,30 @@ async function executeSegment(row: RunRow, parent?: RunContext): Promise<RunOutc
       signal: controller.signal,
       onNodeStart: (nodeId) => setNodeRunning(row.id, nodeId, true),
       onNodeEnd: (nodeId) => setNodeRunning(row.id, nodeId, false),
-      onStep: async (step) => {
-        const [saved] = await db
-          .insert(runStep)
-          .values({
+      onStep: (step) => {
+        const input = limitedPayload(step.input, payloadLimit);
+        const output = limitedPayload(step.output, payloadLimit);
+        return recorder.record(
+          {
             id: uuidv7(),
             runId: row.id,
             nodeId: step.nodeId,
             seq: step.seq,
             status: step.status,
-            input: limitPayload(step.input, payloadLimit),
-            output: limitPayload(step.output, payloadLimit),
+            input: input.value,
+            output: output.value,
             error: step.error,
             startedAt: new Date(step.startedAt),
             finishedAt: new Date(step.finishedAt),
-          })
-          .returning();
-        if (saved) publishRunEvent(row.id, { type: "step", step: toStepView(saved) });
+          },
+          input.bytes + output.bytes,
+        );
       },
     });
 
     if (result.status === "waiting") {
       clearTimeout(timer);
+      await recorder.save();
       const paused = await saveWait(row, result.journal, result.wait, resume?.links);
       if ("error" in paused) {
         await deleteCheckpoint(row.id);
@@ -232,7 +255,7 @@ async function executeSegment(row: RunRow, parent?: RunContext): Promise<RunOutc
       const minutes = env.RUN_TIMEOUT_MINUTES;
       const message = `The run took longer than ${minutes} ${minutes === 1 ? "minute" : "minutes"} and was stopped.`;
       const outcome = { output: result.output, error: message };
-      await finish(row, "error", { message, nodeId: null }, kept(outcome));
+      await finish(row, "error", { message, nodeId: null }, kept(outcome), recorder);
       return outcome;
     }
     const outcome = {
@@ -240,16 +263,18 @@ async function executeSegment(row: RunRow, parent?: RunContext): Promise<RunOutc
       error:
         result.status === "success" ? null : (result.error?.message ?? "The run was canceled."),
     };
-    await finish(row, result.status, result.error, kept(outcome));
+    await finish(row, result.status, result.error, kept(outcome), recorder);
     return outcome;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const outcome = { output: null, error: message };
+    await recorder.save().catch(() => undefined);
     await finish(row, "error", { message, nodeId: null }, kept(outcome)).catch(() => undefined);
     await deleteCheckpoint(row.id).catch(() => undefined);
     return outcome;
   } finally {
     clearTimeout(timer);
+    recorder.close();
     parent?.signal.removeEventListener("abort", onParentAbort);
     // A paused run can already be going again by now, and then these belong to its next part.
     if (runnerState.active.get(row.id) === controller) {

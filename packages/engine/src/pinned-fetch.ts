@@ -1,6 +1,6 @@
-import { request as requestHttp } from "node:http";
+import { Agent as HttpAgent, request as requestHttp } from "node:http";
 import type { IncomingMessage, RequestOptions } from "node:http";
-import { request as requestHttps } from "node:https";
+import { Agent as HttpsAgent, request as requestHttps } from "node:https";
 import type { LookupFunction } from "node:net";
 import { Readable } from "node:stream";
 import type { Transform } from "node:stream";
@@ -45,6 +45,45 @@ function pinnedLookup(allowPrivateNetwork: boolean): LookupFunction {
   };
 }
 
+const idleSocketMs = 4000;
+const maxIdleSocketsPerHost = 8;
+
+// A connection is checked when it is opened, so each set of network rules has connections of its own.
+function createAgents(allowPrivateNetwork: boolean) {
+  const options = {
+    keepAlive: true,
+    timeout: idleSocketMs,
+    maxFreeSockets: maxIdleSocketsPerHost,
+    lookup: pinnedLookup(allowPrivateNetwork),
+  };
+  return { http: new HttpAgent(options), https: new HttpsAgent(options) };
+}
+
+const agents = { public: createAgents(false), any: createAgents(true) };
+
+// These headers decide where a request ends. With a wrong one, the rest of it could be read as the
+// next request on a shared connection, which can belong to someone else.
+const framingHeaders = new Set([
+  "connection",
+  "content-length",
+  "expect",
+  "keep-alive",
+  "proxy-connection",
+  "te",
+  "trailer",
+  "transfer-encoding",
+  "upgrade",
+]);
+
+const repeatableMethods = new Set(["GET", "HEAD", "OPTIONS", "PUT", "DELETE"]);
+
+function agentOf(url: URL, init: PinnedFetchInit) {
+  if (Object.keys(init.headers).some((name) => framingHeaders.has(name.toLowerCase())))
+    return false;
+  const { http, https } = init.allowPrivateNetwork ? agents.any : agents.public;
+  return url.protocol === "https:" ? https : http;
+}
+
 function withDefaults(headers: Record<string, string>, body: string | Uint8Array | undefined) {
   const present = new Set(Object.keys(headers).map((name) => name.toLowerCase()));
   const merged = { ...headers };
@@ -75,18 +114,18 @@ function headersOf(message: IncomingMessage) {
   return headers;
 }
 
-export function pinnedFetch(url: URL, init: PinnedFetchInit): Promise<Response> {
+function send(url: URL, init: PinnedFetchInit, agent: HttpAgent | false): Promise<Response> {
   return new Promise((resolve, reject) => {
     if (init.signal.aborted) return reject(init.signal.reason);
     const options: RequestOptions = {
       method: init.method,
       headers: withDefaults(init.headers, init.body),
-      agent: false,
+      agent,
       lookup: pinnedLookup(init.allowPrivateNetwork),
       signal: init.signal,
     };
-    const send = url.protocol === "https:" ? requestHttps : requestHttp;
-    const request = send(url, options, (message) => {
+    const open = url.protocol === "https:" ? requestHttps : requestHttp;
+    const request = open(url, options, (message) => {
       const status = message.statusCode ?? 0;
       const headers = headersOf(message);
       if (bodylessStatuses.has(status) || init.method === "HEAD") {
@@ -98,11 +137,19 @@ export function pinnedFetch(url: URL, init: PinnedFetchInit): Promise<Response> 
       ) as unknown as ReadableStream<Uint8Array>;
       resolve(new Response(body, { status, statusText: message.statusMessage, headers }));
     });
-    request.on("error", (error) =>
-      reject(
-        init.signal.aborted ? init.signal.reason : new Error("fetch failed", { cause: error }),
-      ),
-    );
+    request.on("error", (error: NodeJS.ErrnoException) => {
+      if (init.signal.aborted) return reject(init.signal.reason);
+      // The other side can close an idle connection just as it is used again.
+      const isStale = agent && request.reusedSocket && error.code === "ECONNRESET";
+      if (isStale && repeatableMethods.has(init.method)) {
+        return resolve(send(url, init, false));
+      }
+      reject(new Error("fetch failed", { cause: error }));
+    });
     request.end(init.body);
   });
+}
+
+export function pinnedFetch(url: URL, init: PinnedFetchInit): Promise<Response> {
+  return send(url, init, agentOf(url, init));
 }

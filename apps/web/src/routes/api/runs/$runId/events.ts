@@ -5,6 +5,7 @@ import { auth } from "~/lib/auth";
 import { db } from "~/lib/db";
 import { project, run, runStep } from "~/lib/db/schema";
 import { runningNodeIdsOf, subscribeToRun } from "~/lib/runner/events";
+import { flushSteps } from "~/lib/runner/step-recorder";
 import { isFinished } from "~/lib/runs/types";
 import type { RunEvent } from "~/lib/runs/types";
 import { toRunView, toStepView } from "~/lib/runs/views";
@@ -70,6 +71,7 @@ async function streamRun({ request, params }: { request: Request; params: { runI
 
       const current = await loadRun(params.runId, session.user.id);
       if (!current) return close();
+      await flushSteps(current.id);
       const steps = await db
         .select()
         .from(runStep)

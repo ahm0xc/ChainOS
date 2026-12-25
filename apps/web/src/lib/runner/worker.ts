@@ -1,3 +1,4 @@
+import { warmSandbox } from "@repo/engine";
 import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
@@ -15,6 +16,7 @@ import { startTemplateReviewSweep } from "~/lib/templates/review-sweep";
 
 import { publishRunEvent } from "./events";
 import { executeRun } from "./execute-run";
+import { engineLimits } from "./limits";
 import { startMaintenance } from "./maintenance";
 import { kickScheduler } from "./scheduler";
 import { runnerState } from "./state";
@@ -135,6 +137,9 @@ export function startRunner() {
     });
   void runnerState.ready.then(() => {
     void checkBinaryData();
+    void warmSandbox(engineLimits().sandboxMemoryBytes).catch((error: unknown) => {
+      console.error("The code sandbox could not be started ahead of the first run", error);
+    });
     startMaintenance();
     startTemplateReviewSweep();
     kickScheduler();

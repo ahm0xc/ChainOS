@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "check-types": "tsc --noEmit",
     "test": "bun test src",
+    "benchmark:workflows": "tsx benchmark/workflow-runs.ts",
     "db:push": "npx drizzle-kit push",
     "db:generate": "npx drizzle-kit generate",
     "db:migrate": "npx drizzle-kit migrate",

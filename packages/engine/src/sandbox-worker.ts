@@ -9,7 +9,8 @@ import {
 } from "quickjs-emscripten-core";
 import type { QuickJSContext, QuickJSHandle } from "quickjs-emscripten-core";
 
-export type SandboxSetup = [key: string, code: string][];
+// The JSON of each value, by its name in the scope. A node's output is named nodes.<key>.
+export type SandboxSetup = [name: string, json: string][];
 
 type OpenRequest = {
   type: "open";
@@ -19,36 +20,90 @@ type OpenRequest = {
   today: string;
 };
 
-export type SandboxRequest =
-  | OpenRequest
-  | { type: "evaluate" | "code"; setup: SandboxSetup; code: string }
-  | { type: "close" };
+type ScriptRequest = { type: "evaluate" | "code"; setup: SandboxSetup; code: string };
+
+export type SandboxRequest = OpenRequest | ScriptRequest | { type: "close" };
 
 export type SandboxReply =
-  | { ok: true; text: string }
-  | { ok: false; message: string; isSetupFailure?: boolean };
+  | { ok: true; text: string; touched?: string[] }
+  | { ok: false; message: string; touched?: string[]; isBroken?: boolean };
 
 export const workerUrl = import.meta.url;
 export const workerRole = "chainos-sandbox";
 
+type ImportObject = Parameters<typeof WebAssembly.instantiate>[1];
+
 const pageBytes = 64 * 1024;
 const minimumPages = 256;
+let compiled: WebAssembly.Module | null = null;
 
 // QuickJS's own memory limit does not count allocation sizes in this build
 // (malloc_usable_size is unavailable under Emscripten), so a script could grow
 // the heap to 2 GB. Each sandbox instead gets its own WebAssembly memory with a
 // hard maximum, which the engine enforces and which is freed with the sandbox.
-function loadModule(memoryBytes: number) {
-  const memory = new WebAssembly.Memory({
+async function loadModule(memoryBytes: number) {
+  const wasmMemory = new WebAssembly.Memory({
     initial: minimumPages,
     maximum: Math.max(minimumPages, Math.floor(memoryBytes / pageBytes)),
   });
-  return newQuickJSWASMModuleFromVariant(newVariant(variant, { wasmMemory: memory }));
+  if (compiled) {
+    const wasmModule = compiled;
+    return newQuickJSWASMModuleFromVariant(newVariant(variant, { wasmMemory, wasmModule }));
+  }
+  // The interpreter is embedded as text and would be decoded and compiled again for every sandbox.
+  // The first load keeps the compiled module for the ones after it.
+  const { instantiate } = WebAssembly;
+  const keepCompiled = async (source: Uint8Array<ArrayBuffer>, imports?: ImportObject) => {
+    compiled = await WebAssembly.compile(source);
+    return { module: compiled, instance: await instantiate(compiled, imports) };
+  };
+  WebAssembly.instantiate = keepCompiled as typeof instantiate;
+  try {
+    return await newQuickJSWASMModuleFromVariant(newVariant(variant, { wasmMemory }));
+  } finally {
+    WebAssembly.instantiate = instantiate;
+  }
 }
 
 const bootstrap = `
+globalThis.__provide = ((load, touch) => {
+  const parse = JSON.parse
+  const define = Object.defineProperty
+  const keep = (target, key, value) =>
+    define(target, key, { value, writable: true, enumerable: true, configurable: true })
+  const provide = (target, key, name) =>
+    define(target, key, {
+      enumerable: true,
+      configurable: true,
+      get() {
+        const value = parse(load(name))
+        keep(target, key, value)
+        return value
+      },
+      set(value) {
+        touch(name)
+        keep(target, key, value)
+      },
+    })
+  return (name) => {
+    if (name.startsWith('nodes.')) return provide(globalThis.nodes, name.slice(6), name)
+    if (name !== 'nodes') return provide(globalThis, name, name)
+    let nodes = {}
+    define(globalThis, 'nodes', {
+      enumerable: true,
+      configurable: true,
+      get: () => nodes,
+      set(value) {
+        touch('nodes')
+        nodes = value
+      },
+    })
+  }
+})(globalThis.__load, globalThis.__touch)
+delete globalThis.__load
+delete globalThis.__touch
 globalThis.trigger = null
-globalThis.nodes = {}
+globalThis.__provide('nodes')
 globalThis.secrets = {}
 globalThis.loop = null
 globalThis.tool = null
@@ -93,10 +148,15 @@ function errorText(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-async function openScope(options: OpenRequest) {
-  const module = await loadModule(options.memoryBytes);
+const outOfMemory = "Code used more memory than a run is allowed.";
+
+async function createScope(memoryBytes: number) {
+  const module = await loadModule(memoryBytes);
   const runtime = module.newRuntime({ maxStackSizeBytes: 512 * 1024 });
   const context: QuickJSContext = runtime.newContext();
+  const values = new Map<string, string>();
+  const limits = { timeoutMs: 10_000, timeoutMessage: "" };
+  let touched: string[] = [];
 
   function messageOf(error: QuickJSHandle) {
     const dumped: unknown = context.dump(error);
@@ -109,9 +169,9 @@ async function openScope(options: OpenRequest) {
           : typeof dumped === "string"
             ? dumped
             : JSON.stringify(dumped);
-    if (text === "interrupted") return options.timeoutMessage;
+    if (text === "interrupted") return limits.timeoutMessage;
     if (!text || text === "out of memory" || text === "null") {
-      return "Code used more memory than a run is allowed.";
+      return outOfMemory;
     }
     const name =
       dumped && typeof dumped === "object" && "name" in dumped
@@ -121,7 +181,7 @@ async function openScope(options: OpenRequest) {
   }
 
   function evalHandle(code: string) {
-    runtime.setInterruptHandler(shouldInterruptAfterDeadline(Date.now() + options.timeoutMs));
+    runtime.setInterruptHandler(shouldInterruptAfterDeadline(Date.now() + limits.timeoutMs));
     try {
       const result = context.evalCode(code);
       if (result.error) {
@@ -144,7 +204,7 @@ async function openScope(options: OpenRequest) {
   }
 
   function settle(promise: QuickJSHandle) {
-    runtime.setInterruptHandler(shouldInterruptAfterDeadline(Date.now() + options.timeoutMs));
+    runtime.setInterruptHandler(shouldInterruptAfterDeadline(Date.now() + limits.timeoutMs));
     try {
       for (;;) {
         const state = context.getPromiseState(promise);
@@ -169,12 +229,39 @@ async function openScope(options: OpenRequest) {
     }
   }
 
-  run(`globalThis.__today = ${JSON.stringify(options.today)}`);
+  function expose(name: string, call: (value: string) => QuickJSHandle) {
+    const handle = context.newFunction(name, (value) => call(context.getString(value)));
+    context.setProp(context.global, name, handle);
+    handle.dispose();
+  }
+
+  expose("__load", (name) => {
+    touched.push(name);
+    return context.newString(values.get(name) ?? "null");
+  });
+  expose("__touch", (name) => {
+    touched.push(name);
+    return context.undefined;
+  });
   run(bootstrap);
 
   return {
+    memoryBytes,
+    begin(options: OpenRequest) {
+      limits.timeoutMs = options.timeoutMs;
+      limits.timeoutMessage = options.timeoutMessage;
+      run(`globalThis.__today = ${JSON.stringify(options.today)}`);
+    },
     apply(setup: SandboxSetup) {
-      for (const [, code] of setup) run(code);
+      for (const [name, json] of setup) {
+        values.set(name, json);
+        run(`globalThis.__provide(${JSON.stringify(name)})`);
+      }
+    },
+    takeTouched() {
+      const names = touched;
+      touched = [];
+      return names;
     },
     evaluate(expression: string) {
       return read(evalHandle(`__encode((\n${expression}\n))`));
@@ -193,20 +280,43 @@ async function openScope(options: OpenRequest) {
   };
 }
 
+type Scope = Awaited<ReturnType<typeof createScope>>;
+
 function serve(port: MessagePort) {
-  let scope: Awaited<ReturnType<typeof openScope>> | null = null;
+  let scope: Scope | null = null;
+  let spare: Promise<Scope | null> | null = null;
+
+  async function openScope(options: OpenRequest) {
+    const ready = await spare;
+    spare = null;
+    if (ready && ready.memoryBytes !== options.memoryBytes) ready.dispose();
+    const opened =
+      ready?.memoryBytes === options.memoryBytes ? ready : await createScope(options.memoryBytes);
+    opened.begin(options);
+    return opened;
+  }
+
+  function perform(active: Scope, request: ScriptRequest): SandboxReply {
+    try {
+      active.apply(request.setup);
+      const text =
+        request.type === "code" ? active.runCode(request.code) : active.evaluate(request.code);
+      return { ok: true, text, touched: active.takeTouched() };
+    } catch (error) {
+      const message = errorText(error);
+      const touched = active.takeTouched();
+      // Loading a value that does not fit can leave the interpreter broken.
+      const isBroken =
+        error instanceof WebAssembly.RuntimeError ||
+        (message === outOfMemory && touched.length > 0);
+      return { ok: false, message: isBroken ? outOfMemory : message, touched, isBroken };
+    }
+  }
 
   async function handle(request: SandboxRequest): Promise<SandboxReply> {
     if (request.type === "evaluate" || request.type === "code") {
       if (!scope) throw new Error("The code sandbox is closed.");
-      try {
-        scope.apply(request.setup);
-      } catch (error) {
-        return { ok: false, message: errorText(error), isSetupFailure: true };
-      }
-      const text =
-        request.type === "code" ? scope.runCode(request.code) : scope.evaluate(request.code);
-      return { ok: true, text };
+      return perform(scope, request);
     }
     const previous = scope;
     scope = null;
@@ -216,9 +326,16 @@ function serve(port: MessagePort) {
   }
 
   port.on("message", (request: SandboxRequest) => {
+    const memoryBytes = scope?.memoryBytes;
     void handle(request)
       .catch((error: unknown): SandboxReply => ({ ok: false, message: errorText(error) }))
-      .then((reply) => port.postMessage(reply));
+      .then((reply) => {
+        port.postMessage(reply);
+        // The next run finds a sandbox that is already open.
+        if (request.type === "close" && reply.ok && memoryBytes !== undefined) {
+          spare ??= createScope(memoryBytes).catch(() => null);
+        }
+      });
   });
 }
 

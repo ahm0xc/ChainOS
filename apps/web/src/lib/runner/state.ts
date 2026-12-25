@@ -17,6 +17,7 @@ type RunnerState = {
   stopping: Set<string>;
   listeners: Map<string, Set<(event: RunEvent) => void>>;
   runningNodes: Map<string, Set<string>>;
+  stepFlushes: Map<string, () => Promise<void>>;
   held: Map<string, (outcome: HeldOutcome) => void>;
   testListeners: Map<string, (runId: string) => void>;
   maintenanceTimer: ReturnType<typeof setInterval> | null;
@@ -38,6 +39,7 @@ export const runnerState: RunnerState = (holder.__chainosRunner ??= {
   stopping: new Set(),
   listeners: new Map(),
   runningNodes: new Map(),
+  stepFlushes: new Map(),
   held: new Map(),
   testListeners: new Map(),
   maintenanceTimer: null,

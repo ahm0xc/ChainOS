@@ -15,6 +15,7 @@ import { limitPayload, projectSecrets } from "~/lib/runner/execute-run";
 import { createProjectStorage } from "~/lib/runner/host";
 import { engineLimits } from "~/lib/runner/limits";
 import { runPostgresQuery } from "~/lib/runner/postgres";
+import { flushSteps } from "~/lib/runner/step-recorder";
 import { settingsOf } from "~/lib/settings/queries";
 
 import { mockNodeTestScope, runNodeTestScope } from "./node-test-scope";
@@ -60,6 +61,7 @@ async function recordedRunOf(workflowId: string, runId: string | undefined) {
         : "This workflow has no finished runs yet. Run it once, or test with example values.",
     );
   }
+  await flushSteps(found.id);
   const steps = await db
     .select({
       nodeId: runStep.nodeId,
