@@ -85,10 +85,45 @@ describe("sandbox", () => {
       sandbox.runCode('const rows = []; for (;;) rows.push("x".repeat(65536) + rows.length)'),
     ).rejects.toThrow("more memory");
     sandbox.setGlobal("trigger", "x".repeat(32 * 1024 * 1024));
-    await expect(sandbox.evaluate("1")).rejects.toThrow();
-    await expect(sandbox.evaluate("1")).rejects.toThrow();
+    expect(await sandbox.evaluate("1")).toBe(1);
+    await expect(sandbox.evaluate("trigger.length")).rejects.toThrow("more memory");
+    await expect(sandbox.evaluate("trigger.length")).rejects.toThrow("more memory");
     sandbox.setGlobal("trigger", "small");
     expect(await sandbox.evaluate("trigger")).toBe("small");
+    sandbox.dispose();
+  });
+
+  test("node outputs that together exceed the memory limit can be read one at a time", async () => {
+    const sandbox = await open(5000);
+    sandbox.setGlobal("nodes", {});
+    for (let index = 0; index < 30; index++) {
+      sandbox.setNodeOutput(`big_${index}`, "x".repeat(2 * 1024 * 1024));
+    }
+    expect(await sandbox.evaluate("nodes.big_29.length")).toBe(2 * 1024 * 1024);
+    expect(await sandbox.evaluate("Object.keys(nodes).length")).toBe(30);
+    sandbox.dispose();
+  });
+
+  test("a value a script may have changed is reported as touched until it is set again", async () => {
+    const sandbox = await open();
+    sandbox.setGlobal("trigger", { list: [2, 1] });
+    sandbox.setGlobal("nodes", { a: { list: [2, 1] }, b: 1 });
+    await sandbox.evaluate("1");
+    expect(sandbox.isTouched("nodes", "a")).toBe(false);
+    await sandbox.runCode("const all = nodes; all.a.list.sort(); return null");
+    expect(sandbox.isTouched("nodes", "a")).toBe(true);
+    expect(sandbox.isTouched("nodes", "b")).toBe(false);
+    expect(sandbox.isTouched("trigger")).toBe(false);
+    expect(await sandbox.evaluate("nodes.a.list")).toEqual([1, 2]);
+    await sandbox.runCode("nodes.b = 5; trigger = 7");
+    expect(sandbox.isTouched("nodes", "b")).toBe(true);
+    expect(sandbox.isTouched("trigger")).toBe(true);
+    expect(await sandbox.evaluate("[nodes.b, trigger]")).toEqual([5, 7]);
+    sandbox.setNodeOutput("a", 3);
+    expect(sandbox.isTouched("nodes", "a")).toBe(false);
+    expect(await sandbox.evaluate("nodes.a")).toBe(3);
+    await sandbox.runCode("nodes = { c: 1 }");
+    expect(sandbox.isTouched("nodes", "a")).toBe(true);
     sandbox.dispose();
   });
 

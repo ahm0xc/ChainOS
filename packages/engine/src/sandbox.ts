@@ -9,6 +9,9 @@ export type SandboxScopeName = "trigger" | "nodes" | "secrets" | "loop" | "run" 
 export type Sandbox = {
   setGlobal: (name: SandboxScopeName, value: JsonValue) => void;
   setNodeOutput: (key: string, value: JsonValue) => void;
+  // Whether a script may have changed this value inside the sandbox since it was set.
+  isTouched: (name: SandboxScopeName, nodeKey?: string) => boolean;
+  hasRun: () => boolean;
   evaluate: (expression: string) => Promise<JsonValue>;
   runCode: (code: string) => Promise<JsonValue>;
   dispose: () => void;
@@ -23,8 +26,8 @@ const killGraceMs = 1000;
 const maxIdleWorkers = 4;
 const idleWorkers: SandboxWorker[] = [];
 
-function literal(value: JsonValue) {
-  return `JSON.parse(${JSON.stringify(JSON.stringify(value ?? null))})`;
+function jsonOf(value: JsonValue) {
+  return JSON.stringify(value ?? null) ?? "null";
 }
 
 async function startWorker() {
@@ -102,6 +105,9 @@ export async function createSandbox(options: SandboxOptions): Promise<Sandbox> {
   const timeoutMessage = `Code ran longer than ${Math.round(options.timeoutMs / 100) / 10} seconds and was stopped.`;
   const pending = new Map<string, string>();
   const applied = new Map<string, string>();
+  const touched = new Set<string>();
+  let outstanding = 0;
+  let hasRun = false;
   let queue: Promise<unknown> = Promise.resolve();
   let isBusy = false;
   const closing = new AbortController();
@@ -137,6 +143,7 @@ export async function createSandbox(options: SandboxOptions): Promise<Sandbox> {
       else {
         worker = opened;
         setup = [...applied];
+        touched.clear();
       }
     }
     if (!worker || closing.signal.aborted) throw new Error("The code sandbox is closed.");
@@ -158,8 +165,9 @@ export async function createSandbox(options: SandboxOptions): Promise<Sandbox> {
     } finally {
       isBusy = false;
     }
+    for (const name of reply.touched ?? []) touched.add(name);
     if (reply.ok) return JSON.parse(reply.text) as JsonValue;
-    if (!reply.isSetupFailure) throw failure(reply.message);
+    if (!reply.isBroken) throw failure(reply.message);
     // A value that does not fit can leave the interpreter broken, so the next call starts a new one.
     void worker.terminate();
     worker = null;
@@ -169,18 +177,37 @@ export async function createSandbox(options: SandboxOptions): Promise<Sandbox> {
   function send(type: "evaluate" | "code", code: string) {
     const changes = [...pending];
     pending.clear();
-    const result = queue.then(() => perform(type, code, changes));
+    outstanding++;
+    hasRun = true;
+    const result = queue.then(() => perform(type, code, changes)).finally(() => outstanding--);
     queue = result.catch(() => undefined);
     return result;
   }
 
+  function provide(name: string, value: JsonValue) {
+    pending.set(name, jsonOf(value));
+    touched.delete(name);
+  }
+
+  function setNodeOutput(key: string, value: JsonValue) {
+    provide(`nodes.${key}`, value);
+  }
+
   return {
     setGlobal(name, value) {
-      pending.set(name, `globalThis.${name} = ${literal(value)}`);
+      if (name !== "nodes") return provide(name, value);
+      for (const known of [pending, applied]) {
+        for (const key of known.keys()) if (key.startsWith("nodes.")) known.delete(key);
+      }
+      provide("nodes", null);
+      for (const [key, output] of Object.entries(value ?? {})) setNodeOutput(key, output);
     },
-    setNodeOutput(key, value) {
-      pending.set(`nodes.${key}`, `globalThis.nodes[${JSON.stringify(key)}] = ${literal(value)}`);
+    setNodeOutput,
+    isTouched(name, nodeKey) {
+      if (outstanding > 0) return true;
+      return touched.has(name) || (nodeKey !== undefined && touched.has(`${name}.${nodeKey}`));
     },
+    hasRun: () => hasRun,
     evaluate(expression) {
       return send("evaluate", expression);
     },
@@ -195,4 +222,14 @@ export async function createSandbox(options: SandboxOptions): Promise<Sandbox> {
       worker = null;
     },
   };
+}
+
+// Starts a thread and compiles the interpreter, so the first run does not have to wait for it.
+export async function warmSandbox(memoryBytes: number) {
+  const sandbox = await createSandbox({
+    memoryBytes,
+    timeoutMs: startLimitMs,
+    today: "1970-01-01",
+  });
+  sandbox.dispose();
 }

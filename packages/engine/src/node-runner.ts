@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import { resolveDeep, resolveJsonSource, resolveTemplate } from "./expressions.ts";
 import type { GraphNode, JsonValue } from "./graph.ts";
+import { evaluatePlain, parsePlain } from "./plain-expression.ts";
+import type { Plain, PlainRoot } from "./plain-expression.ts";
 import { createPluginContext } from "./plugins/context.ts";
 import type {
   InstallValues,
@@ -116,7 +118,38 @@ export function createNodeRunner(options: NodeRunnerOptions) {
     }
   }
 
+  const plainExpressions = new Map<string, Plain | null>();
+
+  function plainOf(expression: string) {
+    let plain = plainExpressions.get(expression);
+    if (plain === undefined) {
+      plain = parsePlain(expression);
+      plainExpressions.set(expression, plain);
+    }
+    return plain;
+  }
+
+  function evaluateHere(expression: string, loopValue: JsonValue) {
+    if (sandboxPromise && !sandbox) return null;
+    const plain = plainOf(expression);
+    if (!plain) return null;
+    const values: Record<PlainRoot, JsonValue> = {
+      trigger: options.triggerPayload,
+      nodes,
+      secrets: options.secrets,
+      loop: loopValue,
+      run: options.run ?? null,
+    };
+    return evaluatePlain(plain, {
+      valueOf: (root) => values[root],
+      isUnchanged: (root, nodeKey) => !sandbox?.isTouched(root, nodeKey),
+      hasPlainPrototypes: !sandbox?.hasRun(),
+    });
+  }
+
   async function evaluate(expression: string, loopValue: JsonValue, toolArgs: ToolArgs | null) {
+    const plain = evaluateHere(expression, loopValue);
+    if (plain) return plain.value;
     const active = await sandboxOf();
     syncScope(active, loopValue, toolArgs);
     return active.evaluate(expression);

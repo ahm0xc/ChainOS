@@ -21,6 +21,7 @@ import { samplesOf } from "~/lib/expressions/samples";
 import { runningNodeIdsOf, subscribeToRun } from "~/lib/runner/events";
 import { cancelRun, enqueueRun, waitForTestWebhook } from "~/lib/runner/queue";
 import { upsertSnapshot } from "~/lib/runner/snapshots";
+import { flushSteps } from "~/lib/runner/step-recorder";
 import { resumeRun, runInfoOf, waitOf } from "~/lib/runner/waits";
 
 import type { ListRunsInput, ReplayRunInput, StartRunInput } from "./schemas";
@@ -121,6 +122,7 @@ export async function getRun(userId: string, runId: string) {
     .innerJoin(workflowSnapshot, eq(workflowSnapshot.id, run.snapshotId))
     .where(and(eq(run.id, runId), eq(project.ownerId, userId)));
   if (!found) throw notFound();
+  await flushSteps(found.run.id);
   const [steps, [source]] = await Promise.all([
     db.select().from(runStep).where(eq(runStep.runId, found.run.id)).orderBy(runStep.seq),
     found.run.sourceRunId
