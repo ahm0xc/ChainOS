@@ -113,7 +113,7 @@ Plugins live in `packages/engine/src/plugins`, one folder per service, each with
 2. Create `packages/engine/src/plugins/<name>/` with the plugin definition and tests. Use an existing plugin such as `discord` or `github` as the reference.
 3. Register it in `packages/engine/src/plugins/registry.ts`.
 4. Add its icon to `apps/web/public/plugin-icons/<name>.svg`.
-5. Add a docs page at `apps/docs/src/content/docs/general/plugins/<name>.md` and list it in the sidebar in `apps/docs/astro.config.mjs`.
+5. Add a docs page at `apps/docs/content/plugins/<name>.md`, list it in the sidebar in `apps/docs/src/lib/sidebar.ts`, and add its logo in `apps/docs/src/lib/page-logos.ts`.
 
 ## Commits
 

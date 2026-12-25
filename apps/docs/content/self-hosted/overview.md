@@ -31,15 +31,16 @@ There is no separate worker, queue or cache to set up.
 | [Railway](/self-hosted/railway/)   | You want a hosted server with HTTPS and a volume, managed in Railway. |
 | [Render](/self-hosted/render/)     | You want a hosted server with HTTPS and no machine to manage.         |
 
-Docker and Linux download a release, so nothing is compiled on your machine. ServerOS, Railway and Render run the published Docker image. The commands are on the [Installation](/self-hosted/installation/) page.
+Docker and Linux download a release, so nothing is compiled on your machine. ServerOS, Railway and Render run the published Docker image. Each install's page has its commands.
 
 ## After it is running
 
-A fresh install works at `http://localhost:5690` on the machine itself. Most setups need a few more steps:
+A fresh install works at `http://localhost:5690` on the machine itself. Create the first account there, as [First steps](/self-hosted/first-steps/) describes. Most setups need a few more steps:
 
 1. **Give it an HTTPS address**, so you can open it from other devices and receive webhooks. See [The public address](/self-hosted/public-address/).
-2. **Back up the data folder**, both the database and `secrets.env`. Without the key in that file, saved secrets cannot be read. See [Backups and upgrades](/self-hosted/backups-and-upgrades/).
+2. **Back up the data folder**, both the database and `secrets.env`. Without the key in that file, saved secrets cannot be read. See [Backups](/self-hosted/backups/).
 3. **Adjust the limits** if your machine is small or your workflows are heavy. See [Configuration](/self-hosted/configuration/).
+4. **Keep it up to date.** ChainOS tells you when a new version is out. See [Upgrading](/self-hosted/upgrading/).
 
 ## What stays on your machine
 

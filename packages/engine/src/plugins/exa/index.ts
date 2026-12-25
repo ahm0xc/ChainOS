@@ -323,7 +323,7 @@ export const exaPlugin = definePlugin({
       label: "Exa API key",
       description:
         "Search the web, read pages and get answers with sources. Billed to your Exa account.",
-      setupGuide: "/general/plugins/exa/#set-up",
+      setupGuide: "/plugins/exa/#set-up",
       setup: exaSetup,
       fields: [{ kind: "secret", name: "apiKey", label: "API key" }],
       test: ({ values, http }) => connectionMessage(http, values),

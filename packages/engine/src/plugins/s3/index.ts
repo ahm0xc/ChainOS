@@ -175,7 +175,7 @@ export const s3Plugin = definePlugin({
     access_key: {
       label: "S3 connection",
       description: "Connect to any S3-compatible storage with an access key.",
-      setupGuide: "/general/plugins/s3/#set-up",
+      setupGuide: "/plugins/s3/#set-up",
       setup: s3Setup,
       fields: [
         {
@@ -235,7 +235,7 @@ export const s3Plugin = definePlugin({
     webhook: {
       label: "S3 bucket webhook",
       description: "Receive bucket events, protected by a secret header.",
-      setupGuide: "/general/plugins/s3/#send-bucket-events",
+      setupGuide: "/plugins/s3/#send-bucket-events",
       setup: s3WebhookSetup,
       fields: [{ kind: "secret", name: "webhookSecret", label: "Webhook secret" }],
       test: async ({ values }) => {

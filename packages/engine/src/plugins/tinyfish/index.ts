@@ -156,7 +156,7 @@ export const tinyfishPlugin = definePlugin({
       label: "TinyFish API key",
       description:
         "Run web agents, search and fetch pages. Agent runs are billed to your TinyFish wallet.",
-      setupGuide: "/general/plugins/tinyfish/#set-up",
+      setupGuide: "/plugins/tinyfish/#set-up",
       setup: tinyfishSetup,
       fields: [{ kind: "secret", name: "apiKey", label: "API key" }],
       test: ({ values, http }) => connectionMessage(http, values),

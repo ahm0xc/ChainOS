@@ -516,7 +516,7 @@ export const shopifyPlugin = definePlugin({
     store: {
       label: "Shopify store",
       description: "Read and change one store, and react to what happens in it.",
-      setupGuide: "/general/plugins/shopify/#set-up",
+      setupGuide: "/plugins/shopify/#set-up",
       setup: shopifySetup,
       fields: [
         {

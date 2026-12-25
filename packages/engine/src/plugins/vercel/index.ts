@@ -198,7 +198,7 @@ export const vercelPlugin = definePlugin({
     token: {
       label: "Vercel account",
       description: "React to deployments and project events, and manage deployments.",
-      setupGuide: "/general/plugins/vercel/#set-up",
+      setupGuide: "/plugins/vercel/#set-up",
       setup: vercelSetup,
       fields: [
         { kind: "secret", name: "token", label: "Access token" },

@@ -94,7 +94,7 @@ export const icloudPlugin = definePlugin({
     account: {
       label: "iCloud account",
       description: "List calendars, and search and manage events in one iCloud Calendar.",
-      setupGuide: "/general/plugins/icloud/#set-up",
+      setupGuide: "/plugins/icloud/#set-up",
       setup: icloudSetup,
       fields: [
         {

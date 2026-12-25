@@ -197,7 +197,7 @@ export const calendarPlugin = definePlugin({
     account: {
       label: "Google Calendar account",
       description: "Search and manage events, calendars and availability in one Google account.",
-      setupGuide: "/general/plugins/google-calendar/#set-up",
+      setupGuide: "/plugins/google-calendar/#set-up",
       setup: googleSetup({ name: "Google Calendar API", id: "calendar-json.googleapis.com" }),
       fields: [
         {

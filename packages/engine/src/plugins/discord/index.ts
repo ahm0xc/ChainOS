@@ -260,7 +260,7 @@ export const discordPlugin = definePlugin({
     webhook: {
       label: "Discord webhook",
       description: "Posts messages to one channel.",
-      setupGuide: "/general/plugins/discord/#set-up-a-webhook",
+      setupGuide: "/plugins/discord/#set-up-a-webhook",
       setup: discordWebhookSetup,
       fields: [
         {
@@ -284,7 +284,7 @@ export const discordPlugin = definePlugin({
     bot: {
       label: "Discord bot",
       description: "Posts to any channel the bot can see, and messages members directly.",
-      setupGuide: "/general/plugins/discord/#set-up-a-bot",
+      setupGuide: "/plugins/discord/#set-up-a-bot",
       setup: discordBotSetup,
       fields: [{ kind: "secret", name: "token", label: "Bot token" }],
       test: async ({ values, http, signal }) => {

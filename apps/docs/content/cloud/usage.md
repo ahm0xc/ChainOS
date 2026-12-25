@@ -3,6 +3,8 @@ title: Usage and limits
 description: What counts toward your plan, and the limits on the hosted version.
 ---
 
+This page covers what your plan includes. For the limits that apply everywhere, such as nodes in a workflow or the size of a response, see [Limits](/guides/reference/limits/).
+
 ## What counts as a run
 
 Every time a workflow starts, that is one run. It counts however it started:
@@ -13,7 +15,7 @@ Every time a workflow starts, that is one run. It counts however it started:
 
 A run counts when it starts, so failed and canceled runs count too. The number of nodes and how long the run takes make no difference.
 
-A workflow started by a [Run Workflow](/general/nodes/run-workflow/) node does not count. Only the run that called it does.
+A workflow started by a [Run Workflow](/guides/nodes/run-workflow/) node does not count. Only the run that called it does.
 
 Runs are counted per calendar month and reset on the first day of each month, in UTC. This is the same for monthly and yearly plans, whatever day you subscribed.
 
@@ -54,7 +56,7 @@ You pay for the runs you use, not for whole thousands.
 
 ### Active workflows
 
-This is the number of workflows that are published and Active at once. Drafts and workflows that are turned off do not count, so you can build as many as you like. At the limit, turn one off before turning another on. See [Publishing](/general/workflows/publishing/).
+This is the number of workflows that are published and Active at once. Drafts and workflows that are turned off do not count, so you can build as many as you like. At the limit, turn one off before turning another on. See [Publishing](/guides/workflows/publishing/).
 
 ### Concurrent runs
 
@@ -62,11 +64,11 @@ This is how many of your runs can be in progress at the same moment. Runs past i
 
 ### Fastest schedule
 
-On Free, a schedule set to run more often than every 15 minutes runs once every 15 minutes. See [Triggers](/general/workflows/triggers/).
+On Free, a schedule set to run more often than every 15 minutes runs once every 15 minutes. See [Triggers](/guides/workflows/triggers/).
 
 ### Run history
 
-Finished runs are deleted after this many days. You can set a shorter time with **Keep runs for** in Settings, but not a longer one. See [Runs](/general/workflows/runs/#how-long-runs-are-kept).
+Finished runs are deleted after this many days. You can set a shorter time with **Keep runs for** in Settings, but not a longer one. See [Runs](/guides/workflows/runs/#how-long-runs-are-kept).
 
 ## The Usage page
 
@@ -97,6 +99,6 @@ Cloud runs with the default limits of ChainOS. On a self-hosted install these ca
 
 Workflows on Cloud cannot call addresses on a private network.
 
-Every other limit, such as nodes in a workflow or the size of a response, is on the [Limits](/general/reference/limits/#fixed-limits) page.
+Every other limit, such as nodes in a workflow or the size of a response, is on the [Limits](/guides/reference/limits/#fixed-limits) page.
 
 If you need higher limits than these, you can [host ChainOS yourself](/self-hosted/overview/).

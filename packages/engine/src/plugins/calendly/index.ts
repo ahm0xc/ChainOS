@@ -204,7 +204,7 @@ export const calendlyPlugin = definePlugin({
     token: {
       label: "Calendly account",
       description: "Use your meetings, event types and availability with a personal access token.",
-      setupGuide: "/general/plugins/calendly/#set-up",
+      setupGuide: "/plugins/calendly/#set-up",
       setup: calendlySetup,
       fields: [{ kind: "secret", name: "token", label: "Personal access token" }],
       test: async ({ values, http, signal }) => {

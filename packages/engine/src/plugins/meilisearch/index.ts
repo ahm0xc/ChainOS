@@ -317,7 +317,7 @@ export const meilisearchPlugin = definePlugin({
     instance: {
       label: "Meilisearch instance",
       description: "Work with a Meilisearch Cloud project or your own server using an API key.",
-      setupGuide: "/general/plugins/meilisearch/#set-up",
+      setupGuide: "/plugins/meilisearch/#set-up",
       setup: meilisearchSetup,
       fields: [
         {

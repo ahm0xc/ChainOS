@@ -238,7 +238,7 @@ export const sheetsPlugin = definePlugin({
     account: {
       label: "Google Sheets account",
       description: "Read, add, update and clear rows in the spreadsheets of one Google account.",
-      setupGuide: "/general/plugins/google-sheets/#set-up",
+      setupGuide: "/plugins/google-sheets/#set-up",
       setup: googleSetup({ name: "Google Sheets API", id: "sheets.googleapis.com" }),
       fields: [
         {

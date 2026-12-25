@@ -1,7 +1,8 @@
 export const sections = [
-  { id: "general", label: "General", path: "/general/getting-started/introduction/" },
-  { id: "cloud", label: "Cloud", path: "/cloud/overview/" },
+  { id: "guides", label: "Guides", path: "/guides/getting-started/introduction/" },
+  { id: "plugins", label: "Plugins", path: "/plugins/overview/" },
   { id: "self-hosted", label: "Self-hosted", path: "/self-hosted/overview/" },
+  { id: "cloud", label: "Cloud", path: "/cloud/overview/" },
 ] as const;
 
 export type Section = (typeof sections)[number];

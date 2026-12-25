@@ -283,7 +283,7 @@ export const formsPlugin = definePlugin({
       label: "Google Forms account",
       description:
         "Create and update forms, read responses and react to changes in one Google account.",
-      setupGuide: "/general/plugins/google-forms/#set-up",
+      setupGuide: "/plugins/google-forms/#set-up",
       setup: googleSetup({ name: "Google Forms API", id: "forms.googleapis.com" }),
       fields: [
         {

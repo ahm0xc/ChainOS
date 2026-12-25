@@ -14,7 +14,7 @@ import { CpuIcon } from "@solar-icons/react/outline/cpu";
 import { DangerTriangleIcon } from "@solar-icons/react/outline/danger-triangle";
 import { DatabaseIcon } from "@solar-icons/react/outline/database";
 import { DocumentTextIcon } from "@solar-icons/react/outline/document-text";
-import { DownloadMinimalisticIcon } from "@solar-icons/react/outline/download-minimalistic";
+import { FlagIcon } from "@solar-icons/react/outline/flag";
 import { FolderIcon } from "@solar-icons/react/outline/folder";
 import { GlobalIcon } from "@solar-icons/react/outline/global";
 import { HistoryIcon } from "@solar-icons/react/outline/history";
@@ -33,6 +33,7 @@ import { SpeedometerMiddleIcon } from "@solar-icons/react/outline/speedometer-mi
 import { TextFieldIcon } from "@solar-icons/react/outline/text-field";
 import { TrashBinTrashIcon } from "@solar-icons/react/outline/trash-bin-trash";
 import { UserCircleIcon } from "@solar-icons/react/outline/user-circle";
+import { UserPlusIcon } from "@solar-icons/react/outline/user-plus";
 import { WidgetIcon } from "@solar-icons/react/outline/widget";
 import { createElement } from "react";
 import type { ComponentType } from "react";
@@ -42,30 +43,31 @@ import { pageIconUrl, pageLogos, slugOf } from "./page-logos.ts";
 import type { SidebarSection } from "./sidebar.ts";
 
 const pageIcons: Record<string, ComponentType> = {
-  "general/getting-started/introduction": CompassIcon,
-  "general/getting-started/concepts": LightbulbIcon,
-  "general/workflows/editor": PenIcon,
-  "general/workflows/triggers": BoltIcon,
-  "general/workflows/expressions": TextFieldIcon,
-  "general/workflows/publishing": RocketIcon,
-  "general/workflows/templates": WidgetIcon,
-  "general/workflows/runs": PlayIcon,
-  "general/workflows/errors": DangerTriangleIcon,
-  "general/nodes/http-request": GlobalIcon,
-  "general/nodes/code": CodeIcon,
-  "general/nodes/logic": BranchingPathsUpIcon,
-  "general/nodes/data": DatabaseIcon,
-  "general/nodes/webhook-replies": ReplyIcon,
-  "general/nodes/run-workflow": PlayIcon,
-  "general/projects/overview": FolderIcon,
-  "general/projects/secrets": KeyIcon,
-  "general/projects/storage": DatabaseIcon,
-  "general/projects/trash": TrashBinTrashIcon,
-  "general/plugins/overview": BlocksIcon,
-  "general/agents/connect": PlugIcon,
-  "general/agents/tools": CpuIcon,
-  "general/reference/limits": SpeedometerMiddleIcon,
-  "general/reference/faq": QuestionCircleIcon,
+  "guides/getting-started/introduction": CompassIcon,
+  "guides/getting-started/quickstart": FlagIcon,
+  "guides/getting-started/concepts": LightbulbIcon,
+  "guides/workflows/editor": PenIcon,
+  "guides/workflows/triggers": BoltIcon,
+  "guides/workflows/expressions": TextFieldIcon,
+  "guides/workflows/publishing": RocketIcon,
+  "guides/workflows/templates": WidgetIcon,
+  "guides/workflows/runs": PlayIcon,
+  "guides/workflows/errors": DangerTriangleIcon,
+  "guides/nodes/http-request": GlobalIcon,
+  "guides/nodes/code": CodeIcon,
+  "guides/nodes/logic": BranchingPathsUpIcon,
+  "guides/nodes/data": DatabaseIcon,
+  "guides/nodes/webhook-replies": ReplyIcon,
+  "guides/nodes/run-workflow": PlayIcon,
+  "guides/projects/overview": FolderIcon,
+  "guides/projects/secrets": KeyIcon,
+  "guides/projects/storage": DatabaseIcon,
+  "guides/projects/trash": TrashBinTrashIcon,
+  "plugins/overview": BlocksIcon,
+  "guides/agents/connect": PlugIcon,
+  "guides/agents/tools": CpuIcon,
+  "guides/reference/limits": SpeedometerMiddleIcon,
+  "guides/reference/faq": QuestionCircleIcon,
   "cloud/overview": CloudIcon,
   "cloud/account": UserCircleIcon,
   "cloud/subscription": CardIcon,
@@ -73,12 +75,12 @@ const pageIcons: Record<string, ComponentType> = {
   "cloud/usage": ChartIcon,
   "cloud/support": QuestionCircleIcon,
   "self-hosted/overview": ServerIcon,
-  "self-hosted/installation": DownloadMinimalisticIcon,
+  "self-hosted/first-steps": UserPlusIcon,
   "self-hosted/upgrading": RefreshIcon,
   "self-hosted/public-address": GlobalIcon,
   "self-hosted/configuration": SettingsIcon,
   "self-hosted/scheduling": CalendarIcon,
-  "self-hosted/backups-and-upgrades": HistoryIcon,
+  "self-hosted/backups": HistoryIcon,
 };
 
 export async function writePageIcons(root: string, sidebar: SidebarSection[]) {

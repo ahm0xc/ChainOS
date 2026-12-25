@@ -262,7 +262,7 @@ export const gmailPlugin = definePlugin({
     account: {
       label: "Gmail account",
       description: "Send, read, search and organize email in one Gmail account.",
-      setupGuide: "/general/plugins/gmail/#set-up",
+      setupGuide: "/plugins/gmail/#set-up",
       setup: googleSetup({ name: "Gmail API", id: "gmail.googleapis.com" }),
       fields: [
         {

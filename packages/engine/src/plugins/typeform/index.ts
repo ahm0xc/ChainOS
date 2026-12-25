@@ -188,7 +188,7 @@ export const typeformPlugin = definePlugin({
     token: {
       label: "Typeform account",
       description: "Read forms and responses, and react to new submissions.",
-      setupGuide: "/general/plugins/typeform/#set-up",
+      setupGuide: "/plugins/typeform/#set-up",
       setup: typeformSetup,
       fields: [
         {

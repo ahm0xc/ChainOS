@@ -162,7 +162,7 @@ export const openaiCompatiblePlugin = definePlugin({
     api_key: {
       label: "API endpoint",
       description: "Call any server that speaks the OpenAI API, such as OpenAI, Groq or Ollama.",
-      setupGuide: "/general/plugins/openai-compatible/#set-up",
+      setupGuide: "/plugins/openai-compatible/#set-up",
       setup: openaiCompatibleSetup,
       fields: [
         {

@@ -519,7 +519,7 @@ export const youtubePlugin = definePlugin({
     account: {
       label: "YouTube account",
       description: "Search YouTube and manage the videos and comments of your own channel.",
-      setupGuide: "/general/plugins/youtube/#set-up-an-account",
+      setupGuide: "/plugins/youtube/#set-up-an-account",
       setup: googleSetup({ name: "YouTube Data API v3", id: "youtube.googleapis.com" }),
       fields: [
         {
@@ -545,7 +545,7 @@ export const youtubePlugin = definePlugin({
       label: "YouTube API key",
       description:
         "Read public videos, channels, playlists and comments without signing in to Google.",
-      setupGuide: "/general/plugins/youtube/#set-up-an-api-key",
+      setupGuide: "/plugins/youtube/#set-up-an-api-key",
       setup: youtubeKeySetup,
       fields: [{ kind: "secret", name: "apiKey", label: "API key", placeholder: "AIza..." }],
       test: async ({ values, http, signal }) => {

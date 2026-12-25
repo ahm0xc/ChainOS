@@ -232,7 +232,7 @@ export const linearPlugin = definePlugin({
     key: {
       label: "Linear workspace",
       description: "Read and change issues, comments and projects, and react to changes.",
-      setupGuide: "/general/plugins/linear/#set-up",
+      setupGuide: "/plugins/linear/#set-up",
       setup: linearSetup,
       fields: [
         {

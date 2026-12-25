@@ -12,7 +12,7 @@ curl -fsSLO https://github.com/ahm0xc/ChainOS/releases/latest/download/docker-co
 docker compose up -d
 ```
 
-Open `http://localhost:5690` and create your account.
+Open `http://localhost:5690` and [create your account](/self-hosted/first-steps/).
 
 ## The compose file
 
@@ -58,7 +58,7 @@ The `chainos-data` volume is mounted at `/data` in the container. It holds:
 | `secrets.env` | A sign-in secret and an encryption key, generated on the first start.           |
 | `files`       | Files that runs in progress are using, when `BINARY_DATA_MODE` is `filesystem`. |
 
-Back up the first two. See [Backups and upgrades](/self-hosted/backups-and-upgrades/).
+Back up the first two. See [Backups](/self-hosted/backups/).
 
 ## Upgrade
 

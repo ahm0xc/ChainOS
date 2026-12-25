@@ -17,7 +17,7 @@ There is no password to set or remember. Signing in works the same way as signin
 
 After your first sign-in you choose a plan. **Continue with Free** needs no card. See [Subscription](/cloud/subscription/).
 
-Your account starts with one project. See [Projects](/general/projects/overview/).
+Your account starts with one project. See [Projects](/guides/projects/overview/).
 
 ## Account settings
 

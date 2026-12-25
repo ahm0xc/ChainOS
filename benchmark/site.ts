@@ -17,9 +17,8 @@ const chrome = process.env.BENCH_CHROME ?? "";
 const apps = {
   docs: {
     base: "/docs",
-    pages:
-      "general/getting-started/introduction/,self-hosted/installation/,general/plugins/github/",
-    nav: "general/getting-started/introduction/,general/getting-started/concepts/",
+    pages: "guides/getting-started/introduction/,self-hosted/first-steps/,plugins/github/",
+    nav: "guides/getting-started/introduction/,guides/getting-started/concepts/",
   },
   landing: { base: "", pages: ",changelog,privacy", nav: ",changelog" },
 };

@@ -18,7 +18,7 @@ export const redisPlugin = definePlugin({
     connection: {
       label: "Redis connection",
       description: "Works with Redis, Upstash, Redis Cloud, Valkey and other compatible servers.",
-      setupGuide: "/general/plugins/redis/#set-up",
+      setupGuide: "/plugins/redis/#set-up",
       setup: redisSetup,
       fields: [
         {

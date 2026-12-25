@@ -355,7 +355,7 @@ export const outlookPlugin = definePlugin({
     account: {
       label: "Outlook account",
       description: "Send, read, search and organize email in one Microsoft account.",
-      setupGuide: "/general/plugins/outlook/#set-up",
+      setupGuide: "/plugins/outlook/#set-up",
       setup: microsoftSetup,
       fields: [
         {

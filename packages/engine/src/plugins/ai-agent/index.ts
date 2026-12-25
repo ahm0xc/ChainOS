@@ -29,7 +29,7 @@ export const aiAgentPlugin = definePlugin({
       label: "AI model provider",
       description:
         "The service that runs the agent's model, such as OpenAI, Anthropic, Gemini, OpenRouter or Ollama.",
-      setupGuide: "/general/plugins/ai-agent/#set-up",
+      setupGuide: "/plugins/ai-agent/#set-up",
       setup: aiAgentSetup,
       fields: [
         {

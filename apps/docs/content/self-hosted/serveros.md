@@ -27,7 +27,7 @@ You need a ServerOS account with a machine connected, or a server from ServerOS.
 
    ![The Public URL field and the Deploy ChainOS button highlighted](/images/self-hosted/serveros/deploy.jpg)
 
-When the deploy finishes, open your domain and create your account.
+When the deploy finishes, open your domain and [create your account](/self-hosted/first-steps/).
 
 ::caution
 Anyone who can open the address can create an account. Sign up straight away, or see [The public address](/self-hosted/public-address/) to limit who can reach the sign-up page.
