@@ -1,6 +1,7 @@
 import type { WorkflowGraph } from "./graph.ts";
 import { installedPluginField, registry as builtInRegistry } from "./plugins/registry.ts";
 import type { Registry } from "./plugins/registry.ts";
+import { toolNodeIdsOf } from "./tools.ts";
 
 export type GraphIssue = { nodeId: string | null; message: string };
 
@@ -62,6 +63,8 @@ export function validateGraph(
     }
   }
 
+  issues.push(...toolIssuesOf(graph, registry));
+
   if (hasCycle(graph)) {
     issues.push({
       nodeId: null,
@@ -69,6 +72,43 @@ export function validateGraph(
     });
   }
 
+  return issues;
+}
+
+function toolIssuesOf(graph: WorkflowGraph, registry: Registry): GraphIssue[] {
+  const issues: GraphIssue[] = [];
+  const byId = new Map(graph.nodes.map((node) => [node.id, node]));
+  const toolHandleOf = (id: string) => {
+    const node = byId.get(id);
+    return node ? (registry.nodeOf(node.type)?.toolHandle ?? null) : null;
+  };
+  for (const id of toolNodeIdsOf(graph, registry)) {
+    const tool = byId.get(id);
+    const definition = tool ? registry.nodeOf(tool.type) : null;
+    if (!tool || !definition || definition.isTrigger) continue;
+    const issue = (message: string) =>
+      issues.push({ nodeId: id, message: `${tool.key}: ${message}` });
+    if (tool.type === "loop" && definition.plugin.isCore) {
+      issue("A Loop cannot be an agent's tool.");
+    } else if (definition.suspends) {
+      issue(`${definition.label} pauses the run, so it cannot be an agent's tool.`);
+    }
+    const strayIncoming = graph.edges.some(
+      (edge) => edge.target === id && edge.sourceHandle !== toolHandleOf(edge.source),
+    );
+    if (strayIncoming) {
+      issue("A tool can only be connected to an agent's Tools output.");
+    }
+    const ownHandle = definition.toolHandle;
+    const strayOutgoing = graph.edges.some(
+      (edge) => edge.source === id && edge.sourceHandle !== ownHandle,
+    );
+    if (strayOutgoing) {
+      issue(
+        "A tool cannot lead to another node, because its result goes back to the agent. Connect the next node to the agent's Done output.",
+      );
+    }
+  }
   return issues;
 }
 
