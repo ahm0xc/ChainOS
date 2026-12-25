@@ -305,6 +305,17 @@ export const workflowTools = [
     run: (context, args) => workflows.renameWorkflow(context.userId, args.workflowId, args.name),
   }),
   defineTool({
+    name: "set_error_workflow",
+    title: "Set a workflow's error workflow",
+    description:
+      "Pick the workflow that runs when this one fails, or null to stop. The error workflow needs an Error Trigger and must be published. It does not run for runs started by hand.",
+    scope: "chainos:write",
+    input: z.object({ workflowId, errorWorkflowId: z.string().nullable() }),
+    annotations: idempotent,
+    run: (context, args) =>
+      workflows.setErrorWorkflow(context.userId, args.workflowId, args.errorWorkflowId),
+  }),
+  defineTool({
     name: "publish_workflow",
     title: "Publish a workflow",
     description:

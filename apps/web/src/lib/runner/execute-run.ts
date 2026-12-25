@@ -14,6 +14,7 @@ import { resolveInstalledPlugins } from "~/lib/plugins/service";
 import { toRunView, toStepView } from "~/lib/runs/views";
 import { settingsOf } from "~/lib/settings/queries";
 
+import { startErrorWorkflow } from "./error-workflow";
 import { clearRunningNodes, publishRunEvent, setNodeRunning } from "./events";
 import { finishHeldRequest } from "./held-requests";
 import { createHost } from "./host";
@@ -100,6 +101,11 @@ async function finish(
     .returning();
   if (saved) publishRunEvent(row.id, { type: "finished", run: toRunView(saved) });
   finishHeldRequest(row.id, status);
+  if (status === "error" && saved) {
+    await startErrorWorkflow(saved, error).catch((failure: unknown) => {
+      console.error(`Could not start the error workflow for run ${row.id}`, failure);
+    });
+  }
 }
 
 export type RunOutcome = {

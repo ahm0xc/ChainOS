@@ -228,7 +228,8 @@ export async function startRun(
         ? (input.input ?? schedulePayloadOf(scheduleOf(node.config), now, now))
         : node.type === "webhook_trigger"
           ? { method: "POST", headers: {}, query: {}, body: input.input ?? {} }
-          : nodeOf(node.type)?.trigger?.kind === "poll"
+          : nodeOf(node.type)?.trigger?.kind === "poll" ||
+              nodeOf(node.type)?.trigger?.kind === "error"
             ? (input.input ?? sampleOutputOf(node.type, node.config))
             : (input.input ?? {});
 

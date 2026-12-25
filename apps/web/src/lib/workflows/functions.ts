@@ -7,6 +7,7 @@ import {
   listWorkflowsInput,
   moveWorkflowInput,
   renameWorkflowInput,
+  setErrorWorkflowInput,
   publishWorkflowInput,
   saveDraftInput,
   setWorkflowActiveInput,
@@ -47,6 +48,13 @@ export const renameWorkflow = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const user = await requireUser();
     return service.renameWorkflow(user.id, data.workflowId, data.name);
+  });
+
+export const setErrorWorkflow = createServerFn({ method: "POST" })
+  .validator(setErrorWorkflowInput)
+  .handler(async ({ data }) => {
+    const user = await requireUser();
+    return service.setErrorWorkflow(user.id, data.workflowId, data.errorWorkflowId);
   });
 
 export const publishWorkflow = createServerFn({ method: "POST" })
