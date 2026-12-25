@@ -30,6 +30,47 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.34",
+    date: "2026-12-25",
+    title: "AI Agent, error handling and faster runs",
+    summary:
+      "Let a model call your nodes as tools with the new AI Agent, handle failures with retries, error outputs and error workflows, and run long workflows faster with less memory.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "AI Agent plugin that calls connected nodes as tools, with fromAI() fields and conversation memory.",
+          "Retry on fail and a time limit for each node.",
+          "An Error output on nodes and a Stop and Error node.",
+          "Error workflows: an Error Trigger starts a workflow when another one fails.",
+          "A link from replayed runs and error runs to the run they came from.",
+          "MCP tools to check usage, purge trashed items, duplicate and move workflows, set many secrets at once and listen for test requests.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "Long workflows run faster: steps are saved in batches, simple expressions skip the sandbox and HTTP connections are reused.",
+          "Idle servers use less memory.",
+          "Pages start loading as your pointer heads toward a link.",
+          "The docs have a new layout with section tabs, mobile navigation and plugin icons.",
+        ],
+      },
+      {
+        label: "Fixed",
+        items: [
+          "Security hardening for redirects, the private network guard, webhooks, polling triggers and many plugins.",
+          "Values filled in by expressions can no longer change the structure of JSON bodies, filters or lists.",
+          "Repeated webhook deliveries from services such as Slack and Exa no longer start a second run.",
+        ],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has two database migrations that add optional columns. They run on startup when AUTO_MIGRATE is true, which the Docker image sets by default. Some behavior is stricter, so check your workflows: a Wait resume address now works only for the Wait it was sent for, HTTP Request no longer sends a body to another host on redirect, and Discord no longer notifies roles filled in by an expression unless Mentions is set to allow it.",
+    },
+  },
+  {
     version: "0.1.33",
     date: "2026-12-25",
     title: "Nine new plugins and video blocks on the canvas",
