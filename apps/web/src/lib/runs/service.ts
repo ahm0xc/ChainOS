@@ -121,12 +121,18 @@ export async function getRun(userId: string, runId: string) {
     .innerJoin(workflowSnapshot, eq(workflowSnapshot.id, run.snapshotId))
     .where(and(eq(run.id, runId), eq(project.ownerId, userId)));
   if (!found) throw notFound();
-  const steps = await db
-    .select()
-    .from(runStep)
-    .where(eq(runStep.runId, found.run.id))
-    .orderBy(runStep.seq);
+  const [steps, [source]] = await Promise.all([
+    db.select().from(runStep).where(eq(runStep.runId, found.run.id)).orderBy(runStep.seq),
+    found.run.sourceRunId
+      ? db
+          .select({ id: run.id, workflowId: run.workflowId, workflowName: workflow.name })
+          .from(run)
+          .innerJoin(workflow, eq(workflow.id, run.workflowId))
+          .where(eq(run.id, found.run.sourceRunId))
+      : [],
+  ]);
   return {
+    source: source ?? null,
     run: toRunView(found.run),
     input: found.run.input ?? null,
     graph: found.graph,
@@ -228,7 +234,8 @@ export async function startRun(
         ? (input.input ?? schedulePayloadOf(scheduleOf(node.config), now, now))
         : node.type === "webhook_trigger"
           ? { method: "POST", headers: {}, query: {}, body: input.input ?? {} }
-          : nodeOf(node.type)?.trigger?.kind === "poll"
+          : nodeOf(node.type)?.trigger?.kind === "poll" ||
+              nodeOf(node.type)?.trigger?.kind === "error"
             ? (input.input ?? sampleOutputOf(node.type, node.config))
             : (input.input ?? {});
 
@@ -278,6 +285,7 @@ export async function replayRun(
     trigger,
     triggerNodeId: original.triggerNodeId,
     input: original.input ?? null,
+    sourceRunId: input.runId,
   });
   return { runId };
 }

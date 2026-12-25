@@ -1,6 +1,8 @@
 import {
   annotationColors,
   defaultHandle,
+  errorModes,
+  graphNodeSchema,
   jsonSchema,
   nodeKeyPattern,
   noteTextMax,
@@ -20,7 +22,7 @@ import {
   isTriggerType,
   nodeDefinitions,
   nodeOf,
-  outputHandlesOf,
+  nodeHandlesOf,
 } from "@repo/engine/registry";
 import { hasCycle } from "@repo/engine/validate";
 import { z } from "zod";
@@ -57,6 +59,12 @@ const configInput = z
   .describe("Node settings. See list_node_types for the fields each node type takes.");
 
 const positionInput = z.object({ x: z.number(), y: z.number() });
+const retryInput = graphNodeSchema.shape.retry
+  .unwrap()
+  .describe("Try the node again when it fails: maxTries 2-5, waitMs 0-5000 between tries.");
+const timeoutInput = graphNodeSchema.shape.timeoutMs
+  .unwrap()
+  .describe("Fail the node when it runs longer than this many milliseconds (1000-3600000).");
 
 const sizeInput = z.object({
   width: z.number().min(40).max(20_000),
@@ -94,7 +102,9 @@ export const graphOperation = z.discriminatedUnion("op", [
         "Name used to read this node in expressions, as nodes.<key>. Generated when left out.",
       ),
     config: configInput.optional(),
-    onError: z.enum(["stop", "continue"]).optional(),
+    onError: z.enum(errorModes).optional(),
+    retry: retryInput.optional(),
+    timeoutMs: timeoutInput.optional(),
     position: positionInput.optional(),
     after: z
       .object({
@@ -123,7 +133,9 @@ export const graphOperation = z.discriminatedUnion("op", [
       .boolean()
       .optional()
       .describe("Replace the whole config instead of merging the given fields into it."),
-    onError: z.enum(["stop", "continue"]).optional(),
+    onError: z.enum(errorModes).optional(),
+    retry: retryInput.nullable().optional().describe("null turns retries off."),
+    timeoutMs: timeoutInput.nullable().optional().describe("null removes the time limit."),
     position: positionInput.optional(),
   }),
   z.object({ op: z.literal("remove_node"), node: nodeRef }),
@@ -216,7 +228,7 @@ function checkConfig(node: GraphNode) {
 }
 
 function checkHandle(node: GraphNode, handle: string) {
-  const handles = outputHandlesOf(node.type, node.config).map((item) => item.id);
+  const handles = nodeHandlesOf(node).map((item) => item.id);
   if (!handles.includes(handle)) {
     throw new Error(
       `${node.key} has no output named ${handle}. Use one of: ${handles.join(", ")}.`,
@@ -370,6 +382,8 @@ export function applyOperations(
           position: operation.position ?? freePosition(graph, parent),
           config: { ...defaultConfigOf(operation.type), ...operation.config },
           onError: operation.onError ?? "stop",
+          ...(operation.retry ? { retry: operation.retry } : {}),
+          ...(operation.timeoutMs === undefined ? {} : { timeoutMs: operation.timeoutMs }),
         };
         checkConfig(node);
         graph.nodes.push(node);
@@ -393,9 +407,13 @@ export function applyOperations(
         }
         node.config = mergeConfig(node.config, operation.config, operation.replaceConfig ?? false);
         if (operation.onError) node.onError = operation.onError;
+        if (operation.retry === null) delete node.retry;
+        else if (operation.retry) node.retry = operation.retry;
+        if (operation.timeoutMs === null) delete node.timeoutMs;
+        else if (operation.timeoutMs !== undefined) node.timeoutMs = operation.timeoutMs;
         if (operation.position) node.position = operation.position;
         checkConfig(node);
-        const handles = new Set(outputHandlesOf(node.type, node.config).map((item) => item.id));
+        const handles = new Set(nodeHandlesOf(node).map((item) => item.id));
         const dropped = graph.edges.filter(
           (edge) => edge.source === node.id && !handles.has(edge.sourceHandle),
         );

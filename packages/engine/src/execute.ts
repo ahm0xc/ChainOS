@@ -1,7 +1,7 @@
-import { defaultHandle } from "./graph.ts";
+import { defaultHandle, errorHandle } from "./graph.ts";
 import type { GraphEdge, GraphNode, JsonValue } from "./graph.ts";
 import { createNodeRunner, isCoreLoop, messageOf, todayOf } from "./node-runner.ts";
-import type { ToolArgs } from "./node-runner.ts";
+import type { NodePause, ToolArgs } from "./node-runner.ts";
 import type { NodeResult, NodeToolResult } from "./plugins/contract.ts";
 import { registry as builtInRegistry } from "./plugins/registry.ts";
 import { createNodeTools, toolNodeIdsOf } from "./tools.ts";
@@ -42,6 +42,19 @@ function isNodeFailure(error: unknown): error is NodeFailure {
 
 function failed(message: string, nodeId: string | null, output: JsonValue = null): ExecuteResult {
   return { status: "error", output, error: { message, nodeId } };
+}
+
+function sleep(ms: number, signal: AbortSignal) {
+  if (ms <= 0 || signal.aborted) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    signal.addEventListener("abort", done, { once: true });
+  });
 }
 
 function compareNodes(a: GraphNode, b: GraphNode) {
@@ -251,6 +264,58 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     if (failureAbort.signal.aborted) throw abortedByFailure;
   }
 
+  function isRetryable(error: unknown) {
+    if (error === canceled || error === abortedByFailure || error === suspended) return false;
+    if (isSuspension(error) || isNodeFailure(error)) return false;
+    return !signal.aborted;
+  }
+
+  async function withRetries(
+    node: GraphNode,
+    attempt: (nodeSignal: AbortSignal) => Promise<NodeResult>,
+  ): Promise<NodeResult> {
+    const maxTries = node.retry?.maxTries ?? 1;
+    for (let tries = 1; ; tries++) {
+      try {
+        return await withTimeout(node, attempt);
+      } catch (error) {
+        if (tries >= maxTries || !isRetryable(error)) {
+          if (tries > 1 && isRetryable(error)) {
+            throw new Error(`${messageOf(error)} (failed after ${tries} tries)`);
+          }
+          throw error;
+        }
+        await sleep(node.retry?.waitMs ?? 0, signal);
+        throwIfAborted();
+      }
+    }
+  }
+
+  async function withTimeout(
+    node: GraphNode,
+    attempt: (nodeSignal: AbortSignal) => Promise<NodeResult>,
+  ): Promise<NodeResult> {
+    if (node.timeoutMs === undefined) return attempt(signal);
+    const timeout = new AbortController();
+    const nodeSignal = AbortSignal.any([signal, timeout.signal]);
+    const seconds = node.timeoutMs / 1000;
+    const timedOut = new Error(
+      `The node timed out after ${seconds} ${seconds === 1 ? "second" : "seconds"}.`,
+    );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const expiry = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        timeout.abort(timedOut);
+        reject(timedOut);
+      }, node.timeoutMs);
+    });
+    try {
+      return await Promise.race([attempt(nodeSignal), expiry]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function replayNode(
     node: GraphNode,
     loopValue: JsonValue,
@@ -309,26 +374,28 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
         registry,
         call: (tool, args) => callTool(tool, args, loopValue, `${key}/${toolCalls++}/`),
       });
+      const pause: NodePause = {
+        resumed: resumed
+          ? { payload: resumed.payload, state: resumed.wait.state, startedAt }
+          : null,
+        suspend: (request, state = null) => {
+          if (toolArgs) {
+            throw new Error(`${definition.label} cannot pause while an agent uses it as a tool.`);
+          }
+          if (!journaling) throw new Error(`${definition.label} cannot pause the run.`);
+          throw suspensionOf(request, state);
+        },
+      };
       const result = isCoreLoop(node, definition)
         ? await runLoop(node, loopValue, setInput, key, { seq: stepSeq, startedAt })
-        : await runner.runDefinition(node, definition, loopValue, setInput, {
-            pause: {
-              resumed: resumed
-                ? { payload: resumed.payload, state: resumed.wait.state, startedAt }
-                : null,
-              suspend: (request, state = null) => {
-                if (toolArgs) {
-                  throw new Error(
-                    `${definition.label} cannot pause while an agent uses it as a tool.`,
-                  );
-                }
-                if (!journaling) throw new Error(`${definition.label} cannot pause the run.`);
-                throw suspensionOf(request, state);
-              },
-            },
-            tools,
-            toolArgs,
-          });
+        : await withRetries(node, (nodeSignal) =>
+            runner.runDefinition(node, definition, loopValue, setInput, {
+              pause,
+              tools,
+              toolArgs,
+              nodeSignal,
+            }),
+          );
       const handles = result.handles ?? [defaultHandle];
       setNodeOutput(node.key, result.output);
       if (journaling) journal.entries[key] = { output: result.output, handles };
@@ -367,7 +434,7 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
         throw suspended;
       }
       const message = redactor.text(messageOf(error));
-      const output: JsonValue = node.onError === "continue" ? { error: message } : null;
+      const output: JsonValue = node.onError === "stop" ? null : { error: message };
       await emit({
         nodeId: node.id,
         seq: stepSeq,
@@ -378,10 +445,11 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
         startedAt,
         finishedAt: Date.now(),
       });
-      if (node.onError !== "continue") throw nodeFailure(message, node.id);
+      if (node.onError === "stop") throw nodeFailure(message, node.id);
+      const handles = [node.onError === "errorOutput" ? errorHandle : defaultHandle];
       setNodeOutput(node.key, output);
-      if (journaling) journal.entries[key] = { output, handles: [defaultHandle] };
-      return { handles: [defaultHandle], output };
+      if (journaling) journal.entries[key] = { output, handles };
+      return { handles, output };
     } finally {
       options.onNodeEnd?.(node.id);
     }

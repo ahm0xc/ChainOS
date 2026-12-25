@@ -1,0 +1,1 @@
+ALTER TABLE `workflow` ADD `error_workflow_id` text REFERENCES workflow(id) ON DELETE SET NULL;

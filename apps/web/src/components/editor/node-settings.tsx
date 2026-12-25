@@ -1,5 +1,12 @@
-import { nodeKeyPattern } from "@repo/engine/graph";
-import type { JsonValue } from "@repo/engine/graph";
+import {
+  errorModes,
+  maxNodeTimeoutMs,
+  maxNodeTries,
+  maxRetryWaitMs,
+  minNodeTimeoutMs,
+  nodeKeyPattern,
+} from "@repo/engine/graph";
+import type { ErrorMode, JsonValue, NodeRetry } from "@repo/engine/graph";
 import { isTriggerType, nodeOf, shownConfigOf } from "@repo/engine/registry";
 import { nodePermissionsOf, permissionLabelOf } from "@repo/engine/setup";
 import { DangerCircleIcon } from "@solar-icons/react/outline/danger-circle";
@@ -10,6 +17,7 @@ import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
 import { OptionSelect } from "~/components/ui/option-select";
+import { Switch } from "~/components/ui/switch";
 import { upstreamOf } from "~/lib/expressions/graph-scope";
 import type { NodeSample } from "~/lib/expressions/samples";
 import { lazyScope } from "~/lib/expressions/scope";
@@ -24,19 +32,154 @@ import { PollNote } from "./poll-note";
 import { SchedulePreview } from "./schedule-preview";
 import { WebhookUrls } from "./webhook-urls";
 
-const errorModes = [
+const errorModeOptions: { value: ErrorMode; label: string }[] = [
   { value: "stop", label: "Stop the run" },
   { value: "continue", label: "Continue" },
+  { value: "errorOutput", label: "Use error output" },
 ];
+
+const errorModeHelp: Record<ErrorMode, string> = {
+  stop: "The run fails here and the error workflow runs, if one is set.",
+  continue: "Passes { error } on through the normal output and keeps the run going.",
+  errorOutput:
+    "Adds an Error output. Failures follow it with { error } instead of stopping the run.",
+};
+
+function isErrorMode(value: string): value is ErrorMode {
+  return errorModes.some((mode) => mode === value);
+}
 
 export type NodeSettingsActions = {
   onConfigChange: (nodeId: string, name: string, value: JsonValue) => void;
   onKeyChange: (nodeId: string, key: string) => void;
-  onErrorModeChange: (nodeId: string, mode: "stop" | "continue") => void;
+  onErrorModeChange: (nodeId: string, mode: ErrorMode) => void;
+  onRunSettingsChange: (
+    nodeId: string,
+    settings: { retry?: NodeRetry; timeoutMs?: number },
+  ) => void;
   onListen: (nodeId: string) => void;
   onCancelListen: () => void;
   onConnectPlugin: (nodeId: string, plugin: string, install: string, label: string) => void;
 };
+
+const defaultRetry: NodeRetry = { maxTries: 3, waitMs: 1000 };
+
+function NumberSetting({
+  id,
+  label,
+  value,
+  min,
+  max,
+  unit,
+  disabled,
+  onCommit,
+}: {
+  id: string;
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  unit: string;
+  disabled: boolean;
+  onCommit: (value: number) => void;
+}) {
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Input
+        key={value}
+        id={id}
+        type="number"
+        inputMode="numeric"
+        min={min}
+        max={max}
+        defaultValue={value}
+        disabled={disabled}
+        onBlur={(event) => {
+          const parsed = Math.round(Number(event.currentTarget.value));
+          const next = Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : value;
+          if (next !== value) onCommit(next);
+          else event.currentTarget.value = String(value);
+        }}
+      />
+      <FieldDescription>
+        {min} to {max} {unit}.
+      </FieldDescription>
+    </Field>
+  );
+}
+
+function RunSettings({
+  idPrefix,
+  node,
+  disabled,
+  onChange,
+}: {
+  idPrefix: string;
+  node: FlowNode;
+  disabled: boolean;
+  onChange: (settings: { retry?: NodeRetry; timeoutMs?: number }) => void;
+}) {
+  const { retry, timeoutMs } = node.data;
+  return (
+    <>
+      <Field orientation="horizontal" className="justify-between">
+        <FieldLabel htmlFor={`${idPrefix}-retry`}>Retry on fail</FieldLabel>
+        <Switch
+          id={`${idPrefix}-retry`}
+          checked={retry !== undefined}
+          disabled={disabled}
+          onCheckedChange={(checked) => onChange({ retry: checked ? defaultRetry : undefined })}
+        />
+      </Field>
+      {retry ? (
+        <>
+          <NumberSetting
+            id={`${idPrefix}-max-tries`}
+            label="Max tries"
+            value={retry.maxTries}
+            min={2}
+            max={maxNodeTries}
+            unit="tries"
+            disabled={disabled}
+            onCommit={(maxTries) => onChange({ retry: { ...retry, maxTries } })}
+          />
+          <NumberSetting
+            id={`${idPrefix}-retry-wait`}
+            label="Wait between tries"
+            value={retry.waitMs}
+            min={0}
+            max={maxRetryWaitMs}
+            unit="ms"
+            disabled={disabled}
+            onCommit={(waitMs) => onChange({ retry: { ...retry, waitMs } })}
+          />
+        </>
+      ) : null}
+      <Field orientation="horizontal" className="justify-between">
+        <FieldLabel htmlFor={`${idPrefix}-timeout`}>Time limit</FieldLabel>
+        <Switch
+          id={`${idPrefix}-timeout`}
+          checked={timeoutMs !== undefined}
+          disabled={disabled}
+          onCheckedChange={(checked) => onChange({ timeoutMs: checked ? 30_000 : undefined })}
+        />
+      </Field>
+      {timeoutMs === undefined ? null : (
+        <NumberSetting
+          id={`${idPrefix}-timeout-ms`}
+          label="Fail after"
+          value={timeoutMs / 1000}
+          min={minNodeTimeoutMs / 1000}
+          max={maxNodeTimeoutMs / 1000}
+          unit="seconds"
+          disabled={disabled}
+          onCommit={(seconds) => onChange({ timeoutMs: seconds * 1000 })}
+        />
+      )}
+    </>
+  );
+}
 
 function keyIssueOf(key: string, node: FlowNode, nodes: FlowNode[]) {
   if (!nodeKeyPattern.test(key) || key.length > 64) {
@@ -175,6 +318,7 @@ export function NodeSettings({
 }) {
   const idPrefix = idPrefixOverride ?? node.id;
   const view = nodeViewOf(node.data.nodeType);
+  const stopsRun = node.data.nodeType === "stop_and_error";
   const { definition } = view;
   const config = shownConfigOf(node.data.nodeType, node.data.config);
   const fields = (definition?.fields ?? []).filter((spec) => isFieldVisible(spec, config));
@@ -254,22 +398,28 @@ export function NodeSettings({
       {definition?.trigger?.kind === "poll" ? (
         <PollNote definition={definition} config={config} />
       ) : null}
-      {view.isTrigger ? null : (
+      {view.isTrigger || stopsRun ? null : (
         <Field>
           <FieldLabel htmlFor={`${idPrefix}-on-error`}>On error</FieldLabel>
           <OptionSelect
             id={`${idPrefix}-on-error`}
             value={node.data.onError}
-            options={errorModes}
+            options={errorModeOptions}
             disabled={readOnly}
-            onChange={(mode) =>
-              actions.onErrorModeChange(node.id, mode === "continue" ? "continue" : "stop")
-            }
+            onChange={(mode) => {
+              if (isErrorMode(mode)) actions.onErrorModeChange(node.id, mode);
+            }}
           />
-          <FieldDescription>
-            Continue passes an error value on and keeps the run going.
-          </FieldDescription>
+          <FieldDescription>{errorModeHelp[node.data.onError]}</FieldDescription>
         </Field>
+      )}
+      {view.isTrigger || stopsRun || node.data.nodeType === "loop" ? null : (
+        <RunSettings
+          idPrefix={idPrefix}
+          node={node}
+          disabled={readOnly}
+          onChange={(settings) => actions.onRunSettingsChange(node.id, settings)}
+        />
       )}
       {view.isTrigger ? null : (
         <AvailableData

@@ -188,6 +188,22 @@ export const corePlugin = definePlugin({
         },
       ],
     },
+    error_trigger: {
+      kind: "error",
+      label: "Error Trigger",
+      description: "Start when another workflow fails.",
+      category: "trigger",
+      keyPrefix: "error",
+      icon: "Warning",
+      docs: {
+        result:
+          "{ workflow: { id, name }, run: { id, url, trigger, startedAt, finishedAt }, error: { message, nodeId, nodeKey, nodeType } }. Pick this workflow as the error workflow in another workflow's settings, and publish it. It runs when that workflow fails, except for runs started by hand.",
+      },
+      config: coreConfigSchemas.error_trigger,
+      output: coreOutputs.error_trigger,
+      sample: coreSamples.error_trigger,
+      fields: [],
+    },
     schedule_trigger: {
       kind: "schedule",
       label: "Schedule Trigger",
@@ -687,6 +703,34 @@ export const corePlugin = definePlugin({
           );
         }
         return done(result.output);
+      },
+    },
+    stop_and_error: {
+      label: "Stop and Error",
+      description: "Fail the run on purpose with your own message.",
+      category: "logic",
+      keyPrefix: "stop",
+      icon: "Warning",
+      docs: {
+        result:
+          "Nothing. The run fails with the message, and the error workflow runs if one is set.",
+        outputs: "none",
+      },
+      config: coreConfigSchemas.stop_and_error,
+      output: coreOutputs.stop_and_error,
+      fields: [
+        {
+          kind: "textarea",
+          name: "message",
+          label: "Error message",
+          placeholder: "The order {{ trigger.id }} has no customer.",
+        },
+      ],
+      outputs: () => [],
+      run: async ({ config, evaluate, setInput }) => {
+        const message = String((await resolveTemplate(config.message, evaluate)) ?? "").trim();
+        setInput({ message });
+        throw new Error(message === "" ? "The workflow was stopped." : message);
       },
     },
     storage: {

@@ -16,6 +16,7 @@ type Reply = (request: ChatRequest) => JsonValue;
 let server: ReturnType<typeof Bun.serve>;
 let replies: Reply[] = [];
 let requests: ChatRequest[] = [];
+let flakyCalls = 0;
 
 beforeAll(() => {
   server = Bun.serve({
@@ -24,6 +25,12 @@ beforeAll(() => {
     fetch: async (request) => {
       const url = new URL(request.url);
       if (url.pathname === "/v1/models") return Response.json({ data: [{ id: "m" }] });
+      if (url.pathname === "/flaky") {
+        flakyCalls++;
+        return flakyCalls === 1
+          ? Response.json({ error: "busy" }, { status: 503 })
+          : Response.json({ ok: true });
+      }
       const body = (await request.json()) as ChatRequest;
       requests.push(body);
       const reply = replies.shift();
@@ -41,6 +48,7 @@ afterAll(() => {
 beforeEach(() => {
   replies = [];
   requests = [];
+  flakyCalls = 0;
 });
 
 function answer(text: string): Reply {
@@ -247,6 +255,20 @@ describe("ai agent", () => {
       role: "tool",
       content: JSON.stringify({ error: "Service down" }),
     });
+  });
+
+  test("a tool node retries on failure when it has retries set", async () => {
+    const graph = agentGraph();
+    graph.nodes[2] = {
+      ...node("weather", "http_request", { url: `${baseUrl()}/flaky`, method: "GET" }),
+      retry: { maxTries: 2, waitMs: 0 },
+    };
+    replies = [callTools({ name: "weather", args: {} }), answer("Worked.")];
+    const { result, steps } = await run(graph);
+
+    expect(result.status).toBe("success");
+    expect(flakyCalls).toBe(2);
+    expect(outputOf(steps, "agent_1").steps).toMatchObject([{ tool: "weather", error: null }]);
   });
 
   test("unknown tools and broken arguments are reported back to the model", async () => {

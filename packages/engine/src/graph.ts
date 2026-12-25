@@ -6,6 +6,12 @@ export type NodeType = string;
 
 export const defaultHandle = "out";
 
+export const errorHandle = "error";
+
+export const errorModes = ["stop", "continue", "errorOutput"] as const;
+
+export type ErrorMode = (typeof errorModes)[number];
+
 export const nodeKeyPattern = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 
 export type JsonValue =
@@ -18,13 +24,27 @@ export type JsonValue =
 
 export const jsonSchema: z.ZodType<JsonValue> = z.json();
 
+export const maxNodeTries = 5;
+export const maxRetryWaitMs = 5000;
+export const minNodeTimeoutMs = 1000;
+export const maxNodeTimeoutMs = 60 * 60_000;
+
+export const nodeRetrySchema = z.object({
+  maxTries: z.number().int().min(2).max(maxNodeTries).default(3),
+  waitMs: z.number().int().min(0).max(maxRetryWaitMs).default(1000),
+});
+
+export type NodeRetry = z.infer<typeof nodeRetrySchema>;
+
 export const graphNodeSchema = z.object({
   id: z.string().min(1).max(64),
   type: z.string().max(128).regex(nodeTypePattern),
   key: z.string().regex(nodeKeyPattern).max(64),
   position: z.object({ x: z.number(), y: z.number() }),
   config: z.record(z.string(), jsonSchema),
-  onError: z.enum(["stop", "continue"]).default("stop"),
+  onError: z.enum(errorModes).default("stop"),
+  retry: nodeRetrySchema.optional(),
+  timeoutMs: z.number().int().min(minNodeTimeoutMs).max(maxNodeTimeoutMs).optional(),
 });
 
 export const graphEdgeSchema = z.object({
@@ -144,6 +164,10 @@ export function canonicalGraphJson(graph: WorkflowGraph) {
       position: { x: node.position.x, y: node.position.y },
       config: sortKeysDeep(node.config),
       onError: node.onError,
+      ...(node.retry
+        ? { retry: { maxTries: node.retry.maxTries, waitMs: node.retry.waitMs } }
+        : {}),
+      ...(node.timeoutMs === undefined ? {} : { timeoutMs: node.timeoutMs }),
     }));
   const edges = [...graph.edges]
     .sort((a, b) => a.id.localeCompare(b.id))

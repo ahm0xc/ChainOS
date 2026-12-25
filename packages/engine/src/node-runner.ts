@@ -36,7 +36,12 @@ export type NodePause = Pick<NodeContext<unknown>, "resumed" | "suspend">;
 
 export type ToolArgs = { [key: string]: JsonValue };
 
-export type NodeExtras = { pause?: NodePause; tools?: NodeTool[]; toolArgs?: ToolArgs | null };
+export type NodeExtras = {
+  pause?: NodePause;
+  tools?: NodeTool[];
+  toolArgs?: ToolArgs | null;
+  nodeSignal?: AbortSignal;
+};
 
 export function messageOf(error: unknown) {
   return error instanceof Error ? error.message : String(error);
@@ -203,7 +208,7 @@ export function createNodeRunner(options: NodeRunnerOptions) {
     setInput: (input: JsonValue) => void,
     extras: NodeExtras = {},
   ): Promise<NodeResult> {
-    const { pause, tools = [], toolArgs = null } = extras;
+    const { pause, tools = [], toolArgs = null, nodeSignal } = extras;
     if (definition.isTrigger) {
       setInput(null);
       const continues = definition.trigger?.webhook?.continues?.(options.triggerPayload) ?? true;
@@ -216,7 +221,12 @@ export function createNodeRunner(options: NodeRunnerOptions) {
     const { config, resolved } = await configOf(node, definition, evalExpression);
     if (resolved !== null) setInput(resolved);
     return definition.run({
-      ...createPluginContext({ plugin: definition.plugin, host, limits, signal }),
+      ...createPluginContext({
+        plugin: definition.plugin,
+        host,
+        limits,
+        signal: nodeSignal ?? signal,
+      }),
       node,
       config,
       installed: found?.values ?? null,

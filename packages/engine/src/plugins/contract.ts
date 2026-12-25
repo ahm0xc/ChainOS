@@ -283,6 +283,7 @@ export type TriggerSpec<TConfig> =
   | { kind: "manual" }
   | { kind: "schedule" }
   | { kind: "form" }
+  | { kind: "error" }
   | WebhookTriggerSpec<TConfig>
   | PollTriggerSpec<TConfig>;
 
