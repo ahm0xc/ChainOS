@@ -23,19 +23,17 @@ export function Card({ title, href, icon, iconDark, children }: CardProps) {
   const dark = text(iconDark);
   return (
     <div className="card">
-      {light ? (
-        <span className="card__icon" aria-hidden="true">
-          <img
-            className={dark ? "card__img card__img--light" : "card__img"}
-            src={iconDir + light}
-            alt=""
-          />
-          {dark ? <img className="card__img card__img--dark" src={iconDir + dark} alt="" /> : null}
-        </span>
-      ) : null}
-      <a className="card__link" href={text(href)}>
-        {text(title) ?? ""}
-      </a>
+      <div className="card__head">
+        {light ? (
+          <span className="card__icon" aria-hidden="true">
+            <img className={dark ? "light-only" : undefined} src={iconDir + light} alt="" />
+            {dark ? <img className="dark-only" src={iconDir + dark} alt="" /> : null}
+          </span>
+        ) : null}
+        <a className="card__link" href={text(href)}>
+          {text(title) ?? ""}
+        </a>
+      </div>
       <div className="card__body">{children}</div>
     </div>
   );

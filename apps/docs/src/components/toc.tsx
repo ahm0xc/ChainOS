@@ -1,34 +1,48 @@
 import type { TocLink } from "hamur/markdown";
+import { useEffect, useRef } from "react";
 
-function TocItem({ link }: { link: TocLink }) {
-  return (
-    <li>
-      <a href={`#${link.id}`}>{link.text}</a>
-      {link.children.length ? (
-        <ul className="nested">
-          {link.children.map((child) => (
-            <li key={child.id}>
-              <a href={`#${child.id}`}>{child.text}</a>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </li>
-  );
+import { bindTocSpy } from "../lib/toc-spy.ts";
+
+interface FlatLink {
+  id: string;
+  text: string;
+  level: number;
+}
+
+function flatten(links: TocLink[], level = 0): FlatLink[] {
+  return links.flatMap((link) => [
+    { id: link.id, text: link.text, level },
+    ...flatten(link.children, level + 1),
+  ]);
 }
 
 export function Toc({ links }: { links: TocLink[] }) {
-  if (!links.length) return null;
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => (ref.current ? bindTocSpy(ref.current) : undefined), [links]);
+
   return (
-    <nav className="toc" aria-labelledby="on-this-page">
+    <div className="toc" ref={ref}>
       <p className="label" id="on-this-page">
         On this page
       </p>
-      <ul>
-        {links.map((link) => (
-          <TocItem key={link.id} link={link} />
-        ))}
-      </ul>
-    </nav>
+      <nav aria-labelledby="on-this-page">
+        <span className="toc-progress" aria-hidden="true" />
+        <ul>
+          {flatten(links).map((link) => (
+            <li key={link.id}>
+              <a
+                className="toc-link"
+                href={`#${link.id}`}
+                title={link.text}
+                style={{ paddingInlineStart: `${0.75 + link.level * 0.75}rem` }}
+              >
+                {link.text}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </div>
   );
 }

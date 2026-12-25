@@ -3,6 +3,11 @@
   "extends": ["//"],
   "tasks": {
     "build": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/landing/src/changelog.ts",
+        "$TURBO_ROOT$/apps/web/public/plugin-icons/**"
+      ],
       "outputs": [".output/**"]
     }
   }

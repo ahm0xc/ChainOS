@@ -17,7 +17,11 @@ export default function DefaultLayout({ children }: { children?: ReactNode }) {
   const { sidebar } = useRuntimeConfig().public as { sidebar: SidebarSection[] };
   const nav = sidebar.find((entry) => entry.label === section.label);
   return (
-    <Shell path={path} aside={nav ? <DocsNav section={nav} path={withSlash(path)} /> : null}>
+    <Shell
+      path={withSlash(path)}
+      sidebar={sidebar}
+      aside={nav ? <DocsNav section={nav} path={withSlash(path)} /> : null}
+    >
       {children}
     </Shell>
   );

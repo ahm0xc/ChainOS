@@ -1,13 +1,22 @@
 import content from "@hamur/content";
 import { defineConfig } from "hamur";
 
+import { releases } from "../landing/src/changelog.ts";
+import { copyPluginIcons } from "./src/lib/copy-plugin-icons.ts";
 import { resolveSidebar } from "./src/lib/sidebar.ts";
+import { writePageIcons } from "./src/lib/write-page-icons.ts";
+import { writeRawPages } from "./src/lib/write-raw-pages.ts";
 import { writeSearchIndex } from "./src/lib/write-search-index.ts";
 
 const base = "/";
 const sidebar = await resolveSidebar(`${import.meta.dir}/content`);
 
-await writeSearchIndex(import.meta.dir, base, sidebar);
+await Promise.all([
+  writeSearchIndex(import.meta.dir, base, sidebar),
+  writeRawPages(import.meta.dir, sidebar),
+  writePageIcons(import.meta.dir, sidebar),
+  copyPluginIcons(import.meta.dir),
+]);
 
 export default defineConfig(() => ({
   srcDir: "src",
@@ -33,7 +42,7 @@ export default defineConfig(() => ({
       ],
     },
   },
-  runtimeConfig: { public: { sidebar } },
+  runtimeConfig: { public: { sidebar, release: `v${releases[0]!.version}` } },
   markdown: { highlight: false },
   routeRules: {
     "/": { redirect: "/general/getting-started/introduction/" },

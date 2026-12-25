@@ -3,7 +3,7 @@ import { definePlugin } from "hamur/app";
 import { bindSearch } from "../components/search/search-loader.ts";
 
 const themeKey = "starlight-theme";
-const menuScrollKey = "docs-menu-scroll";
+const scrolledAfter = 8;
 const feedbackFor = 1500;
 const feedbackGone = 2500;
 
@@ -51,20 +51,14 @@ function markScrollableCode() {
   }
 }
 
-function saveMenuScroll() {
-  const menu = document.querySelector(".docs-menu");
-  if (menu) sessionStorage.setItem(menuScrollKey, String(menu.scrollTop));
-}
-
-function restoreMenuScroll() {
-  const menu = document.querySelector(".docs-menu");
-  const saved = Number(sessionStorage.getItem(menuScrollKey));
-  if (menu && saved) menu.scrollTop = saved;
+function markScrolled() {
+  document.documentElement.toggleAttribute("data-scrolled", window.scrollY > scrolledAfter);
 }
 
 function bindDocs() {
   applyStoredTheme();
-  window.addEventListener("pagehide", saveMenuScroll);
+  markScrolled();
+  window.addEventListener("scroll", markScrolled, { passive: true });
   window.addEventListener("resize", markScrollableCode, { passive: true });
 
   document.addEventListener("click", (event) => {
@@ -76,14 +70,9 @@ function bindDocs() {
   });
 }
 
-function enhancePage() {
-  restoreMenuScroll();
-  markScrollableCode();
-}
-
 export default definePlugin((app) => {
   bindDocs();
   bindSearch();
-  app.hooks.hook("app:mounted", enhancePage);
-  app.hooks.hook("page:finish", enhancePage);
+  app.hooks.hook("app:mounted", markScrollableCode);
+  app.hooks.hook("page:finish", markScrollableCode);
 });

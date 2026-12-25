@@ -1,20 +1,22 @@
 import search from "../assets/search.svg?raw";
 import { Icon } from "./icon.tsx";
 
-export function SearchTrigger() {
+export function SearchTrigger({ expanded = false }: { expanded?: boolean }) {
   return (
     <button
-      className="search-trigger"
+      className={expanded ? "search-trigger expanded" : "search-trigger"}
       type="button"
       aria-label="Search the docs"
       aria-haspopup="dialog"
     >
-      <Icon svg={search} className="search-icon" />
+      {expanded ? <Icon svg={search} /> : null}
       <span className="search-label">Search</span>
-      <kbd className="search-key">
-        <span className="key-mac">⌘K</span>
-        <span className="key-other">Ctrl+K</span>
-      </kbd>
+      {expanded ? null : (
+        <kbd className="search-key">
+          <span className="key-mac">⌘ K</span>
+          <span className="key-other">Ctrl K</span>
+        </kbd>
+      )}
     </button>
   );
 }
