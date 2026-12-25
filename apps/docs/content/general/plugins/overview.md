@@ -3,10 +3,11 @@ title: Plugins
 description: Add nodes for outside services by saving their credentials once.
 ---
 
-A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has thirty-three:
+A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS has thirty-four:
 
 | Plugin                                                   | What it does                                                               |
 | -------------------------------------------------------- | -------------------------------------------------------------------------- |
+| [AI Agent](/general/plugins/ai-agent/)                   | Let a model call other nodes as tools and remember conversations.          |
 | [Airtable](/general/plugins/airtable/)                   | Read and change records, and react to new and changed ones.                |
 | [Calendly](/general/plugins/calendly/)                   | React to bookings and cancellations, and manage meetings and availability. |
 | [Clerk](/general/plugins/clerk/)                         | Manage users, organizations and invitations, and react to sign-ups.        |

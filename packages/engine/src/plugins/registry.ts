@@ -1,5 +1,6 @@
 import { defaultHandle } from "../graph.ts";
 import type { JsonValue, WorkflowGraph } from "../graph.ts";
+import { aiAgentPlugin } from "./ai-agent/index.ts";
 import { airtablePlugin } from "./airtable/index.ts";
 import { calendarPlugin } from "./calendar/index.ts";
 import { calendlyPlugin } from "./calendly/index.ts";
@@ -90,6 +91,7 @@ export type RegisteredNode = {
   install: RegisteredInstall | null;
   templates: "resolve" | "raw";
   suspends: boolean;
+  toolHandle: string | null;
   docs: NodeDocs;
   isTrigger: boolean;
   trigger: {
@@ -190,6 +192,7 @@ function registerNode(
     install,
     templates: definition.templates ?? "resolve",
     suspends: definition.suspends ?? false,
+    toolHandle: definition.toolHandle ?? null,
     docs: definition.docs ?? {},
     isTrigger,
     trigger,
@@ -336,6 +339,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   calendlyPlugin,
   icloudPlugin,
   icloudMailPlugin,
+  aiAgentPlugin,
   openrouterPlugin,
   elevenlabsPlugin,
   firecrawlPlugin,

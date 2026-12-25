@@ -1,8 +1,10 @@
 import { defaultHandle } from "./graph.ts";
 import type { GraphEdge, GraphNode, JsonValue } from "./graph.ts";
 import { createNodeRunner, isCoreLoop, messageOf, todayOf } from "./node-runner.ts";
-import type { NodeResult } from "./plugins/contract.ts";
+import type { ToolArgs } from "./node-runner.ts";
+import type { NodeResult, NodeToolResult } from "./plugins/contract.ts";
 import { registry as builtInRegistry } from "./plugins/registry.ts";
+import { createNodeTools, toolNodeIdsOf } from "./tools.ts";
 import type {
   ExecuteOptions,
   ExecuteResult,
@@ -128,6 +130,7 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
   }
 
   const bodies = new Map<string, Set<string>>();
+  const toolNodeIds = toolNodeIdsOf(graph, registry);
 
   function bodyOf(loopId: string) {
     let body = bodies.get(loopId);
@@ -139,7 +142,7 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
   }
 
   function ownNodes(members: Set<string>) {
-    const own = new Set(members);
+    const own = new Set([...members].filter((id) => !toolNodeIds.has(id)));
     for (const id of members) {
       if (nodeById.get(id)?.type !== "loop") continue;
       for (const inner of bodyOf(id)) own.delete(inner);
@@ -260,7 +263,27 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     return { handles: entry.handles, output: entry.output };
   }
 
-  async function executeNode(node: GraphNode, loopValue: JsonValue, path: string) {
+  async function callTool(
+    tool: GraphNode,
+    args: ToolArgs,
+    loopValue: JsonValue,
+    path: string,
+  ): Promise<NodeToolResult> {
+    try {
+      const { output } = await executeNode(tool, loopValue, path, args);
+      return { output, error: null };
+    } catch (error) {
+      if (isNodeFailure(error)) return { output: null, error: error.message };
+      throw error;
+    }
+  }
+
+  async function executeNode(
+    node: GraphNode,
+    loopValue: JsonValue,
+    path: string,
+    toolArgs: ToolArgs | null = null,
+  ) {
     throwIfAborted();
     const key = path + node.id;
     const entry = journal.entries[key];
@@ -278,16 +301,33 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     try {
       if (parked) throw suspensionOf(parked.request, parked.state);
       const definition = runner.definitionOf(node);
+      let toolCalls = 0;
+      const tools = createNodeTools({
+        graph,
+        node,
+        definition,
+        registry,
+        call: (tool, args) => callTool(tool, args, loopValue, `${key}/${toolCalls++}/`),
+      });
       const result = isCoreLoop(node, definition)
         ? await runLoop(node, loopValue, setInput, key, { seq: stepSeq, startedAt })
         : await runner.runDefinition(node, definition, loopValue, setInput, {
-            resumed: resumed
-              ? { payload: resumed.payload, state: resumed.wait.state, startedAt }
-              : null,
-            suspend: (request, state = null) => {
-              if (!journaling) throw new Error(`${definition.label} cannot pause the run.`);
-              throw suspensionOf(request, state);
+            pause: {
+              resumed: resumed
+                ? { payload: resumed.payload, state: resumed.wait.state, startedAt }
+                : null,
+              suspend: (request, state = null) => {
+                if (toolArgs) {
+                  throw new Error(
+                    `${definition.label} cannot pause while an agent uses it as a tool.`,
+                  );
+                }
+                if (!journaling) throw new Error(`${definition.label} cannot pause the run.`);
+                throw suspensionOf(request, state);
+              },
             },
+            tools,
+            toolArgs,
           });
       const handles = result.handles ?? [defaultHandle];
       setNodeOutput(node.key, result.output);

@@ -165,6 +165,16 @@ export type PluginContext = {
   signal?: AbortSignal;
 };
 
+export type NodeToolResult = { output: JsonValue; error: string | null };
+
+export type NodeTool = {
+  name: string;
+  nodeId: string;
+  description: string;
+  parameters: { [key: string]: JsonValue };
+  call: (args: { [key: string]: JsonValue }) => Promise<NodeToolResult>;
+};
+
 export type NodeContext<TConfig> = PluginContext & {
   node: GraphNode;
   config: TConfig;
@@ -177,6 +187,7 @@ export type NodeContext<TConfig> = PluginContext & {
   setInput: (input: JsonValue) => void;
   resumed: { payload: JsonValue; state: JsonValue; startedAt: number } | null;
   suspend: (request: WaitRequest, state?: JsonValue) => never;
+  tools: NodeTool[];
 };
 
 export type ConfigSchema = z.ZodObject;
@@ -193,6 +204,8 @@ type NodeBase<TConfig extends ConfigSchema> = {
   install?: string;
   templates?: "resolve" | "raw";
   suspends?: boolean;
+  // Nodes connected to this output are not run in turn. They become tools the node calls while it runs.
+  toolHandle?: string;
   docs?: NodeDocs;
   output?: OutputShape | ((config: z.output<TConfig>) => OutputShape);
   sample?: JsonValue | ((config: z.output<TConfig>) => JsonValue);

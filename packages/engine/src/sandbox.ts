@@ -8,7 +8,7 @@ import type { QuickJSContext, QuickJSHandle } from "quickjs-emscripten-core";
 
 import type { JsonValue } from "./graph.ts";
 
-export type SandboxScopeName = "trigger" | "nodes" | "secrets" | "loop" | "run";
+export type SandboxScopeName = "trigger" | "nodes" | "secrets" | "loop" | "run" | "tool";
 
 export type Sandbox = {
   setGlobal: (name: SandboxScopeName, value: JsonValue) => void;
@@ -40,6 +40,14 @@ globalThis.trigger = null
 globalThis.nodes = {}
 globalThis.secrets = {}
 globalThis.loop = null
+globalThis.tool = null
+globalThis.fromAI = (name, description, type, fallback) => {
+  const args = globalThis.tool
+  if (args && Object.prototype.hasOwnProperty.call(args, name) && args[name] !== null) return args[name]
+  if (fallback !== undefined) return fallback
+  if (args) return null
+  throw new Error('fromAI("' + name + '") only has a value when an AI Agent calls this node as a tool. Give it a default to test the node, such as fromAI("' + name + '", "", "string", "example").')
+}
 globalThis.console = { log() {}, info() {}, warn() {}, error() {}, debug() {} }
 globalThis.__encode = (value) => {
   if (value === undefined) return 'null'

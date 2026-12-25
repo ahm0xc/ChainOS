@@ -8,6 +8,7 @@ import type {
   InstalledPlugin,
   NodeContext,
   NodeResult,
+  NodeTool,
 } from "./plugins/contract.ts";
 import { coreConfigSchemas } from "./plugins/core/schemas.ts";
 import { installedPluginField } from "./plugins/registry.ts";
@@ -32,6 +33,10 @@ export type NodeRunnerOptions = {
 };
 
 export type NodePause = Pick<NodeContext<unknown>, "resumed" | "suspend">;
+
+export type ToolArgs = { [key: string]: JsonValue };
+
+export type NodeExtras = { pause?: NodePause; tools?: NodeTool[]; toolArgs?: ToolArgs | null };
 
 export function messageOf(error: unknown) {
   return error instanceof Error ? error.message : String(error);
@@ -68,6 +73,7 @@ export function createNodeRunner(options: NodeRunnerOptions) {
   let sandbox: Sandbox | null = null;
   let sandboxPromise = null as Promise<Sandbox> | null;
   let activeLoopValue: JsonValue = null;
+  let activeToolArgs: ToolArgs | null = null;
 
   async function sandboxOf() {
     if (sandbox) return sandbox;
@@ -82,7 +88,9 @@ export function createNodeRunner(options: NodeRunnerOptions) {
         created.setGlobal("nodes", nodes);
         created.setGlobal("loop", null);
         created.setGlobal("run", options.run ?? null);
+        created.setGlobal("tool", null);
         activeLoopValue = null;
+        activeToolArgs = null;
         sandbox = created;
         return created;
       });
@@ -90,15 +98,20 @@ export function createNodeRunner(options: NodeRunnerOptions) {
     return sandboxPromise;
   }
 
-  function syncLoop(active: Sandbox, loopValue: JsonValue) {
-    if (loopValue === activeLoopValue) return;
-    active.setGlobal("loop", loopValue);
-    activeLoopValue = loopValue;
+  function syncScope(active: Sandbox, loopValue: JsonValue, toolArgs: ToolArgs | null) {
+    if (loopValue !== activeLoopValue) {
+      active.setGlobal("loop", loopValue);
+      activeLoopValue = loopValue;
+    }
+    if (toolArgs !== activeToolArgs) {
+      active.setGlobal("tool", toolArgs);
+      activeToolArgs = toolArgs;
+    }
   }
 
-  async function evaluate(expression: string, loopValue: JsonValue) {
+  async function evaluate(expression: string, loopValue: JsonValue, toolArgs: ToolArgs | null) {
     const active = await sandboxOf();
-    syncLoop(active, loopValue);
+    syncScope(active, loopValue, toolArgs);
     try {
       return active.evaluate(expression);
     } catch (error) {
@@ -106,9 +119,9 @@ export function createNodeRunner(options: NodeRunnerOptions) {
     }
   }
 
-  async function runCode(code: string, loopValue: JsonValue) {
+  async function runCode(code: string, loopValue: JsonValue, toolArgs: ToolArgs | null) {
     const active = await sandboxOf();
-    syncLoop(active, loopValue);
+    syncScope(active, loopValue, toolArgs);
     return active.runCode(code);
   }
 
@@ -188,16 +201,17 @@ export function createNodeRunner(options: NodeRunnerOptions) {
     definition: RegisteredNode,
     loopValue: JsonValue,
     setInput: (input: JsonValue) => void,
-    pause?: NodePause,
+    extras: NodeExtras = {},
   ): Promise<NodeResult> {
+    const { pause, tools = [], toolArgs = null } = extras;
     if (definition.isTrigger) {
       setInput(null);
       const continues = definition.trigger?.webhook?.continues?.(options.triggerPayload) ?? true;
       return { output: options.triggerPayload, ...(continues ? {} : { handles: [] }) };
     }
     if (!definition.run) throw new Error(`${definition.label} cannot run on its own.`);
-    const evalExpression = (expression: string) => evaluate(expression, loopValue);
-    const runScript = (code: string) => runCode(code, loopValue);
+    const evalExpression = (expression: string) => evaluate(expression, loopValue, toolArgs);
+    const runScript = (code: string) => runCode(code, loopValue, toolArgs);
     const found = installedOf(node, definition);
     const { config, resolved } = await configOf(node, definition, evalExpression);
     if (resolved !== null) setInput(resolved);
@@ -222,6 +236,7 @@ export function createNodeRunner(options: NodeRunnerOptions) {
             `${definition.label} would pause the run here, which a node test cannot do. Run the workflow to try it.`,
           );
         }),
+      tools,
     });
   }
 
@@ -232,7 +247,7 @@ export function createNodeRunner(options: NodeRunnerOptions) {
   ) {
     const config = coreConfigSchemas.loop.parse(node.config);
     const items = await resolveTemplate(config.items, (expression) =>
-      evaluate(expression, loopValue),
+      evaluate(expression, loopValue, null),
     );
     setInput({ items });
     if (!Array.isArray(items)) {

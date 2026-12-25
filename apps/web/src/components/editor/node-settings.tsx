@@ -117,8 +117,18 @@ function availablePathsOf(
   secretNames: string[],
 ) {
   const upstream = upstreamOf(node.id, edges);
-  const before = nodes.filter((other) => upstream.has(other.id));
+  const agents = new Set(
+    edges
+      .filter((edge) => {
+        const source = nodes.find((other) => other.id === edge.source);
+        const handle = source ? nodeOf(source.data.nodeType)?.toolHandle : null;
+        return edge.target === node.id && handle && edge.sourceHandle === handle;
+      })
+      .map((edge) => edge.source),
+  );
+  const before = nodes.filter((other) => upstream.has(other.id) && !agents.has(other.id));
   return [
+    ...(agents.size > 0 ? ['fromAI("name", "description")'] : []),
     "trigger",
     ...before
       .filter((other) => !isTriggerType(other.data.nodeType))

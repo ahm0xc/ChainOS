@@ -3,6 +3,7 @@ import type { JsonValue } from "./graph.ts";
 import { createNodeRunner, isCoreLoop, messageOf, todayOf } from "./node-runner.ts";
 import type { NodeResult } from "./plugins/contract.ts";
 import { registry as builtInRegistry } from "./plugins/registry.ts";
+import { createNodeTools } from "./tools.ts";
 import type { NodeTestOptions, NodeTestResult } from "./types.ts";
 
 const loopItemsWarning =
@@ -74,12 +75,35 @@ export async function runSingleNode(options: NodeTestOptions): Promise<NodeTestR
     if (signal?.aborted) return canceled();
     const definition = runner.definitionOf(node);
     const loop = isCoreLoop(node, definition);
+    const tools = createNodeTools({
+      graph,
+      node,
+      definition,
+      registry,
+      call: async (tool, args) => {
+        try {
+          const toolDefinition = runner.definitionOf(tool);
+          const { output } = await runner.runDefinition(
+            tool,
+            toolDefinition,
+            scope.loop,
+            () => undefined,
+            { toolArgs: args },
+          );
+          runner.setNodeOutput(tool.key, output);
+          return { output: redactor.json(output), error: null };
+        } catch (error) {
+          if (signal?.aborted) throw error;
+          return { output: null, error: redactor.text(messageOf(error)) };
+        }
+      },
+    });
     const result: NodeResult = await untilAborted(
       loop
         ? runner
             .loopItemsOf(node, scope.loop, setInput)
             .then((items) => ({ output: items, handles: ["done"] }))
-        : runner.runDefinition(node, definition, scope.loop, setInput),
+        : runner.runDefinition(node, definition, scope.loop, setInput, { tools }),
       signal,
     );
     if (signal?.aborted) return canceled();
