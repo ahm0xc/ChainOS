@@ -17,6 +17,7 @@ export const expressionGuide = [
   "The Code node body is plain JavaScript with the same names available; return the value the node outputs.",
   "Every workflow needs one trigger. Nodes run in connection order; an If, Switch or Loop picks which outputs continue.",
   'onError "continue" lets the run go on when a node fails; its result is then { error }.',
+  "A node may set retry { maxTries 2-5, waitMs 0-5000 } to try again after failing, and timeoutMs (1000-3600000) to fail when it runs too long.",
 ].join("\n");
 
 export type InstalledPluginRef = { id: string; name: string; plugin: string; type: string };

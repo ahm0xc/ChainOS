@@ -189,6 +189,7 @@ export function createNodeRunner(options: NodeRunnerOptions) {
     loopValue: JsonValue,
     setInput: (input: JsonValue) => void,
     pause?: NodePause,
+    nodeSignal?: AbortSignal,
   ): Promise<NodeResult> {
     if (definition.isTrigger) {
       setInput(null);
@@ -202,7 +203,12 @@ export function createNodeRunner(options: NodeRunnerOptions) {
     const { config, resolved } = await configOf(node, definition, evalExpression);
     if (resolved !== null) setInput(resolved);
     return definition.run({
-      ...createPluginContext({ plugin: definition.plugin, host, limits, signal }),
+      ...createPluginContext({
+        plugin: definition.plugin,
+        host,
+        limits,
+        signal: nodeSignal ?? signal,
+      }),
       node,
       config,
       installed: found?.values ?? null,

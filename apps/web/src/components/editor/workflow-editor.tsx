@@ -801,6 +801,7 @@ function Editor({
     onConfigChange: changeConfig,
     onKeyChange: (nodeId, key) => setNodes((existing) => renameNodeKey(existing, nodeId, key)),
     onErrorModeChange: (nodeId, onError) => patchNode(nodeId, { onError }),
+    onRunSettingsChange: (nodeId, settings) => patchNode(nodeId, settings),
     onListen: (nodeId) => void listen(nodeId),
     onCancelListen: cancelListen,
     onConnectPlugin: startConnectPlugin,
