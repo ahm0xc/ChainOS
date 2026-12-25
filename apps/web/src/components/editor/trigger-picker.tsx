@@ -2,9 +2,9 @@ import type { NodeType } from "@repo/engine/graph";
 import { nodeDefinitions, plugins } from "@repo/engine/registry";
 import type { RegisteredNode, RegisteredPlugin } from "@repo/engine/registry";
 import { AddIcon } from "@solar-icons/react/outline/add";
-import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { Link } from "~/components/app/link";
 import { PluginLogo } from "~/components/app/plugin-logo";
 import { Button } from "~/components/ui/button";
 import { ItemGroup, ItemMedia } from "~/components/ui/item";

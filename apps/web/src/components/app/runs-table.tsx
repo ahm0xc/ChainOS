@@ -3,9 +3,10 @@ import { MenuDotsIcon } from "@solar-icons/react/outline/menu-dots";
 import { PenIcon } from "@solar-icons/react/outline/pen";
 import { RestartIcon } from "@solar-icons/react/outline/restart";
 import { StopCircleIcon } from "@solar-icons/react/outline/stop-circle";
-import { Link, useRouter } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { useState, useTransition } from "react";
 
+import { Link } from "~/components/app/link";
 import { notifyError, notifySuccess } from "~/components/app/notify";
 import { RunStatusBadge, runTriggerLabel } from "~/components/app/run-status";
 import { TimeAgo } from "~/components/app/time-ago";

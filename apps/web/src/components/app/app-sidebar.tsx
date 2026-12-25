@@ -21,9 +21,10 @@ import { WorkflowIcon as WorkflowBoldIcon } from "@solar-icons/react/bold/workfl
 import type { Icon } from "@solar-icons/react/lib/types";
 import { AddIcon } from "@solar-icons/react/outline/add";
 import { ChevronsUpDownIcon } from "@solar-icons/react/outline/chevrons-up-down";
-import { Link, useRouteContext, useRouter, useRouterState } from "@tanstack/react-router";
+import { useRouteContext, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
+import { Link } from "~/components/app/link";
 import { NewProjectDialog } from "~/components/app/new-project-dialog";
 import { NewWorkflowDialog } from "~/components/app/new-workflow-dialog";
 import { UpdateNotice } from "~/components/app/update-notice";

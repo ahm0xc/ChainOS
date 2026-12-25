@@ -1,9 +1,9 @@
 import { Widget2Icon as Widget2BoldIcon } from "@solar-icons/react/bold/widget-2";
 import { MagnifierIcon } from "@solar-icons/react/outline/magnifier";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 
+import { Link } from "~/components/app/link";
 import { PluginStack } from "~/components/app/plugin-stack";
 import { UserAvatar } from "~/components/app/user-avatar";
 import { Button } from "~/components/ui/button";

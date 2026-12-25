@@ -1,8 +1,9 @@
 import { CardIcon as CardBoldIcon } from "@solar-icons/react/bold/card";
 import { ChecklistIcon as ChecklistBoldIcon } from "@solar-icons/react/bold/checklist";
-import { Link, createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useTransition } from "react";
 
+import { Link } from "~/components/app/link";
 import { notifyError } from "~/components/app/notify";
 import { PageBody } from "~/components/app/page";
 import { PlanCards, formatPrice, planLimits } from "~/components/billing/plan-cards";

@@ -4,9 +4,9 @@ import { StopIcon as StopBoldIcon } from "@solar-icons/react/bold/stop";
 import { AltArrowDownIcon } from "@solar-icons/react/outline/alt-arrow-down";
 import { ArrowLeftIcon } from "@solar-icons/react/outline/arrow-left";
 import { HistoryIcon } from "@solar-icons/react/outline/history";
-import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { Link } from "~/components/app/link";
 import { RunStatusBadge } from "~/components/app/run-status";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";

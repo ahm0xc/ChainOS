@@ -1,9 +1,10 @@
 import { ClipboardCheckIcon as ClipboardCheckBoldIcon } from "@solar-icons/react/bold/clipboard-check";
 import { MagnifierIcon } from "@solar-icons/react/outline/magnifier";
-import { Link, useRouter } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { FormEvent } from "react";
 
+import { Link } from "~/components/app/link";
 import type { ProjectChoice } from "~/components/app/new-workflow-dialog";
 import { notifyError, notifySuccess } from "~/components/app/notify";
 import { PageBody, PageHeader } from "~/components/app/page";

@@ -1,6 +1,7 @@
 import { AddIcon } from "@solar-icons/react/outline/add";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 
+import { Link } from "~/components/app/link";
 import { NewProjectDialog } from "~/components/app/new-project-dialog";
 import { PageBody, PageHeader } from "~/components/app/page";
 import { Badge } from "~/components/ui/badge";

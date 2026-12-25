@@ -1,7 +1,8 @@
 import { PlayIcon as PlayBoldIcon } from "@solar-icons/react/bold/play";
 import { WorkflowIcon as WorkflowBoldIcon } from "@solar-icons/react/bold/workflow";
-import { Link, createFileRoute, getRouteApi } from "@tanstack/react-router";
+import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 
+import { Link } from "~/components/app/link";
 import { NewWorkflowButton } from "~/components/app/new-workflow-button";
 import { PageBody, PageHeader } from "~/components/app/page";
 import { RunsTable, RunsTableSkeleton } from "~/components/app/runs-table";

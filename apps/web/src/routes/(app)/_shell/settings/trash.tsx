@@ -1,10 +1,11 @@
 import { FolderIcon as FolderBoldIcon } from "@solar-icons/react/bold/folder";
 import { TrashBinTrashIcon as TrashBinTrashBoldIcon } from "@solar-icons/react/bold/trash-bin-trash";
 import { WorkflowIcon as WorkflowBoldIcon } from "@solar-icons/react/bold/workflow";
-import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useTransition } from "react";
 
 import { ConfirmDialog } from "~/components/app/confirm-dialog";
+import { Link } from "~/components/app/link";
 import { notifyError, notifySuccess } from "~/components/app/notify";
 import { PageBody } from "~/components/app/page";
 import { TimeAgo } from "~/components/app/time-ago";

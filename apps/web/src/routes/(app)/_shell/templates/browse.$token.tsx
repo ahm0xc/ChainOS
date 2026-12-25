@@ -1,5 +1,6 @@
-import { Link, createFileRoute, getRouteApi } from "@tanstack/react-router";
+import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 
+import { Link } from "~/components/app/link";
 import { TemplateDetail, TemplateDetailPending } from "~/components/templates/template-detail";
 import { getTemplateView } from "~/lib/templates/functions";
 

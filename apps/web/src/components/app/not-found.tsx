@@ -1,6 +1,6 @@
 import { MagnifierIcon as MagnifierBoldIcon } from "@solar-icons/react/bold/magnifier";
-import { Link } from "@tanstack/react-router";
 
+import { Link } from "~/components/app/link";
 import { Button } from "~/components/ui/button";
 import {
   Empty,

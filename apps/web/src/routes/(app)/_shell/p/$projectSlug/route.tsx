@@ -1,7 +1,8 @@
 import { FolderIcon as FolderBoldIcon } from "@solar-icons/react/bold/folder";
-import { Link, Outlet, createFileRoute, useRouterState } from "@tanstack/react-router";
+import { Outlet, createFileRoute, useRouterState } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
+import { Link } from "~/components/app/link";
 import { PageHeader } from "~/components/app/page";
 import { PendingOutlet } from "~/components/app/pending-outlet";
 import { Button } from "~/components/ui/button";

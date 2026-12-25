@@ -6,10 +6,11 @@ import { AltArrowDownIcon } from "@solar-icons/react/outline/alt-arrow-down";
 import { ArrowLeftIcon } from "@solar-icons/react/outline/arrow-left";
 import { PenIcon } from "@solar-icons/react/outline/pen";
 import { RestartIcon } from "@solar-icons/react/outline/restart";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { ReactFlowProvider, useEdgesState } from "@xyflow/react";
 import { useState } from "react";
 
+import { Link } from "~/components/app/link";
 import { NodeGlyph } from "~/components/app/plugin-logo";
 import { RunStatusBadge } from "~/components/app/run-status";
 import { Badge } from "~/components/ui/badge";
