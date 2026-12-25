@@ -79,5 +79,6 @@ export async function startErrorWorkflow(row: RunRow, error: RunError | null) {
     trigger: "error",
     triggerNodeId: entry.id,
     input,
+    sourceRunId: row.id,
   });
 }

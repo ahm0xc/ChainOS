@@ -123,6 +123,7 @@ describe("error workflows", () => {
     expect(failing.run.status).toBe("error");
     const [errorRun] = await errorRunsOf(handler.workflowId);
     expect(errorRun?.triggerNodeId).toBe("caught");
+    expect(errorRun?.sourceRunId).toBe(failing.run.id);
     expect(errorRun?.input).toMatchObject({
       workflow: { id: failing.workflowId, name: "Sync orders" },
       run: {
