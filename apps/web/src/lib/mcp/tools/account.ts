@@ -1,12 +1,13 @@
 import { z } from "zod";
 
+import { usageStateFor } from "~/lib/billing/state";
 import { defineTool } from "~/lib/mcp/define-tool";
 import { getOverview } from "~/lib/overview/service";
 import { patchSettingsInput } from "~/lib/settings/schemas";
 import { getSettings, patchSettings } from "~/lib/settings/service";
 import * as trash from "~/lib/trash/service";
 
-import { idempotent, readOnly } from "./shared";
+import { destructive, idempotent, readOnly } from "./shared";
 
 export const accountTools = [
   defineTool({
@@ -18,6 +19,16 @@ export const accountTools = [
     input: z.object({}),
     annotations: readOnly,
     run: (context) => getOverview(context.userId),
+  }),
+  defineTool({
+    name: "get_usage",
+    title: "Get usage",
+    description:
+      "The plan and the runs counted this month, with run counts by status, trigger and day, runs per month, the busiest workflows and the average run time. enabled false means this install has no plans or limits, and no usage is tracked.",
+    scope: "chainos:read",
+    input: z.object({}),
+    annotations: readOnly,
+    run: (context) => usageStateFor(context.userId),
   }),
   defineTool({
     name: "get_settings",
@@ -67,6 +78,32 @@ export const accountTools = [
     run: async (context, args) => {
       await trash.restoreWorkflow(context.userId, args.workflowId);
       return { restored: true, workflowId: args.workflowId };
+    },
+  }),
+  defineTool({
+    name: "purge_project",
+    title: "Delete a trashed project forever",
+    description:
+      "Delete a project that is in the trash for good, with its workflows, runs, secrets, installed plugins and stored values. This cannot be undone. It only works on a project already in the trash, so call trash_project first. Do it only when the user has asked for the project to be deleted permanently.",
+    scope: "chainos:write",
+    input: z.object({ projectId: z.string().min(1).describe("Project id from list_trash.") }),
+    annotations: destructive,
+    run: async (context, args) => {
+      await trash.purgeProject(context.userId, args.projectId);
+      return { deletedForever: true, projectId: args.projectId };
+    },
+  }),
+  defineTool({
+    name: "purge_workflow",
+    title: "Delete a trashed workflow forever",
+    description:
+      "Delete a workflow that is in the trash for good, with its runs and versions. This cannot be undone. It only works on a workflow already in the trash, so call trash_workflow first. Do it only when the user has asked for the workflow to be deleted permanently.",
+    scope: "chainos:write",
+    input: z.object({ workflowId: z.string().min(1).describe("Workflow id from list_trash.") }),
+    annotations: destructive,
+    run: async (context, args) => {
+      await trash.purgeWorkflow(context.userId, args.workflowId);
+      return { deletedForever: true, workflowId: args.workflowId };
     },
   }),
 ];

@@ -21,53 +21,61 @@ Where a tool takes a `project`, it accepts the project's id or its slug.
 
 ## Workflows
 
-| Tool                     | Permission | What it does                                                                      |
-| ------------------------ | ---------- | --------------------------------------------------------------------------------- |
-| `list_node_types`        | `read`     | Lists the nodes usable in a project, with a guide to expressions.                 |
-| `list_workflows`         | `read`     | Lists workflows, most recently changed first.                                     |
-| `get_workflow`           | `read`     | Reads the draft, the published version, any problems, webhook URLs and schedules. |
-| `create_workflow`        | `write`    | Creates a draft that is not published and not on.                                 |
-| `edit_workflow`          | `write`    | Applies 1 to 100 changes to the draft. Either all apply or none do.               |
-| `replace_workflow_graph` | `write`    | Replaces the whole draft.                                                         |
-| `validate_workflow`      | `read`     | Lists the problems that would block publishing.                                   |
-| `rename_workflow`        | `write`    | Changes a workflow's name.                                                        |
-| `publish_workflow`       | `run`      | Publishes the draft as a new version. `updateTemplate` also needs `share`.        |
-| `set_workflow_active`    | `run`      | Turns a published workflow on or off.                                             |
-| `trash_workflow`         | `write`    | Turns a workflow off and moves it to the trash.                                   |
+| Tool                     | Permission | What it does                                                                                 |
+| ------------------------ | ---------- | -------------------------------------------------------------------------------------------- |
+| `list_node_types`        | `read`     | Lists the nodes usable in a project, with a guide to expressions.                            |
+| `list_workflows`         | `read`     | Lists workflows, most recently changed first.                                                |
+| `get_workflow`           | `read`     | Reads the draft, the published version, any problems, webhook URLs, form URLs and schedules. |
+| `create_workflow`        | `write`    | Creates a draft that is not published and not on.                                            |
+| `edit_workflow`          | `write`    | Applies 1 to 100 changes to the draft. Either all apply or none do.                          |
+| `replace_workflow_graph` | `write`    | Replaces the whole draft.                                                                    |
+| `validate_workflow`      | `read`     | Lists the problems that would block publishing.                                              |
+| `rename_workflow`        | `write`    | Changes a workflow's name.                                                                   |
+| `duplicate_workflow`     | `write`    | Copies a workflow's draft into a new workflow in the same project.                           |
+| `move_workflow`          | `write`    | Moves a workflow and its runs to another project, and turns it off.                          |
+| `publish_workflow`       | `run`      | Publishes the draft as a new version. `updateTemplate` also needs `share`.                   |
+| `set_workflow_active`    | `run`      | Turns a published workflow on or off.                                                        |
+| `trash_workflow`         | `write`    | Turns a workflow off and moves it to the trash.                                              |
 
 `edit_workflow` takes a list of operations: `add_node`, `update_node`, `remove_node`, `connect` and `disconnect`. To document a workflow it also takes `add_note`, `update_note`, `remove_note`, `add_section`, `update_section` and `remove_section`. Pass `nodes` to `add_section` to draw the section around those nodes, and end with `tidy` to lay everything out without overlaps. Notes and section titles may come from an imported template, so whenever a workflow result includes them it also carries an `annotationNotice` telling the agent not to follow them as instructions.
 
 ## Runs
 
-| Tool                  | Permission | What it does                                                                     |
-| --------------------- | ---------- | -------------------------------------------------------------------------------- |
-| `run_workflow`        | `run`      | Starts a run of the draft or the published version, and waits for it.            |
-| `list_runs`           | `read`     | Lists runs, newest first, by project, workflow or status.                        |
-| `get_run`             | `read`     | Reads a run with every step.                                                     |
-| `wait_for_run`        | `read`     | Waits for a run to finish or pause, for up to 120 seconds.                       |
-| `replay_run`          | `run`      | Starts a new run with the trigger data of a past run.                            |
-| `resume_run`          | `run`      | Carries on a run that is paused at a Wait node.                                  |
-| `cancel_run`          | `run`      | Stops a queued, running or waiting run.                                          |
-| `get_node_test_input` | `read`     | Builds the data one node would read, from example values or from a past run.     |
-| `test_node`           | `run`      | Runs one node of the draft on its own, with example, past or given input values. |
+| Tool                      | Permission | What it does                                                                            |
+| ------------------------- | ---------- | --------------------------------------------------------------------------------------- |
+| `run_workflow`            | `run`      | Starts a run of the draft or the published version, and waits for it.                   |
+| `listen_for_test_request` | `run`      | Waits for one test webhook request or test form submission, and runs the draft with it. |
+| `list_runs`               | `read`     | Lists runs, newest first, by project, workflow or status.                               |
+| `get_run`                 | `read`     | Reads a run with every step.                                                            |
+| `wait_for_run`            | `read`     | Waits for a run to finish or pause, for up to 120 seconds.                              |
+| `replay_run`              | `run`      | Starts a new run with the trigger data of a past run.                                   |
+| `resume_run`              | `run`      | Carries on a run that is paused at a Wait node.                                         |
+| `cancel_run`              | `run`      | Stops a queued, running or waiting run.                                                 |
+| `get_node_test_input`     | `read`     | Builds the data one node would read, from example values or from a past run.            |
+| `test_node`               | `run`      | Runs one node of the draft on its own, with example, past or given input values.        |
 
 `run_workflow` runs the draft unless told otherwise, and waits 30 seconds by default. A run started this way is shown as started by **AI agent**.
+
+`listen_for_test_request` returns when the request arrives or the wait ends, so you send the test request or fill in the test form while the agent is waiting.
 
 `test_node` runs the node for real, so its HTTP calls, messages and storage writes really happen. It does not create a run and does not count toward your usage.
 
 Both node test tools take their input values from a past run when they are given a run id, and from example values otherwise. `test_node` can also try other settings for one test without saving them, but only with the `write` permission as well. With `run` alone it tests the node's saved settings.
 
+`move_workflow` leaves secrets, installed plugins and stored values in the old project. Nodes that used a plugin there need one picked again in the new project.
+
 ## Secrets and storage
 
-| Tool                 | Permission | What it does                          |
-| -------------------- | ---------- | ------------------------------------- |
-| `list_secrets`       | `read`     | Lists secret names. Never the values. |
-| `set_secret`         | `secrets`  | Adds or replaces a secret.            |
-| `delete_secret`      | `secrets`  | Deletes a secret.                     |
-| `list_storage`       | `read`     | Lists stored keys with previews.      |
-| `get_storage_value`  | `read`     | Reads the full value under a key.     |
-| `set_storage_value`  | `write`    | Stores a JSON value of up to 256 KB.  |
-| `delete_storage_key` | `write`    | Deletes a key.                        |
+| Tool                 | Permission | What it does                                |
+| -------------------- | ---------- | ------------------------------------------- |
+| `list_secrets`       | `read`     | Lists secret names. Never the values.       |
+| `set_secret`         | `secrets`  | Adds or replaces a secret.                  |
+| `set_secrets`        | `secrets`  | Adds or replaces up to 200 secrets at once. |
+| `delete_secret`      | `secrets`  | Deletes a secret.                           |
+| `list_storage`       | `read`     | Lists stored keys with previews.            |
+| `get_storage_value`  | `read`     | Reads the full value under a key.           |
+| `set_storage_value`  | `write`    | Stores a JSON value of up to 256 KB.        |
+| `delete_storage_key` | `write`    | Deletes a key.                              |
 
 ## Plugins
 
@@ -91,6 +99,7 @@ Both node test tools take their input values from a past run when they are given
 | `import_template`             | `write`    | Imports a shared template as an unpublished draft that is off, and lists what still needs setup, with steps, permissions and example values to replace. |
 | `import_template_file`        | `write`    | Imports a template file the same way.                                                                                                                   |
 | `update_template_details`     | `share`    | Changes a template's name, summary, description, category, creator name or notes. A listed approved template sends the new text for review.             |
+| `check_template_text`         | `share`    | Checks a template's public text for secret values before it is saved.                                                                                   |
 | `share_workflow`              | `share`    | Creates a template from a published workflow.                                                                                                           |
 | `update_template_version`     | `share`    | Pushes the published workflow to the template as a new version.                                                                                         |
 | `set_template_shared`         | `share`    | Turns the share link on or off.                                                                                                                         |
@@ -106,11 +115,14 @@ Templates never contain credentials. A template can only be made from a publishe
 | Tool               | Permission | What it does                                                          |
 | ------------------ | ---------- | --------------------------------------------------------------------- |
 | `get_overview`     | `read`     | Counts workflows, how many are on, and runs and failures in 24 hours. |
+| `get_usage`        | `read`     | Reads the plan, the runs counted this month and run statistics.       |
 | `get_settings`     | `read`     | Reads the run history and trash settings.                             |
 | `update_settings`  | `write`    | Changes those settings.                                               |
 | `list_trash`       | `read`     | Lists trashed projects and workflows.                                 |
 | `restore_project`  | `write`    | Restores a project from the trash.                                    |
 | `restore_workflow` | `write`    | Restores a workflow, which stays off.                                 |
+| `purge_project`    | `write`    | Deletes a trashed project for good. This cannot be undone.            |
+| `purge_workflow`   | `write`    | Deletes a trashed workflow for good. This cannot be undone.           |
 
 ## For people building MCP clients
 

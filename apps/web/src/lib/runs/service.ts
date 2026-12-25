@@ -354,7 +354,12 @@ export async function waitForRun(userId: string, runId: string, timeoutMs: numbe
   });
 }
 
-export async function listenForTestWebhook(userId: string, workflowId: string, nodeId: string) {
+export async function listenForTestWebhook(
+  userId: string,
+  workflowId: string,
+  nodeId: string,
+  timeoutMs = 120_000,
+) {
   const found = await ownedWorkflow(userId, workflowId);
   const [trigger] = await db
     .select({ token: workflowTrigger.token })
@@ -363,5 +368,5 @@ export async function listenForTestWebhook(userId: string, workflowId: string, n
       and(eq(workflowTrigger.workflowId, found.workflow.id), eq(workflowTrigger.nodeId, nodeId)),
     );
   if (!trigger) throw new Error("Save the workflow before listening for a test request.");
-  return { runId: await waitForTestWebhook(trigger.token, 120_000) };
+  return { runId: await waitForTestWebhook(trigger.token, timeoutMs) };
 }

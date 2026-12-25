@@ -48,6 +48,26 @@ export const dataTools = [
     },
   }),
   defineTool({
+    name: "set_secrets",
+    title: "Set several secrets",
+    description:
+      "Add up to 200 secrets to a project in one call, replacing the value of any that already exist. All are saved or none are. The values are stored encrypted and cannot be read back.",
+    scope: "chainos:secrets",
+    input: z.object({
+      project: projectRef,
+      secrets: z
+        .array(z.object({ name: secretNameSchema, value: z.string().min(1).max(8192) }))
+        .min(1)
+        .max(200),
+    }),
+    annotations: idempotent,
+    run: async (context, args) => {
+      const found = await resolveProject(context.userId, args.project);
+      await secrets.setSecrets(context.userId, { projectId: found.id, secrets: args.secrets });
+      return { saved: true, names: args.secrets.map((secret) => secret.name) };
+    },
+  }),
+  defineTool({
     name: "delete_secret",
     title: "Delete a secret",
     description:

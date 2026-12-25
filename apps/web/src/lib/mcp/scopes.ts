@@ -14,12 +14,12 @@ export const mcpScopeDetails: Record<McpScope, { title: string; description: str
   "chainos:read": {
     title: "See your work",
     description:
-      "Projects, workflows, runs, settings, stored data, installed plugins and the names of secrets.",
+      "Projects, workflows, runs, usage, settings, stored data, installed plugins and the names of secrets.",
   },
   "chainos:write": {
     title: "Change your work",
     description:
-      "Create and edit projects and workflows, stored data and settings, and move things to the trash.",
+      "Create and edit projects and workflows, stored data and settings, move things to the trash and delete trashed things for good.",
   },
   "chainos:run": {
     title: "Run workflows",

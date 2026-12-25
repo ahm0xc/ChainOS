@@ -148,6 +148,56 @@ export const runTools = [
     },
   }),
   defineTool({
+    name: "listen_for_test_request",
+    title: "Listen for a test request",
+    description: [
+      "Wait for one request to a Webhook Trigger's testUrl, or one submission of a Form Trigger's test form, and run the current draft once with it. get_workflow lists both addresses under webhooks and forms.",
+      "The call returns when the request arrives or the wait ends, so the request has to be sent by the user or another program while this call is open; ask the user to send it, then call this. Only one listener can be open per trigger, and a new one replaces the old.",
+      "received false means nothing arrived in time. It runs for real and counts as a run.",
+    ].join(" "),
+    scope: "chainos:run",
+    input: z.object({
+      workflowId,
+      node: nodeRef.describe("Id or key of the Webhook Trigger or Form Trigger to listen on."),
+      listenSeconds: z
+        .number()
+        .int()
+        .min(5)
+        .max(120)
+        .default(60)
+        .describe("How long to wait for the test request."),
+      waitSeconds: z
+        .number()
+        .int()
+        .min(0)
+        .max(120)
+        .default(30)
+        .describe("How long to wait for the run to finish once the request arrives."),
+      maxChars,
+    }),
+    annotations: additive,
+    run: async (context, args) => {
+      const node = await draftNodeOf(context.userId, args.workflowId, args.node);
+      const heard = await runs.listenForTestWebhook(
+        context.userId,
+        args.workflowId,
+        node.id,
+        args.listenSeconds * 1000,
+      );
+      if (!heard.runId) return { received: false, node: node.key };
+      const finished =
+        args.waitSeconds > 0
+          ? await runs.waitForRun(context.userId, heard.runId, args.waitSeconds * 1000)
+          : false;
+      return {
+        received: true,
+        node: node.key,
+        finished,
+        ...(await runReport(context.userId, heard.runId, args.maxChars)),
+      };
+    },
+  }),
+  defineTool({
     name: "list_runs",
     title: "List runs",
     description:
