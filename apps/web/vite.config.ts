@@ -16,6 +16,7 @@ const config = defineConfig({
       plugins: ["./src/server/runner-plugin.ts"],
       rollupConfig: { external: [/^@sentry\//] },
       compressPublicAssets: true,
+      minify: true,
     }),
     tailwindcss(),
     // Page skeletons share code with their pages. Splitting them out together keeps

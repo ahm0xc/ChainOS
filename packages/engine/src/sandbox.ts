@@ -21,7 +21,34 @@ type SandboxWorker = Worker & EventEmitter;
 const startLimitMs = 30_000;
 const killGraceMs = 1000;
 const maxIdleWorkers = 4;
-const idleWorkers: SandboxWorker[] = [];
+const idleLimitMs = 60_000;
+const idleWorkers: { worker: SandboxWorker; timer: ReturnType<typeof setTimeout> }[] = [];
+
+export function idleSandboxCount() {
+  return idleWorkers.length;
+}
+
+function forgetIdle(worker: SandboxWorker) {
+  const index = idleWorkers.findIndex((idle) => idle.worker === worker);
+  if (index === -1) return;
+  clearTimeout(idleWorkers[index]!.timer);
+  idleWorkers.splice(index, 1);
+}
+
+function keepIdle(worker: SandboxWorker) {
+  const timer = setTimeout(() => {
+    forgetIdle(worker);
+    void worker.terminate();
+  }, idleLimitMs);
+  timer.unref();
+  idleWorkers.push({ worker, timer });
+}
+
+function takeIdle() {
+  const idle = idleWorkers.pop();
+  if (idle) clearTimeout(idle.timer);
+  return idle?.worker;
+}
 
 function literal(value: JsonValue) {
   return `JSON.parse(${JSON.stringify(JSON.stringify(value ?? null))})`;
@@ -38,10 +65,7 @@ async function startWorker() {
   }) as SandboxWorker;
   worker.unref();
   worker.on("error", (error) => console.error("A code sandbox crashed", error));
-  worker.on("exit", () => {
-    const index = idleWorkers.indexOf(worker);
-    if (index !== -1) idleWorkers.splice(index, 1);
-  });
+  worker.on("exit", () => forgetIdle(worker));
   return worker;
 }
 
@@ -91,7 +115,7 @@ function release(worker: SandboxWorker) {
     { ms: startLimitMs, message: "The code sandbox did not close." },
   ).then(
     (reply) => {
-      if (reply.ok && idleWorkers.length < maxIdleWorkers) idleWorkers.push(worker);
+      if (reply.ok && idleWorkers.length < maxIdleWorkers) keepIdle(worker);
       else void worker.terminate();
     },
     () => undefined,
@@ -107,7 +131,7 @@ export async function createSandbox(options: SandboxOptions): Promise<Sandbox> {
   const closing = new AbortController();
 
   async function open() {
-    const opened = idleWorkers.pop() ?? (await startWorker());
+    const opened = takeIdle() ?? (await startWorker());
     const reply = await exchange(
       opened,
       {

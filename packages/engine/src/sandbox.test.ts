@@ -1,6 +1,6 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, jest, test } from "bun:test";
 
-import { createSandbox } from "./sandbox.ts";
+import { createSandbox, idleSandboxCount } from "./sandbox.ts";
 
 const open = (timeoutMs = 2000, memoryBytes = 32 * 1024 * 1024) =>
   createSandbox({ memoryBytes, timeoutMs, today: "2026-03-02" });
@@ -100,6 +100,25 @@ describe("sandbox", () => {
     const second = await open();
     expect(await second.evaluate("typeof leak")).toBe("undefined");
     second.dispose();
+  });
+
+  test("a thread is kept for reuse and ends once it has been idle for a minute", async () => {
+    jest.useFakeTimers();
+    try {
+      const sandbox = await open();
+      const before = idleSandboxCount();
+      sandbox.dispose();
+      while (idleSandboxCount() === before) await new Promise((resolve) => setImmediate(resolve));
+      jest.advanceTimersByTime(59_000);
+      expect(idleSandboxCount()).toBeGreaterThan(0);
+      jest.advanceTimersByTime(2_000);
+      expect(idleSandboxCount()).toBe(0);
+      const next = await open();
+      expect(await next.evaluate("1 + 1")).toBe(2);
+      next.dispose();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test("dispose stops a script that is still running", async () => {
