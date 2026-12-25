@@ -49,16 +49,18 @@ const product = `
     pageInfo { hasNextPage }
   }`;
 
+const stockLevel = `
+  location { id name }
+  quantities(names: ["available", "on_hand", "committed", "incoming"]) { name quantity }`;
+
 const stock = `
   id title sku
   product { id title }
   inventoryItem {
     id tracked
     inventoryLevels(first: 50) {
-      nodes {
-        location { id name }
-        quantities(names: ["available", "on_hand", "committed", "incoming"]) { name quantity }
-      }
+      nodes { ${stockLevel} }
+      ${pageInfo}
     }
   }`;
 
@@ -123,6 +125,19 @@ export const queries = {
   stock: `query ($id: ID!) { productVariant(id: $id) { ${stock} } }`,
 
   stockBySku: `query ($query: String!) { productVariants(first: 5, query: $query) { nodes { ${stock} } } }`,
+
+  stockLevels: `query ($id: ID!, $after: String) {
+    productVariant(id: $id) {
+      inventoryItem {
+        inventoryLevels(first: 50, after: $after) {
+          nodes { ${stockLevel} }
+          ${pageInfo}
+        }
+      }
+    }
+  }`,
+
+  shopCurrency: `query { shop { currencyCode } }`,
 
   locations: `query {
     locations(first: 100, includeInactive: true) {

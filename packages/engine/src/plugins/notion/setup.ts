@@ -56,7 +56,7 @@ export const notionWebhookSetup: SetupDefinition = {
   steps: [
     {
       title: "Add this without a token",
-      body: "Notion sends the token to a running workflow, so leave **Verification token** empty for now.",
+      body: "Notion sends the token to the workflow’s address, so leave **Verification token** empty for now.",
     },
     {
       title: "Turn the workflow on",
@@ -72,7 +72,7 @@ export const notionWebhookSetup: SetupDefinition = {
     },
     {
       title: "Verify it",
-      body: "The token arrives as a run of the workflow, under `verificationToken`. Paste it into Notion’s **Verify** dialog, then add a second Notion webhook here with that token and pick it in the trigger.",
+      body: "Open the project’s **Storage** page and copy the value of `notion:verification-token`, without the quotation marks. Paste it into Notion’s **Verify** dialog, then add a second Notion webhook here with that token and pick it in the trigger. No run starts for this step.",
     },
   ],
 };

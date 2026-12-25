@@ -202,7 +202,10 @@ describe("github plugin", () => {
 
   test("remove label reports a label the issue did not have", async () => {
     const config = { repository: "octocat/hello-world", number: "7", label: "needs triage" };
-    const missing = await runAction("github.remove_label", config, [{ status: 404 }]);
+    const missing = await runAction("github.remove_label", config, [
+      { status: 404 },
+      { body: [{ name: "bug" }] },
+    ]);
     expect(missing.requests[0]).toMatchObject({
       method: "DELETE",
       url: `${repo}/issues/7/labels/needs%20triage`,
@@ -210,6 +213,28 @@ describe("github plugin", () => {
     expect(missing.output).toEqual({ removed: false, count: 0, items: [] });
     const removed = await runAction("github.remove_label", config, [{ body: [{ name: "bug" }] }]);
     expect(removed.output).toEqual({ removed: true, count: 1, items: [{ name: "bug" }] });
+  });
+
+  test("remove label does not call a 404 a success when the labels cannot be read", async () => {
+    const config = { repository: "octocat/hello-world", number: "7", label: "Bug" };
+    await expect(
+      runAction("github.remove_label", config, [{ status: 404 }, { status: 404 }]),
+    ).rejects.toThrow("could not find that issue or pull request");
+    await expect(
+      runAction("github.remove_label", config, [{ status: 404 }, { body: [{ name: "bug" }] }]),
+    ).rejects.toThrow("did not remove the label Bug");
+  });
+
+  test("owners of enterprise managed accounts have an underscore", () => {
+    expect(repositoryOf("mona-cat_acme/hello-world")).toBe("mona-cat_acme/hello-world");
+  });
+
+  test("an issue number is written in decimal digits", async () => {
+    for (const number of ["1e3", "0x10", "1.0", "0", "+4"]) {
+      await expect(
+        runAction("github.get_issue", { repository: "octocat/hello-world", number }),
+      ).rejects.toThrow("is not a number");
+    }
   });
 
   test("merge and review send what GitHub expects", async () => {
@@ -459,7 +484,12 @@ describe("github event trigger", () => {
 
   test("enable adds a webhook to the repository and disable removes it", async () => {
     const { definition, webhook } = webhookOf();
-    const { http, requests } = fakeHttp([{ status: 201, body: { id: 42 } }, {}, { status: 404 }]);
+    const { http, requests } = fakeHttp([
+      { body: [] },
+      { status: 201, body: { id: 42 } },
+      {},
+      { status: 404 },
+    ]);
     const context = {
       config: definition.config.parse({
         repository: "https://github.com/octocat/hello-world",
@@ -476,7 +506,8 @@ describe("github event trigger", () => {
       hookId: 42,
       secret: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
-    expect(requests[0]).toMatchObject({
+    expect(requests[0]?.url).toBe(`${repo}/hooks`);
+    expect(requests[1]).toMatchObject({
       method: "POST",
       url: `${repo}/hooks`,
       json: {
@@ -493,10 +524,37 @@ describe("github event trigger", () => {
     });
 
     await webhook.disable?.({ ...context, state } as never);
-    expect(requests[1]).toMatchObject({ method: "DELETE", url: `${repo}/hooks/42` });
+    expect(requests[2]).toMatchObject({ method: "DELETE", url: `${repo}/hooks/42` });
     await webhook.disable?.({ ...context, state } as never);
     await webhook.disable?.({ ...context, state: null } as never);
-    expect(requests).toHaveLength(3);
+    expect(requests).toHaveLength(4);
+  });
+
+  test("enable replaces a hook left behind at the same address", async () => {
+    const { definition, webhook } = webhookOf();
+    const webhookUrl = "https://chainos.test/api/hooks/abc";
+    const { http, requests } = fakeHttp([
+      {
+        body: [
+          { id: 7, config: { url: webhookUrl } },
+          { id: 8, config: { url: "https://elsewhere.test/hook" } },
+        ],
+      },
+      { status: 204 },
+      { status: 201, body: { id: 43 } },
+    ]);
+    await webhook.enable?.({
+      config: definition.config.parse({ repository: "octocat/hello-world" }),
+      installed: install,
+      http,
+      limits: defaultLimits,
+      webhookUrl,
+    } as never);
+    expect(requests.map((request) => [request.method ?? "GET", request.url])).toEqual([
+      ["GET", `${repo}/hooks`],
+      ["DELETE", `${repo}/hooks/7`],
+      ["POST", `${repo}/hooks`],
+    ]);
   });
 
   test("custom events are checked", async () => {
@@ -508,7 +566,7 @@ describe("github event trigger", () => {
         customEvents,
       }),
       installed: install,
-      http: fakeHttp([{ body: { id: 1 } }]).http,
+      http: fakeHttp([{ body: [] }, { body: { id: 1 } }]).http,
       limits: defaultLimits,
       webhookUrl: "https://chainos.test/api/hooks/abc",
     });

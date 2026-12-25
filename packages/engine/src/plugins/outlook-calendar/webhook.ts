@@ -14,7 +14,7 @@ export type Change = { changeType: string; eventId: string | null };
 
 type Notification = Change & { subscriptionId: string | null; clientState: string };
 
-type Subscription = { subscriptionId: string; expiresAt: string };
+type Subscription = { subscriptionId: string; expiresAt: string; clientState?: string };
 
 const changeTypes: Record<EventFilter, string[]> = {
   any: ["created", "updated", "deleted"],
@@ -36,9 +36,16 @@ export function changeTypesOf(filter: EventFilter) {
   return changeTypes[filter];
 }
 
-// parse cannot read what enable stored, so the value Microsoft echoes back in every notification
-// is derived from the client secret, which stays the same when the refresh token is replaced.
-export async function clientStateOf(installed: InstallValues | null | undefined) {
+function hexOf(bytes: Uint8Array) {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function newClientState() {
+  return hexOf(crypto.getRandomValues(new Uint8Array(32)));
+}
+
+// Subscriptions made before each one got its own client state echo this value until they are replaced.
+export async function sharedClientStateOf(installed: InstallValues | null | undefined) {
   const secret = installed?.clientSecret?.trim() ?? "";
   if (!secret) throw new Error("This plugin is not connected to Microsoft.");
   const encoder = new TextEncoder();
@@ -54,9 +61,7 @@ export async function clientStateOf(installed: InstallValues | null | undefined)
     key,
     encoder.encode("chainos-outlook-calendar-webhook"),
   );
-  return Array.from(new Uint8Array(signature), (byte) => byte.toString(16).padStart(2, "0")).join(
-    "",
-  );
+  return hexOf(new Uint8Array(signature));
 }
 
 export function isSameText(received: string, expected: string) {
@@ -73,7 +78,12 @@ function eventIdOf(item: JsonRecord) {
   if (typeof data.id === "string" && data.id) return data.id;
   const resource = typeof item.resource === "string" ? item.resource : "";
   const match = /\/events\/([^/]+)$/i.exec(resource);
-  return match?.[1] ? decodeURIComponent(match[1]) : null;
+  if (!match?.[1]) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
 }
 
 export function notificationsOf(body: JsonValue): Notification[] {
@@ -121,7 +131,22 @@ function storedSubscriptionOf(state: JsonValue): Subscription | null {
   return {
     subscriptionId: state.subscriptionId,
     expiresAt: typeof state.expiresAt === "string" ? state.expiresAt : "",
+    ...(typeof state.clientState === "string" ? { clientState: state.clientState } : {}),
   };
+}
+
+export async function trustedNotificationsOf(
+  notifications: Notification[],
+  state: JsonValue,
+  installed: InstallValues | null | undefined,
+) {
+  const stored = storedSubscriptionOf(state);
+  if (!stored) return [];
+  const expected = stored.clientState ?? (await sharedClientStateOf(installed));
+  return notifications.filter(
+    (item) =>
+      item.subscriptionId === stored.subscriptionId && isSameText(item.clientState, expected),
+  );
 }
 
 function subscriptionUrlOf(subscriptionId: string) {
@@ -144,6 +169,7 @@ function isPublicHttps(webhookUrl: string) {
 export async function subscribe(call: CalendarCall, filter: EventFilter, webhookUrl: string) {
   const unreachable = `Microsoft has to reach ChainOS at ${webhookUrl} to deliver calendar events, so this trigger needs a public HTTPS address.`;
   if (!isPublicHttps(webhookUrl)) throw new Error(unreachable);
+  const clientState = newClientState();
   let created: JsonValue;
   try {
     created = await callCalendar({
@@ -157,7 +183,7 @@ export async function subscribe(call: CalendarCall, filter: EventFilter, webhook
           notificationUrl: webhookUrl,
           resource: "me/events",
           expirationDateTime: expirationOf(),
-          clientState: await clientStateOf(call.installed),
+          clientState,
         },
       },
     });
@@ -167,7 +193,7 @@ export async function subscribe(call: CalendarCall, filter: EventFilter, webhook
   }
   const subscription = subscriptionOf(created);
   if (!subscription) throw new Error("Microsoft did not return the subscription it created.");
-  return subscription;
+  return { ...subscription, clientState };
 }
 
 export async function renewSubscription(
@@ -180,6 +206,14 @@ export async function renewSubscription(
   if (stored) {
     const remaining = Date.parse(stored.expiresAt) - Date.now();
     if (remaining > renewMarginMs) return undefined;
+    // Microsoft cannot change the client state of a subscription, so a shared one is replaced.
+    if (!stored.clientState) {
+      const replacement = await subscribe(call, filter, webhookUrl).catch(() => null);
+      if (replacement) {
+        await unsubscribe(call, state).catch(() => undefined);
+        return replacement;
+      }
+    }
     const renewed = await callCalendar({
       ...call,
       scope: readScope,
@@ -191,7 +225,10 @@ export async function renewSubscription(
       },
     });
     const subscription = subscriptionOf(renewed);
-    if (subscription) return subscription;
+    if (subscription) {
+      const { clientState } = stored;
+      return clientState ? { ...subscription, clientState } : subscription;
+    }
   }
   return subscribe(call, filter, webhookUrl);
 }

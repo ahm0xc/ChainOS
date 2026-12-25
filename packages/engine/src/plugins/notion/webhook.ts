@@ -32,6 +32,10 @@ const signaturePrefix = "sha256=";
 
 export const verificationEvent = "verification";
 
+export const verificationStorageKey = "verification-token";
+
+export const maxVerificationTokenLength = 256;
+
 export function verificationTokenOf(installed: InstallValues | null | undefined) {
   return (installed?.verificationToken ?? "").trim() || null;
 }

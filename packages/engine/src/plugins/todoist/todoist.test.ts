@@ -199,6 +199,68 @@ describe("todoist plugin", () => {
     expect(refused.requests).toHaveLength(1);
   });
 
+  test("the connected account keeps its user ID, and only its events start runs", async () => {
+    const oauth = installOf("todoist", "app")?.oauth;
+    const connected = fakeHttp([
+      { body: { access_token: "access-1" } },
+      { body: { id: "1", email: "ada@acme.co" } },
+    ]);
+    const account = await oauth?.account({
+      values: { ...app, refreshToken: "refresh-1" },
+      http: connected.http,
+      net: noNet,
+    });
+    expect(account).toBe("ada@acme.co (user 1)");
+    const event = eventOf("item:added", rawTask);
+    expect(await deliver(event, {}, { installed: { ...app, account: account! } })).toHaveProperty(
+      "payload",
+    );
+    expect(
+      await deliver(event, {}, { installed: { ...app, account: "bo@acme.co (user 2)" } }),
+    ).toMatchObject({ response: { status: 200, body: { skipped: true } } });
+  });
+
+  test("the trigger refuses a project name before it can be published", () => {
+    const validate = nodeOf("todoist.event")!.validate!;
+    expect(validate({ events: "all", project: "Shopping" })).toContain("not its name");
+    expect(validate({ events: "all", project: "My shop" })).toContain("not its name");
+    expect(validate({ events: "all", project: projectId })).toBeNull();
+    expect(validate({ events: "all", project: "220474322" })).toBeNull();
+    expect(
+      validate({ events: "all", project: `https://app.todoist.com/app/project/x-${projectId}` }),
+    ).toBeNull();
+  });
+
+  test("a project named with digits is found by name", async () => {
+    const numbered: Reply = {
+      body: { results: [{ id: projectId, name: "20261" }], next_cursor: null },
+    };
+    const { requests } = await runAction(
+      "todoist.create_task",
+      { content: "x", project: "20261" },
+      [numbered, { body: rawTask }],
+    );
+    expect(requests[1]?.json).toMatchObject({ project_id: projectId });
+    const old = await runAction("todoist.create_task", { content: "x", project: "220474322" }, [
+      numbered,
+      { body: rawTask },
+    ]);
+    expect(old.requests[1]?.json).toMatchObject({ project_id: "220474322" });
+  });
+
+  test("a filter cannot be combined with a project, section or parent", async () => {
+    const extras: Record<string, string>[] = [
+      { project: projectId },
+      { section: sectionId },
+      { parent: taskId },
+    ];
+    for (const extra of extras) {
+      await expect(
+        runAction("todoist.list_tasks", { filter: "today", ...extra }, []),
+      ).rejects.toThrow("together with a filter");
+    }
+  });
+
   test("the app test does not call Todoist", async () => {
     const { http, requests } = fakeHttp([]);
     const message = await installOf("todoist", "app")?.test?.({ values: app, http, net: noNet });

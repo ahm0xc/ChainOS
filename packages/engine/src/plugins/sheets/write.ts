@@ -12,6 +12,8 @@ import {
   maxColumns,
   quotedTitleOf,
   readTable,
+  rowNumberColumnKey,
+  rowNumberKey,
   rowObjectOf,
   textIn,
   valueIn,
@@ -45,8 +47,6 @@ const inputOptions = {
 
 const maxUpdatedCells = 200_000;
 const maxRowCells = 2_000_000;
-
-const rowNumberKey = "rowNumber";
 
 function assertRowCells(rows: number, columns: number) {
   if (rows * columns > maxRowCells) {
@@ -143,11 +143,29 @@ async function prepare(target: Target, rows: JsonRecord[], table: Table) {
   return headers;
 }
 
+// values.append writes from the first column of the table it finds, which is not column A when that
+// column is empty, so the values have to start at the same column.
+async function appendStartOf(target: Target, headers: string[]) {
+  const first = headers.findIndex(Boolean);
+  if (first <= 0) return 0;
+  const range = `${quotedTitleOf(target.sheet.title)}!A:${columnLetterOf(first - 1)}`;
+  const read = await callSheets({
+    ...target.call,
+    request: { path: valuesPath(target.spreadsheetId, range) },
+  });
+  const values = isRecord(read) && Array.isArray(read.values) ? read.values : [];
+  const isEmpty = values.every(
+    (cells) => !Array.isArray(cells) || cells.slice(0, first).every((cell) => textIn(cell) === ""),
+  );
+  return isEmpty ? first : 0;
+}
+
 async function appendRows(target: Target, headers: string[], rows: JsonRecord[]) {
   if (rows.length === 0) return [];
   assertRowCells(rows.length, headers.length);
+  const start = await appendStartOf(target, headers);
   const values = rows.map((row) =>
-    headers.map((header) => writtenCellOf(target, valueIn(row, header))),
+    headers.slice(start).map((header) => writtenCellOf(target, valueIn(row, header))),
   );
   const last = columnLetterOf(Math.max(headers.length, 1) - 1);
   const title = quotedTitleOf(target.sheet.title);
@@ -157,7 +175,7 @@ async function appendRows(target: Target, headers: string[], rows: JsonRecord[])
       method: "POST",
       path: valuesPath(
         target.spreadsheetId,
-        `${title}!A${target.headerRow}:${last}${target.headerRow}`,
+        `${title}!${columnLetterOf(start)}${target.headerRow}:${last}${target.headerRow}`,
         ":append",
       ),
       query: {
@@ -172,23 +190,34 @@ async function appendRows(target: Target, headers: string[], rows: JsonRecord[])
   return rows.map((row, index) => mergedRowOf(headers, [], row, first + index));
 }
 
+function writableRowOf(headers: string[], row: JsonRecord, byRowNumber: boolean): JsonRecord {
+  if (!headers.includes(rowNumberKey)) return row;
+  const { [rowNumberKey]: _, [rowNumberColumnKey]: own, ...rest } = row;
+  if (own !== undefined) return { ...rest, [rowNumberKey]: own };
+  return byRowNumber ? rest : row;
+}
+
 export async function appendTo(target: Target, rows: JsonRecord[]) {
   const table = await readTable(target.call, target.spreadsheetId, target.sheet, target.headerRow, {
     headersOnly: true,
   });
-  const headers = await prepare(target, rows, table);
-  return appendRows(target, headers, rows);
+  const writable = rows.map((row) => writableRowOf(table.headers, row, false));
+  const headers = await prepare(target, writable, table);
+  return appendRows(target, headers, writable);
 }
 
-function rowsByValueOf(table: Table, column: number) {
+function rowsByValueOf(table: Table, unformatted: Table, column: number) {
   const byValue = new Map<string, Table["rows"]>();
-  for (const row of table.rows) {
-    const value = textIn(row.cells[column]);
-    if (!value) continue;
-    const found = byValue.get(value);
-    if (found) found.push(row);
-    else byValue.set(value, [row]);
-  }
+  table.rows.forEach((row, index) => {
+    const shown = textIn(row.cells[column]);
+    const stored = textIn(unformatted.rows[index]?.cells[column]);
+    for (const value of new Set([shown, stored])) {
+      if (!value) continue;
+      const found = byValue.get(value);
+      if (found) found.push(row);
+      else byValue.set(value, [row]);
+    }
+  });
   return byValue;
 }
 
@@ -248,29 +277,46 @@ export async function updateIn(
   if (match.by === "column" && !table.headers.includes(match.column)) {
     throw new Error(`${target.sheet.title} has no column called ${match.column} to match on.`);
   }
-  const headers = await prepare(target, rows, table);
+  const byRowNumber = match.by === "rowNumber";
+  const given = rows.map((row) => ({
+    row,
+    writable: writableRowOf(table.headers, row, byRowNumber),
+  }));
+  const headers = await prepare(
+    target,
+    given.map((item) => item.writable),
+    table,
+  );
   const columns = new Map<string, number>();
   headers.forEach((header, index) => {
     if (header && !columns.has(header)) columns.set(header, index);
   });
   const rowsByValue: Map<string, Table["rows"]> =
-    match.by === "column" ? rowsByValueOf(table, columns.get(match.column) ?? -1) : new Map();
+    match.by === "column"
+      ? rowsByValueOf(
+          table,
+          await readTable(target.call, target.spreadsheetId, target.sheet, target.headerRow, {
+            render: "unformatted",
+          }),
+          columns.get(match.column) ?? -1,
+        )
+      : new Map();
   const writes: CellWrite[] = [];
   const updated: JsonRecord[] = [];
   const missing: JsonRecord[] = [];
-  for (const row of rows) {
-    const found = targetsOf(target, table, rowsByValue, row, match);
+  for (const { row, writable } of given) {
+    const found = targetsOf(target, table, rowsByValue, byRowNumber ? row : writable, match);
     if (found.length === 0) {
-      missing.push(row);
+      missing.push(writable);
       continue;
     }
     for (const item of found) {
-      for (const write of updatesOf(target, columns, row, item.rowNumber)) writes.push(write);
+      for (const write of updatesOf(target, columns, writable, item.rowNumber)) writes.push(write);
       if (writes.length > maxUpdatedCells) {
         throw new Error("That is too many cells to write at once. Send fewer rows at a time.");
       }
       assertRowCells(updated.length + 1, headers.length);
-      updated.push(mergedRowOf(headers, item.cells, row, item.rowNumber));
+      updated.push(mergedRowOf(headers, item.cells, writable, item.rowNumber));
     }
   }
   await writeCells(target, writes, target.cellFormat);

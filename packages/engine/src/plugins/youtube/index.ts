@@ -4,7 +4,7 @@ import { textOf } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { ActionDefinition, ConfigSchema, FieldSpec } from "../contract.ts";
-import { accountOf, googleAuthorizeUrl, googleTokenUrl } from "../google/api.ts";
+import { accountOf, googleAuthorizeUrl, googleTokenUrl, statusOf } from "../google/api.ts";
 import type { JsonRecord } from "../google/api.ts";
 import { googleSetup } from "../google/setup.ts";
 import { callYouTube, youtubeUploadBase } from "./api.ts";
@@ -210,6 +210,18 @@ async function playlistVideosOf(call: Call, playlistId: string, limit: number) {
   return { videos, count: videos.length, hasMore: hasMoreOf(body) };
 }
 
+async function uploadsOf(call: Call, channel: JsonValue, playlistId: string, limit: number) {
+  try {
+    return await playlistVideosOf(call, playlistId, limit);
+  } catch (error) {
+    // YouTube answers 404 for the uploads playlist of many channels that have no videos.
+    const statistics = recordOf(recordOf(channel).statistics);
+    const isEmpty = String(statistics.videoCount) === "0";
+    if (isEmpty && statusOf(error) === 404) return { videos: [], count: 0, hasMore: false };
+    throw error;
+  }
+}
+
 function searchAction(auth: YouTubeAuth) {
   return action({
     ...variantOf(auth, "Search", "Find videos, channels or playlists on YouTube."),
@@ -368,13 +380,13 @@ function listChannelVideosAction(auth: YouTubeAuth) {
       const channel = await channelItemOf(
         call,
         channelInputOf(auth, config.channel),
-        "contentDetails",
+        "contentDetails,statistics",
       );
       const uploads = uploadsPlaylistOf(channel);
       if (!uploads) throw new Error("YouTube did not return the uploads of that channel.");
       return {
         output: {
-          ...(await playlistVideosOf(call, uploads, limit)),
+          ...(await uploadsOf(call, channel, uploads, limit)),
           channelId: stringOf(recordOf(channel).id),
         },
       };

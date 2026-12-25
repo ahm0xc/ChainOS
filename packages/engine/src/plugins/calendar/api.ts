@@ -20,6 +20,9 @@ const calendarService: GoogleService = {
   notFound: "that calendar or event",
   explain: (failure) => {
     if (failure.status === 401) return null;
+    if (failure.status === 412) {
+      return "The event was changed by someone else while it was being updated. Try again.";
+    }
     if (failure.status === 410) {
       return failure.detail
         ? `Google Calendar no longer has that resource: ${failure.detail}`

@@ -55,6 +55,10 @@ The secret's value is hidden in run history.
 
 With **Retries** above 0, the node tries again after a network error, a `429` response or a `5xx` response. It waits 0.5 seconds, then 1 second, then 2 seconds.
 
+## Values in a JSON body
+
+In a **JSON** body, a `{{ }}` value inside quotes is escaped, so it always stays inside that string. Outside quotes it is written as a JSON value: text becomes a quoted string, a missing value becomes `null`, and objects and lists are written as they are. A body that is only one `{{ }}` is sent as that value.
+
 ## Error statuses
 
 By default a `4xx` or `5xx` response fails the node. Set **On a 4xx or 5xx status** to **Return the response** to get the response as normal output, then branch on `status` with an If node.
@@ -62,6 +66,7 @@ By default a `4xx` or `5xx` response fails the node. Set **On a 4xx or 5xx statu
 ## Limits
 
 - A response larger than 5 MB is not read, and the node fails.
+- A request body larger than 5 MB is not sent, and the node fails.
 - The response is returned as text or JSON. To download a file, use a plugin node such as Google Drive's Download File.
-- The node follows up to 5 redirects. When one leads to another host, `Authorization` and your own headers, such as an API key, are not sent along.
+- The node follows up to 5 redirects. When one leads to another host, `Authorization` and your own headers, such as an API key, are not sent along. A body is never sent to another host, so a redirect that would take it there fails the node. Use the final address in **URL** instead.
 - Addresses on your private network are blocked unless you [allow them](/self-hosted/configuration/#private-network).

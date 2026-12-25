@@ -31,6 +31,7 @@ const event = {
   recurring: true,
   transparency: "opaque",
   etag: '"mk3s9x2a"',
+  unexpandedSeries: false,
 };
 
 const allDayEvent = {

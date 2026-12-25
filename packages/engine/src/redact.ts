@@ -31,8 +31,14 @@ export function sensitiveValuesOf(values: string[]) {
   return values.flatMap((value) => [value, ...nestedValuesOf(value)]);
 }
 
+const oauthDetails = ["account", "scopes"];
+
 export function secretValuesOf(values: InstallValues, fields: InstallFieldSpec[] = []) {
-  const shown = new Set(fields.flatMap((field) => (field.redact === false ? [field.name] : [])));
+  const declared = new Set(fields.map((field) => field.name));
+  const shown = new Set([
+    ...oauthDetails.filter((name) => !declared.has(name)),
+    ...fields.flatMap((field) => (field.redact === false ? [field.name] : [])),
+  ]);
   return sensitiveValuesOf(
     Object.entries(values).flatMap(([name, value]) => (shown.has(name) ? [] : [value])),
   );
@@ -40,13 +46,11 @@ export function secretValuesOf(values: InstallValues, fields: InstallFieldSpec[]
 
 export function createRedactor(sensitive: string[]) {
   let values: string[] = [];
-  let escaped: string[] = [];
 
   function add(more: string[]) {
     values = [...new Set([...values, ...more])]
       .filter((value) => value.length >= 4)
       .sort((a, b) => b.length - a.length);
-    escaped = values.map((value) => JSON.stringify(value).slice(1, -1));
   }
 
   add(sensitive);
@@ -57,15 +61,35 @@ export function createRedactor(sensitive: string[]) {
     return output;
   }
 
+  function redactKeys(source: object) {
+    const entries = Object.entries(source);
+    if (entries.every(([key]) => text(key) === key)) return source;
+    const taken = new Set<string>();
+    return Object.fromEntries(
+      entries.map(([key, item]) => {
+        const base = text(key);
+        let name = base;
+        for (let copy = 2; taken.has(name); copy++) name = `${base} ${copy}`;
+        taken.add(name);
+        return [name, item as unknown];
+      }),
+    );
+  }
+
   function json(value: JsonValue): JsonValue {
     if (values.length === 0 || value === null) return value;
-    let serialized = JSON.stringify(value);
     let changed = false;
-    for (const secret of escaped) {
-      if (!serialized.includes(secret)) continue;
-      serialized = serialized.split(secret).join(placeholder);
-      changed = true;
-    }
+    const serialized = JSON.stringify(value, (_, item: unknown) => {
+      let redacted = item;
+      if (typeof item === "string") redacted = text(item);
+      else if (typeof item === "number" && text(String(item)) !== String(item)) {
+        redacted = text(String(item));
+      } else if (item && typeof item === "object" && !Array.isArray(item)) {
+        redacted = redactKeys(item);
+      }
+      if (redacted !== item) changed = true;
+      return redacted;
+    });
     return changed ? (JSON.parse(serialized) as JsonValue) : value;
   }
 

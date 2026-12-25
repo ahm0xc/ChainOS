@@ -1,7 +1,8 @@
 import { z } from "zod";
 
 import { textOf } from "../../expressions.ts";
-import type { JsonValue } from "../../graph.ts";
+import type { Evaluate } from "../../expressions.ts";
+import type { GraphNode, JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec, InstallValues, PluginHttp } from "../contract.ts";
 import { accountOf, googleAuthorizeUrl, googleTokenUrl, isRecord } from "../google/api.ts";
@@ -10,11 +11,12 @@ import { googleSetup } from "../google/setup.ts";
 import { callGmail } from "./api.ts";
 import { emailOf, headerOf, replyHeaders, sentOf, summaryHeaders, summaryOf } from "./message.ts";
 import {
+  assertRecipientCount,
   buildRawMessage,
   decodeHeader,
   formatMailbox,
-  mailboxesOf,
   mailboxesOfHeader,
+  templatedMailboxesOf,
 } from "./mime.ts";
 import type { Mailbox, MessageFormat } from "./mime.ts";
 import {
@@ -143,7 +145,8 @@ function validateCompose(config: Record<string, JsonValue>) {
   return isBlank(config.subject) && isBlank(config.body) ? "Enter a subject or a message." : null;
 }
 
-function composeOf(
+async function composeOf(
+  { node, evaluate }: { node: GraphNode; evaluate: Evaluate },
   config: {
     to: JsonValue;
     cc: JsonValue;
@@ -154,9 +157,9 @@ function composeOf(
   },
   extra: { replyTo?: Mailbox[] } = {},
 ) {
-  const to = mailboxesOf(config.to, "To");
-  const cc = mailboxesOf(config.cc, "Cc");
-  const bcc = mailboxesOf(config.bcc, "Bcc");
+  const to = await templatedMailboxesOf(config.to, node.config.to, evaluate, "To");
+  const cc = await templatedMailboxesOf(config.cc, node.config.cc, evaluate, "Cc");
+  const bcc = await templatedMailboxesOf(config.bcc, node.config.bcc, evaluate, "Bcc");
   return {
     recipientCount: to.length + cc.length + bcc.length,
     message: {
@@ -303,9 +306,14 @@ export const gmailPlugin = definePlugin({
         },
       ],
       validate: validateCompose,
-      run: async ({ config, installed, http, signal }) => {
-        const { recipientCount, message } = composeOf(config, {
-          replyTo: mailboxesOf(config.replyTo, "Reply-To"),
+      run: async ({ config, installed, http, signal, node, evaluate }) => {
+        const { recipientCount, message } = await composeOf({ node, evaluate }, config, {
+          replyTo: await templatedMailboxesOf(
+            config.replyTo,
+            node.config.replyTo,
+            evaluate,
+            "Reply-To",
+          ),
         });
         if (recipientCount === 0) throw new Error("Enter at least one recipient.");
         const sent = await callGmail({
@@ -368,7 +376,7 @@ export const gmailPlugin = definePlugin({
         });
         const header = (name: string) => headerOf(original, name);
         const own = new Set<string>([await ownAddressOf(call)]);
-        const sender = mailboxesOfHeader(header("Reply-To") ?? header("From"));
+        const sender = mailboxesOfHeader(header("Reply-To")?.trim() || header("From"));
         const to = withoutRepeats(sender, new Set());
         const everyone =
           config.recipients === "all"
@@ -379,6 +387,8 @@ export const gmailPlugin = definePlugin({
           new Set([...own, ...to.map((item) => item.email.toLowerCase())]),
         );
         if (to.length === 0) throw new Error("The email has no sender to reply to.");
+        assertRecipientCount(to.length, "The reply's To");
+        assertRecipientCount(cc.length, "The reply's Cc");
         const messageId = header("Message-Id");
         const references = [header("References"), messageId].filter(Boolean).join(" ");
         const raw = buildRawMessage({
@@ -422,8 +432,8 @@ export const gmailPlugin = definePlugin({
       fields: [...recipientFields, ...bodyFields],
       validate: (config) =>
         isBlank(config.subject) && isBlank(config.body) ? "Enter a subject or a message." : null,
-      run: async ({ config, installed, http, signal }) => {
-        const { message } = composeOf(config);
+      run: async ({ config, installed, http, signal, node, evaluate }) => {
+        const { message } = await composeOf({ node, evaluate }, config);
         const draft = await callGmail({
           http,
           installed,

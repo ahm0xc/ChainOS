@@ -77,7 +77,7 @@ A query is stopped after 30 seconds, or up to 120 with **Timeout in seconds** on
 
 ### Execute Query
 
-Write `$1`, `$2` in the SQL and pass the values in **Parameters**, as a JSON array or as numbered values. `{{ }}` values are not allowed in the SQL itself, because a value could then change what the statement does.
+Write `$1`, `$2` in the SQL and pass the values in **Parameters**, as a JSON array or as numbered values. `{{ }}` values are not allowed in the SQL itself, because a value could then change what the statement does. A parameter holding a JSON object or array as text is stored in a `json` or `jsonb` column as that object or array. To store the text itself as a JSON string, write `to_jsonb($1::text)`.
 
 ```sql
 select * from users where plan = $1 and created_at > $2

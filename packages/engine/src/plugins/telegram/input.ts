@@ -1,5 +1,7 @@
-import { textOf } from "../../expressions.ts";
+import { resolveJsonSource, textOf } from "../../expressions.ts";
+import type { Evaluate } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
+import { isOneExpression, splitParts, textOfParts, writtenPartsOf } from "../template-parts.ts";
 import { isRecord, stringOf } from "./api.ts";
 import type { JsonRecord } from "./api.ts";
 
@@ -99,14 +101,49 @@ function jsonButtonOf(value: JsonValue) {
   );
 }
 
+function unreadableLine(line: string) {
+  return new Error(`Write the button "${line}" as Label | data or Label | https://address.`);
+}
+
 function lineButtonOf(line: string) {
   const divider = line.indexOf("|");
-  if (divider < 0) {
-    throw new Error(`Write the button "${line}" as Label | data or Label | https://address.`);
-  }
+  if (divider < 0) throw unreadableLine(line);
   const label = line.slice(0, divider).trim();
   const target = line.slice(divider + 1).trim();
   return buttonOf(label, linkPattern.test(target) ? { url: target } : { callbackData: target });
+}
+
+export async function buttonsOf(
+  source: JsonValue | undefined,
+  value: JsonValue,
+  evaluate: Evaluate,
+): Promise<JsonValue> {
+  const parts = writtenPartsOf(source);
+  if (!parts) return value;
+  const written = String(source).trim();
+  if (jsonButtonsPattern.test(written)) return resolveJsonSource(written, evaluate);
+  const rows: JsonValue[] = [];
+  for (const line of splitParts(parts, /\n/)) {
+    const cells = splitParts(line, /\|/);
+    if (cells.length === 1) {
+      const text = await textOfParts(line, evaluate);
+      if (!text) continue;
+      if (!isOneExpression(line)) throw unreadableLine(text);
+      rows.push(lineButtonOf(text));
+      continue;
+    }
+    const [first = [], ...rest] = cells;
+    const label = await textOfParts(first, evaluate);
+    const targets: string[] = [];
+    for (const cell of rest) targets.push(await textOfParts(cell, evaluate));
+    const target = targets.join("|");
+    rows.push(
+      linkPattern.test(target)
+        ? { text: label, url: target }
+        : { text: label, callback_data: target },
+    );
+  }
+  return rows;
 }
 
 export function keyboardOf(value: JsonValue | undefined) {

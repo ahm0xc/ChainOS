@@ -79,7 +79,7 @@ With **Output** set to JSON, read the parsed answer from `json`:
 
 Takes a **Model**, a **Prompt** and optional **Reference images**, with settings for aspect ratio, resolution, quality, file type and the number of images, from 1 to 10.
 
-The images come back as file values in `images`, with the first one also in `image`. Pass them to another node, such as Google Drive's **Create File**.
+The images come back as file values in `images`, with the first one also in `image`. Pass them to another node, such as Google Drive's **Create File**. If the model returns an image as a link that cannot be downloaded, its address is listed in `links`, and `image` is empty when no image could be downloaded.
 
 ### Create Embedding
 
@@ -90,5 +90,6 @@ Takes a **Model** and **Text**, which can be one text or a list. The vectors com
 - A model id can carry OpenRouter's suffixes, such as `:online` and `:free`.
 - `usage.cost` is in US dollars.
 - Attached files can total about 5 MB. Links do not count toward that.
+- A node takes at most 50 attachments or reference images.
 - Chat Completion accepts images and PDFs. Generate Image accepts images only.
 - These nodes can run for up to 10 minutes, longer than other nodes, because models can be slow.

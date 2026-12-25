@@ -1,6 +1,6 @@
 import type { WorkflowGraph } from "@repo/engine/graph";
 import { formNodesOf, webhookNodesOf } from "@repo/engine/registry";
-import { and, eq, notInArray } from "drizzle-orm";
+import { and, eq, isNull, notInArray } from "drizzle-orm";
 
 import { db } from "~/lib/db";
 import { workflowTrigger } from "~/lib/db/schema";
@@ -46,11 +46,10 @@ export async function pruneTriggers(workflowId: string, graph: WorkflowGraph) {
   await db
     .delete(workflowTrigger)
     .where(
-      nodeIds.length > 0
-        ? and(
-            eq(workflowTrigger.workflowId, workflowId),
-            notInArray(workflowTrigger.nodeId, nodeIds),
-          )
-        : eq(workflowTrigger.workflowId, workflowId),
+      and(
+        eq(workflowTrigger.workflowId, workflowId),
+        isNull(workflowTrigger.activation),
+        nodeIds.length > 0 ? notInArray(workflowTrigger.nodeId, nodeIds) : undefined,
+      ),
     );
 }

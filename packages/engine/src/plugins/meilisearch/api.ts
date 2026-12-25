@@ -43,6 +43,19 @@ export function recordOf(value: JsonValue | undefined): JsonRecord {
   return isRecord(value) ? value : {};
 }
 
+const privateSuffixes = [".localhost", ".local", ".internal", ".lan", ".home.arpa"];
+const privateIpv4Pattern =
+  /^(10|127|192\.168|169\.254|172\.(1[6-9]|2\d|3[01])|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\./;
+const privateIpv6Pattern = /^\[(::1\]|f[cd][0-9a-f]{2}:|fe[89ab][0-9a-f]:)/;
+
+// Judged by name alone, because this file is also bundled for the browser and cannot look up DNS.
+function isPrivateHost(hostname: string) {
+  const host = hostname.toLowerCase().replace(/\.$/, "");
+  if (host.startsWith("[")) return privateIpv6Pattern.test(host);
+  if (/^[\d.]+$/.test(host)) return privateIpv4Pattern.test(host);
+  return !host.includes(".") || privateSuffixes.some((suffix) => host.endsWith(suffix));
+}
+
 export function instanceUrlOf(values: InstallValues | null | undefined) {
   const raw = (values?.url ?? "").trim();
   if (!raw) throw new Error("The plugin has no instance URL.");
@@ -55,6 +68,11 @@ export function instanceUrlOf(values: InstallValues | null | undefined) {
   }
   if (url.protocol !== "https:" && url.protocol !== "http:") {
     throw new Error(`The instance URL must start with https:// or http://. ${example}`);
+  }
+  if (url.protocol === "http:" && !isPrivateHost(url.hostname)) {
+    throw new Error(
+      `The API key would be sent to ${url.host} without encryption. Start the instance URL with https://. http:// only works for a server on a private network or this machine.`,
+    );
   }
   if (url.username || url.password || url.search || url.hash) {
     throw new Error("The instance URL cannot contain a username, password, query or #.");

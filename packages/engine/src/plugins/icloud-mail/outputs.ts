@@ -8,6 +8,10 @@ const idOutput = out.string(
 const recipientsOutput = (description: string) =>
   out.list(out.string("One recipient.", "Ada Lovelace <ada@example.com>"), description);
 
+const sentWarningOutput = out.nullable(
+  out.string("Why no copy was saved in Sent Messages, when the email was sent without one."),
+);
+
 const summaryFields = {
   id: idOutput,
   mailbox: out.string("The mailbox the email is in.", "INBOX"),
@@ -92,6 +96,7 @@ export const sentOutput = out.object(
     from: out.string("Who the email was sent from.", "jane.doe@icloud.com"),
     to: recipientsOutput("The people the email was sent to."),
     cc: recipientsOutput("The people copied on the email."),
+    warning: sentWarningOutput,
   },
   "The email that was sent. iCloud Mail does not return an ID for sent email.",
 );
@@ -104,6 +109,7 @@ export const replyOutput = out.object(
     subject: out.string("The subject line of the reply.", "Re: Your order"),
     to: recipientsOutput("The people the reply was sent to."),
     cc: recipientsOutput("The people copied on the reply."),
+    warning: sentWarningOutput,
   },
   "The reply that was sent.",
 );

@@ -43,6 +43,8 @@ const formUrlPattern = /docs\.google\.com\/forms\/(?:u\/\d+\/)?d\/([A-Za-z0-9_-]
 const idPattern = /^[A-Za-z0-9_-]+$/;
 const watchIdPattern = /^[a-z0-9][a-z0-9-]{2,61}[a-z0-9]$/;
 const topicPattern = /^projects\/[A-Za-z0-9._-]+\/topics\/[A-Za-z0-9._~%-]+$/;
+const timestampPattern =
+  /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?\s*(Z|[+-]\d{2}:?\d{2})?)?$/i;
 
 export function isBlank(value: JsonValue | undefined) {
   return value === undefined || value === null || (typeof value === "string" && !value.trim());
@@ -122,20 +124,33 @@ export function wholeNumberOf(
 ) {
   const text = textOf(value).trim();
   if (!text && bounds.fallback !== undefined) return bounds.fallback;
-  const parsed = Number(text);
+  const parsed = /^\d+$/.test(text) ? Number(text) : Number.NaN;
   if (!Number.isInteger(parsed) || parsed < bounds.min || parsed > bounds.max) {
     throw new Error(`${label} must be a whole number from ${bounds.min} to ${bounds.max}.`);
   }
   return parsed;
 }
 
+function timestampOf(text: string) {
+  const match = timestampPattern.exec(text);
+  if (!match) return Number.NaN;
+  const [, year, month, day, hour = "00", minute = "00", second = "00", zone = "Z"] = match;
+  const date = `${year}-${month}-${day}`;
+  const midnight = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(midnight.getTime()) || !midnight.toISOString().startsWith(date)) {
+    return Number.NaN;
+  }
+  const offset = zone.toUpperCase().replace(/^([+-]\d{2})(\d{2})$/, "$1:$2");
+  return Date.parse(`${date}T${hour}:${minute}:${second}${offset}`);
+}
+
 export function rfc3339Of(value: JsonValue, label: string) {
   const text = textOf(value).trim();
   if (!text) return undefined;
-  const parsed = Date.parse(text);
+  const parsed = timestampOf(text);
   if (Number.isNaN(parsed)) {
     throw new Error(
-      `${label} must be a valid date or time with timezone, such as 2026-01-15T09:30:00Z.`,
+      `${label} must be a date or time such as 2026-01-15T09:30:00Z. Without a time zone it is read as UTC.`,
     );
   }
   return new Date(parsed).toISOString();

@@ -9,10 +9,11 @@ import type { EngineHost } from "../../types.ts";
 import type { InstallValues, PluginHttpRequest } from "../contract.ts";
 import type { FileValue } from "../files.ts";
 import { installOf, nodeOf, plugins } from "../registry.ts";
-import { blocksFromMarkdown, blocksFromText, richTextOf } from "./blocks.ts";
+import type { JsonRecord } from "./api.ts";
+import { blocksFromMarkdown, blocksFromText, plainRichText, richTextOf } from "./blocks.ts";
 import { filterFromPairs, sortsFromPairs } from "./filters.ts";
 import { idOf } from "./input.ts";
-import { propertiesOf, schemaOf } from "./properties.ts";
+import { propertiesOf, propertyOf, propertyValueOf, schemaOf } from "./properties.ts";
 import { signatureOf } from "./webhook.ts";
 
 type Reply = Partial<HttpResponseOutput>;
@@ -659,6 +660,57 @@ describe("notion plugin", () => {
     ]);
   });
 
+  test("downloaded files have a limit together", async () => {
+    const attached = {
+      name: "a.pdf",
+      type: "file",
+      file: { url: "https://prod-files-secure.s3.us-west-2.amazonaws.com/x" },
+    };
+    const definition = nodeOf("notion.get_database_page")!;
+    const { http } = fakeHttp([
+      {
+        body: pageOf({ A: { id: "a1", type: "files", files: [attached, attached, attached] } }),
+      },
+    ]);
+    await expect(
+      definition.run!({
+        config: definition.config.parse({ page: pageId, downloadFiles: "yes" }),
+        installed: install,
+        http,
+        limits: { ...defaultLimits, maxFileBytes: 2 },
+      } as never),
+    ).rejects.toThrow("one step can download");
+  });
+
+  test("long content is split to fit what Notion takes", () => {
+    const itemsOf = (block: JsonRecord) =>
+      (block[block.type as string] as { rich_text: { text: { content: string } }[] }).rich_text;
+    const formatted = blocksFromMarkdown("**a** b ".repeat(120));
+    expect(formatted.map((block) => itemsOf(block).length)).toEqual([100, 100, 40]);
+    const emoji = plainRichText(`${"x".repeat(1999)}😀`);
+    expect(emoji.map((item) => (item.text as { content: string }).content.length)).toEqual([
+      1999, 2,
+    ]);
+    const nested = blocksFromMarkdown(`- top\n${"  - child\n".repeat(101)}`);
+    expect(nested).toHaveLength(2);
+    expect((nested[0]!.bulleted_list_item as { children: JsonValue[] }).children).toHaveLength(100);
+    expect(blocksFromText("y".repeat(200_001), "code")).toHaveLength(2);
+  });
+
+  test("a number with a comma is read only between thousands", async () => {
+    const options = { timeZone: null, lookup: async () => "" };
+    expect(await propertyValueOf("number", "Price", "1,234.5", options)).toEqual({
+      number: 1234.5,
+    });
+    await expect(propertyValueOf("number", "Price", "1,5", options)).rejects.toThrow(
+      "not a number",
+    );
+    expect(await propertyValueOf("date", "Due", "2026-12-31 09:00", options)).toEqual({
+      date: { start: "2026-12-31T09:00", end: null },
+    });
+    expect(propertyOf({}, "constructor")).toBeNull();
+  });
+
   test("archive moves the page to the trash", async () => {
     const { requests, output } = await runAction("notion.archive_page", { page: pageId }, [
       { body: { ...pageOf(), in_trash: true } },
@@ -830,7 +882,7 @@ describe("notion event trigger", () => {
     },
   };
 
-  test("the verification request shows the token and stops the run", async () => {
+  test("the verification request stores the token and starts no run", async () => {
     const result = await webhook.parse({
       request: {
         method: "POST",
@@ -843,9 +895,11 @@ describe("notion event trigger", () => {
       installed: { verificationToken: "" },
       state: null,
     });
-    expect(result).toEqual({ payload: { event: "verification", verificationToken: "secret_new" } });
-    if (!("payload" in result)) throw new Error("expected a payload");
-    expect(webhook.continues?.(result.payload)).toBe(false);
+    expect(result).toEqual({
+      response: { status: 200, headers: {}, body: { ok: true } },
+      store: { key: "verification-token", value: "secret_new" },
+    });
+    expect(webhook.continues?.({ event: "verification" })).toBe(false);
     expect(webhook.continues?.({ event: "page.created" })).toBe(true);
   });
 

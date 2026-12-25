@@ -16,6 +16,7 @@ type Window = { after: number | null; before: number | null };
 const epoch = "1970-01-01T00:00:00Z";
 const pageSize = 1000;
 const maxTasksPerCheck = 5000;
+export const maxTaskPages = 30;
 
 function cursorOf(state: JsonValue): Cursor | null {
   if (!isRecord(state) || typeof state.since !== "string") return null;
@@ -63,7 +64,12 @@ async function remainingTasks(
 ) {
   const tasks = [...first.tasks];
   let next = first.next;
-  while (next !== null) {
+  for (let pages = 1; next !== null; pages++) {
+    if (pages === maxTaskPages) {
+      throw new Error(
+        `More than ${maxTaskPages * pageSize} tasks finished too close together to check. Narrow the trigger to one index or kind of task.`,
+      );
+    }
     const page = await taskPage(call, filters, window, next);
     tasks.push(...page.tasks);
     next = page.next;

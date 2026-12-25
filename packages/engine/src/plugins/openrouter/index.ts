@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { textOf } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
+import { blankAsUnset } from "../blank-as-unset.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec } from "../contract.ts";
 import type { FileValue } from "../files.ts";
@@ -54,11 +55,9 @@ const extensions: Record<string, string> = {
   "image/gif": "gif",
 };
 
-const timeoutConfig = z.coerce
-  .number()
-  .min(1)
-  .max(maxTimeoutSeconds)
-  .default(defaultTimeoutSeconds);
+const timeoutConfig = blankAsUnset(
+  z.coerce.number().min(1).max(maxTimeoutSeconds).default(defaultTimeoutSeconds),
+);
 
 const timeoutField: FieldSpec = {
   kind: "text",
@@ -271,7 +270,7 @@ export const openrouterPlugin = definePlugin({
       install: "api_key",
       docs: {
         result:
-          "{ images, image, count, model, usage }. images is a list of files that other nodes such as Drive accept. image is the first one.",
+          "{ images, image, count, links, model, usage }. images is a list of files that other nodes such as Drive accept. image is the first one. links holds the address of any image the model returned as a link that could not be downloaded here, and image is null when none could be.",
       },
       output: imageOutput,
       config: z.object({
@@ -371,6 +370,7 @@ export const openrouterPlugin = definePlugin({
           },
         });
         const images: FileValue[] = [];
+        const links: string[] = [];
         for (const item of dataOf(body)) {
           const entry = isRecord(item) ? item : {};
           const mimeType = stringOf(entry.media_type) ?? "image/png";
@@ -381,16 +381,23 @@ export const openrouterPlugin = definePlugin({
             const bytes = new Uint8Array(Buffer.from(encoded, "base64"));
             images.push(await files.create({ name, mimeType, bytes }));
           } else if (link) {
-            const { file } = await http.downloadFile({ url: link }, { name, mimeType });
-            if (file) images.push(file);
+            try {
+              const { file } = await http.downloadFile({ url: link }, { name, mimeType });
+              if (file) images.push(file);
+            } catch {
+              links.push(link);
+            }
           }
         }
-        if (images.length === 0) throw new Error("The model did not return an image.");
+        if (images.length === 0 && links.length === 0) {
+          throw new Error("The model did not return an image.");
+        }
         return {
           output: {
             images,
             image: images[0] ?? null,
             count: images.length,
+            links,
             model,
             usage: usageOf(isRecord(body) ? body : {}),
           },

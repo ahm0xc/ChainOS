@@ -1,5 +1,5 @@
 import { parseTemplate, resolveDeep, resolveTemplate, textOf } from "../../expressions.ts";
-import type { Evaluate } from "../../expressions.ts";
+import type { Evaluate, TemplatePart } from "../../expressions.ts";
 import { defaultHandle } from "../../graph.ts";
 import type { JsonValue } from "../../graph.ts";
 import type { NodeResult, Pair } from "../contract.ts";
@@ -22,6 +22,25 @@ export async function resolvePairs(pairs: Pair[], evaluate: Evaluate) {
   return resolved;
 }
 
+// A value inside quotes is escaped as part of that string. A value outside quotes becomes JSON.
+async function fillJson(parts: TemplatePart[], evaluate: Evaluate) {
+  let output = "";
+  let isQuoted = false;
+  for (const part of parts) {
+    if (part.kind === "expression") {
+      const value = await evaluate(part.value);
+      output += isQuoted ? JSON.stringify(textOf(value)).slice(1, -1) : JSON.stringify(value);
+      continue;
+    }
+    output += part.value;
+    for (let index = 0; index < part.value.length; index++) {
+      if (part.value[index] === '"') isQuoted = !isQuoted;
+      else if (isQuoted && part.value[index] === "\\") index++;
+    }
+  }
+  return output;
+}
+
 export async function resolveJsonText(source: string, evaluate: Evaluate): Promise<JsonValue> {
   const text = source.trim();
   if (!text) return {};
@@ -37,9 +56,9 @@ export async function resolveJsonText(source: string, evaluate: Evaluate): Promi
   const parts = parseTemplate(text);
   const [only] = parts;
   if (parts.length === 1 && only?.kind === "expression") return evaluate(only.value);
-  const encoded = await resolveTemplate(text, evaluate, (value) => JSON.stringify(value));
+  const encoded = await fillJson(parts, evaluate);
   try {
-    return JSON.parse(textOf(encoded)) as JsonValue;
+    return JSON.parse(encoded) as JsonValue;
   } catch {
     throw new Error("The JSON is not valid. Check for a missing quote, comma or bracket.");
   }

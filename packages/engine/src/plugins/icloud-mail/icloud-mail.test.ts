@@ -84,7 +84,7 @@ function status(mailbox: string, uidNext: number, validity = uidValidity) {
   ] as const;
 }
 
-const headerItems = "(UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[HEADER])";
+const headerItems = "(UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[HEADER]<0.262144>)";
 
 type Header = { uid: number; flags?: string; text: string };
 
@@ -134,10 +134,14 @@ async function runAction(
   config: Record<string, JsonValue>,
   net: PluginNet,
   values: InstallValues = installed,
+  source: Record<string, JsonValue> = config,
+  variables: Record<string, JsonValue> = {},
 ) {
   const definition = nodeOf(type);
   if (!definition?.run) throw new Error(`${type} is not registered.`);
   const result = await definition.run({
+    node: { config: source },
+    evaluate: async (expression: string) => variables[expression] ?? null,
     config: definition.config.parse(config),
     installed: values,
     net,
@@ -248,6 +252,81 @@ describe("icloud mail plugin", () => {
     expect(fake.captured[1]).toStartWith('A3 APPEND "Sent Messages" (\\Seen) {');
     expect(fake.captured[2]).toContain(`Message-ID: ${output.messageId}`);
     expect(output.from).toBe("Jane Doe <jane@example.com>");
+  });
+
+  test("a sent email is still reported as sent when the copy cannot be saved", async () => {
+    const fake = scriptedNet([smtp("jane.doe@icloud.com", ["ada@example.com"])]);
+    const output = await runAction(
+      "icloud-mail.send_email",
+      { to: "ada@example.com", body: "Hi", saveToSent: "yes" },
+      fake.net,
+    );
+    expect(output.sent).toBe(true);
+    expect(output.warning).toBe(
+      "The email was sent, but no copy was saved in Sent Messages. The script has no more connections.",
+    );
+  });
+
+  test("a sent reply is still reported as sent when the copy cannot be saved", async () => {
+    const fake = scriptedNet([
+      imap([
+        [`SELECT "INBOX"`, opened()],
+        [`UID FETCH 42 ${headerItems}`, headersFetched([header(42, "Hi")])],
+        ["UID STORE 42 +FLAGS.SILENT (\\Answered)", ""],
+        ['LIST "" "*"', '* LIST (\\HasNoChildren) "/" "INBOX"\r\n'],
+      ]),
+      smtp("jane.doe@icloud.com", ["ada@example.com"]),
+    ]);
+    const output = await runAction(
+      "icloud-mail.reply_to_email",
+      { messageId: `INBOX:${uidValidity}:42`, body: "Hi", saveToSent: "yes" },
+      fake.net,
+    );
+    expect(output.sent).toBe(true);
+    expect(output.warning).toContain("This iCloud Mail account has no Sent Messages mailbox.");
+  });
+
+  test("a value beside an address cannot add recipients", async () => {
+    const name = "Eve <evil@evil.com>, other@evil.com; more@evil.com";
+    const fake = scriptedNet([
+      smtp("jane.doe@icloud.com", ["ada@example.com", "a@x.com", "b@x.com"]),
+    ]);
+    const output = await runAction(
+      "icloud-mail.send_email",
+      { to: `${name} <ada@example.com>`, cc: "a@x.com,b@x.com", body: "Hi" },
+      fake.net,
+      installed,
+      { to: "{{ name }} <ada@example.com>", cc: "{{ emails }}" },
+      { name, emails: "a@x.com,b@x.com" },
+    );
+    expect(output.to).toHaveLength(1);
+    expect(output.cc).toEqual(["a@x.com", "b@x.com"]);
+    expect(fake.sockets.every((socket) => socket.remaining() === 0)).toBe(true);
+  });
+
+  test("a value in any recipient field is checked before anything is sent", async () => {
+    for (const field of ["to", "cc", "bcc", "replyTo"]) {
+      await expect(
+        runAction(
+          "icloud-mail.send_email",
+          { to: "ada@example.com", [field]: "evil@evil.com, x@acme.com", body: "Hi" },
+          noNet,
+          installed,
+          { to: "ada@example.com", [field]: "{{ user }}@acme.com" },
+          { user: "evil@evil.com, x" },
+        ),
+      ).rejects.toThrow("is not an email address");
+    }
+    await expect(
+      runAction(
+        "icloud-mail.create_draft",
+        { to: "evil@evil.com, x@acme.com", subject: "Plan" },
+        noNet,
+        installed,
+        { to: "{{ user }}@acme.com" },
+        { user: "evil@evil.com, x" },
+      ),
+    ).rejects.toThrow("is not an email address");
   });
 
   test("reply to email answers everyone, threads the reply and marks it answered", async () => {

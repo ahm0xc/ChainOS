@@ -29,6 +29,8 @@ import {
 import type { MediaKind } from "./files.ts";
 import {
   buttonVariablesOf,
+  buttonVariableSourceOf,
+  choiceSourceOf,
   interactiveOf,
   isBlank,
   languageOf,
@@ -46,6 +48,7 @@ import {
   requireText,
   sendersOf,
   textParametersOf,
+  variableSourceOf,
 } from "./input.ts";
 import {
   downloadOutput,
@@ -74,6 +77,7 @@ const templateStatuses = ["all", "APPROVED", "PENDING", "REJECTED"] as const;
 const captionKinds: MediaKind[] = ["image", "video", "document"];
 const maxTemplates = 1000;
 const templatePageSize = 100;
+const maxTemplatePages = 50;
 
 const yesNoOptions = [
   { value: "no", label: "No" },
@@ -426,15 +430,27 @@ export const whatsappPlugin = definePlugin({
         isBlank(config.headerMedia)
           ? "Choose the header file."
           : null),
-      run: async ({ config, installed, http, files, limits, signal }) => {
+      run: async ({ config, installed, http, files, limits, signal, node, evaluate }) => {
         const name = requireText(config.template, "Enter a template name.");
         const code = languageOf(config.language);
         recipientOf(config.to);
-        const body = textParametersOf(config.bodyVariables, "Body variables");
-        const buttons = buttonVariablesOf(config.buttonVariables);
+        const body = textParametersOf(
+          await variableSourceOf(node.config.bodyVariables, config.bodyVariables, evaluate),
+          "Body variables",
+        );
+        const buttons = buttonVariablesOf(
+          await buttonVariableSourceOf(
+            node.config.buttonVariables,
+            config.buttonVariables,
+            evaluate,
+          ),
+        );
         const components: JsonRecord[] = [];
         if (config.headerType === "text") {
-          const parameters = textParametersOf(config.headerText, "Header text");
+          const parameters = textParametersOf(
+            await variableSourceOf(node.config.headerText, config.headerText, evaluate),
+            "Header text",
+          );
           if (parameters.length !== 1) throw new Error("A template header takes one variable.");
           components.push({ type: "header", parameters });
         } else if (config.headerType !== "none") {
@@ -629,12 +645,16 @@ export const whatsappPlugin = definePlugin({
         replyField,
       ],
       validate: (config) => requireTo(config) ?? (isBlank(config.body) ? "Enter a message." : null),
-      run: async ({ config, installed, http, signal }) => {
+      run: async ({ config, installed, http, signal, node, evaluate }) => {
         const output = await sendMessage(
           { http, installed, signal },
           config.to,
           "interactive",
-          interactiveOf(config),
+          interactiveOf({
+            ...config,
+            buttons: await choiceSourceOf(node.config.buttons, config.buttons, evaluate),
+            rows: await choiceSourceOf(node.config.rows, config.rows, evaluate),
+          }),
           contextOf(config.replyToMessageId),
         );
         return { output };
@@ -868,6 +888,8 @@ export const whatsappPlugin = definePlugin({
         const path = `${businessAccountIdOf(installed)}/message_templates`;
         const found: JsonValue[] = [];
         let after: string | null = null;
+        const seen = new Set<string>();
+        let pages = 0;
         do {
           const page: JsonRecord = await callGraph({
             http,
@@ -884,10 +906,14 @@ export const whatsappPlugin = definePlugin({
               },
             },
           });
-          found.push(...recordsOf(page.data));
+          const records = recordsOf(page.data);
+          found.push(...records);
           const paging = recordOf(page.paging);
           after = stringOf(paging.next) ? stringOf(recordOf(paging.cursors).after) : null;
-        } while (after && found.length < limit);
+          if (records.length === 0 || (after && seen.has(after))) after = null;
+          if (after) seen.add(after);
+          pages += 1;
+        } while (after && found.length < limit && pages < maxTemplatePages);
         const templates = found.slice(0, limit).map(templateOf);
         return { output: { templates, count: templates.length, hasMore: after !== null } };
       },

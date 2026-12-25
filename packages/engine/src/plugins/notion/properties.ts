@@ -42,7 +42,7 @@ export function titleNameOf(schema: Schema) {
 
 export function propertyOf(schema: Schema, key: string) {
   const name = key.trim();
-  if (schema[name]) return { ...schema[name], name };
+  if (Object.hasOwn(schema, name)) return { ...schema[name]!, name };
   const lower = name.toLowerCase();
   const found = Object.keys(schema).find(
     (item) => item.toLowerCase() === lower || schema[item]?.id === name,
@@ -61,7 +61,9 @@ function numberValue(value: JsonValue, name: string) {
   if (typeof value === "number") return value;
   const text = optionalText(value);
   if (!text) return null;
-  const number = Number(text.replace(/,/g, ""));
+  // A comma is read only between groups of thousands, since 1,5 is one and a half to many people.
+  const isGrouped = /^-?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(text);
+  const number = Number(isGrouped ? text.replace(/,/g, "") : text);
   if (!Number.isFinite(number)) throw new Error(`${text} is not a number, so ${name} was not set.`);
   return number;
 }
@@ -75,7 +77,9 @@ function dateValue(value: JsonValue, name: string, timeZone: string | null): Jso
   if (text.length > maxDateLength) {
     throw new Error(`The value for ${name} is too long to be a date, so it was not set.`);
   }
-  const [start = "", end] = text.split(/\s*(?:\/|\s→\s|\sto\s)\s*/);
+  const [start = "", end] = text
+    .split(/\s*(?:\/|\s→\s|\sto\s)\s*/)
+    .map((part) => part.replace(/^(\d{4}-\d{2}-\d{2}) (?=\d{2}:)/, "$1T"));
   for (const part of [start, end]) {
     if (part !== undefined && Number.isNaN(Date.parse(part))) {
       throw new Error(

@@ -10,7 +10,7 @@ import { project, workflow, workflowSnapshot, workflowTrigger } from "~/lib/db/s
 import { uuidv7 } from "~/lib/id";
 
 import { hasTestListener, takeTestListener } from "./held-requests";
-import { enqueueRunWithId, hasQueueRoom } from "./queue";
+import { enqueueIfRoom, hasQueueRoom } from "./queue";
 import { upsertSnapshot } from "./snapshots";
 
 export const formFieldTypes = [
@@ -238,14 +238,13 @@ export async function submitForm(
     return { ok: false, status: 400, error: "Some fields need a value.", fieldErrors };
   }
 
-  if (!(await hasQueueRoom(found.workflowId))) {
-    return {
-      ok: false,
-      status: 429,
-      error: "Too many submissions are waiting for this workflow. Try again shortly.",
-      fieldErrors: {},
-    };
-  }
+  const queueFull: SubmitOutcome = {
+    ok: false,
+    status: 429,
+    error: "Too many submissions are waiting for this workflow. Try again shortly.",
+    fieldErrors: {},
+  };
+  if (!(await hasQueueRoom(found.workflowId))) return queueFull;
 
   const testListener = mode === "test" ? takeTestListener(token) : null;
   if (mode === "test" && !testListener) {
@@ -264,7 +263,7 @@ export async function submitForm(
 
   const runId = uuidv7();
   try {
-    await enqueueRunWithId(runId, {
+    const queued = await enqueueIfRoom(runId, {
       workflowId: found.workflowId,
       projectId: found.projectId,
       snapshotId,
@@ -272,6 +271,10 @@ export async function submitForm(
       triggerNodeId: found.nodeId,
       input: payload,
     });
+    if (!queued) {
+      testListener?.("");
+      return queueFull;
+    }
   } catch (error) {
     if (!isRunLimitError(error)) throw error;
     testListener?.("");

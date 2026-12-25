@@ -23,6 +23,7 @@ import { fileInfoOf, maxDownloadBytes, mimeTypeOfName } from "./files.ts";
 import {
   chatIdOf,
   isBlank,
+  buttonsOf,
   keyboardOf,
   limitedText,
   maxCaptionLength,
@@ -318,7 +319,6 @@ export const telegramPlugin = definePlugin({
               url: webhookUrl,
               secret_token: secret,
               allowed_updates: allowedUpdatesOf(config.events),
-              drop_pending_updates: true,
             },
           },
         });
@@ -378,12 +378,12 @@ export const telegramPlugin = definePlugin({
       ],
       validate: (config) =>
         requireChat(config) ?? (isBlank(config.text) ? "Enter a message." : null),
-      run: async ({ config, installed, http, signal }) => {
+      run: async ({ config, installed, http, signal, node, evaluate }) => {
         const chatId = chatIdOf(config.chatId);
         const text = textOf(config.text);
         if (!text.trim()) throw new Error("Enter a message.");
         limitedText(text, { label: "message", max: maxTextLength, parseMode: config.parseMode });
-        const keyboard = keyboardOf(config.buttons);
+        const keyboard = keyboardOf(await buttonsOf(node.config.buttons, config.buttons, evaluate));
         const body = await callTelegram({
           http,
           values: installed,
@@ -464,7 +464,7 @@ export const telegramPlugin = definePlugin({
       ],
       validate: (config) =>
         requireChat(config) ?? (isBlank(config.file) ? "Choose or pass a file." : null),
-      run: async ({ config, installed, http, files, limits, signal }) => {
+      run: async ({ config, installed, http, files, limits, signal, node, evaluate }) => {
         const chatId = chatIdOf(config.chatId);
         const caption = textOf(config.caption);
         limitedText(caption, {
@@ -472,7 +472,7 @@ export const telegramPlugin = definePlugin({
           max: maxCaptionLength,
           parseMode: config.parseMode,
         });
-        const keyboard = keyboardOf(config.buttons);
+        const keyboard = keyboardOf(await buttonsOf(node.config.buttons, config.buttons, evaluate));
         const options: JsonRecord = {
           ...(caption.trim() ? { caption, ...parseModeParams(config.parseMode) } : {}),
           ...(keyboard ? { reply_markup: keyboard } : {}),
@@ -542,13 +542,13 @@ export const telegramPlugin = definePlugin({
       ],
       validate: (config) =>
         requireMessage(config) ?? (isBlank(config.text) ? "Enter the new text." : null),
-      run: async ({ config, installed, http, signal }) => {
+      run: async ({ config, installed, http, signal, node, evaluate }) => {
         const chatId = chatIdOf(config.chatId);
         const messageId = messageIdOf(config.messageId);
         const text = textOf(config.text);
         if (!text.trim()) throw new Error("Enter the new text.");
         limitedText(text, { label: "message", max: maxTextLength, parseMode: config.parseMode });
-        const keyboard = keyboardOf(config.buttons);
+        const keyboard = keyboardOf(await buttonsOf(node.config.buttons, config.buttons, evaluate));
         const body = await callTelegram({
           http,
           values: installed,

@@ -63,7 +63,7 @@ const timeZoneField: FieldSpec = {
 };
 
 const eventDocs =
-  "{ id, calendarId, uid, summary, description, location, url, status, allDay, start, end, timeZone, created, updated, organizer, attendees, recurrence, recurring, transparency, etag }.";
+  "{ id, calendarId, uid, summary, description, location, url, status, allDay, start, end, timeZone, created, updated, organizer, attendees, recurrence, recurring, transparency, etag, unexpandedSeries }. unexpandedSeries marks a repeating series listed once because its rule cannot be expanded; its start and end are those of the first occurrence, and hasMore is true.";
 
 function assertWritable(calendar: ICloudCalendar) {
   if (calendar.readOnly) {
@@ -76,7 +76,7 @@ function transparencyOf(showAs: "keep" | "busy" | "free") {
   return showAs === "free" ? "TRANSPARENT" : "OPAQUE";
 }
 
-const maxListingSteps = 3_000_000;
+const maxListingSteps = 100_000;
 
 function matchesQuery(event: Record<string, unknown>, query: string) {
   return [event.summary, event.description, event.location].some(
@@ -222,16 +222,16 @@ export const icloudPlugin = definePlugin({
         const listed = resources.map((resource) =>
           eventsOfResource(resource, calendar.id, range, expand),
         );
-        const events = listed
+        const matched = listed
           .flatMap((item) => item.events)
-          .filter((item) => query === null || matchesQuery(item.event, query))
-          .sort((a, b) => a.startsAt - b.startsAt)
-          .map((item) => item.event);
+          .filter((item) => query === null || matchesQuery(item.details, query))
+          .sort((a, b) => a.startsAt - b.startsAt);
+        const events = matched.slice(0, limit).map((item) => item.toEvent());
         return {
           output: {
-            events: events.slice(0, limit),
-            count: Math.min(events.length, limit),
-            hasMore: events.length > limit || listed.some((item) => !item.isComplete),
+            events,
+            count: events.length,
+            hasMore: matched.length > limit || listed.some((item) => !item.isComplete),
             calendarId: calendar.id,
             calendarName: calendar.name,
             from: new Date(fromMs).toISOString(),

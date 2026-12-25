@@ -121,7 +121,7 @@ Times in a result are in the chosen **Time zone**, and in UTC when it is empty. 
 | **Search**      | Keeps only events with this text in the title, location, preview or people. |
 | **Max results** | 25 by default and 100 at most.                                              |
 
-Events come back sorted by start time, and a repeating event comes back once for each time it happens in the range.
+Events come back sorted by start time, and a repeating event comes back once for each time it happens in the range. `hasMore` is `true` when there are more events than were returned, or when the range holds too many to read them all.
 
 ```json
 {
@@ -189,7 +189,7 @@ Without a **Cancellation message** the event is removed from this calendar. With
 
 Leave **People** empty to check your own default calendar in the time range. Enter email addresses to check other people or rooms in your organization, which needs a work or school account.
 
-Events shown as free do not count as busy. `available` is true when nobody is busy and every lookup worked.
+Events shown as free do not count as busy. `available` is true when nobody is busy and every lookup worked. If your own calendar has too many events in the range to check them all, its `error` says so and `available` is `false`. Use a shorter range.
 
 ```json
 {

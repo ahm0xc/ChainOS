@@ -82,7 +82,9 @@ async function callWithKey({ http, installed, scope, request }: YouTubeCall) {
     headers: { "X-Goog-Api-Key": keyOf(installed) },
     failOnErrorStatus: false,
   });
-  if (response.status >= 400) throw new Error(keyFailureOf(response, scope));
+  if (response.status >= 400) {
+    throw Object.assign(new Error(keyFailureOf(response, scope)), { status: response.status });
+  }
   return response.body;
 }
 

@@ -1,5 +1,7 @@
-import { textOf } from "../../expressions.ts";
+import { parseTemplate, resolveJsonSource, textOf } from "../../expressions.ts";
+import type { Evaluate, TemplatePart } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
+import { isOneExpression, splitParts, textOfParts, writtenPartsOf } from "../template-parts.ts";
 import { isRecord, stringOf } from "./api.ts";
 import type { JsonRecord } from "./api.ts";
 
@@ -18,6 +20,7 @@ const maxRowId = 200;
 const userIdPattern = /^[A-Z]{2}\.(?:ENT\.)?[A-Za-z0-9]{1,128}$/;
 const phonePattern = /^\+?[\d\s().-]{7,40}$/;
 const linkPattern = /^https?:\/\//i;
+const jsonSourcePattern = /^\s*(?:\[\s*["[{\]]|\{\s*["}])/;
 
 export function isBlank(value: JsonValue | undefined) {
   return value === undefined || value === null || (typeof value === "string" && !value.trim());
@@ -120,7 +123,7 @@ export function locationOf(config: {
 }
 
 function parsedJsonOf(value: JsonValue | undefined, label: string): JsonValue {
-  if (typeof value !== "string" || !/^\s*(?:\[\s*["[{\]]|\{\s*["}])/.test(value)) {
+  if (typeof value !== "string" || !jsonSourcePattern.test(value)) {
     return value ?? null;
   }
   try {
@@ -138,6 +141,59 @@ function itemsOf(value: JsonValue | undefined, label: string): JsonValue[] {
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
+}
+
+async function writtenItemsOf(
+  source: JsonValue | undefined,
+  value: JsonValue,
+  evaluate: Evaluate,
+  itemOf: (line: TemplatePart[]) => Promise<JsonValue>,
+): Promise<JsonValue> {
+  const parts = writtenPartsOf(source);
+  if (!parts) return value;
+  const written = String(source).trim();
+  if (jsonSourcePattern.test(written)) return resolveJsonSource(written, evaluate);
+  const items: JsonValue[] = [];
+  for (const line of splitParts(parts, /\n/)) {
+    const item = await itemOf(line);
+    if (item !== null) items.push(item);
+  }
+  return items;
+}
+
+async function cellTextsOf(cells: TemplatePart[][], evaluate: Evaluate) {
+  const texts: string[] = [];
+  for (const cell of cells) texts.push(await textOfParts(cell, evaluate));
+  return texts;
+}
+
+export function choiceSourceOf(
+  source: JsonValue | undefined,
+  value: JsonValue,
+  evaluate: Evaluate,
+) {
+  return writtenItemsOf(source, value, evaluate, async (line) => {
+    const cells = await cellTextsOf(splitParts(line, /\|/), evaluate);
+    if (cells.length === 1 && !cells[0]) return null;
+    const [title = "", id = "", ...description] = cells;
+    return { title, id, description: description.join(" | ") };
+  });
+}
+
+export function variableSourceOf(
+  source: JsonValue | undefined,
+  value: JsonValue,
+  evaluate: Evaluate,
+): Promise<JsonValue> {
+  if (typeof source === "string" && isOneExpression(parseTemplate(source))) {
+    const isOneVariable =
+      typeof value === "string" && value.trim() && !jsonSourcePattern.test(value);
+    return Promise.resolve(isOneVariable ? [value.trim()] : value);
+  }
+  return writtenItemsOf(source, value, evaluate, async (line) => {
+    const isEmptyLine = line.every((part) => part.kind === "text" && !part.value.trim());
+    return isEmptyLine ? null : textOfParts(line, evaluate);
+  });
 }
 
 function choiceOf(item: JsonValue) {
@@ -292,6 +348,29 @@ export function textParametersOf(value: JsonValue | undefined, label: string): J
 
 const buttonKinds = ["url", "quick_reply", "copy_code"];
 
+const unreadableButtonVariable =
+  "Write each button variable as position | url, quick_reply or copy_code | value, such as 0 | url | order-123. The first button is at position 0.";
+
+export function buttonVariableSourceOf(
+  source: JsonValue | undefined,
+  value: JsonValue,
+  evaluate: Evaluate,
+) {
+  return writtenItemsOf(source, value, evaluate, async (line) => {
+    const cells = splitParts(line, /\|/);
+    const texts = await cellTextsOf(cells, evaluate);
+    if (cells.length === 1) {
+      if (!texts[0]) return null;
+      if (!isOneExpression(line)) throw new Error(unreadableButtonVariable);
+      return texts[0];
+    }
+    const [index = "", second = "", ...rest] = texts;
+    return rest.length > 0
+      ? { index, type: second, value: rest.join("|") }
+      : { index, type: "url", value: second };
+  });
+}
+
 function buttonVariableOf(item: JsonValue): JsonRecord {
   let fields: string[];
   if (isRecord(item)) {
@@ -307,9 +386,7 @@ function buttonVariableOf(item: JsonValue): JsonRecord {
   }
   const [index = "", type = "", value = ""] = fields;
   if (!/^\d$/.test(index) || !buttonKinds.includes(type) || !value) {
-    throw new Error(
-      "Write each button variable as position | url, quick_reply or copy_code | value, such as 0 | url | order-123. The first button is at position 0.",
-    );
+    throw new Error(unreadableButtonVariable);
   }
   const parameter: JsonRecord =
     type === "quick_reply"

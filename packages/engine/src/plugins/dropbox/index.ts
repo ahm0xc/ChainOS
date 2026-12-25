@@ -141,6 +141,24 @@ function expiresOf(value: JsonValue) {
   return date.toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
+function decodedNameOf(segment: string) {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
+function isAsAsked(
+  link: ReturnType<typeof linkOf>,
+  audience: "public" | "team",
+  expires: string | null,
+) {
+  if (link.visibility !== (audience === "team" ? "team_only" : "public")) return false;
+  if (!expires) return true;
+  return typeof link.expires === "string" && Date.parse(link.expires) === Date.parse(expires);
+}
+
 function urlOf(value: JsonValue) {
   const text = textOf(value).trim();
   if (!text) throw new Error("Enter a URL.");
@@ -268,7 +286,7 @@ export const dropboxPlugin = definePlugin({
       keyPrefix: "dropbox_changes",
       install: "account",
       docs: {
-        result: `{ changes, count, hasMore, started }. Each change is ${dropboxFileDocs} The node remembers its position in the project, so every change comes back once. The first run starts watching and returns no changes, unless it is set to return what is already there. Use it after a Files Changed trigger, or after a Schedule Trigger to check on a timer. Running the node in the editor also moves its position forward. Changing the folder starts it again.`,
+        result: `{ changes, count, hasMore, started }. Each change is ${dropboxFileDocs} The node remembers its position, so every change comes back once. The first run starts watching and returns no changes, unless it is set to return what is already there. Use it after a Files Changed trigger, or after a Schedule Trigger to check on a timer. Running the node in the editor also moves its position forward. Changing the folder starts it again.`,
       },
       output: changesOutput,
       sample: dropboxSamples.list_changes,
@@ -318,11 +336,12 @@ export const dropboxPlugin = definePlugin({
           help: `From 1 to ${maxListResults}. The rest waits for the next run, and hasMore says so.`,
         },
       ],
-      run: async ({ config, installed, http, signal, storage, node }) => ({
+      run: async ({ config, installed, http, signal, storage, node, workflowId }) => ({
         output: await listChanges({
           call: { http, installed, signal, scope: metadataScope },
           storage,
-          key: `changes:${node.id}`,
+          key: workflowId ? `changes:${workflowId}:${node.id}` : `changes:${node.id}`,
+          legacyKey: workflowId ? `changes:${node.id}` : undefined,
           path: folderPathOf(config.folder, "a folder"),
           recursive: config.recursive === "yes",
           include: config.include,
@@ -787,7 +806,7 @@ export const dropboxPlugin = definePlugin({
       install: "account",
       docs: {
         result:
-          "Get a link: { url, directUrl, id, name, path, isFolder, visibility, expires, created }. A file that already has a link gets that link back, with created set to false. directUrl downloads the file instead of showing a preview. List: { links, count, hasMore }. Remove: { removed, url }.",
+          "Get a link: { url, directUrl, id, name, path, isFolder, visibility, expires, created }. A file that already has a link gets that link back, with created set to false, when its audience and any expiry asked for match. Otherwise the step fails. directUrl downloads the file instead of showing a preview. List: { links, count, hasMore }. Remove: { removed, url }.",
       },
       output: shareOutput,
       sample: dropboxSamples.share_file,
@@ -889,9 +908,19 @@ export const dropboxPlugin = definePlugin({
           path: "/sharing/list_shared_links",
           args: { path, direct_only: true },
         });
-        const existing = isRecord(listed) && Array.isArray(listed.links) ? listed.links[0] : null;
-        if (!existing) throw new Error("Dropbox says this file has a link, but did not return it.");
-        return { output: { ...linkOf(existing), created: false } };
+        const links = isRecord(listed) && Array.isArray(listed.links) ? listed.links : [];
+        if (!links.length) {
+          throw new Error("Dropbox says this file has a link, but did not return it.");
+        }
+        const existing = links
+          .map(linkOf)
+          .find((link) => isAsAsked(link, config.audience, expires));
+        if (!existing) {
+          throw new Error(
+            "This file already has a link with a different audience or expiry than asked for. Remove that link first, or set Who can open it and Expires to match it. List links shows both.",
+          );
+        }
+        return { output: { ...existing, created: false } };
       },
     },
     get_temporary_link: {
@@ -964,7 +993,7 @@ export const dropboxPlugin = definePlugin({
         const url = urlOf(config.url);
         const waitMs = waitSecondsOf(config.wait) * 1000;
         const name = isBlank(config.name)
-          ? inferredNameOf(decodeURIComponent(baseNameOf(url.pathname))) || "download"
+          ? inferredNameOf(decodedNameOf(baseNameOf(url.pathname))) || "download"
           : nameOf(config.name, "a file name");
         let status = await callDropbox(call, {
           path: "/files/save_url",

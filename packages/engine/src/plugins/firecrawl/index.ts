@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { JsonValue } from "../../graph.ts";
+import { blankAsUnset } from "../blank-as-unset.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec, InstallValues, PluginHttp } from "../contract.ts";
 import {
@@ -9,6 +10,7 @@ import {
   httpTimeoutOf,
   isCrawlRunning,
   isRecord,
+  keepingId,
   listOf,
   maxTimeoutSeconds,
   maxWaitSeconds,
@@ -78,13 +80,13 @@ const sitemapOptions = [
   { value: "only", label: "Use only the sitemap" },
 ];
 
-const timeoutConfig = z.coerce
-  .number()
-  .min(1)
-  .max(maxTimeoutSeconds)
-  .default(defaultTimeoutSeconds);
+const timeoutConfig = blankAsUnset(
+  z.coerce.number().min(1).max(maxTimeoutSeconds).default(defaultTimeoutSeconds),
+);
 
-const waitConfig = z.coerce.number().min(1).max(maxWaitSeconds).default(defaultWaitSeconds);
+const waitConfig = blankAsUnset(
+  z.coerce.number().min(1).max(maxWaitSeconds).default(defaultWaitSeconds),
+);
 
 const pageConfig = {
   onlyMainContent: z.enum(yesNo).default("yes"),
@@ -271,7 +273,7 @@ function pageOf(value: JsonValue | undefined, fallbackUrl = "") {
 }
 
 function crawlResultOf(id: string, read: CrawlRead) {
-  if (read.status === "failed") {
+  if (read.status === "failed" && read.pages.length === 0) {
     throw new Error(`Firecrawl could not finish the crawl ${id}.`);
   }
   const pages = read.pages.map((page) => pageOf(page));
@@ -285,6 +287,7 @@ function crawlResultOf(id: string, read: CrawlRead) {
     expiresAt: read.expiresAt,
     count: pages.length,
     hasMore: read.hasMore,
+    nextCursor: read.nextCursor,
     pages,
   };
 }
@@ -731,7 +734,7 @@ export const firecrawlPlugin = definePlugin({
       install: "api_key",
       docs: {
         result:
-          "{ id, status, finished, total, completed, creditsUsed, expiresAt, count, hasMore, pages }. Each page has the same fields as the output of Scrape. When finished is false the crawl is still running, and Get Crawl reads it later with the id.",
+          "{ id, status, finished, total, completed, creditsUsed, expiresAt, count, hasMore, nextCursor, pages }. Each page has the same fields as the output of Scrape. When finished is false the crawl is still running, and Get Crawl reads it later with the id. When hasMore is true, pass nextCursor to Get Crawl as Continue from. A failed crawl that read some pages returns them with status failed.",
       },
       output: crawlOutput,
       sample: firecrawlSamples.crawl,
@@ -875,6 +878,7 @@ export const firecrawlPlugin = definePlugin({
               expiresAt: null,
               pages: [],
               hasMore: false,
+              nextCursor: null,
             }),
           };
         }
@@ -885,7 +889,11 @@ export const firecrawlPlugin = definePlugin({
           id,
           waitMs: config.waitSeconds * 1000,
           maxPages: limit,
-        });
+        }).catch(
+          keepingId(
+            `The crawl ${id} was started and may still be spending credits. Read it with Get Crawl, or stop it with Cancel Crawl, instead of starting another one.`,
+          ),
+        );
         return { output: crawlResultOf(id, read) };
       },
     },
@@ -896,13 +904,14 @@ export const firecrawlPlugin = definePlugin({
       install: "api_key",
       docs: {
         result:
-          "{ id, status, finished, total, completed, creditsUsed, expiresAt, count, hasMore, pages }. status is scraping, completed or cancelled. Firecrawl keeps the pages for 24 hours after the crawl.",
+          "{ id, status, finished, total, completed, creditsUsed, expiresAt, count, hasMore, nextCursor, pages }. status is scraping, completed, cancelled or failed, and a failed crawl stops the node only when it has no pages. When hasMore is true, pass nextCursor as Continue from to read on. Firecrawl keeps the pages for 24 hours after the crawl.",
       },
       output: crawlOutput,
       sample: firecrawlSamples.get_crawl,
       config: z.object({
         crawlId: z.json().default(""),
         maxPages: z.json().default("100"),
+        cursor: z.json().default(""),
         wait: z.enum(yesNo).default("no"),
         waitSeconds: waitConfig,
       }),
@@ -922,6 +931,13 @@ export const firecrawlPlugin = definePlugin({
           help: `From 1 to ${maxCrawlPages}. hasMore is true when the crawl holds more.`,
         },
         {
+          kind: "text",
+          name: "cursor",
+          label: "Continue from",
+          placeholder: "{{ nodes.crawl_1.nextCursor }}",
+          help: "Optional. The nextCursor of an earlier read, to get the pages after it.",
+        },
+        {
           kind: "select",
           name: "wait",
           label: "Wait for the crawl to finish",
@@ -939,6 +955,12 @@ export const firecrawlPlugin = definePlugin({
             max: maxCrawlPages,
             integer: true,
           }) ?? 100;
+        const skip = numberOptionOf(config.cursor, {
+          label: "Continue from",
+          min: 0,
+          max: 10_000_000,
+          integer: true,
+        });
         const read = await readCrawl({
           http,
           values: installed,
@@ -946,6 +968,7 @@ export const firecrawlPlugin = definePlugin({
           id,
           waitMs: config.wait === "yes" ? config.waitSeconds * 1000 : 0,
           maxPages,
+          skip: skip ?? 0,
         });
         return { output: crawlResultOf(id, read) };
       },

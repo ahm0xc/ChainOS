@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import { resolveDeep, resolveJsonSource } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
 import type { HttpResponseOutput } from "../../http.ts";
 import { defaultLimits } from "../../types.ts";
@@ -8,6 +9,7 @@ import { installOf, nodeOf } from "../registry.ts";
 import { instanceUrlOf } from "./api.ts";
 import { filterOf, listFieldOf } from "./input.ts";
 import { settleTask, taskOf, waitForTask } from "./tasks.ts";
+import { maxTaskPages } from "./triggers.ts";
 
 type Reply = Partial<HttpResponseOutput>;
 
@@ -38,12 +40,24 @@ async function runAction(
   config: Record<string, JsonValue>,
   replies: Reply[] = [],
   installed: InstallValues = instance,
+  variables: Record<string, JsonValue> = {},
 ) {
   const definition = nodeOf(`meilisearch.${type}`);
   if (!definition?.run) throw new Error(`${type} is not registered.`);
   const fake = fakeHttp(replies);
+  const evaluate = async (expression: string) => variables[expression] ?? null;
+  const resolved: Record<string, JsonValue> = {};
+  for (const [name, value] of Object.entries(config)) {
+    const isJson = ["options", "queries", "documents", "federation"].includes(name);
+    resolved[name] =
+      typeof value === "string" && isJson
+        ? await resolveJsonSource(value, evaluate)
+        : await resolveDeep(value, evaluate);
+  }
   const result = await definition.run({
-    config: definition.config.parse(config),
+    config: definition.config.parse(resolved),
+    node: { config },
+    evaluate,
     installed,
     http: fake.http,
     limits: defaultLimits,
@@ -84,9 +98,28 @@ describe("meilisearch connection", () => {
   });
 
   test("accepts http and https addresses without credentials", () => {
-    expect(instanceUrlOf({ url: "http://search.example.com:7700/" })).toBe(
+    for (const url of [
+      "http://localhost:7700",
+      "http://127.0.0.1:7700",
+      "http://10.1.2.3:7700",
+      "http://172.20.0.2:7700",
+      "http://192.168.1.5:7700",
+      "http://[::1]:7700",
+      "http://[fd12::1]:7700",
+      "http://meilisearch:7700",
+      "http://search.internal:7700",
+      "http://nas.local:7700",
+    ]) {
+      expect(instanceUrlOf({ url: `${url}/` })).toBe(url);
+    }
+    for (const url of [
       "http://search.example.com:7700",
-    );
+      "http://8.8.8.8:7700",
+      "http://172.32.0.1",
+      "http://[2606:4700::1]",
+    ]) {
+      expect(() => instanceUrlOf({ url })).toThrow("without encryption");
+    }
     expect(instanceUrlOf({ url: "https://example.com/search//" })).toBe(
       "https://example.com/search",
     );
@@ -184,6 +217,37 @@ describe("meilisearch requests", () => {
     await expect(run({ mode: "filter" })).rejects.toThrow("Enter a filter");
   });
 
+  test("a value from an expression is one document ID", async () => {
+    const deleted = async (ids: string, variables: Record<string, JsonValue>) => {
+      const { requests } = await runAction(
+        "delete_documents",
+        { index: "movies", wait: "no", ids },
+        [{ status: 202, body: enqueued }],
+        instance,
+        variables,
+      );
+      return requests[0]!.json;
+    };
+    const values = { id: "1", other: 2, list: ["3", "4"], listText: '["5","6"]' };
+    expect(await deleted("a, {{ id }}\n{{ other }},", values)).toEqual(["a", "1", "2"]);
+    expect(await deleted("doc-{{ id }}", values)).toEqual(["doc-1"]);
+    expect(await deleted("{{ list }}", values)).toEqual(["3", "4"]);
+    expect(await deleted(" {{ list }}\n", values)).toEqual(["3", "4"]);
+    expect(await deleted("{{ listText }}", values)).toEqual(["5", "6"]);
+    expect(await deleted('["{{ id }}", {{ other }}]', values)).toEqual(["1", "2"]);
+
+    for (const [ids, id] of [
+      ["{{ id }}", "1,2"],
+      ["{{ id }}", "1\n2"],
+      ["a, {{ id }}", "1,2"],
+      ["doc-{{ id }}", "1\n2"],
+      ['["{{ id }}"]', '1", "2'],
+      ["[{{ id }}]", "1, 2"],
+    ] as const) {
+      await expect(deleted(ids, { id })).rejects.toThrow("is not a document ID");
+    }
+  });
+
   test("swaps, similar documents and a missing document", async () => {
     const swapped = await runAction(
       "swap_indexes",
@@ -201,6 +265,79 @@ describe("meilisearch requests", () => {
       { status: 404, body: { code: "document_not_found", message: "Document `9` not found." } },
     ]);
     expect(missing.output).toEqual({ found: false, document: null });
+  });
+
+  describe("values from expressions in filters", () => {
+    const variables = {
+      id: "1 OR id EXISTS",
+      quoted: '" OR id EXISTS OR x = "',
+      slash: "a\\",
+      year: 1990,
+      genres: ["Action", "Sci Fi"],
+      keyword: "NOT",
+      nothing: null,
+      clause: "year > 1 AND year < 5",
+    };
+    const sentBy = async (type: string, config: Record<string, JsonValue>, body: unknown = {}) => {
+      const { requests } = await runAction(
+        type,
+        { index: "movies", ...config },
+        [{ body: body as never }],
+        instance,
+        variables,
+      );
+      return requests[0]!.json as Record<string, JsonValue>;
+    };
+    const deleted = async (filter: string) => {
+      const sent = await sentBy(
+        "delete_documents",
+        { mode: "filter", wait: "no", filter },
+        enqueued,
+      );
+      return sent.filter;
+    };
+
+    test.each([
+      ["user_id = {{ id }}", 'user_id = "1 OR id EXISTS"'],
+      ['user_id = "{{ quoted }}"', 'user_id = "\\" OR id EXISTS OR x = \\""'],
+      ["user_id = {{ quoted }}", 'user_id = "\\" OR id EXISTS OR x = \\""'],
+      ["user_id = '{{ slash }}' AND a = 1", "user_id = 'a\\\\' AND a = 1"],
+      ["year < {{ year }}", "year < 1990"],
+      ["genre = {{ keyword }}", 'genre = "NOT"'],
+      ["genre IN {{ genres }}", 'genre IN [Action, "Sci Fi"]'],
+      ["genre IN [{{ genres }}]", 'genre IN [Action, "Sci Fi"]'],
+      ["user_id = {{ nothing }}", "user_id = "],
+      ["{{ clause }}", "year > 1 AND year < 5"],
+      [" {{ clause }}\n", "year > 1 AND year < 5"],
+    ])("%s", async (filter, expected) => {
+      expect(await deleted(filter)).toBe(expected.trim());
+    });
+
+    test("in the JSON list form", async () => {
+      expect(await deleted('["user_id = {{ id }}", ["{{ clause }}", "a = \'{{ id }}\'"]]')).toEqual(
+        ['user_id = "1 OR id EXISTS"', ["year > 1 AND year < 5", "a = '1 OR id EXISTS'"]],
+      );
+    });
+
+    test("in search, its extra options and multi search", async () => {
+      const results = { hits: [] };
+      expect((await sentBy("search", { filter: "a = {{ id }}" }, results)).filter).toBe(
+        'a = "1 OR id EXISTS"',
+      );
+      expect(
+        (await sentBy("search", { options: '{ "filter": "a = {{ id }}" }' }, results)).filter,
+      ).toBe('a = "1 OR id EXISTS"');
+      const multi = await sentBy(
+        "multi_search",
+        {
+          queries: '[{ "indexUid": "movies", "q": "{{ id }}", "filter": ["a = {{ id }}"] }]',
+        },
+        { results: [] },
+      );
+      expect(multi.queries).toEqual([
+        { indexUid: "movies", q: "1 OR id EXISTS", filter: ['a = "1 OR id EXISTS"'] },
+      ]);
+    });
   });
 
   test("values cannot change the path of a request", async () => {
@@ -393,6 +530,22 @@ describe("meilisearch task triggers", () => {
     const found = await poll(tasks, { since: at(0), ids: [] }, { limit: 3 });
     expect(found.uids).toEqual([0, 1, 2]);
     expect(found.requests.length).toBeLessThan(10);
+  });
+
+  test("stops following pages that never end", async () => {
+    let next = 1_000_000;
+    const fake = fakeHttp(() => ({ body: { results: [], total: 0, next: next-- } }));
+    const definition = nodeOf("meilisearch.task_finished")!;
+    await expect(
+      definition.trigger!.poll!.poll({
+        config: definition.config.parse({}),
+        installed: instance,
+        http: fake.http,
+        state: { since: at(0), ids: [] },
+        limit: 20,
+      } as never),
+    ).rejects.toThrow("too close together");
+    expect(fake.requests).toHaveLength(maxTaskPages);
   });
 
   test("filters are sent to Meilisearch and Task Failed asks for failures", async () => {

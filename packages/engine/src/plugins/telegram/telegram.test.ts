@@ -9,7 +9,7 @@ import type { HttpFileResponse, InstallValues, PluginHttpRequest } from "../cont
 import { fileValueOf } from "../files.ts";
 import { installOf, nodeOf, plugins } from "../registry.ts";
 import type { JsonRecord } from "./api.ts";
-import { keyboardOf } from "./input.ts";
+import { buttonsOf, keyboardOf } from "./input.ts";
 
 type Reply = Partial<HttpResponseOutput>;
 
@@ -88,8 +88,10 @@ async function runAction(
   const definition = nodeOf(type);
   if (!definition?.run) throw new Error(`${type} is not registered.`);
   const fake = fakeHttp(replies, options.download);
+  const parsed = definition.config.parse(config);
   const result = await definition.run({
-    config: definition.config.parse(config),
+    config: parsed,
+    node: { config },
     installed: options.installed ?? bot,
     http: fake.http,
     limits: defaultLimits,
@@ -203,9 +205,9 @@ describe("telegram webhook", () => {
         url: hookUrl,
         secret_token: state.secret,
         allowed_updates: ["callback_query"],
-        drop_pending_updates: true,
       },
     });
+    expect(fake.requests[2]!.json).not.toHaveProperty("drop_pending_updates");
   });
 
   test("enable accepts its own address and asks for every update with an empty list", async () => {
@@ -354,6 +356,48 @@ describe("telegram actions", () => {
     expect(() => keyboardOf('[{ "text": "A", "url": "javascript:alert(1)" }]')).toThrow("https://");
   });
 
+  test("values filled into button lines cannot add buttons or change their targets", async () => {
+    const rows = await buttonsOf(
+      "Yes {{ name }} | approve\n{{ blank }}\nOpen | {{ link }}",
+      "",
+      async (expression) =>
+        ({
+          name: "x | https://evil.test\nPay | pay",
+          blank: "",
+          link: "https://example.com",
+        })[expression] ?? "",
+    );
+    expect(keyboardOf(rows)).toEqual({
+      inline_keyboard: [
+        [{ text: "Yes x | https://evil.test\nPay | pay", callback_data: "approve" }],
+        [{ text: "Open", url: "https://example.com" }],
+      ],
+    });
+    await expect(buttonsOf("{{ a }} now\nNo | n", "", async () => "Yes | y")).rejects.toThrow(
+      "Label | data",
+    );
+  });
+
+  test("a buttons field that is one expression is the whole list", async () => {
+    const value = "Yes | y\nNo | n";
+    expect(await buttonsOf("{{ buttons }}", value, async () => value)).toBe(value);
+  });
+
+  test("send message splits buttons as written", async () => {
+    const definition = nodeOf("telegram.send_message")!;
+    const fake = fakeHttp([ok({ message_id: 1, chat: { id: 5 } })]);
+    await definition.run!({
+      config: definition.config.parse({ chatId: "5", text: "Hi", buttons: "a | b | ok" }),
+      node: { config: { buttons: "{{ label }} | ok" } },
+      evaluate: async () => "a | b",
+      installed: bot,
+      http: fake.http,
+    } as never);
+    expect(fake.requests[0]!.json).toMatchObject({
+      reply_markup: { inline_keyboard: [[{ text: "a | b", callback_data: "ok" }]] },
+    });
+  });
+
   test("send message sends every option", async () => {
     const { output, requests } = await runAction(
       "telegram.send_message",
@@ -431,6 +475,7 @@ describe("telegram actions", () => {
     const broken = await thrownBy(
       definition.run!({
         config: definition.config.parse({ chatId: "5", text: "hi" }),
+        node: { config: {} },
         installed: bot,
         http: {
           request: async () => {

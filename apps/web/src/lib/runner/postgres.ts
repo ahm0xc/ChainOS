@@ -7,6 +7,8 @@ import type { Options } from "postgres";
 
 const connectTimeoutSeconds = 10;
 const batchRows = 100;
+const receiveCheckMs = 10;
+const receiveSlackBytes = 1024 * 1024;
 const textTypes = [1082, 1114, 1184];
 
 function openSocket(address: string, port: number) {
@@ -38,6 +40,22 @@ function jsonOf(value: unknown): JsonValue {
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, jsonOf(item)]));
 }
 
+function isJsonDocument(value: string) {
+  if (!/^\s*[[{]/.test(value)) return false;
+  try {
+    JSON.parse(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Only used for parameters the server says are json or jsonb. JSON that is already text is sent as
+// it is, because encoding it again would save one long string.
+function serializeJson(value: unknown) {
+  return typeof value === "string" && isJsonDocument(value) ? value : JSON.stringify(value);
+}
+
 function describe(error: unknown, host: string, port: number) {
   if (!(error instanceof Error)) return new Error(String(error));
   const code = "code" in error ? String(error.code) : "";
@@ -50,8 +68,15 @@ function describe(error: unknown, host: string, port: number) {
   return new Error(`Could not query the database at ${host}:${port}: ${error.message || code}`);
 }
 
+function tooLarge(maxResultBytes: number) {
+  return new Error(
+    `The result is larger than ${Math.round(maxResultBytes / 1024 / 1024)} MB. Select fewer rows or columns.`,
+  );
+}
+
 export const runPostgresQuery: PostgresDriver = async (input) => {
   if (input.signal?.aborted) throw input.signal.reason;
+  let connection: Socket | null = null;
   const client = postgres({
     host: input.host,
     port: input.port,
@@ -59,13 +84,22 @@ export const runPostgresQuery: PostgresDriver = async (input) => {
     user: input.user,
     password: () => input.password,
     ssl: input.ssl === "disable" ? false : input.ssl,
-    socket: (() => openSocket(input.address, input.port)) as unknown as Options["socket"],
+    socket: (async () => {
+      connection = await openSocket(input.address, input.port);
+      return connection;
+    }) as unknown as Options["socket"],
     max: 1,
     prepare: false,
     connect_timeout: connectTimeoutSeconds,
     connection: { application_name: "chainos" },
     onnotice: () => {},
     types: {
+      json: {
+        to: 114,
+        from: [114, 3802],
+        serialize: serializeJson,
+        parse: (value: string) => JSON.parse(value) as unknown,
+      },
       temporal: {
         to: 1184,
         from: textTypes,
@@ -89,6 +123,19 @@ export const runPostgresQuery: PostgresDriver = async (input) => {
   });
 
   let oversized: Error | null = null;
+  // The driver holds a whole row before handing it over, so the size is also watched on the wire.
+  const receiveLimit = input.maxResultBytes * 2 + receiveSlackBytes;
+  let watch: ReturnType<typeof setInterval> | undefined;
+  const overflowed = new Promise<never>((_, reject) => {
+    watch = setInterval(() => {
+      const socket = connection as Socket | null;
+      if (!socket || socket.bytesRead <= receiveLimit) return;
+      clearInterval(watch);
+      oversized = tooLarge(input.maxResultBytes);
+      socket.destroy();
+      reject(oversized);
+    }, receiveCheckMs);
+  });
 
   async function query(): Promise<PostgresResult> {
     return client.begin(async (transaction) => {
@@ -109,9 +156,7 @@ export const runPostgresQuery: PostgresDriver = async (input) => {
             const row = jsonOf(source) as Record<string, JsonValue>;
             size += JSON.stringify(row).length;
             if (size > input.maxResultBytes) {
-              oversized = new Error(
-                `The result is larger than ${Math.round(input.maxResultBytes / 1024 / 1024)} MB. Select fewer rows or columns.`,
-              );
+              oversized = tooLarge(input.maxResultBytes);
               throw oversized;
             }
             rows.push(row);
@@ -138,11 +183,12 @@ export const runPostgresQuery: PostgresDriver = async (input) => {
   }
 
   try {
-    return await Promise.race([query(), aborted]);
+    return await Promise.race([query(), aborted, overflowed]);
   } catch (error) {
     if (input.signal?.aborted) throw input.signal.reason;
     throw oversized ?? describe(error, input.host, input.port);
   } finally {
+    clearInterval(watch);
     signal.removeEventListener("abort", onAbort);
     await client.end({ timeout: 1 }).catch(() => undefined);
   }

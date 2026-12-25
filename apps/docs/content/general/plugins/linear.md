@@ -129,7 +129,7 @@ The nodes take the names you see in Linear, so a workflow rarely needs an ID.
 | **Project**  | The name or the ID of a project.                                                                                                                              |
 | **Priority** | `Urgent`, `High`, `Medium`, `Low` or `None`, or the numbers 1 to 4 and 0.                                                                                     |
 
-Capital letters do not matter. When a name does not match, the error says so. For a status it also lists the statuses the team has.
+Capital letters do not matter. When a name does not match, the error says so. For a status it also lists the statuses the team has. When a team, member or project name matches more than one, the node fails and lists the matches. A team key or an email address settles it.
 
 ## Good to know
 

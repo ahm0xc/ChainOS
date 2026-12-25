@@ -10,10 +10,9 @@ import type {
 import { withRedis } from "./client.ts";
 import type { RedisClient } from "./client.ts";
 
-type Plan<TConfig> = (
-  config: TConfig,
-  context: NodeContext<TConfig>,
-) => (redis: RedisClient) => Promise<NodeResult>;
+type Work = (redis: RedisClient) => Promise<NodeResult>;
+
+type Plan<TConfig> = (config: TConfig, context: NodeContext<TConfig>) => Work | Promise<Work>;
 
 export function redisAction<TConfig extends ConfigSchema>({
   plan,
@@ -23,7 +22,7 @@ export function redisAction<TConfig extends ConfigSchema>({
     ...definition,
     install: "connection",
     run: async (context) => {
-      const work = plan(context.config, context);
+      const work = await plan(context.config, context);
       return withRedis(context.net, context.installed, context.signal, work);
     },
   };

@@ -21,6 +21,9 @@ const permalinkTsPattern =
   /slack\.com\/archives\/([CDG][A-Z0-9]{8,})\/p(\d{10})(\d{6})(?:\?([^#\s]*))?/i;
 const idPattern = /^[A-Za-z0-9_-]+$/;
 const channelNamePattern = /^[a-z0-9_-]{1,80}$/;
+const isoDayPattern = /^\d{4}-\d{2}-\d{2}$/;
+const zonedPattern =
+  /(?:GMT|UTC|\b[ECMP][SD]T)\b|\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?\s*(?:[AP]M\s*)?(?:Z|[+-]\d{1,2}(?::?\d{2})?)$/i;
 
 export function isBlank(value: JsonValue | undefined) {
   return value === undefined || value === null || (typeof value === "string" && !value.trim());
@@ -177,6 +180,13 @@ export function wholeNumberOf(
   return parsed;
 }
 
+// A date without a zone is read as UTC, so the result does not depend on where the server runs.
+export function utcMillisOf(text: string) {
+  const time = Date.parse(text);
+  if (Number.isNaN(time) || isoDayPattern.test(text) || zonedPattern.test(text)) return time;
+  return time - new Date(time).getTimezoneOffset() * 60_000;
+}
+
 export function unixSecondsOf(value: JsonValue, label: string) {
   const text = textOf(value).trim();
   if (!text) throw new Error(`Enter ${label}.`);
@@ -187,7 +197,7 @@ export function unixSecondsOf(value: JsonValue, label: string) {
     }
     return Math.floor(num);
   }
-  const ms = Date.parse(text);
+  const ms = utcMillisOf(text);
   if (Number.isNaN(ms)) {
     throw new Error(
       `${label} must be a Unix timestamp in seconds or an ISO date/time with timezone such as 2026-01-15T09:30:00Z.`,
@@ -204,7 +214,7 @@ export function slackHistoryTsOf(value: JsonValue, label: string) {
   const text = textOf(value).trim();
   if (!text) return undefined;
   if (tsPattern.test(text)) return text;
-  const ms = Date.parse(text);
+  const ms = utcMillisOf(text);
   if (Number.isNaN(ms)) {
     throw new Error(
       `${label} must be a Slack timestamp or an ISO date/time with timezone such as 2026-01-15T09:30:00Z.`,

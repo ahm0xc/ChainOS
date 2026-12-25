@@ -37,7 +37,7 @@ A bot cannot start a conversation. A person has to send it a message first, or a
 
 **Every update** is what Telegram sends by default, which leaves out message reactions and member changes.
 
-- It runs only while the workflow is published and on. Turning it on tells Telegram where to send updates, and turning it off removes that. Updates that were waiting when it is turned on are dropped.
+- It runs only while the workflow is published and on. Turning it on tells Telegram where to send updates, and turning it off removes that. Updates that were waiting when it is turned on are delivered.
 - A bot sends its updates to one address. Only one trigger can use each bot, so use a separate bot for each workflow. Turning on a second one fails with a message, and so does a bot that another service already uses.
 - Telegram needs a public HTTPS address. If you host ChainOS yourself, set `BETTER_AUTH_URL` to an `https://` address that the internet can reach.
 - Telegram can deliver an update twice. Use `updateId` to skip repeats.
@@ -128,6 +128,8 @@ For several buttons in a row, give a JSON list of rows:
   ]
 ]
 ```
+
+The lines and the `|` that split the buttons are the ones you type. A value filled in by `{{ }}` stays inside the label or the data you put it in, even when it holds a `|` or a line break. An expression that is the whole field gives the whole list, and one that is a whole line gives a whole button, such as `Yes | yes`.
 
 Button data can be up to 64 bytes.
 

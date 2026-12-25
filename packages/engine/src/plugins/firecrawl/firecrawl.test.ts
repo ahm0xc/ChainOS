@@ -578,4 +578,56 @@ describe("firecrawl plugin", () => {
     });
     expect(output).toEqual({ id: crawlId, status: "cancelled" });
   });
+
+  test("get crawl hands back a cursor and reads on from it", async () => {
+    const data = [{ markdown: "a" }, { markdown: "b" }];
+    const next = `https://api.firecrawl.dev/v2/crawl/${crawlId}?skip=4`;
+    const first = await runAction("firecrawl.get_crawl", { crawlId, maxPages: "3" }, [
+      { body: { status: "completed", data, next: next.replace("skip=4", "skip=2") } },
+      { body: { status: "completed", data, next } },
+    ]);
+    expect(first.output).toMatchObject({ count: 3, hasMore: true, nextCursor: "3" });
+    const rest = await runAction("firecrawl.get_crawl", { crawlId, cursor: "3" }, [
+      { body: { status: "completed", data } },
+    ]);
+    expect(rest.requests[0]?.url).toBe(`https://api.firecrawl.dev/v2/crawl/${crawlId}?skip=3`);
+    expect(rest.output).toMatchObject({ count: 2, hasMore: false, nextCursor: null });
+  });
+
+  test("pages already read survive a failed follow-up read and a failed crawl", async () => {
+    const next = `https://api.firecrawl.dev/v2/crawl/${crawlId}?skip=1`;
+    const data = [{ markdown: "a" }];
+    const broken = await runAction("firecrawl.get_crawl", { crawlId }, [
+      { body: { status: "completed", data, next } },
+      { status: 502 },
+    ]);
+    expect(broken.output).toMatchObject({ count: 1, hasMore: true, nextCursor: "1" });
+    const failed = await runAction("firecrawl.get_crawl", { crawlId }, [
+      { body: { status: "failed", data } },
+    ]);
+    expect(failed.output).toMatchObject({ status: "failed", count: 1 });
+  });
+
+  test("a waited crawl retries a passing error and names the crawl when it cannot", async () => {
+    const config = { url: "example.com" };
+    const passing = await runAction("firecrawl.crawl", config, [
+      { body: { success: true, id: crawlId } },
+      { status: 502 },
+      { body: { status: "completed", data: [{ markdown: "a" }] } },
+    ]);
+    expect(passing.output).toMatchObject({ status: "completed", count: 1 });
+    await expect(
+      runAction("firecrawl.crawl", config, [
+        { body: { success: true, id: crawlId } },
+        { status: 401 },
+      ]),
+    ).rejects.toThrow(`The crawl ${crawlId} was started`);
+  });
+
+  test("blank timeouts and waits fall back to the defaults", () => {
+    expect(nodeOf("firecrawl.scrape")!.config.parse({ timeoutSeconds: "" }).timeoutSeconds).toBe(
+      60,
+    );
+    expect(nodeOf("firecrawl.crawl")!.config.parse({ waitSeconds: "" }).waitSeconds).toBe(300);
+  });
 });

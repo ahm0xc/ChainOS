@@ -8,7 +8,7 @@ import { z } from "zod";
 
 import "./test-database";
 
-const { and, eq } = await import("drizzle-orm");
+const { and, eq, sql } = await import("drizzle-orm");
 const { db } = await import("~/lib/db");
 const { applyMigrations } = await import("~/lib/db/migrate");
 const schema = await import("~/lib/db/schema");
@@ -183,6 +183,37 @@ describe("poll triggers", () => {
     mailbox.push({ id: 4, subject: "Again" });
     expect((await tick()).started).toBeGreaterThanOrEqual(1);
     expect((await rowOf(workflowId))?.poll).toMatchObject({ state: 4, error: null });
+  });
+
+  test("a check that stops partway starts each item exactly once", async () => {
+    const workflowId = await createWorkflow(graphFor("INBOX"));
+    await runDueSchedules(new Date(), registry);
+    await db.run(
+      sql`create trigger fail_poll_run before insert on run when new.input like '%Refused%' begin select raise(abort, 'no room'); end`,
+    );
+    mailbox.push({ id: 5, subject: "First" }, { id: 6, subject: "Refused" });
+    mailbox.push({ id: 7, subject: "Last" });
+
+    await tick();
+    expect((await pollRunsOf(workflowId)).map((item) => item.input)).toEqual([
+      { id: 5, subject: "First" },
+    ]);
+    expect((await rowOf(workflowId))?.poll).toMatchObject({ state: 7 });
+    expect((await rowOf(workflowId))?.poll?.error).toBeTruthy();
+
+    await db.run(sql`drop trigger fail_poll_run`);
+    const before = calls.length;
+    await tick();
+    expect((await pollRunsOf(workflowId)).map((item) => (item.input as Message).id).sort()).toEqual(
+      [5, 6, 7],
+    );
+    expect(calls.length).toBe(before);
+    expect((await rowOf(workflowId))?.poll).toEqual({
+      key: expect.any(String),
+      state: 7,
+      error: null,
+    });
+    mailbox.splice(-3);
   });
 
   test("changing the trigger starts over from a new starting point", async () => {

@@ -301,12 +301,6 @@ export const eventOutput = out.object(
       }),
     ),
     payload: out.record("Everything Notion sent, unchanged."),
-    verificationToken: out.optional(
-      out.string(
-        "The token to paste into Notion. Only on the first request, when Notion verifies the subscription.",
-        "secret_abc123",
-      ),
-    ),
   },
   "The Notion event.",
 );

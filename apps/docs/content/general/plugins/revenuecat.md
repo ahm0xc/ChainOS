@@ -91,6 +91,7 @@ RevenueCat can deliver an event twice. Use `id` to skip repeats.
 ## Good to know
 
 - List nodes return `count`, `hasMore` and `items`. **Most results** is 100 by default and 1000 at most.
+- A **Search** in **List Customers** that is filled from an expression fails the node when it comes out empty. Only a **Search** you leave empty lists every customer.
 - **Entitlement ID** means the entitlement's id, not its lookup key. **List Entitlements** shows both.
 - **Grant Entitlement** can give up to 3650 days.
 - RevenueCat allows 25 metrics requests a minute.

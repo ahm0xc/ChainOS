@@ -8,6 +8,12 @@ import { createPluginFiles } from "../context.ts";
 import type { HttpFileResponse, InstallValues, PluginHttpRequest } from "../contract.ts";
 import { fileValueOf } from "../files.ts";
 import { installOf, nodeOf, plugins } from "../registry.ts";
+import {
+  buttonVariableSourceOf,
+  choiceSourceOf,
+  textParametersOf,
+  variableSourceOf,
+} from "./input.ts";
 import { signatureOf, verifyTokenOf } from "./webhook.ts";
 
 type Reply = Partial<HttpResponseOutput>;
@@ -87,6 +93,7 @@ async function runAction(
   if (!definition?.run) throw new Error(`${type} is not registered.`);
   const fake = fakeHttp(replies, options.download);
   const result = await definition.run({
+    node: { config },
     config: definition.config.parse(config),
     installed: options.installed ?? account,
     http: fake.http,
@@ -763,6 +770,59 @@ describe("whatsapp actions", () => {
     expect(output).toMatchObject({ count: 2, hasMore: false });
   });
 
+  test("list templates stops on an empty page or a repeated cursor", async () => {
+    const template = { id: "1", name: "a", language: "en", status: "APPROVED", components: [] };
+    const page = (data: JsonValue[], after: string) =>
+      ok({ data, paging: { cursors: { after }, next: "https://n" } });
+    const empty = await runAction("whatsapp.list_templates", {}, [page([], "c1")]);
+    expect(empty.requests).toHaveLength(1);
+    expect(empty.output).toMatchObject({ count: 0, hasMore: false });
+    const repeated = await runAction("whatsapp.list_templates", {}, [
+      page([template], "c1"),
+      page([template], "c1"),
+    ]);
+    expect(repeated.requests).toHaveLength(2);
+    expect(repeated.output).toMatchObject({ count: 2, hasMore: false });
+  });
+
+  test("values filled into buttons and rows cannot change the other buttons", async () => {
+    const values: Record<string, JsonValue> = { name: "Ann|no\nThird", blank: "" };
+    const evaluate = async (expression: string) => values[expression] ?? "";
+    expect(
+      await choiceSourceOf("Hi {{ name }} | yes\n{{ blank }}\n{{ name }}", "", evaluate),
+    ).toEqual([
+      { title: "Hi Ann|no\nThird", id: "yes", description: "" },
+      { title: "Ann|no\nThird", id: "", description: "" },
+    ]);
+    expect(await choiceSourceOf('[{"title": "{{ name }}"}]', "", evaluate)).toBe(
+      '[{"title": "Ann|no\\nThird"}]',
+    );
+    expect(await buttonVariableSourceOf("0 | url | {{ name }}", "", evaluate)).toEqual([
+      { index: "0", type: "url", value: "Ann|no\nThird" },
+    ]);
+    await expect(buttonVariableSourceOf("0 {{ name }}\nx", "", evaluate)).rejects.toThrow(
+      "position",
+    );
+  });
+
+  test("a value filled into a template variable stays in its own position", async () => {
+    const values: Record<string, JsonValue> = { first: "", code: "A\nB" };
+    const evaluate = async (expression: string) => values[expression] ?? "";
+    const blank = await variableSourceOf("{{ first }}\n{{ code }}", "", evaluate);
+    expect(blank).toEqual(["", "A\nB"]);
+    expect(() => textParametersOf(blank, "Body variables")).toThrow("empty");
+    expect(await variableSourceOf("{{ code }}", "A\nB", evaluate)).toEqual(["A\nB"]);
+    expect(await variableSourceOf("{{ code }}", ["A", "B"], evaluate)).toEqual(["A", "B"]);
+    const { requests } = await runAction("whatsapp.send_template", {
+      to: "15550100000",
+      template: "hello",
+      bodyVariables: "one\ntwo",
+    });
+    expect(requests[0]?.json).toMatchObject({
+      template: { components: [{ type: "body", parameters: [{ text: "one" }, { text: "two" }] }] },
+    });
+  });
+
   test("errors are plain and never carry secrets", async () => {
     const config = { to: "15550100000", text: "Hi" };
     for (const [code, expected] of [
@@ -787,6 +847,7 @@ describe("whatsapp actions", () => {
     const broken = await thrownBy(
       definition.run!({
         config: definition.config.parse(config),
+        node: { config },
         installed: account,
         http: {
           request: async () => {

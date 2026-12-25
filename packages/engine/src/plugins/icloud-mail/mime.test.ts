@@ -476,4 +476,31 @@ describe("MIME building", () => {
       }),
     ).toThrow("The subject cannot contain line breaks.");
   });
+
+  test("keeps decoded header values on one line", () => {
+    const word = `=?UTF-8?B?${Buffer.from("Hi\r\nBcc: x@example.com\0").toString("base64")}?=`;
+    const parsed = parseMessage(
+      bytes(
+        `From: ${word} <ada@example.com>\r\nSubject: ${word}\r\nMessage-ID: a\rb\r\nContent-Disposition: attachment; filename*=UTF-8''a%0D%0Ab.txt\r\n\r\nbody`,
+      ),
+    );
+    expect(parsed.subject).toBe("Hi Bcc: x@example.com ");
+    expect(parsed.from[0]?.name).toBe("Hi Bcc: x@example.com");
+    expect(parsed.messageId).toBe("a b");
+    expect(parsed.attachments[0]?.filename).toBe("a b.txt");
+  });
+
+  test("leaves entities named like object properties alone", () => {
+    expect(htmlToText("&constructor; &amp; &toString;")).toBe("&constructor; & &toString;");
+  });
+
+  test("refuses control characters in addresses", () => {
+    expect(() =>
+      buildMessage({
+        from: { name: "", email: "a@icloud.com" },
+        to: [{ name: "", email: "b\0@example.com" }],
+        subject: "x",
+      }),
+    ).toThrow("is not an email address");
+  });
 });

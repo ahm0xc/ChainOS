@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 
+import { resolveDeep } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
 import { defaultLimits } from "../../types.ts";
@@ -10,7 +11,7 @@ import { fileValueOf } from "../files.ts";
 import { installOf, nodeOf } from "../registry.ts";
 import { connectionOf, urlOf } from "./api.ts";
 import { md5Base64 } from "./md5.ts";
-import { maxPagesPerCheck } from "./poll.ts";
+import { maxPagesPerCheck, maxSeenFiles } from "./poll.ts";
 import { presignUrl, signRequest } from "./sigv4.ts";
 
 type Reply = Partial<HttpResponseOutput>;
@@ -64,12 +65,17 @@ async function runAction(
   replies: Reply[] = [],
   installed: InstallValues = aws,
   limits = defaultLimits,
+  variables: Record<string, JsonValue> = {},
 ) {
   const definition = nodeOf(`s3.${type}`);
   if (!definition?.run) throw new Error(`${type} is not registered.`);
   const fake = fakeHttp(replies);
+  const evaluate = async (expression: string) => variables[expression] ?? null;
+  const resolved = await resolveDeep(config, evaluate);
   const result = await definition.run({
-    config: definition.config.parse(config),
+    config: definition.config.parse(resolved),
+    node: { config },
+    evaluate,
     installed,
     http: fake.http,
     files: createPluginFiles({ limits: { ...limits, maxFileBytes: 64 * 1024 * 1024 } }),
@@ -220,6 +226,47 @@ describe("s3 addresses", () => {
     );
   });
 
+  test("a key taken from a value is used exactly, and typed padding is still dropped", async () => {
+    const keyOfRequest = async (key: string) => {
+      const { output } = await runAction("delete_file", { key }, [], aws, defaultLimits, {
+        found: "/in/a ",
+      });
+      return output.key;
+    };
+    expect(await keyOfRequest("{{ found }}")).toBe("/in/a ");
+    expect(await keyOfRequest(" /archive/{{ found }} ")).toBe("archive//in/a ");
+    expect(await keyOfRequest(" /typed.txt ")).toBe("typed.txt");
+    const exact = await runAction("delete_file", { key: "{{ found }}" }, [], aws, defaultLimits, {
+      found: "/in/a ",
+    });
+    expect(exact.requests[0]?.url).toBe("https://docs.s3.us-east-1.amazonaws.com//in/a%20");
+  });
+
+  test("a line break inside a value does not add a key to delete", async () => {
+    const reply = { body: "<DeleteResult></DeleteResult>" };
+    const variables = { name: "a.txt\nsecret.txt", listed: ["/x ", { key: "y" }] };
+    const sent = async (keys: string) => {
+      const { requests } = await runAction(
+        "delete_files",
+        { keys },
+        [reply],
+        aws,
+        defaultLimits,
+        variables,
+      );
+      return new TextDecoder().decode(requests[0]!.bodyBytes);
+    };
+    expect(await sent("tmp/{{ name }}\n/other")).toContain(
+      "<Object><Key>tmp/a.txt&#10;secret.txt</Key></Object><Object><Key>other</Key></Object>",
+    );
+    expect(await sent("{{ name }}")).toContain(
+      "<Delete><Object><Key>a.txt&#10;secret.txt</Key></Object></Delete>",
+    );
+    expect(await sent("{{ listed }}")).toContain(
+      "<Object><Key>/x </Key></Object><Object><Key>y</Key></Object>",
+    );
+  });
+
   test("dot parts and bad bucket names are refused", async () => {
     await expect(runAction("delete_file", { key: "a/../b" })).rejects.toThrow(". or ..");
     await expect(runAction("delete_file", { bucket: "a/b", key: "x" })).rejects.toThrow(
@@ -347,6 +394,7 @@ describe("s3 actions", () => {
     await expect(
       definition.run!({
         config: definition.config.parse({ key: "big.bin", file: large }),
+        node: { config: { key: "big.bin" } },
         installed: aws,
         http: fake.http,
         files: createPluginFiles({ limits: defaultLimits }),
@@ -450,6 +498,7 @@ describe("s3 actions", () => {
     await expect(
       definition.run!({
         config: definition.config.parse({ sourceKey: "a", destinationKey: "b" }),
+        node: { config: { sourceKey: "a", destinationKey: "b" } },
         installed: aws,
         http: fake.http,
       } as never),
@@ -500,7 +549,9 @@ const feb = "2026-02-01T00:00:00.000Z";
 const mar = "2026-03-01T00:00:00.000Z";
 
 describe("s3 file added or updated trigger", () => {
-  test("the first check pages through and only records the newest time", async () => {
+  const yearBefore = (time: string) => time.replace("2026", "2025");
+
+  test("the first check pages through and remembers the newest day of files", async () => {
     const result = await poll(null, [
       listing([{ key: "b", at: feb }], more("t")),
       listing([
@@ -509,11 +560,17 @@ describe("s3 file added or updated trigger", () => {
       ]),
     ]);
     expect(result.items).toEqual([]);
-    expect(result.state).toEqual({ since: feb, keys: ["b", "c"] });
+    expect(result.state).toEqual({
+      floor: "2026-01-31T00:00:00.000Z",
+      seen: [
+        ["b", feb, "e"],
+        ["c", feb, "e"],
+      ],
+    });
     expect(new URL(result.requests[1]!.url).searchParams.get("continuation-token")).toBe("t");
     expect((await poll(null, [listing([])])).state).toEqual({
-      since: "1970-01-01T00:00:00.000Z",
-      keys: [],
+      floor: "1970-01-01T00:00:00.000Z",
+      seen: [],
     });
   });
 
@@ -525,15 +582,56 @@ describe("s3 file added or updated trigger", () => {
       { key: "d", at: feb },
       { key: "old", at: jan },
     ]);
-    const first = await poll({ since: feb, keys: ["b"] }, [files], {}, 1);
+    const start = { floor: feb, seen: [["b", feb, "e"]] };
+    const first = await poll(start, [files], {}, 1);
     expect(first.items).toMatchObject([{ key: "c", bucket: "docs", size: 3, etag: "e" }]);
-    expect(first.state).toEqual({ since: feb, keys: ["b", "c"] });
     const second = await poll(first.state, [files], {}, 2);
     expect(second.items).toMatchObject([{ key: "d" }, { key: "a" }]);
-    expect(second.state).toEqual({ since: mar, keys: ["a"] });
     const third = await poll(second.state, [files]);
     expect(third.items).toEqual([]);
     expect(third.state).toEqual(second.state);
+  });
+
+  test("finds a file dated before files it already reported", async () => {
+    const early = "2026-02-01T08:00:00.000Z";
+    const late = "2026-02-01T09:00:00.000Z";
+    const first = await poll(null, [listing([{ key: "quick", at: late }])]);
+    const second = await poll(first.state, [
+      listing([
+        { key: "big", at: early },
+        { key: "quick", at: late },
+      ]),
+    ]);
+    expect(second.items).toMatchObject([{ key: "big" }]);
+    const third = await poll(second.state, [
+      listing([
+        { key: "big", at: early },
+        { key: "quick", at: late },
+        { key: "ancient", at: yearBefore(late) },
+      ]),
+    ]);
+    expect(third.items).toEqual([]);
+  });
+
+  test("moves on from a state that only recorded the newest time", async () => {
+    const files = listing([
+      { key: "older", at: "2026-01-31T12:00:00.000Z" },
+      { key: "seen", at: feb },
+      { key: "tied", at: feb },
+    ]);
+    const result = await poll({ since: feb, keys: ["seen"] }, [files]);
+    expect(result.items).toMatchObject([{ key: "tied" }]);
+    expect((await poll(result.state, [files])).items).toEqual([]);
+  });
+
+  test("remembers a bounded number of files and reports each only once", async () => {
+    const files = Array.from({ length: maxSeenFiles + 5 }, (_, index) => ({
+      key: `f${String(index).padStart(5, "0")}`,
+      at: new Date(Date.parse(feb) + index * 1000).toISOString(),
+    }));
+    const first = await poll(null, [listing(files)]);
+    expect((first.state as { seen: unknown[] }).seen).toHaveLength(maxSeenFiles);
+    expect((await poll(first.state, [listing(files)])).items).toEqual([]);
   });
 
   test("filters by suffix and skips folder markers", async () => {

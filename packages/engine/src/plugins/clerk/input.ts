@@ -34,6 +34,21 @@ export function isBlank(value: JsonValue | undefined) {
   return value === undefined || value === null || (typeof value === "string" && !value.trim());
 }
 
+// An empty filter lists everything, which is only right when the author left the field empty. One
+// that was filled in and resolved to nothing would hand the next step unrelated records.
+export function requireFilled(
+  written: Record<string, JsonValue>,
+  resolved: Record<string, JsonValue>,
+  fields: { name: string; label: string }[],
+) {
+  const emptied = fields.find(({ name }) => !isBlank(written[name]) && isBlank(resolved[name]));
+  if (emptied) {
+    throw new Error(
+      `${emptied.label} came out empty. Check what it is filled from, or clear the field to list everything.`,
+    );
+  }
+}
+
 export function optionalText(value: JsonValue | undefined) {
   const text = textOf(value ?? "").trim();
   return text || null;

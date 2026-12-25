@@ -71,6 +71,8 @@ While your Google app is in **Testing**, Google ends the connection after 7 days
 | **Message format** | **Plain text** or **HTML**. |
 | **Reply-To**       | Optional.                   |
 
+Separate addresses with commas, semicolons or line breaks. In an entry that mixes text and `{{ }}`, such as `{{ name }} <{{ email }}>`, a filled-in value cannot add recipients, even when it holds a separator. An entry that is one expression, such as `{{ emails }}`, can name several people.
+
 ### Search Emails
 
 **Search** takes the same query you would type into Gmail, such as `from:billing@example.com is:unread`. **Max results** is 10 by default and 50 at most.

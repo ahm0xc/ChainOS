@@ -39,7 +39,7 @@ Redis is checked every minute while the workflow is published and on. Your plan 
 
 **New Stream Entry** leaves entries in the stream. Entries added before the workflow was turned on are skipped. An entry over 5 MB arrives without its fields and with `tooLarge` set to true.
 
-**New List Item** treats a list as a queue: **each item is removed from the list when it is picked up**. Items already in the list are picked up too, starting on the second check. Items taken from the list wait in a holding list named `{your-list}:chainos:pending` until their runs have been started. If a run cannot be started, for example because a limit was reached, its item is handed out again on the next check, so an item can occasionally start two runs. An item is not put back if its run starts and then fails. **New List Item** and **Pop from List** need a server that allows scripts (`EVAL`).
+**New List Item** treats a list as a queue: **each item is removed from the list when it is picked up**. Items already in the list are picked up too, starting on the second check. Items taken from the list wait in a holding list until their runs have been started. Each trigger has its own, with a name that starts with `{your-list}:chainos:pending:`. A trigger that has not checked for an hour, for example because it was turned off or removed, has its waiting items put back in the list by another trigger on that list. If a run cannot be started, for example because a limit was reached, its item is handed out again on the next check, so an item can occasionally start two runs. An item is not put back if its run starts and then fails. **New List Item** and **Pop from List** need a server that allows scripts (`EVAL`).
 
 **Key Changed** works with strings, hashes, lists, sets and sorted sets. It compares the value once a minute, so a value that changes and changes back in between is not noticed.
 
@@ -73,7 +73,7 @@ There is no trigger for publish and subscribe channels. Add the message to a lis
 | **Rate Limit**             | Splits the workflow into **Allowed** and **Limited**.         |
 | **Run Command**            | Runs any other command and returns its reply.                 |
 
-Fields that take several values accept one per line, or a list from another node. Objects and lists from expressions are stored as JSON. A node can read at most 5 MB in one reply.
+Fields that take several values accept one per line, or a list from another node. The lines are the ones you type: a value filled in by `{{ }}` stays one item, even when it holds line breaks. Objects and lists from expressions are stored as JSON. A node can read at most 5 MB in one reply.
 
 ### Skip duplicates
 

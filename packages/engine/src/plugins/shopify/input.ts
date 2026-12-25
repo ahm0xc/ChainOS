@@ -32,8 +32,11 @@ export const orders = ["newest", "oldest", "updated"] as const;
 
 const gidPattern = /^gid:\/\/shopify\/([A-Za-z]+)\/(\d+)/;
 const digitsPattern = /^\d+$/;
-const handlePattern = /^[a-z0-9]+(?:[-_][a-z0-9]+)*$/i;
-const storefrontProductPattern = /\/products\/([a-z0-9][a-z0-9-_]*)/i;
+const handlePattern = /^[\p{L}\p{M}\p{N}]+(?:[-_][\p{L}\p{M}\p{N}]+)*$/u;
+const storefrontProductPattern = /\/products\/([\p{L}\p{M}\p{N}%_-]+)/u;
+const plainNumberPattern = /^[+-]?(\d+(\.\d*)?|\.\d+)$/;
+const groupedNumberPattern = /^[+-]?[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/;
+const singleGroupPattern = /^[+-]?[1-9]\d{0,2},\d{3}$/;
 const phonePattern = /^\+?[\d\s().-]{6,}$/;
 const skuPrefix = /^sku:\s*/i;
 
@@ -99,11 +102,20 @@ export function customerRefOf(value: JsonValue | undefined): CustomerRef {
   );
 }
 
+function decodedPathPart(text: string) {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
+
 export function productRefOf(value: JsonValue | undefined): ProductRef {
   const text = requiredText(value, "a product");
   const gid = foundGidOf(text, "product");
   if (gid) return { gid };
-  const handle = storefrontProductPattern.exec(text)?.[1] ?? text;
+  const fromUrl = storefrontProductPattern.exec(text)?.[1];
+  const handle = fromUrl ? decodedPathPart(fromUrl) : text;
   if (!handlePattern.test(handle)) {
     throw new Error(
       `${text} is not a product. Enter a product ID, the address of the product, or its handle, such as blue-cotton-shirt.`,
@@ -158,25 +170,26 @@ export function tagsOf(value: JsonValue | undefined) {
 
 export function linesOf(value: JsonValue | undefined) {
   const parts = Array.isArray(value) ? value.map(textOf) : textOf(value ?? "").split("\n");
-  return [...new Set(parts.map((part) => part.trim()).filter(Boolean))];
+  return parts.map((part) => part.trim()).filter(Boolean);
 }
 
 function numberFrom(value: JsonValue | undefined) {
   if (typeof value === "number") return value;
-  return Number(
-    textOf(value ?? "")
-      .trim()
-      .replace(/,/g, ""),
-  );
+  const text = textOf(value ?? "").trim();
+  if (groupedNumberPattern.test(text)) return Number(text.replace(/,/g, ""));
+  return plainNumberPattern.test(text) ? Number(text) : Number.NaN;
 }
 
 export function amountOf(value: JsonValue | undefined, label: string) {
   if (isBlank(value)) return null;
-  const number = numberFrom(value);
+  const isAmbiguous = typeof value === "string" && singleGroupPattern.test(value.trim());
+  const number = isAmbiguous ? Number.NaN : numberFrom(value);
   if (!Number.isFinite(number) || number < 0) {
-    throw new Error(`${label} must be a number that is zero or more, such as 19.99.`);
+    throw new Error(
+      `${label} must be a number that is zero or more, such as 19.99. Use a point for decimals and no comma.`,
+    );
   }
-  return String(Math.round(number * 100) / 100);
+  return String(Math.round(number * 1000) / 1000);
 }
 
 export function wholeNumberOf(value: JsonValue | undefined, label: string) {

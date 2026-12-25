@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { textOf } from "../../expressions.ts";
+import { parseTemplate, textOf } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
 import type { HttpResponseOutput } from "../../http.ts";
 import { sleep } from "../../sleep.ts";
@@ -26,10 +26,12 @@ const snowflakePattern = /^\d{15,22}$/;
 const webhookPattern =
   /^https:\/\/(?:(?:ptb|canary)\.)?discord(?:app)?\.com\/api(?:\/v\d+)?\/webhooks\/\d+\/[\w-]+$/;
 
-const mentionModes = ["users", "all", "none"] as const;
+const mentionModes = ["users", "roles", "all", "none"] as const;
+const maxAllowedRoles = 100;
 
 const allowedMentions: Record<(typeof mentionModes)[number], string[]> = {
-  users: ["users", "roles"],
+  users: ["users"],
+  roles: ["users", "roles"],
   all: ["users", "roles", "everyone"],
   none: [],
 };
@@ -63,7 +65,8 @@ const messageFields: FieldSpec[] = [
     label: "Mentions",
     help: "Which mentions in the message are allowed to notify people.",
     options: [
-      { value: "users", label: "Users and roles" },
+      { value: "users", label: "Users, and roles typed in the message" },
+      { value: "roles", label: "Users and any role" },
       { value: "all", label: "Users, roles, @everyone and @here" },
       { value: "none", label: "Nobody" },
     ],
@@ -104,11 +107,22 @@ function embedsOf(value: JsonValue): JsonValue[] {
   return embeds;
 }
 
-function messageBodyOf(config: {
-  content: JsonValue;
-  embeds: JsonValue;
-  mentions: (typeof mentionModes)[number];
-}) {
+// Roles the author typed into the message may be pinged. A role mention that arrives through an
+// expression is outside text, so it only notifies when the author allows any role.
+function writtenRolesOf(source: JsonValue | undefined) {
+  if (typeof source !== "string") return [];
+  const roles = parseTemplate(source).flatMap((part) =>
+    part.kind === "text"
+      ? [...part.value.matchAll(/<@&(\d{15,22})>/g)].map((match) => match[1]!)
+      : [],
+  );
+  return [...new Set(roles)].slice(0, maxAllowedRoles);
+}
+
+function messageBodyOf(
+  config: { content: JsonValue; embeds: JsonValue; mentions: (typeof mentionModes)[number] },
+  writtenContent: JsonValue | undefined,
+) {
   const content = textOf(config.content);
   const embeds = embedsOf(config.embeds);
   if (!content.trim() && embeds.length === 0) throw new Error("Enter a message or an embed.");
@@ -117,10 +131,14 @@ function messageBodyOf(config: {
       `The message is ${content.length} characters long, and Discord allows at most ${maxContentLength}.`,
     );
   }
+  const roles = config.mentions === "users" ? writtenRolesOf(writtenContent) : [];
   return {
     content,
     embeds,
-    allowed_mentions: { parse: allowedMentions[config.mentions] },
+    allowed_mentions: {
+      parse: allowedMentions[config.mentions],
+      ...(roles.length > 0 ? { roles } : {}),
+    },
   };
 }
 
@@ -148,6 +166,12 @@ function webhookUrlOf(value: string | undefined) {
     );
   }
   return url;
+}
+
+function webhookThreadOf(value: string | undefined) {
+  const query = (value ?? "").trim().split("?")[1] ?? "";
+  const threadId = new URLSearchParams(query).get("thread_id");
+  return threadId ? snowflakeOf(threadId, "Thread ID") : null;
 }
 
 function botHeaders(token: string | undefined) {
@@ -308,7 +332,8 @@ export const discordPlugin = definePlugin({
         },
       ],
       validate: validateMessage,
-      run: async ({ config, installed, http, signal }) => {
+      run: async ({ config, installed, http, signal, node }) => {
+        const threadId = webhookThreadOf(installed?.url);
         const username = textOf(config.username).trim();
         const avatarUrl = textOf(config.avatarUrl).trim();
         const body = await callDiscord({
@@ -317,9 +342,9 @@ export const discordPlugin = definePlugin({
           request: {
             method: "POST",
             url: webhookUrlOf(installed?.url),
-            query: { wait: "true" },
+            query: { wait: "true", ...(threadId ? { thread_id: threadId } : {}) },
             json: {
-              ...messageBodyOf(config),
+              ...messageBodyOf(config, node.config.content),
               ...(username ? { username } : {}),
               ...(avatarUrl ? { avatar_url: avatarUrl } : {}),
             },
@@ -352,7 +377,7 @@ export const discordPlugin = definePlugin({
       ],
       validate: (config) =>
         isBlank(config.channelId) ? "Enter a channel ID." : validateMessage(config),
-      run: async ({ config, installed, http, signal }) => {
+      run: async ({ config, installed, http, signal, node }) => {
         const headers = botHeaders(installed?.token);
         const channelId = snowflakeOf(config.channelId, "Channel ID");
         const body = await callDiscord({
@@ -362,7 +387,7 @@ export const discordPlugin = definePlugin({
             method: "POST",
             url: `${api}/channels/${channelId}/messages`,
             headers,
-            json: messageBodyOf(config),
+            json: messageBodyOf(config, node.config.content),
           },
           signal,
         });
@@ -391,10 +416,10 @@ export const discordPlugin = definePlugin({
         ...messageFields,
       ],
       validate: (config) => (isBlank(config.userId) ? "Enter a user ID." : validateMessage(config)),
-      run: async ({ config, installed, http, signal }) => {
+      run: async ({ config, installed, http, signal, node }) => {
         const headers = botHeaders(installed?.token);
         const userId = snowflakeOf(config.userId, "User ID");
-        const message = messageBodyOf(config);
+        const message = messageBodyOf(config, node.config.content);
         const channel = await callDiscord({
           http,
           kind: "bot",

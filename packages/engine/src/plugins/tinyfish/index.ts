@@ -16,6 +16,7 @@ import {
   listOptionOf,
   urlListOf,
   maxAgentSeconds,
+  maxRunWaitMs,
   numberOf,
   optionalTextOf,
   requireText,
@@ -24,6 +25,7 @@ import {
   stringOf,
   stringsOf,
   urlOf,
+  waitForRun,
 } from "./api.ts";
 import type { JsonRecord } from "./api.ts";
 import { agentOutput, fetchOutput, searchOutput } from "./outputs.ts";
@@ -43,6 +45,7 @@ const maxFetchUrls = 10;
 const maxSearchPage = 10;
 const maxRecencyMinutes = 5_256_000;
 const fetchTimeoutMs = 120_000;
+const startTimeoutMs = 60_000;
 const searchTimeoutMs = 60_000;
 
 const yesNoOptions = [
@@ -62,7 +65,7 @@ function runOf(body: JsonRecord) {
   const result = body.result ?? null;
   return {
     runId: stringOf(body.run_id),
-    status: stringOf(body.status) ?? "COMPLETED",
+    status: stringOf(body.status) ?? "",
     result,
     steps: numberOf(body.num_of_steps),
     startedAt: stringOf(body.started_at),
@@ -80,6 +83,13 @@ function runFailureOf(body: JsonRecord) {
   return hint
     ? `The TinyFish agent failed: ${message} ${hint}`
     : `The TinyFish agent failed: ${message}`;
+}
+
+function finishedRunOf(body: JsonRecord) {
+  if (body.status === "COMPLETED") return runOf(body);
+  if (body.status === "FAILED") throw new Error(runFailureOf(body));
+  if (body.status === "CANCELLED") throw new Error("The TinyFish run was cancelled.");
+  throw new Error("TinyFish did not say how the run ended.");
 }
 
 function searchResultOf(value: JsonValue) {
@@ -141,7 +151,6 @@ export const tinyfishPlugin = definePlugin({
   description: "Run AI web agents on real websites, search the web and read pages as Markdown.",
   icon: "Globe",
   hosts: ["agent.tinyfish.ai", "api.search.tinyfish.ai", "api.fetch.tinyfish.ai"],
-  http: { maxTimeoutMs: httpTimeoutOf(maxAgentSeconds) },
   installs: {
     api_key: {
       label: "TinyFish API key",
@@ -233,7 +242,7 @@ export const tinyfishPlugin = definePlugin({
           kind: "text",
           name: "timeoutSeconds",
           label: "Timeout in seconds",
-          help: `How long the agent may run. Up to ${maxAgentSeconds} seconds.`,
+          help: `How long the agent may run. Up to ${maxAgentSeconds} seconds. The node waits at most ${maxRunWaitMs / 60_000} minutes, and reports the run ID when the agent takes longer.`,
         },
         {
           kind: "text",
@@ -284,15 +293,13 @@ export const tinyfishPlugin = definePlugin({
         const country = countryOf(config.proxyCountry);
         const schema = schemaOf(config.outputSchema);
         const profileId = config.useProfile === "yes" ? optionalTextOf(config.profileId) : null;
-        const body = await callTinyfish({
+        const started = await callTinyfish({
           http,
           values: installed,
           signal,
-          acceptStatus: (status, reply) =>
-            status === 500 && isRecord(reply) && stringOf(reply.status) === "FAILED",
           request: {
             method: "POST",
-            url: `${agentBase}/automation/run`,
+            url: `${agentBase}/automation/run-async`,
             json: {
               url: urlOf(config.url),
               goal: requireText(config.goal, "Enter a goal."),
@@ -309,11 +316,27 @@ export const tinyfishPlugin = definePlugin({
               ...(profileId ? { profile_id: profileId } : {}),
               ...(config.useVault === "yes" ? { use_vault: true } : {}),
             },
-            timeoutMs: httpTimeoutOf(timeoutSeconds),
+            timeoutMs: startTimeoutMs,
           },
         });
-        if (stringOf(body.status) === "FAILED") throw new Error(runFailureOf(body));
-        return { output: runOf(body) };
+        const runId = stringOf(started.run_id);
+        if (!runId) {
+          const problem = isRecord(started.error) ? stringOf(started.error.message) : null;
+          throw new Error(`TinyFish did not start the run.${problem ? ` ${problem}` : ""}`);
+        }
+        try {
+          const run = await waitForRun({
+            http,
+            values: installed,
+            signal,
+            runId,
+            waitMs: Math.min(httpTimeoutOf(timeoutSeconds), maxRunWaitMs),
+          });
+          return { output: finishedRunOf(run) };
+        } catch (error) {
+          if (!(error instanceof Error)) throw error;
+          throw new Error(`${error.message} TinyFish run ID: ${runId}.`, { cause: error });
+        }
       },
     },
     search: {

@@ -193,6 +193,19 @@ describe("SMTP", () => {
     ).rejects.toThrow("did not offer an encrypted connection");
   });
 
+  test("rejects addresses with control characters before connecting", async () => {
+    const fake = scriptedNet([]);
+    await expect(
+      sendSmtp(
+        fake.net,
+        credentials,
+        { from: "jane.doe@icloud.com", recipients: ["a\0b@example.com"] },
+        message,
+      ),
+    ).rejects.toThrow("is not an email address");
+    expect(fake.requests).toEqual([]);
+  });
+
   test("rejects addresses that could inject SMTP commands", async () => {
     const fake = scriptedNet([]);
     await expect(

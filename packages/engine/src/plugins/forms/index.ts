@@ -9,11 +9,9 @@ import type { JsonRecord } from "../google/api.ts";
 import { googleSetup } from "../google/setup.ts";
 import {
   callForms,
-  deleteWatchIfPresent,
   formsBodyReadScope,
   formsBodyScope,
   formsResponsesScope,
-  isAlreadyExistsError,
   tryFetchForm,
 } from "./api.ts";
 import type { FormsCall } from "./api.ts";
@@ -55,6 +53,8 @@ import {
 import { formsSamples } from "./samples.ts";
 import { formOf, questionMapOf, responseOf, watchOf } from "./shape.ts";
 import type { FormQuestionInfo } from "./shape.ts";
+import { ensureWatch, holdWatch, keepWatchAlive, releaseWatch, storedWatchesOf } from "./watch.ts";
+import type { Watch, WatchEvent } from "./watch.ts";
 
 type CallContext = {
   http: PluginHttp;
@@ -164,55 +164,8 @@ async function resolveItemIndex(
   return { index, revisionId: isRecord(current) ? stringOf(current.revisionId) : null };
 }
 
-async function ensureWatch(
-  context: CallContext,
-  formId: string,
-  topicName: string,
-  eventType: "RESPONSES" | "SCHEMA",
-) {
-  const scope = eventType === "SCHEMA" ? formsBodyScope : formsResponsesScope;
-  try {
-    const body = await callForms({
-      ...callOf(context, scope),
-      request: {
-        method: "POST",
-        path: `/${encodeURIComponent(formId)}/watches`,
-        json: {
-          watch: {
-            target: { topic: { topicName } },
-            eventType,
-          },
-        },
-      },
-    });
-    return isRecord(body) ? stringOf(body.id) : null;
-  } catch (error) {
-    if (!isAlreadyExistsError(error)) throw error;
-    const listed = await callForms({
-      ...callOf(context, scope),
-      request: { path: `/${encodeURIComponent(formId)}/watches` },
-    });
-    const watches = isRecord(listed) ? listOf(listed.watches) : [];
-    const match = watches.find(
-      (item) =>
-        isRecord(item) &&
-        stringOf(item.eventType) === eventType &&
-        isRecord(item.target) &&
-        isRecord(item.target.topic) &&
-        stringOf(item.target.topic.topicName) === topicName,
-    );
-    const existingId = isRecord(match) ? stringOf(match.id) : null;
-    if (!existingId) throw error;
-    const renewed = await callForms({
-      ...callOf(context, scope),
-      request: {
-        method: "POST",
-        path: `/${encodeURIComponent(formId)}/watches/${encodeURIComponent(existingId)}:renew`,
-        json: {},
-      },
-    });
-    return (isRecord(renewed) ? stringOf(renewed.id) : null) ?? existingId;
-  }
+function watchEventsOf(eventType: (typeof triggerEventTypes)[number]): WatchEvent[] {
+  return eventType === "ANY" ? ["RESPONSES", "SCHEMA"] : [eventType];
 }
 
 function itemPayloadOf(config: {
@@ -363,7 +316,7 @@ export const formsPlugin = definePlugin({
       install: "account",
       docs: {
         result:
-          "{ messageId, publishTime, subscription, formId, eventType, watchId, attributes, data, payload }. Google Forms notifications only carry IDs, so add a List Responses node after this trigger to fetch the submitted answers. Watches expire after 7 days; schedule a Renew Watch workflow to keep them alive.",
+          "{ messageId, publishTime, subscription, formId, eventType, watchId, attributes, data, payload }. Google Forms notifications only carry IDs, so add a List Responses node after this trigger to fetch the submitted answers. Watches expire after 7 days. ChainOS renews the ones for a trigger with a topic while the workflow is on.",
       },
       output: formEventOutput,
       sample: formsSamples.form_event,
@@ -390,7 +343,7 @@ export const formsPlugin = definePlugin({
           name: "topicName",
           label: "Pub/Sub topic (optional)",
           placeholder: "projects/my-project/topics/forms-events",
-          help: "Optional. When set, turning the workflow on creates the Google Forms watch (or renews an existing one) and turning it off deletes it. Grant Pub/Sub Publisher to forms-notifications@system.gserviceaccount.com.",
+          help: "Optional. When set, turning the workflow on creates the Google Forms watch (or renews an existing one), ChainOS keeps it renewed, and turning it off deletes a watch it created once no other workflow uses it. Grant Pub/Sub Publisher to forms-notifications@system.gserviceaccount.com.",
         },
         {
           kind: "text",
@@ -451,6 +404,7 @@ export const formsPlugin = definePlugin({
         }
 
         return {
+          dedupeKey: stringOf(message.messageId) ?? undefined,
           payload: {
             messageId: stringOf(message.messageId),
             publishTime: stringOf(message.publishTime),
@@ -464,44 +418,51 @@ export const formsPlugin = definePlugin({
           },
         };
       },
-      enable: async ({ config, installed, http, signal }) => {
+      enable: async ({ config, installed, http, signal, storage, webhookUrl }) => {
         if (isBlank(config.topicName)) return null;
         const formId = formIdOf(config.formId);
         const topicName = topicNameOf(config.topicName);
-        const events: ("RESPONSES" | "SCHEMA")[] =
-          config.eventType === "ANY" ? ["RESPONSES", "SCHEMA"] : [config.eventType];
-        const watches: { eventType: string; watchId: string }[] = [];
-        for (const eventType of events) {
-          const watchId = await ensureWatch(
-            { http, installed, signal },
-            formId,
-            topicName,
-            eventType,
-          );
-          if (watchId) watches.push({ eventType, watchId });
+        const call = { http, installed, signal };
+        const target = { call, storage, formId, user: webhookUrl };
+        const watches: Watch[] = [];
+        try {
+          for (const eventType of watchEventsOf(config.eventType)) {
+            const watch = await ensureWatch(call, formId, topicName, eventType);
+            if (!watch) continue;
+            watches.push(watch);
+            await holdWatch(target, watch);
+          }
+        } catch (error) {
+          for (const watch of watches) await releaseWatch(target, watch).catch(() => undefined);
+          throw error;
         }
         return { formId, watches };
       },
-      disable: async ({ installed, http, signal, state }) => {
+      renew: async ({ config, installed, http, signal, storage, webhookUrl, state }) => {
+        if (isBlank(config.topicName) || !isRecord(state)) return;
+        const formId = stringOf(state.formId);
+        if (!formId) return;
+        const topicName = topicNameOf(config.topicName);
+        const target = { call: { http, installed, signal }, storage, formId, user: webhookUrl };
+        const stored = storedWatchesOf(state);
+        const watches: Watch[] = [];
+        for (const eventType of watchEventsOf(config.eventType)) {
+          const previous = stored.find((watch) => watch.eventType === eventType);
+          const watch = await keepWatchAlive(target, topicName, eventType, previous);
+          if (watch) watches.push(watch);
+        }
+        const isSame =
+          watches.length === stored.length &&
+          watches.every((watch) => stored.some((item) => item.watchId === watch.watchId));
+        return isSame ? undefined : { formId, watches };
+      },
+      disable: async ({ installed, http, signal, storage, webhookUrl, state }) => {
         if (!isRecord(state)) return;
         const formId = stringOf(state.formId);
         if (!formId) return;
-        const ids: string[] = [];
-        if (Array.isArray(state.watches)) {
-          for (const entry of state.watches) {
-            const watchId = isRecord(entry) ? stringOf(entry.watchId) : null;
-            if (watchId) ids.push(watchId);
-          }
-        }
-        const legacyId = stringOf(state.watchId);
-        if (legacyId) ids.push(legacyId);
-        for (const watchId of new Set(ids)) {
-          await deleteWatchIfPresent(
-            callOf({ http, installed, signal }, formsBodyScope),
-            formId,
-            watchId,
-          );
-        }
+        const target = { call: { http, installed, signal }, storage, formId, user: webhookUrl };
+        const watches = new Map(storedWatchesOf(state).map((watch) => [watch.watchId, watch]));
+        for (const watch of watches.values()) await releaseWatch(target, watch);
       },
     },
   },
@@ -648,8 +609,13 @@ export const formsPlugin = definePlugin({
             });
             current = await fetchForm({ http, installed, signal }, created.formId, formsBodyScope);
           } catch (error) {
-            warnings.push(
-              `Form created, but publishing failed: ${error instanceof Error ? error.message : String(error)}`,
+            const reason = error instanceof Error ? error.message : String(error);
+            throw new Error(
+              [
+                `The form was created with the ID ${created.formId}, but publishing it failed: ${reason}`,
+                ...warnings,
+                "Publish it with Set Publish Settings instead of running Create Form again, which would make a second form.",
+              ].join(" "),
             );
           }
         }
@@ -1704,7 +1670,7 @@ export const formsPlugin = definePlugin({
           name: "since",
           label: "Submitted at or after (optional)",
           placeholder: "2026-01-15T00:00:00Z",
-          help: "Optional. Include a timezone such as Z or -05:00. Only responses submitted at or after this time are returned.",
+          help: "Optional. A date or time such as 2026-01-15T09:30:00Z, read as UTC without a time zone. Only responses submitted at or after it are returned.",
         },
         limitField,
       ],

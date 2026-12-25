@@ -200,6 +200,23 @@ describe("plugin sockets", () => {
     await expect(socket.read()).rejects.toThrow("127.0.0.1 did not send anything for 1 second");
   });
 
+  test("a write the server never accepts rejects after the timeout", async () => {
+    const accepted: Socket[] = [];
+    const port = await listen(
+      createServer((socket) => {
+        socket.pause();
+        socket.on("error", () => {});
+        accepted.push(socket);
+      }),
+    );
+    const socket = await open({ port, timeoutMs: 200 });
+    await expect(socket.write(new Uint8Array(64 * 1024 * 1024))).rejects.toThrow(
+      "127.0.0.1 did not accept data for 1 second",
+    );
+    await expect(socket.write("more")).rejects.toThrow("did not accept data");
+    for (const each of accepted) each.destroy();
+  });
+
   test("fails to connect to a closed port", async () => {
     const port = await listen(createServer(echo));
     servers.pop()?.close();

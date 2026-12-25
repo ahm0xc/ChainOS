@@ -45,6 +45,7 @@ import {
   statusEmojiOf,
   threadTsOf,
   unixSecondsOf,
+  utcMillisOf,
   wholeNumberOf,
   yesNoOptions,
 } from "./input.ts";
@@ -466,11 +467,11 @@ export const slackPlugin = definePlugin({
           name: "skipRetries",
           label: "Slack retries",
           options: [
-            { value: "no", label: "Deliver retries (deduplicate with eventId)" },
+            { value: "no", label: "Deliver retries of events that did not start a run" },
             { value: "timeouts", label: "Skip http_timeout retries (avoid duplicates)" },
             { value: "yes", label: "Skip all retries" },
           ],
-          help: "Controls deliveries carrying an x-slack-retry-num header.",
+          help: "Controls deliveries carrying an x-slack-retry-num header. An event that already started a run does not start a second one.",
         },
       ],
       validate: (config) => {
@@ -548,6 +549,7 @@ export const slackPlugin = definePlugin({
         return {
           payload: eventPayloadOf(request.body, event, request.headers),
           response: { status: 200, headers: {}, body: { ok: true } },
+          dedupeKey: stringOf(request.body.event_id) ?? undefined,
         };
       },
     },
@@ -1205,7 +1207,7 @@ export const slackPlugin = definePlugin({
           name: "postAt",
           label: "Send at",
           placeholder: "2026-01-15T15:00:00Z",
-          help: "An ISO date/time with timezone or Unix timestamp in seconds.",
+          help: "An ISO date/time or Unix timestamp in seconds. A time without a timezone is read as UTC.",
         },
         ...messageFields,
       ],
@@ -1967,14 +1969,14 @@ export const slackPlugin = definePlugin({
           name: "oldest",
           label: "After time (optional)",
           placeholder: "2026-01-15T00:00:00Z",
-          help: "Optional. Only messages after this Slack ts or ISO date/time with timezone.",
+          help: "Optional. Only messages after this Slack ts or ISO date/time. Without a timezone it is read as UTC.",
         },
         {
           kind: "text",
           name: "latest",
           label: "Before time (optional)",
           placeholder: "2026-01-16T00:00:00Z",
-          help: "Optional. Only messages before this Slack ts or ISO date/time with timezone.",
+          help: "Optional. Only messages before this Slack ts or ISO date/time. Without a timezone it is read as UTC.",
         },
         limitField,
       ],
@@ -2632,7 +2634,7 @@ export const slackPlugin = definePlugin({
           name: "expiration",
           label: "Clear at (optional)",
           placeholder: "2026-01-15T18:00:00Z",
-          help: "Optional. An ISO date/time with timezone or Unix timestamp in seconds.",
+          help: "Optional. An ISO date/time or Unix timestamp in seconds. A time without a timezone is read as UTC.",
         },
         {
           kind: "text",
@@ -2978,6 +2980,15 @@ export const slackPlugin = definePlugin({
         const title = optionalText(config.title);
         const initialComment = optionalText(config.initialComment);
 
+        const checkSize = (name: string, size: number) => {
+          const max = limits.maxHttpRequestBytes;
+          if (size <= max) return;
+          const megabytes = (count: number) => Math.round((count / 1024 / 1024) * 10) / 10;
+          throw new Error(
+            `${name} is ${megabytes(size)} MB, and a file uploaded to Slack from here can be at most ${megabytes(max)} MB.`,
+          );
+        };
+
         let bytes: Uint8Array;
         let filename: string;
         if (config.source === "text") {
@@ -2985,10 +2996,12 @@ export const slackPlugin = definePlugin({
           if (!text) throw new Error("Enter the text content to upload.");
           bytes = bytesOfText(text);
           filename = requiredText(config.filename, "a filename");
+          checkSize(filename, bytes.byteLength);
         } else {
           if (!isFileValue(config.file)) {
             throw new Error("Pass a file value from another node, such as {{ nodes.step.file }}.");
           }
+          checkSize(config.file.name || "The file", config.file.size);
           bytes = await files.bytes(config.file, limits.maxFileBytes);
           filename = optionalText(config.filename) ?? (config.file.name || "file");
         }
@@ -3164,26 +3177,28 @@ export const slackPlugin = definePlugin({
         if (!downloadUrl) throw new Error("Slack did not provide a download URL for that file.");
 
         const expectedMime = stringOf(info.mimeType) ?? undefined;
-        const downloaded = await http.downloadFile(
-          {
-            url: downloadUrl,
-            headers: { Authorization: `Bearer ${botTokenOf(installed)}` },
-            failOnErrorStatus: false,
-          },
-          {
-            name: stringOf(info.name) ?? `${fileId}`,
-            mimeType: expectedMime,
-          },
-        );
-        const contentType = downloaded.headers["content-type"]?.toLowerCase() ?? "";
+        const download = {
+          url: downloadUrl,
+          headers: { Authorization: `Bearer ${botTokenOf(installed)}` },
+          failOnErrorStatus: false,
+        };
+        const isLoginPage = (status: number, headers: Record<string, string>) =>
+          status < 400 &&
+          expectedMime !== "text/html" &&
+          (headers["content-type"]?.toLowerCase() ?? "").includes("text/html");
+        const loginPageFailure =
+          "Slack returned an HTML login page instead of the file. Make sure the token has the files:read scope.";
+        // Downloading stores the file, so the kind of answer is looked at before that.
+        const probed = await http.request({ ...download, method: "HEAD" });
+        if (isLoginPage(probed.status, probed.headers)) throw new Error(loginPageFailure);
+        const downloaded = await http.downloadFile(download, {
+          name: stringOf(info.name) ?? `${fileId}`,
+          mimeType: expectedMime,
+        });
         if (downloaded.status >= 400) {
           throw new Error(`Slack file download failed with status ${downloaded.status}.`);
         }
-        if (contentType.includes("text/html") && expectedMime !== "text/html") {
-          throw new Error(
-            "Slack returned an HTML login page instead of the file. Make sure the token has the files:read scope.",
-          );
-        }
+        if (isLoginPage(downloaded.status, downloaded.headers)) throw new Error(loginPageFailure);
         if (!downloaded.file) {
           throw new Error("Slack did not send the file.");
         }
@@ -3412,7 +3427,7 @@ export const slackPlugin = definePlugin({
           name: "time",
           label: "When",
           placeholder: "in 30 minutes",
-          help: "Natural text like 'in 15 minutes' or 'tomorrow at 9am', or a Unix timestamp / ISO date with timezone.",
+          help: "Natural text like 'in 15 minutes' or 'tomorrow at 9am', or a Unix timestamp / ISO date. A date without a timezone is read as UTC.",
         },
       ],
       validate: (config) =>
@@ -3428,8 +3443,8 @@ export const slackPlugin = definePlugin({
             throw new Error("When looks like milliseconds. Pass Unix seconds instead.");
           }
           time = seconds;
-        } else if (/^\d{4}-\d{2}-\d{2}/.test(rawTime) && !Number.isNaN(Date.parse(rawTime))) {
-          time = Math.floor(Date.parse(rawTime) / 1000);
+        } else if (/^\d{4}-\d{2}-\d{2}/.test(rawTime) && !Number.isNaN(utcMillisOf(rawTime))) {
+          time = Math.floor(utcMillisOf(rawTime) / 1000);
         }
         const body = await callSlack({
           http,

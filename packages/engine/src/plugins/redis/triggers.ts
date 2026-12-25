@@ -150,7 +150,7 @@ const listTrigger: TriggerDefinition<typeof listConfig> = {
   keyPrefix: "redis_queue",
   docs: {
     result:
-      "{ list, value }. Each item is removed from the list when it is picked up, and handed out again on the next check if its run could not be started. The list is checked every minute while the workflow is published and on, and items added while it is off wait in the list.",
+      "{ list, value }. Each item is removed from the list when it is picked up, and handed out again on the next check if its run could not be started. The list is checked every minute while the workflow is published and on, and items added while it is off wait in the list. Items held by a trigger that has not checked for an hour go back to the list.",
   },
   output: listItemOutput,
   sample: redisSamples.listItem,
@@ -180,22 +180,25 @@ const listTrigger: TriggerDefinition<typeof listConfig> = {
     const key = keyOf(config.key);
     return withRedis(net, installed, signal, async (redis) => {
       const saved = savedOf(state);
-      if (!saved) {
+      const savedBatch = typeof saved?.batch === "string" ? saved.batch : "";
+      const consumer = typeof saved?.consumer === "string" ? saved.consumer : "";
+      if (!consumer) {
         await redis.send("LLEN", key);
-        return { items: [], state: { batch: "" } };
+        return { items: [], state: { consumer: crypto.randomUUID(), batch: savedBatch } };
       }
       const taken = await takeItems(redis, {
         key,
         end: config.end,
         count: limit,
-        savedBatch: typeof saved.batch === "string" ? saved.batch : "",
+        consumer,
+        savedBatch,
         nextBatch: crypto.randomUUID(),
       });
       const items = taken.items.map((value) => ({
         list: key,
         value: config.parseJson === "yes" ? jsonOr(value) : value,
       }));
-      return { items, state: { batch: taken.batch } };
+      return { items, state: { consumer, batch: taken.batch } };
     });
   },
 };

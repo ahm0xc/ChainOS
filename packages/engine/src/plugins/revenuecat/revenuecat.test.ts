@@ -47,11 +47,13 @@ async function runAction(
   config: Record<string, JsonValue>,
   replies: Reply[] = [],
   installed: InstallValues = install,
+  written: Record<string, JsonValue> = config,
 ) {
   const definition = nodeOf(type);
   if (!definition?.run) throw new Error(`${type} is not registered.`);
   const { http, requests } = fakeHttp(replies);
   const result = await definition.run({
+    node: { config: written },
     config: definition.config.parse(config),
     installed,
     http,
@@ -194,6 +196,17 @@ describe("revenuecat plugin", () => {
     await expect(runAction("revenuecat.list_customers", { limit: "0" })).rejects.toThrow(
       "Most results must be a whole number",
     );
+  });
+
+  test("list customers refuses a search that resolved to nothing", async () => {
+    const written = { search: "{{ trigger.body.email }}" };
+    await expect(
+      runAction("revenuecat.list_customers", { search: "" }, [], install, written),
+    ).rejects.toThrow("Search came out empty");
+    const { requests } = await runAction("revenuecat.list_customers", {}, [
+      { body: { items: [] } },
+    ]);
+    expect(requests[0]?.query).toEqual({ limit: "100" });
   });
 
   test("check entitlement reports access", async () => {
@@ -520,7 +533,12 @@ describe("revenuecat event trigger", () => {
 
   test("enable registers a webhook and disable removes it", async () => {
     const { definition, webhook } = webhookOf();
-    const { http, requests } = fakeHttp([{ body: { id: "wh_1" } }, {}, { status: 404 }]);
+    const { http, requests } = fakeHttp([
+      { body: { items: [] } },
+      { body: { id: "wh_1" } },
+      {},
+      { status: 404 },
+    ]);
     const config = definition.config.parse({
       events: "purchases",
       environment: "production",
@@ -538,7 +556,8 @@ describe("revenuecat event trigger", () => {
       integrationId: "wh_1",
       secret: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
-    expect(requests[0]).toMatchObject({
+    expect(requests[0]?.url).toBe(`${projectBase}/integrations/webhooks`);
+    expect(requests[1]).toMatchObject({
       method: "POST",
       url: `${projectBase}/integrations/webhooks`,
       json: {
@@ -558,16 +577,45 @@ describe("revenuecat event trigger", () => {
     });
 
     await webhook.disable?.({ ...context, state } as never);
-    expect(requests[1]).toMatchObject({
+    expect(requests[2]).toMatchObject({
       method: "DELETE",
       url: `${projectBase}/integrations/webhooks/wh_1`,
     });
     await webhook.disable?.({ ...context, state } as never);
   });
 
+  test("enable replaces an integration left behind at the same address", async () => {
+    const { definition, webhook } = webhookOf();
+    const webhookUrl = "https://chainos.test/api/hooks/zzz";
+    const { http, requests } = fakeHttp([
+      {
+        body: {
+          items: [
+            { id: "wh_old", url: webhookUrl },
+            { id: "wh_other", url: "https://elsewhere.test/hook" },
+          ],
+        },
+      },
+      {},
+      { body: { id: "wh_new" } },
+    ]);
+    await webhook.enable?.({
+      config: definition.config.parse({}),
+      installed: install,
+      http,
+      limits: defaultLimits,
+      webhookUrl,
+    } as never);
+    expect(requests.map((request) => [request.method ?? "GET", request.url])).toEqual([
+      ["GET", `${projectBase}/integrations/webhooks`],
+      ["DELETE", `${projectBase}/integrations/webhooks/wh_old`],
+      ["POST", `${projectBase}/integrations/webhooks`],
+    ]);
+  });
+
   test("enable sends every event for both environments by default", async () => {
     const { definition, webhook } = webhookOf();
-    const { http, requests } = fakeHttp([{ body: { id: "wh_2" } }]);
+    const { http, requests } = fakeHttp([{ body: { items: [] } }, { body: { id: "wh_2" } }]);
     await webhook.enable?.({
       config: definition.config.parse({}),
       installed: install,
@@ -575,7 +623,7 @@ describe("revenuecat event trigger", () => {
       limits: defaultLimits,
       webhookUrl: "https://chainos.test/api/hooks/zzz",
     } as never);
-    expect(requests[0]?.json).toMatchObject({ environment: null, event_types: null });
+    expect(requests[1]?.json).toMatchObject({ environment: null, event_types: null });
   });
 
   test("custom event types are checked", async () => {
@@ -583,7 +631,7 @@ describe("revenuecat event trigger", () => {
     const context = (customEvents: string) => ({
       config: definition.config.parse({ events: "custom", customEvents }),
       installed: install,
-      http: fakeHttp([{ body: { id: "wh_3" } }]).http,
+      http: fakeHttp([{ body: { items: [] } }, { body: { id: "wh_3" } }]).http,
       limits: defaultLimits,
       webhookUrl: "https://chainos.test/api/hooks/zzz",
     });

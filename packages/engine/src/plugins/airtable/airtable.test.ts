@@ -6,6 +6,7 @@ import { noNet } from "../../test-net.ts";
 import { defaultLimits } from "../../types.ts";
 import type { HttpFileResponse, InstallValues, PluginHttpRequest } from "../contract.ts";
 import { installOf, nodeOf, plugins } from "../registry.ts";
+import { maxRecordsScanned } from "./triggers.ts";
 
 type Reply = Partial<HttpResponseOutput>;
 
@@ -339,5 +340,52 @@ describe("airtable triggers", () => {
         { body: { records: [record(idOf(1), since, { "Last Modified": "2026-01-02" })] } },
       ]),
     ).rejects.toThrow("Include time");
+  });
+
+  test("a large import is read in bounded stretches, each record once", async () => {
+    const start = Date.parse(since);
+    const imported = Array.from({ length: maxRecordsScanned * 3 }, (_, index) =>
+      record(idOf(index), new Date(start + Math.floor(index / 5) * 1000).toISOString()),
+    ).reverse();
+    const poll = nodeOf("airtable.new_record")?.trigger?.poll;
+    if (!poll) throw new Error("airtable.new_record is not a poll trigger.");
+    let read = 0;
+    const http = {
+      request: async (input: PluginHttpRequest): Promise<HttpResponseOutput> => {
+        const body = bodyOf(input);
+        const formula = body.filterByFormula as string;
+        const from = Date.parse(/NOT\(IS_BEFORE\(CREATED_TIME\(\),"([^"]+)"/.exec(formula)![1]!);
+        const to = /(?<!NOT\()IS_BEFORE\(CREATED_TIME\(\),"([^"]+)"/.exec(formula)?.[1];
+        const matching = imported.filter((item) => {
+          const time = Date.parse(item.createdTime);
+          return time >= from && (!to || time < Date.parse(to));
+        });
+        const at = Number(body.offset ?? 0);
+        const page = matching.slice(at, at + Number(body.pageSize));
+        read += page.length;
+        const next = at + page.length;
+        return {
+          status: 200,
+          headers: {},
+          body: { records: page, ...(next < matching.length ? { offset: String(next) } : {}) },
+        };
+      },
+    };
+    const delivered: string[] = [];
+    let state: JsonValue = { since, ids: [] };
+    for (let check = 0; check < 3 && delivered.length < 60; check += 1) {
+      read = 0;
+      const result = await poll.poll({ config: table, installed, http, state, limit: 20 } as never);
+      delivered.push(...result.items.map((item) => (item as { id: string }).id));
+      state = result.state;
+      expect(read).toBeLessThanOrEqual(maxRecordsScanned * 6);
+    }
+    expect(delivered).toEqual(Array.from({ length: 60 }, (_, index) => idOf(index)));
+  }, 30_000);
+
+  test("a poll does not wait out a rate limit it has no time for", async () => {
+    await expect(
+      runPoll("airtable.new_record", table, { since, ids: [] }, [{ status: 429 }]),
+    ).rejects.toThrow("rate limiting");
   });
 });

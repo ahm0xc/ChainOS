@@ -20,7 +20,7 @@ export const smtpPort = 587;
 
 const defaultTimeoutMs = 60_000;
 const replyMaxBytes = 64 * 1024;
-const envelopeAddress = /^[^\s<>()[\]\\,;:"]+@[^\s<>()[\]\\,;:"@]+$/;
+const envelopeAddress = /^[^\s\p{Cc}<>()[\]\\,;:"]+@[^\s\p{Cc}<>()[\]\\,;:"@]+$/u;
 
 function megabytes(bytes: number) {
   return `${Math.round((bytes / 1024 / 1024) * 10) / 10} MB`;

@@ -185,7 +185,15 @@ function wrapSocket(initial: Socket | TLSSocket, input: OpenSocketInput, secure:
         return Promise.reject(error);
       }
       return new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => {
+          const stalled = new Error(
+            `${host} did not accept data for ${secondsOf(input.timeoutMs)}, so the connection was closed.`,
+          );
+          fail(stalled);
+          reject(failure ?? stalled);
+        }, input.timeoutMs);
         current.write(data, (error) => {
+          clearTimeout(timer);
           if (!error) return resolve();
           const wrapped = new Error(`The connection to ${host} failed: ${messageOf(error)}`);
           fail(wrapped);

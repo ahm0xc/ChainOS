@@ -15,6 +15,7 @@ import {
   metadataOf,
   optionalText,
   pathIdOf,
+  requireFilled,
   sessionStatuses,
   userOrderParams,
   userOrders,
@@ -134,6 +135,13 @@ const userFilterFields: FieldSpec[] = [
     help: "Optional. Only the user with this ID from your own system.",
   },
 ];
+
+const organizationSearchField: FieldSpec = {
+  kind: "text",
+  name: "search",
+  label: "Search",
+  help: "Optional. Matches part of a name, slug or organization ID.",
+};
 
 const userFilterConfig = {
   email: z.json().default(""),
@@ -366,7 +374,8 @@ export const clerkPlugin = definePlugin({
         },
         limitField,
       ],
-      run: async ({ config, installed, http, signal }) => {
+      run: async ({ node, config, installed, http, signal }) => {
+        requireFilled(node.config, config, userFilterFields);
         const result = await listItems({
           http,
           values: installed,
@@ -389,7 +398,8 @@ export const clerkPlugin = definePlugin({
       output: userCountOutput,
       config: z.object(userFilterConfig),
       fields: userFilterFields,
-      run: async ({ config, installed, http, signal }) => {
+      run: async ({ node, config, installed, http, signal }) => {
+        requireFilled(node.config, config, userFilterFields);
         const body = await callClerk({
           http,
           values: installed,
@@ -743,16 +753,9 @@ export const clerkPlugin = definePlugin({
       output: organizationListOutput,
       sample: clerkSamples.organizationList,
       config: z.object({ search: z.json().default(""), limit: limitConfig }),
-      fields: [
-        {
-          kind: "text",
-          name: "search",
-          label: "Search",
-          help: "Optional. Matches part of a name, slug or organization ID.",
-        },
-        limitField,
-      ],
-      run: async ({ config, installed, http, signal }) => {
+      fields: [organizationSearchField, limitField],
+      run: async ({ node, config, installed, http, signal }) => {
+        requireFilled(node.config, config, [organizationSearchField]);
         const search = optionalText(config.search);
         const result = await listItems({
           http,

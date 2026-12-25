@@ -17,7 +17,7 @@ An admin key can read, change and delete everything in the instance. Check where
 In [Meilisearch Cloud](https://cloud.meilisearch.com), open your project to find its URL, such as `https://ms-abc123.meilisearch.io`. For your own server, use the address ChainOS can reach it at.
 
 ::::caution
-A server on `localhost` or a private network only works on a self-hosted ChainOS with `ALLOW_PRIVATE_NETWORK` turned on. See [Configuration](/self-hosted/configuration/#private-network). ChainOS in Docker cannot reach the host's `localhost`, so use an address such as `http://host.docker.internal:7700`. Over plain `http` the API key is not encrypted, so use `https` for a server on the internet.
+A server on `localhost` or a private network only works on a self-hosted ChainOS with `ALLOW_PRIVATE_NETWORK` turned on. See [Configuration](/self-hosted/configuration/#private-network). ChainOS in Docker cannot reach the host's `localhost`, so use an address such as `http://host.docker.internal:7700`. Over plain `http` the API key is not encrypted, so an `http://` address is only accepted for a private network or this machine. A server on the internet needs `https://`.
 ::::
 
 :::
@@ -126,6 +126,12 @@ An attribute must be in `filterableAttributes` before you can filter on it, and 
 ```json
 { "filterableAttributes": ["genres"], "sortableAttributes": ["release_date"] }
 ```
+
+### Values in filters
+
+A value filled in by `{{ }}` stays one value in a filter. ChainOS quotes it when needed, so text from outside cannot add conditions of its own. This applies to **Filter** in every node, and to the filters inside **Queries** and **Extra options**.
+
+An expression that is the whole filter is used as the filter itself, so never fill it with text from outside. In **Delete Documents** that could delete every document.
 
 ### Multi Search
 

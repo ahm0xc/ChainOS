@@ -163,7 +163,7 @@ function phraseWords(name: string) {
 }
 
 function checkedAddress(email: string) {
-  if (email.length > maxAddressLength || /[\s<>]/.test(email)) {
+  if (email.length > maxAddressLength || /[\s<>\p{Cc}]/u.test(email)) {
     throw new Error(`${email.slice(0, 80)} is not an email address.`);
   }
   return email;

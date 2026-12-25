@@ -195,6 +195,8 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     signal,
     today,
     run: options.run,
+    workflowId: options.workflowId,
+    deadline: options.deadline,
   });
   const { redactor } = runner;
   const resume = options.resume ?? null;

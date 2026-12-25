@@ -6,7 +6,8 @@ import { noNet } from "../../test-net.ts";
 import { defaultLimits } from "../../types.ts";
 import type { HttpFileResponse, InstallValues, PluginHttpRequest } from "../contract.ts";
 import { installOf, nodeOf, plugins } from "../registry.ts";
-import { issueRefOf, timeOf } from "./input.ts";
+import { dueDateOf, issueRefOf, timeOf } from "./input.ts";
+import { lookup } from "./resolve.ts";
 import { signatureOf, webhookSecretOf } from "./webhook.ts";
 
 type Reply = Partial<HttpResponseOutput>;
@@ -170,12 +171,56 @@ describe("linear plugin", () => {
     expect(requests[0]?.headers).toEqual({ Authorization: "Bearer lin_oauth_xyz" });
   });
 
+  test("a due date keeps the day that was written", () => {
+    expect(dueDateOf("2026-12-31")).toBe("2026-12-31");
+    expect(dueDateOf("2026-12-31T23:00:00-05:00")).toBe("2026-12-31");
+    expect(dueDateOf("December 31, 2026")).toBe("2026-12-31");
+    expect(dueDateOf("12/31/2026")).toBe("2026-12-31");
+    expect(dueDateOf("Thu, 31 Dec 2026 12:00:00 GMT")).toBe("2026-12-31");
+  });
+
+  test("a name that several things share is refused with the matches", async () => {
+    const found = (body: JsonValue) => ({
+      installed: { apiKey: "lin_api_test" },
+      http: {
+        request: async () => ({ status: 200, headers: {}, body: { data: body } }),
+      } as never,
+    });
+    const users = [
+      { id: "u1", name: "Sam", email: "sam@acme.co" },
+      { id: "u2", name: "Sam", email: "sam@else.co" },
+    ];
+    await expect(lookup(found({ users: { nodes: users } }), { assignee: "Sam" })).rejects.toThrow(
+      "Sam <sam@acme.co>, Sam <sam@else.co>",
+    );
+    await expect(
+      lookup(
+        found({
+          projects: {
+            nodes: [
+              { id: "p1", name: "Web" },
+              { id: "p2", name: "web" },
+            ],
+          },
+        }),
+        { project: "Web" },
+      ),
+    ).rejects.toThrow("Web (p1), web (p2)");
+    const teams = [
+      { id: "t1", key: "OPS", name: "eng" },
+      { id: "t2", key: "ENG", name: "Engineering" },
+    ];
+    expect((await lookup(found({ teams: { nodes: teams } }), { team: "eng" })).teamId).toBe("t2");
+  });
+
   test("an issue can be an identifier, a link, an ID or text that holds one", () => {
     expect(issueRefOf("eng-123")).toBe("ENG-123");
     expect(issueRefOf("https://linear.app/acme-2/issue/ENG-123/fix-bug-42")).toBe("ENG-123");
     expect(issueRefOf("jane/eng-123-login-fails-on-safari-18")).toBe("ENG-123");
     expect(issueRefOf(issueId)).toBe(issueId);
     expect(() => issueRefOf("the login bug")).toThrow("is not an issue");
+    expect(issueRefOf("Re: UTF-8 encoding in ENG-12")).toBe("ENG-12");
+    expect(issueRefOf("RFC-7")).toBe("RFC-7");
     expect(() => issueRefOf("")).toThrow("Enter an issue.");
   });
 

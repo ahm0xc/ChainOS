@@ -47,11 +47,13 @@ async function runAction(
   config: Record<string, JsonValue>,
   replies: Reply[] = [],
   installed: InstallValues = install,
+  written: Record<string, JsonValue> = config,
 ) {
   const definition = nodeOf(type);
   if (!definition?.run) throw new Error(`${type} is not registered.`);
   const { http, requests } = fakeHttp(replies);
   const result = await definition.run({
+    node: { config: written },
     config: definition.config.parse(config),
     installed,
     http,
@@ -181,6 +183,20 @@ describe("clerk plugin", () => {
     await expect(runAction("clerk.find_users", { limit: "0" })).rejects.toThrow(
       "Most results must be a whole number",
     );
+  });
+
+  test("lookups refuse a filter that resolved to nothing", async () => {
+    const written = { email: "{{ trigger.body.email }}", search: "{{ trigger.body.name }}" };
+    for (const type of ["clerk.find_users", "clerk.count_users"]) {
+      await expect(
+        runAction(type, { email: "", search: "ada" }, [], install, written),
+      ).rejects.toThrow("Email address came out empty");
+    }
+    await expect(
+      runAction("clerk.list_organizations", { search: "" }, [], install, written),
+    ).rejects.toThrow("Search came out empty");
+    const { requests } = await runAction("clerk.find_users", {}, [{ body: [] }]);
+    expect(requests).toHaveLength(1);
   });
 
   test("lists follow offsets across pages and read the data wrapper", async () => {
@@ -443,6 +459,16 @@ describe("clerk webhook", () => {
       state: null,
     });
   }
+
+  test("an unusable signing secret is not told apart from a wrong signature", async () => {
+    const request = await signedRequest(event);
+    const wrong = await rejectionOf(
+      { ...request, headers: { ...request.headers, "svix-signature": "v1,nope" } },
+      webhookInstall,
+    );
+    expect(await rejectionOf(request, {})).toBe(wrong);
+    expect(await rejectionOf(request, { signingSecret: "whsec_%%%" })).toBe(wrong);
+  });
 
   test("verifies the signature of the Svix reference example", async () => {
     const request = {

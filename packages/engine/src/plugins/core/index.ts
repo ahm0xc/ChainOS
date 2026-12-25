@@ -1,4 +1,4 @@
-import { resolveTemplate } from "../../expressions.ts";
+import { resolveJsonSource, resolveTemplate, textOf } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
 import { scheduleOf } from "../../schedule.ts";
 import { corePluginId, definePlugin } from "../contract.ts";
@@ -95,7 +95,8 @@ export const corePlugin = definePlugin({
       keyPrefix: "webhook",
       icon: "WebhooksLogo",
       docs: {
-        result: "{ method, headers, query, body } of the HTTP request.",
+        result:
+          "{ method, headers, query, body } of the HTTP request. headers never includes cookie, authorization or proxy-authorization.",
       },
       config: coreConfigSchemas.webhook_trigger,
       output: coreOutputs.webhook_trigger,
@@ -381,7 +382,10 @@ export const corePlugin = definePlugin({
         const query = await resolvePairs(config.query, evaluate);
         let body: string | null = null;
         if (config.bodyType !== "none" && config.method !== "GET") {
-          const resolved = await resolveText(config.body, evaluate);
+          const resolved =
+            config.bodyType === "json"
+              ? textOf(await resolveJsonSource(config.body, evaluate))
+              : await resolveText(config.body, evaluate);
           const hasContentType = Object.keys(headers).some(
             (key) => key.toLowerCase() === "content-type",
           );

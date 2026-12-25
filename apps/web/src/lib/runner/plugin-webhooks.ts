@@ -1,7 +1,9 @@
 import { createPluginContext } from "@repo/engine";
 import type { JsonValue } from "@repo/engine";
-import { nodeOf, webhookNodesOf } from "@repo/engine/registry";
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { registry as builtInRegistry } from "@repo/engine/registry";
+import type { Registry } from "@repo/engine/registry";
+import { and, eq, isNotNull, isNull, or } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import { env } from "~/env";
 import { decryptSecret, encryptSecret } from "~/lib/crypto";
@@ -17,8 +19,16 @@ import { engineLimits } from "./limits";
 import { runPostgresQuery } from "./postgres";
 
 const hookTimeoutMs = 20_000;
+const renewDeadlineMs = hookTimeoutMs + 5000;
+const renewalsAtOnce = 5;
 
+// A webhook the service would not remove stays recorded so that removing it can be tried again.
+// disableFailed marks the activation itself, retired lists older ones that a new one took over from.
 type TriggerRow = typeof workflowTrigger.$inferSelect;
+type StoredActivation = TriggerActivation & {
+  disableFailed?: boolean;
+  retired?: TriggerActivation[];
+};
 
 function activationKey(
   activation: Pick<TriggerActivation, "nodeType" | "config" | "installedPluginId">,
@@ -42,13 +52,14 @@ function messageOf(error: unknown) {
 }
 
 async function hookContext(
+  registry: Registry,
   projectId: string,
   nodeType: string,
   config: Record<string, JsonValue>,
   installedPluginId: string | null,
   token: string,
 ) {
-  const definition = nodeOf(nodeType);
+  const definition = registry.nodeOf(nodeType);
   const webhook = definition?.trigger?.webhook;
   if (!definition || !webhook) return null;
   const installed = await installedValuesOf(projectId, definition.install, installedPluginId);
@@ -78,27 +89,46 @@ async function hookContext(
   };
 }
 
-async function deactivate(projectId: string, row: TriggerRow) {
-  const activation = row.activation;
-  if (!activation) return;
-  try {
-    const found = await hookContext(
-      projectId,
-      activation.nodeType,
-      activation.config,
-      activation.installedPluginId,
-      row.token,
-    );
-    await found?.webhook.disable?.({ ...found.context, state: activationStateOf(activation) });
-  } finally {
-    await db
-      .update(workflowTrigger)
-      .set({ activation: null })
-      .where(eq(workflowTrigger.id, row.id));
-  }
+function partsOf({ disableFailed = false, retired = [], ...current }: StoredActivation) {
+  return { current, retired, disableFailed };
 }
 
-export async function syncPluginWebhooks(workflowId: string) {
+function unremovedOf([first, ...retired]: TriggerActivation[]): StoredActivation | null {
+  return first ? { ...first, disableFailed: true, retired } : null;
+}
+
+async function saveActivation(rowId: string, activation: StoredActivation | null) {
+  await db.update(workflowTrigger).set({ activation }).where(eq(workflowTrigger.id, rowId));
+}
+
+async function disableActivations(
+  registry: Registry,
+  projectId: string,
+  token: string,
+  activations: TriggerActivation[],
+) {
+  const remaining: TriggerActivation[] = [];
+  const errors: unknown[] = [];
+  for (const activation of activations) {
+    try {
+      const found = await hookContext(
+        registry,
+        projectId,
+        activation.nodeType,
+        activation.config,
+        activation.installedPluginId,
+        token,
+      );
+      await found?.webhook.disable?.({ ...found.context, state: activationStateOf(activation) });
+    } catch (error) {
+      remaining.push(activation);
+      errors.push(error);
+    }
+  }
+  return { remaining, errors };
+}
+
+export async function syncPluginWebhooks(workflowId: string, registry: Registry = builtInRegistry) {
   const [found] = await db
     .select({
       projectId: workflow.projectId,
@@ -118,8 +148,8 @@ export async function syncPluginWebhooks(workflowId: string) {
   );
   const wanted =
     live && found.graph
-      ? webhookNodesOf(found.graph).filter((node) => {
-          const webhook = nodeOf(node.type)?.trigger?.webhook;
+      ? registry.webhookNodesOf(found.graph).filter((node) => {
+          const webhook = registry.nodeOf(node.type)?.trigger?.webhook;
           return Boolean(webhook?.enable || webhook?.disable);
         })
       : [];
@@ -131,33 +161,49 @@ export async function syncPluginWebhooks(workflowId: string) {
 
   for (const row of rows) {
     if (!row.activation) continue;
+    const { current, retired, disableFailed } = partsOf(row.activation);
     const node = wantedById.get(row.nodeId);
-    if (
-      node &&
-      activationKey(row.activation) ===
+    const isSame =
+      node !== undefined &&
+      activationKey(current) ===
         activationKey({
           nodeType: node.type,
           config: node.config,
           installedPluginId: installedPluginIdOf(node),
-        })
-    ) {
+        });
+    if (isSame && !disableFailed) continue;
+    // Older ones share the address of the new one, so they are only removed while nothing is wanted there.
+    const { remaining, errors } = await disableActivations(
+      registry,
+      found.projectId,
+      row.token,
+      isSame ? [current] : [current, ...retired],
+    );
+    if (isSame && remaining.length > 0) {
+      await saveActivation(row.id, { ...current, retired });
+      console.error(`Kept the webhook of ${row.nodeId}. ${messageOf(errors[0])}`);
       continue;
     }
-    try {
-      await deactivate(found.projectId, row);
-    } catch (error) {
-      failures.push(`Could not turn off ${row.nodeId}: ${messageOf(error)}`);
-    }
+    await saveActivation(row.id, unremovedOf(isSame ? retired : remaining));
+    if (errors.length === 0) continue;
+    const message = `Could not turn off ${row.nodeId}: ${messageOf(errors[0])}`;
+    // Only the first failure is reported, so that a service that stays unreachable blocks nothing.
+    if (disableFailed) console.error(message);
+    else failures.push(message);
   }
 
   const refreshed = await triggerRowsOf(workflowId);
   const refreshedByNode = new Map(refreshed.map((item) => [item.nodeId, item]));
   for (const node of wanted) {
     const row = refreshedByNode.get(node.id);
-    if (!row || row.activation) continue;
+    if (!row) continue;
+    const previous = row.activation ? partsOf(row.activation) : null;
+    if (previous && !previous.disableFailed) continue;
+    const unremoved = previous ? [previous.current, ...previous.retired] : [];
     const installedPluginId = installedPluginIdOf(node);
     try {
       const hook = await hookContext(
+        registry,
         found.projectId,
         node.type,
         node.config,
@@ -166,18 +212,14 @@ export async function syncPluginWebhooks(workflowId: string) {
       );
       if (!hook) continue;
       const state = (await hook.webhook.enable?.(hook.context)) ?? null;
-      await db
-        .update(workflowTrigger)
-        .set({
-          activation: {
-            nodeType: node.type,
-            config: node.config,
-            installedPluginId,
-            state: null,
-            sealedState: encryptSecret(JSON.stringify(state)),
-          },
-        })
-        .where(eq(workflowTrigger.id, row.id));
+      await saveActivation(row.id, {
+        nodeType: node.type,
+        config: node.config,
+        installedPluginId,
+        state: null,
+        sealedState: encryptSecret(JSON.stringify(state)),
+        ...(unremoved.length > 0 ? { retired: unremoved } : {}),
+      });
     } catch (error) {
       failures.push(`Could not set up ${node.key}: ${messageOf(error)}`);
     }
@@ -186,50 +228,101 @@ export async function syncPluginWebhooks(workflowId: string) {
   if (failures.length > 0) throw new Error(failures.join(" "));
 }
 
-export async function renewPluginWebhooks() {
-  const rows = await db
+function webhookRowsWhere(condition: SQL | undefined) {
+  return db
     .select({ row: workflowTrigger, projectId: workflow.projectId })
     .from(workflowTrigger)
     .innerJoin(workflow, eq(workflow.id, workflowTrigger.workflowId))
     .where(
-      and(
-        eq(workflowTrigger.type, "webhook"),
-        isNotNull(workflowTrigger.activation),
-        eq(workflow.isActive, true),
-        isNull(workflow.deletedAt),
-      ),
+      and(eq(workflowTrigger.type, "webhook"), isNotNull(workflowTrigger.activation), condition),
     );
-  for (const { row, projectId } of rows) {
-    const activation = row.activation;
-    if (!activation || !nodeOf(activation.nodeType)?.trigger?.webhook?.renew) continue;
-    try {
-      const found = await hookContext(
-        projectId,
-        activation.nodeType,
-        activation.config,
-        activation.installedPluginId,
-        row.token,
-      );
-      const state = await found?.webhook.renew?.({
-        ...found.context,
-        state: activationStateOf(activation),
+}
+
+type WebhookRow = Awaited<ReturnType<typeof webhookRowsWhere>>[number];
+
+// A matching activation is required when writing, so a workflow changed meanwhile is left alone.
+async function replaceActivation(row: TriggerRow, activation: StoredActivation | null) {
+  if (!row.activation) return;
+  await db
+    .update(workflowTrigger)
+    .set({ activation })
+    .where(and(eq(workflowTrigger.id, row.id), eq(workflowTrigger.activation, row.activation)));
+}
+
+async function retryRemoval({ row, projectId }: WebhookRow, registry: Registry) {
+  if (!row.activation) return;
+  const { current, retired, disableFailed } = partsOf(row.activation);
+  if (!disableFailed) return;
+  const { remaining, errors } = await disableActivations(registry, projectId, row.token, [
+    current,
+    ...retired,
+  ]);
+  if (errors.length > 0) {
+    console.error(`Could not remove the webhook of ${current.nodeType}. ${messageOf(errors[0])}`);
+  }
+  await replaceActivation(row, unremovedOf(remaining));
+}
+
+async function renewWebhook({ row, projectId }: WebhookRow, registry: Registry) {
+  const activation: StoredActivation | null = row.activation;
+  if (!activation || activation.disableFailed) return;
+  if (!registry.nodeOf(activation.nodeType)?.trigger?.webhook?.renew) return;
+  const found = await hookContext(
+    registry,
+    projectId,
+    activation.nodeType,
+    activation.config,
+    activation.installedPluginId,
+    row.token,
+  );
+  const state = await found?.webhook.renew?.({
+    ...found.context,
+    state: activationStateOf(activation),
+  });
+  if (state === undefined) return;
+  await replaceActivation(row, {
+    ...activation,
+    state: null,
+    sealedState: encryptSecret(JSON.stringify(state)),
+  });
+}
+
+// A task past its deadline is no longer waited for, but still saves its result if it ends later.
+async function settleEach(
+  rows: WebhookRow[],
+  handle: (row: WebhookRow) => Promise<void>,
+  deadlineMs: number,
+) {
+  const queue = [...rows];
+  async function work() {
+    for (let next = queue.shift(); next; next = queue.shift()) {
+      const { nodeId } = next.row;
+      const task = handle(next).catch((error: unknown) => {
+        console.error(`Could not renew the webhook of ${nodeId}. ${messageOf(error)}`);
       });
-      if (state === undefined) continue;
-      // The stored activation is matched again so a workflow turned off meanwhile stays off.
-      await db
-        .update(workflowTrigger)
-        .set({
-          activation: {
-            ...activation,
-            state: null,
-            sealedState: encryptSecret(JSON.stringify(state)),
-          },
-        })
-        .where(and(eq(workflowTrigger.id, row.id), eq(workflowTrigger.activation, activation)));
-    } catch (error) {
-      console.error(`Could not renew the webhook of ${activation.nodeType}. ${messageOf(error)}`);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([
+        task,
+        new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, deadlineMs);
+        }),
+      ]);
+      clearTimeout(timer);
     }
   }
+  await Promise.all(Array.from({ length: Math.min(renewalsAtOnce, rows.length) }, work));
+}
+
+export async function renewPluginWebhooks(
+  registry: Registry = builtInRegistry,
+  deadlineMs = renewDeadlineMs,
+) {
+  const off = await webhookRowsWhere(
+    or(eq(workflow.isActive, false), isNotNull(workflow.deletedAt)),
+  );
+  await settleEach(off, (row) => retryRemoval(row, registry), deadlineMs);
+  const live = await webhookRowsWhere(and(eq(workflow.isActive, true), isNull(workflow.deletedAt)));
+  await settleEach(live, (row) => renewWebhook(row, registry), deadlineMs);
 }
 
 async function triggerRowsOf(workflowId: string) {

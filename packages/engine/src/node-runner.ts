@@ -30,6 +30,8 @@ export type NodeRunnerOptions = {
   signal?: AbortSignal;
   today: string;
   run?: RunInfo | null;
+  workflowId?: string;
+  deadline?: number;
 };
 
 export type NodePause = Pick<NodeContext<unknown>, "resumed" | "suspend">;
@@ -117,11 +119,7 @@ export function createNodeRunner(options: NodeRunnerOptions) {
   async function evaluate(expression: string, loopValue: JsonValue, toolArgs: ToolArgs | null) {
     const active = await sandboxOf();
     syncScope(active, loopValue, toolArgs);
-    try {
-      return active.evaluate(expression);
-    } catch (error) {
-      throw new Error(`{{ ${expression} }} failed: ${messageOf(error)}`);
-    }
+    return active.evaluate(expression);
   }
 
   async function runCode(code: string, loopValue: JsonValue, toolArgs: ToolArgs | null) {
@@ -234,6 +232,8 @@ export function createNodeRunner(options: NodeRunnerOptions) {
         if (found) await saveInstalled(found, values);
       },
       triggerPayload: options.triggerPayload,
+      workflowId: options.workflowId,
+      deadline: options.deadline,
       evaluate: evalExpression,
       runCode: runScript,
       host,
