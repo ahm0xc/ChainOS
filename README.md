@@ -1,4 +1,12 @@
-# ChainOS
+<p align="center">
+  <img src="apps/web/public/app-icon-rounded.png" alt="ChainOS app icon" width="128" height="128">
+</p>
+
+<h1 align="center">ChainOS</h1>
+
+<p align="center">
+  <a href="https://chainos.run">Website</a> • <a href="https://docs.chainos.run">Docs</a>
+</p>
 
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18246/badge)](https://www.bestpractices.dev/projects/18246) [![CI](https://github.com/ahm0xc/ChainOS/actions/workflows/ci.yml/badge.svg)](https://github.com/ahm0xc/ChainOS/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/ahm0xc/ChainOS)](https://github.com/ahm0xc/ChainOS/releases) [![License: AGPL v3](https://img.shields.io/badge/license-AGPL%20v3-blue)](LICENSE) [![Docs](https://img.shields.io/badge/docs-docs.chainos.run-blue)](https://docs.chainos.run) [![Discord](https://img.shields.io/badge/chat-Discord-5865F2?logo=discord&logoColor=white)](https://discord.gg/UdydDa7Dm4)
 
