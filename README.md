@@ -18,14 +18,13 @@ It runs as one process with a SQLite file, so it fits on a small VPS or a Raspbe
 
 ## Features
 
-- **Visual editor.** Build workflows by connecting nodes on a canvas, then publish a version and turn it on.
-- **Triggers.** Start a workflow by hand, from a webhook, or on a schedule that uses intervals or a cron expression.
-- **Built-in nodes.** HTTP requests, sandboxed JavaScript, If and Switch branches, loops, waits, key-value storage, and calls to other workflows.
-- **Plugins.** Airtable, Discord, Dropbox, ElevenLabs, Exa, Firecrawl, GitHub, Gmail, Google Calendar, Google Drive, Google Forms, Google Sheets, iCloud, iCloud Mail, Linear, Meilisearch, Notion, OpenAI Compatible, OpenRouter, Outlook, Outlook Calendar, RevenueCat, Shopify, Slack, Todoist, Vercel, Clerk, Typeform and YouTube. Plugin credentials are stored encrypted.
-- **Run history.** Every run records what each step received and returned, so you can see where it failed and why.
-- **Files between nodes.** Pass files in memory, on disk, or through an S3-compatible bucket.
-- **MCP server.** AI agents such as Claude Code and Codex can build, edit and run workflows for you.
-- **Small footprint.** One process and one SQLite file, or a libSQL database server. Ships as a Docker image and a Linux installer for x86 and ARM.
+- **Visual editor.** Build workflows by connecting nodes on a canvas.
+- **Triggers.** Run by hand, by webhook or on a schedule.
+- **Built-in nodes.** HTTP requests, JavaScript, branches, loops and more.
+- **Plugins.** Gmail, Slack, GitHub, Notion, Google Sheets and many others.
+- **Run history.** See what every step received and returned.
+- **MCP server.** Let AI agents build and run workflows for you.
+- **Lightweight.** One process and one SQLite file.
 
 ## Get started
 
