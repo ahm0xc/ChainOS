@@ -186,6 +186,9 @@ export const run = sqliteTable(
     parentRunId: text("parent_run_id").references((): AnySQLiteColumn => run.id, {
       onDelete: "set null",
     }),
+    sourceRunId: text("source_run_id").references((): AnySQLiteColumn => run.id, {
+      onDelete: "set null",
+    }),
     status: text("status", { enum: runStatuses }).default("queued").notNull(),
     input: text("input", { mode: "json" }).$type<JsonValue>(),
     error: text("error", { mode: "json" }).$type<RunError>(),
@@ -205,6 +208,7 @@ export const run = sqliteTable(
       .on(table.waitUntil)
       .where(sql`${table.status} = 'waiting'`),
     index("run_parent_idx").on(table.parentRunId),
+    index("run_source_idx").on(table.sourceRunId),
     index("run_snapshot_idx").on(table.snapshotId),
   ],
 );

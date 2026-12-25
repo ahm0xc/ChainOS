@@ -26,6 +26,7 @@ export type EnqueueInput = {
   triggerNodeId: string;
   input: JsonValue;
   parentRunId?: string;
+  sourceRunId?: string;
 };
 
 export async function enqueueRunWithId(id: string, input: EnqueueInput) {
@@ -38,6 +39,7 @@ export async function enqueueRunWithId(id: string, input: EnqueueInput) {
     trigger: input.trigger,
     triggerNodeId: input.triggerNodeId,
     parentRunId: input.parentRunId,
+    sourceRunId: input.sourceRunId,
     input: input.input,
   };
   if (owner) await insertBillableRun(owner, values);
