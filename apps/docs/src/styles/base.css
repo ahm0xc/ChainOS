@@ -122,53 +122,6 @@
     }
   }
 
-  .prose .heading {
-    --anchor-icon-space: calc(var(--anchor-icon-size) + var(--anchor-icon-gap));
-    line-height: 1.25;
-  }
-
-  .prose :not(h1, h2, h3, h4, h5, h6, .heading) + .heading {
-    margin-top: 1.5em;
-  }
-
-  .prose .heading > :first-child:not([hidden]) {
-    display: inline;
-    padding-inline-end: var(--anchor-icon-space);
-  }
-
-  .prose .anchor {
-    position: relative;
-    display: inline-flex;
-    margin-inline-start: calc(-1 * var(--anchor-icon-size));
-    -webkit-user-select: none;
-    user-select: none;
-  }
-
-  .prose .anchor::after {
-    content: "";
-    position: absolute;
-    inset: -0.25rem -0.5rem;
-  }
-
-  .prose .anchor-icon > svg {
-    display: inline;
-    width: var(--anchor-icon-size);
-    overflow: visible;
-    vertical-align: top;
-    transform: translateY(calc((1.25 * 1em - var(--anchor-icon-size)) / 2));
-  }
-
-  @media (hover: hover) {
-    .prose .anchor {
-      opacity: 0;
-    }
-
-    .prose .anchor:focus,
-    .prose .heading:hover .anchor {
-      opacity: 1;
-    }
-  }
-
   .prose
     :not(:where(a, strong, em, del, span, input, code, br))
     + :not(:where(a, strong, em, del, span, input, code, br, .not-content *)) {

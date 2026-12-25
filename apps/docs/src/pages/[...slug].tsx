@@ -7,8 +7,8 @@ import { CodeBlock } from "../components/markdown/code-block.tsx";
 import { heading } from "../components/markdown/heading.tsx";
 import { Step, Steps } from "../components/markdown/steps.tsx";
 import { Tab, Tabs } from "../components/markdown/tabs.tsx";
+import { PageEnd } from "../components/page-end.tsx";
 import { PageTitle } from "../components/page-title.tsx";
-import { Pager } from "../components/pager.tsx";
 import { Toc } from "../components/toc.tsx";
 import { sectionOf, withSlash } from "../lib/sections.ts";
 import type { SidebarSection } from "../lib/sidebar.ts";
@@ -42,24 +42,26 @@ export default function DocPage() {
   const path = withSlash(page.path);
   const { sidebar } = useRuntimeConfig().public as { sidebar: SidebarSection[] };
   const section = sidebar.find((entry) => entry.label === sectionOf(path).label);
+  const group = section?.groups.find((entry) => entry.links.some((link) => link.path === path));
   return (
-    <div className="columns">
-      <div className="main-column">
-        <main lang="en" dir="ltr">
-          <div className="panel">
-            <PageTitle title={page.title ?? ""} description={page.description} />
-          </div>
-          <div className="panel">
-            <div className="prose">
-              <ContentRenderer value={page} components={components} tag="div" />
-            </div>
-            <Pager section={section} path={path} />
-          </div>
-        </main>
-      </div>
-      <aside className="toc-column print:hidden">
-        <Toc links={page.toc} />
-      </aside>
+    <div className={page.toc.length ? "columns with-toc" : "columns"}>
+      <main className="main-column" lang="en" dir="ltr">
+        <PageTitle
+          title={page.title ?? ""}
+          description={page.description}
+          group={group?.label}
+          path={path}
+        />
+        <div className="prose">
+          <ContentRenderer value={page} components={components} tag="div" />
+        </div>
+        <PageEnd section={section} path={path} />
+      </main>
+      {page.toc.length ? (
+        <aside className="toc-column print:hidden">
+          <Toc key={path} links={page.toc} />
+        </aside>
+      ) : null}
     </div>
   );
 }

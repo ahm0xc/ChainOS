@@ -1,28 +1,26 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 
-import caretDown from "../assets/caret-down.svg?raw";
 import type { SidebarSection } from "../lib/sidebar.ts";
-import { Icon } from "./icon.tsx";
 import { Sidebar } from "./sidebar.tsx";
 
-export function DocsNav({ section, path }: { section: SidebarSection; path: string }) {
-  const [open, setOpen] = useState(false);
+function revealCurrentLink(menu: HTMLElement) {
+  const link = menu.querySelector("[aria-current=page]")?.getBoundingClientRect();
+  if (!link) return;
+  const view = menu.getBoundingClientRect();
+  if (link.top >= view.top && link.bottom <= view.bottom) return;
+  menu.scrollTop += link.top - view.top - (menu.clientHeight - link.height) / 2;
+}
 
-  useEffect(() => setOpen(false), [path]);
+export function DocsNav({ section, path }: { section: SidebarSection; path: string }) {
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (menuRef.current) revealCurrentLink(menuRef.current);
+  }, [path]);
 
   return (
-    <aside className="docs-nav print:hidden" data-docs-nav data-open={open ? "" : undefined}>
-      <button
-        className="menu-toggle"
-        type="button"
-        aria-expanded={open}
-        aria-controls="docs-menu"
-        onClick={() => setOpen((value) => !value)}
-      >
-        {section.label} menu
-        <Icon svg={caretDown} className="menu-caret" />
-      </button>
-      <div className="docs-menu" id="docs-menu">
+    <aside className="docs-nav print:hidden">
+      <div className="docs-menu" ref={menuRef}>
         <Sidebar section={section} path={path} />
       </div>
     </aside>
