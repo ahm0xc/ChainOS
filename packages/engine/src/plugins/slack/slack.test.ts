@@ -102,6 +102,7 @@ async function runAction(
     saveInstalled: async () => {},
     net: noNet,
     postgres: { query: () => Promise.reject(new Error("Slack does not use a database.")) },
+    mysql: { query: () => Promise.reject(new Error("Slack does not use a database.")) },
     resumed: null,
     suspend: () => {
       throw new Error("Slack actions do not suspend.");

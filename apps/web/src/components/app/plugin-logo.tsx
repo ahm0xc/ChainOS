@@ -26,6 +26,7 @@ const logos: Record<string, Logo> = {
   "icloud-mail": { src: "/plugin-icons/icloud-mail.svg" },
   linear: { src: "/plugin-icons/linear.svg", tinted: true },
   meilisearch: { src: "/plugin-icons/meilisearch.svg" },
+  mysql: { src: "/plugin-icons/mysql.svg", tinted: true },
   notion: { src: "/plugin-icons/notion.svg" },
   "openai-compatible": { src: "/plugin-icons/openai-compatible.svg", tinted: true },
   openrouter: { src: "/plugin-icons/openrouter.svg", tinted: true },

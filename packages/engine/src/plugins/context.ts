@@ -11,6 +11,7 @@ import type {
   PluginHttp,
   PluginHttpLimits,
   PluginHttpRequest,
+  PluginMysql,
   PluginNet,
   PluginNetRules,
   PluginPostgres,
@@ -32,6 +33,7 @@ const maxTimeoutMs = 120_000;
 const maxBufferedSocketBytes = 1024 * 1024;
 const maxPort = 65_535;
 export const maxPostgresRows = 1000;
+export const maxMysqlRows = 1000;
 const hostNamePattern = /^[a-z0-9_]([a-z0-9._-]*[a-z0-9_.])?$/i;
 
 // Sockets default to mail ports (IMAP 143/993, SMTP submission 465/587) on the plugin's named hosts,
@@ -305,6 +307,52 @@ export function createPluginPostgres(options: {
   };
 }
 
+export function createPluginMysql(options: {
+  pluginName: string;
+  hosts: readonly string[] | null;
+  limits: EngineLimits;
+  driver?: EngineHost["mysql"];
+  signal?: AbortSignal;
+}): PluginMysql {
+  const { hosts, pluginName, driver } = options;
+
+  return {
+    async query(input) {
+      if (!driver) throw new Error("This server cannot connect to MySQL.");
+      const host = input.connection.host
+        .trim()
+        .toLowerCase()
+        .replace(/^\[|\]$/g, "")
+        .replace(/\.$/, "");
+      if (!isIP(host) && !hostNamePattern.test(host)) {
+        throw new Error("Enter the database host as a single host name or IP address.");
+      }
+      if (hosts && !isHostAllowed(host, hosts)) {
+        throw new Error(
+          `The connection to ${host} was blocked because ${pluginName} may not connect to it.`,
+        );
+      }
+      const { port } = input.connection;
+      if (!Number.isInteger(port) || port < 1 || port > 65_535) {
+        throw new Error("The database port must be a number from 1 to 65535.");
+      }
+      if (options.signal?.aborted) throw options.signal.reason;
+      const { address } = await resolveAllowedAddress(host, options.limits.allowPrivateNetwork);
+      return driver({
+        ...input.connection,
+        host,
+        address,
+        text: input.text,
+        params: input.params ?? [],
+        maxRows: Math.max(1, Math.min(input.maxRows ?? maxMysqlRows, maxMysqlRows)),
+        maxResultBytes: options.limits.maxHttpResponseBytes,
+        timeoutMs: Math.max(1, Math.min(input.timeoutMs ?? defaultTimeoutMs, maxTimeoutMs)),
+        signal: options.signal,
+      });
+    },
+  };
+}
+
 export function prefixStorage(storage: PluginStorage, prefix: string | null): PluginStorage {
   if (prefix === null) return storage;
   const scoped = (key: string) => `${prefix}:${key}`;
@@ -324,7 +372,7 @@ export function createPluginContext(options: {
     http?: PluginHttpLimits;
     net?: PluginNetRules;
   };
-  host: Pick<EngineHost, "storage" | "files" | "postgres">;
+  host: Pick<EngineHost, "storage" | "files" | "postgres" | "mysql">;
   limits: EngineLimits;
   signal?: AbortSignal;
 }): PluginContext {
@@ -352,6 +400,13 @@ export function createPluginContext(options: {
       hosts,
       limits: options.limits,
       driver: options.host.postgres,
+      signal: options.signal,
+    }),
+    mysql: createPluginMysql({
+      pluginName: options.plugin.name,
+      hosts,
+      limits: options.limits,
+      driver: options.host.mysql,
       signal: options.signal,
     }),
     files: createPluginFiles({ store: options.host.files, limits: options.limits }),
