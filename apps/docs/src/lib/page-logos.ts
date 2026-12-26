@@ -25,6 +25,7 @@ export const pageLogos: Record<string, Logo> = {
   "plugins/gmail": dashboard("gmail"),
   "plugins/google-calendar": dashboard("google-calendar"),
   "plugins/google-cloud": dashboard("google-cloud"),
+  "plugins/google-docs": dashboard("google-docs"),
   "plugins/google-drive": dashboard("google-drive"),
   "plugins/google-forms": dashboard("google-forms"),
   "plugins/google-sheets": dashboard("google-sheets"),

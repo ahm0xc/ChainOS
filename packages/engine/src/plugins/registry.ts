@@ -25,6 +25,7 @@ import type {
 import { corePluginId } from "./contract.ts";
 import { corePlugin } from "./core/index.ts";
 import { discordPlugin } from "./discord/index.ts";
+import { docsPlugin } from "./docs/index.ts";
 import { drivePlugin } from "./drive/index.ts";
 import { dropboxPlugin } from "./dropbox/index.ts";
 import { elevenlabsPlugin } from "./elevenlabs/index.ts";
@@ -344,6 +345,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   drivePlugin,
   dropboxPlugin,
   formsPlugin,
+  docsPlugin,
   sheetsPlugin,
   airtablePlugin,
   slackPlugin,

@@ -14,6 +14,7 @@ const logos: Record<string, Logo> = {
   calendly: { src: "/plugin-icons/calendly.svg" },
   clerk: { src: "/plugin-icons/clerk.svg" },
   discord: { src: "/plugin-icons/discord.svg" },
+  docs: { src: "/plugin-icons/docs.svg" },
   drive: { src: "/plugin-icons/drive.svg" },
   dropbox: { src: "/plugin-icons/dropbox.svg" },
   elevenlabs: { src: "/plugin-icons/elevenlabs.svg", tinted: true },
