@@ -33,6 +33,7 @@ const logos: Record<string, Logo> = {
   "outlook-calendar": { src: "/plugin-icons/outlook-calendar.svg" },
   postgres: { src: "/plugin-icons/postgres.svg", tinted: true },
   redis: { src: "/plugin-icons/redis.svg" },
+  resend: { src: "/plugin-icons/resend.svg", tinted: true },
   revenuecat: { src: "/plugin-icons/revenuecat.svg" },
   s3: { src: "/plugin-icons/s3.svg" },
   sheets: { src: "/plugin-icons/sheets.svg" },
