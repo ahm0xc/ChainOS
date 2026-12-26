@@ -33,6 +33,7 @@ import { firecrawlPlugin } from "./firecrawl/index.ts";
 import { formsPlugin } from "./forms/index.ts";
 import { githubPlugin } from "./github/index.ts";
 import { gmailPlugin } from "./gmail/index.ts";
+import { hubspotPlugin } from "./hubspot/index.ts";
 import { icloudMailPlugin } from "./icloud-mail/index.ts";
 import { icloudPlugin } from "./icloud/index.ts";
 import { linearPlugin } from "./linear/index.ts";
@@ -373,6 +374,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   meilisearchPlugin,
   todoistPlugin,
   shopifyPlugin,
+  hubspotPlugin,
   redisPlugin,
   postgresPlugin,
 ];
