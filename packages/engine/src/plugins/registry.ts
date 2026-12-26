@@ -55,6 +55,7 @@ import { supabasePlugin } from "./supabase/index.ts";
 import { telegramPlugin } from "./telegram/index.ts";
 import { tinyfishPlugin } from "./tinyfish/index.ts";
 import { todoistPlugin } from "./todoist/index.ts";
+import { twilioPlugin } from "./twilio/index.ts";
 import { typeformPlugin } from "./typeform/index.ts";
 import { vercelPlugin } from "./vercel/index.ts";
 import { whatsappPlugin } from "./whatsapp/index.ts";
@@ -349,6 +350,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   slackPlugin,
   telegramPlugin,
   whatsappPlugin,
+  twilioPlugin,
   calendarPlugin,
   calendlyPlugin,
   icloudPlugin,

@@ -181,6 +181,7 @@ export async function handleWebhook(request: Request, token: string, mode: "live
     parsed = await webhook.parse({
       request: {
         method: request.method,
+        url: new URL(`${url.pathname}${url.search}`, env.BETTER_AUTH_URL).toString(),
         headers: inboundHeadersOf(request, Boolean(definition.install)),
         query: Object.fromEntries(url.searchParams.entries()),
         body: parseBody(text, request.headers.get("content-type") ?? ""),
