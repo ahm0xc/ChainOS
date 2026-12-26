@@ -1,9 +1,9 @@
 ---
 title: Google Cloud setup
-description: Create the Google OAuth client that Gmail, Google Calendar, Google Drive, Google Forms, Google Sheets and YouTube sign in with.
+description: Create the Google OAuth client that Gmail, Google Calendar, Google Docs, Google Drive, Google Forms, Google Sheets and YouTube sign in with.
 ---
 
-Gmail, Google Calendar, Google Drive, Google Forms, Google Sheets and the YouTube account install all sign in with Google. Google only lets an app sign people in once the app is registered, so you register your own in Google Cloud. It is free, takes about ten minutes, and you do it once. Every Google plugin can then share the same client.
+Gmail, Google Calendar, Google Docs, Google Drive, Google Forms, Google Sheets and the YouTube account install all sign in with Google. Google only lets an app sign people in once the app is registered, so you register your own in Google Cloud. It is free, takes about ten minutes, and you do it once. Every Google plugin can then share the same client.
 
 You end up with a **Client ID** and a **Client secret**. The plugin's install dialog asks for both.
 
@@ -72,6 +72,7 @@ Each plugin needs its own API turned on in the same project. The plugin's page l
 | -------------------------------------------- | ------------------- |
 | [Gmail](/plugins/gmail/)                     | Gmail API           |
 | [Google Calendar](/plugins/google-calendar/) | Google Calendar API |
+| [Google Docs](/plugins/google-docs/)         | Google Docs API     |
 | [Google Drive](/plugins/google-drive/)       | Google Drive API    |
 | [Google Forms](/plugins/google-forms/)       | Google Forms API    |
 | [Google Sheets](/plugins/google-sheets/)     | Google Sheets API   |

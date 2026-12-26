@@ -37,6 +37,9 @@ const googleCalendarPath =
 const googleDrivePath =
   "M12.01 1.485c-2.082 0-3.754.02-3.743.047.01.02 1.708 3.001 3.774 6.62l3.76 6.574h3.76c2.081 0 3.753-.02 3.742-.047-.005-.02-1.708-3.001-3.775-6.62l-3.76-6.574zm-4.76 1.73a789.828 789.861 0 0 0-3.63 6.319L0 15.868l1.89 3.298 1.885 3.297 3.62-6.335 3.618-6.33-1.88-3.287C8.1 4.704 7.255 3.22 7.25 3.214zm2.259 12.653-.203.348c-.114.198-.96 1.672-1.88 3.287a423.93 423.948 0 0 1-1.698 2.97c-.01.026 3.24.042 7.222.042h7.244l1.796-3.157c.992-1.734 1.85-3.23 1.906-3.323l.104-.167h-7.249z";
 
+const googleDocsPath =
+  "M14.727 0H4.909C4.005 0 3.273.732 3.273 1.636v20.728c0 .904.732 1.636 1.636 1.636h14.182c.904 0 1.636-.732 1.636-1.636V6.5h-6V0zM14.727 0v6h6l-6-6zM16.909 10.636H7.091V9.273h9.818v1.363zM16.909 13.909H7.091v-1.364h9.818v1.364zM14.182 17.182H7.091v-1.364h7.091v1.364z";
+
 const googleSheetsPath =
   "M11.318 12.545H7.91v-1.909h3.41v1.91zM14.728 0v6h6l-6-6zm1.363 10.636h-3.41v1.91h3.41v-1.91zm0 3.273h-3.41v1.91h3.41v-1.91zM20.727 6.5v15.864c0 .904-.732 1.636-1.636 1.636H4.909a1.636 1.636 0 0 1-1.636-1.636V1.636C3.273.732 4.005 0 4.909 0h9.318v6.5h6.5zm-3.273 2.773H6.545v7.909h10.91v-7.91zm-6.136 4.636H7.91v1.91h3.41v-1.91z";
 
@@ -98,6 +101,10 @@ export function GoogleCalendarIcon(props: BrandIconProps) {
 
 export function GoogleDriveIcon(props: BrandIconProps) {
   return <BrandIcon path={googleDrivePath} {...props} />;
+}
+
+export function GoogleDocsIcon(props: BrandIconProps) {
+  return <BrandIcon path={googleDocsPath} {...props} />;
 }
 
 export function GoogleSheetsIcon(props: BrandIconProps) {
