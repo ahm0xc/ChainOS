@@ -24,6 +24,7 @@ const logos: Record<string, Logo> = {
   gmail: { src: "/plugin-icons/gmail.svg" },
   icloud: { src: "/plugin-icons/icloud.svg" },
   "icloud-mail": { src: "/plugin-icons/icloud-mail.svg" },
+  jira: { src: "/plugin-icons/jira.svg" },
   linear: { src: "/plugin-icons/linear.svg", tinted: true },
   meilisearch: { src: "/plugin-icons/meilisearch.svg" },
   notion: { src: "/plugin-icons/notion.svg" },

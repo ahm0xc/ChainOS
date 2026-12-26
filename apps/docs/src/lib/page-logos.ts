@@ -30,6 +30,7 @@ export const pageLogos: Record<string, Logo> = {
   "plugins/google-sheets": dashboard("google-sheets"),
   "plugins/icloud": dashboard("icloud"),
   "plugins/icloud-mail": plugin("icloud-mail"),
+  "plugins/jira": plugin("jira"),
   "plugins/linear": dashboard("linear", "linear-dark"),
   "plugins/meilisearch": dashboard("meilisearch"),
   "plugins/notion": dashboard("notion", "notion-light"),
