@@ -38,6 +38,7 @@ const logos: Record<string, Logo> = {
   sheets: { src: "/plugin-icons/sheets.svg" },
   shopify: { src: "/plugin-icons/shopify.svg" },
   slack: { src: "/plugin-icons/slack.svg" },
+  stripe: { src: "/plugin-icons/stripe.svg" },
   supabase: { src: "/plugin-icons/supabase.svg" },
   telegram: { src: "/plugin-icons/telegram.svg" },
   tinyfish: { src: "/plugin-icons/tinyfish.svg" },

@@ -139,7 +139,7 @@ const sidebar: { label: string; groups: Group[] }[] = [
       },
       {
         label: "Developer and commerce",
-        items: plugins(["github", "vercel", "clerk", "shopify", "revenuecat"]),
+        items: plugins(["github", "vercel", "clerk", "shopify", "stripe", "revenuecat"]),
       },
     ],
   },

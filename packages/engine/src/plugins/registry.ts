@@ -51,6 +51,7 @@ import { s3Plugin } from "./s3/index.ts";
 import { sheetsPlugin } from "./sheets/index.ts";
 import { shopifyPlugin } from "./shopify/index.ts";
 import { slackPlugin } from "./slack/index.ts";
+import { stripePlugin } from "./stripe/index.ts";
 import { supabasePlugin } from "./supabase/index.ts";
 import { telegramPlugin } from "./telegram/index.ts";
 import { tinyfishPlugin } from "./tinyfish/index.ts";
@@ -373,6 +374,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   meilisearchPlugin,
   todoistPlugin,
   shopifyPlugin,
+  stripePlugin,
   redisPlugin,
   postgresPlugin,
 ];
