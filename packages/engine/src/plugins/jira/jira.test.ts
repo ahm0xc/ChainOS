@@ -499,7 +499,9 @@ describe("jira plugin", () => {
     );
     expect(requests[0]).toMatchObject({ method: "POST", url: `${api}/search/jql` });
     expect(requests[0]?.json).toMatchObject({ jql: "project = ENG", maxResults: 3 });
-    expect((requests[0]?.json as { fields: string[] }).fields).toContain("customfield_10016");
+    expect(requests[0]?.json).toMatchObject({
+      fields: expect.arrayContaining(["customfield_10016"]),
+    });
     expect(requests[1]?.json).toMatchObject({ maxResults: 1, nextPageToken: "next" });
     expect(output).toMatchObject({
       count: 3,
