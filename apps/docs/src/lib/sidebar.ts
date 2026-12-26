@@ -126,6 +126,7 @@ const sidebar: { label: string; groups: Group[] }[] = [
         label: "Databases and data",
         items: plugins([
           "postgresql",
+          "mysql",
           "supabase",
           "redis",
           "airtable",

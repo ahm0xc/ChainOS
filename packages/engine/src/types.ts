@@ -2,6 +2,8 @@ import type { JsonValue, WorkflowGraph } from "./graph.ts";
 import type {
   InstalledPlugin,
   InstallValues,
+  MysqlConnection,
+  MysqlResult,
   PostgresConnection,
   PostgresResult,
 } from "./plugins/contract.ts";
@@ -80,6 +82,18 @@ export type PostgresDriverInput = PostgresConnection & {
 
 export type PostgresDriver = (input: PostgresDriverInput) => Promise<PostgresResult>;
 
+export type MysqlDriverInput = MysqlConnection & {
+  address: string;
+  text: string;
+  params: JsonValue[];
+  maxRows: number;
+  maxResultBytes: number;
+  timeoutMs: number;
+  signal?: AbortSignal;
+};
+
+export type MysqlDriver = (input: MysqlDriverInput) => Promise<MysqlResult>;
+
 export type EngineHost = {
   storage: {
     get: (key: string) => Promise<JsonValue>;
@@ -89,6 +103,7 @@ export type EngineHost = {
   };
   files?: FileStore;
   postgres?: PostgresDriver;
+  mysql?: MysqlDriver;
   runWorkflow: (
     workflowId: string,
     input: JsonValue,

@@ -54,6 +54,7 @@ A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS ha
 | Plugin                                   | What it does                                                          |
 | ---------------------------------------- | --------------------------------------------------------------------- |
 | [PostgreSQL](/plugins/postgresql/)       | Read and change rows in your database, and start runs from new rows.  |
+| [MySQL](/plugins/mysql/)                 | Read and change rows in MySQL or MariaDB, and react to new rows.      |
 | [Supabase](/plugins/supabase/)           | Work with your database, files, users and Edge Functions.             |
 | [Redis](/plugins/redis/)                 | Cache values, run queues, limit rates and react to data.              |
 | [Airtable](/plugins/airtable/)           | Read and change records, and react to new and changed ones.           |

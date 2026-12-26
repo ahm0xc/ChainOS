@@ -32,6 +32,7 @@ export const pageLogos: Record<string, Logo> = {
   "plugins/icloud-mail": plugin("icloud-mail"),
   "plugins/linear": dashboard("linear", "linear-dark"),
   "plugins/meilisearch": dashboard("meilisearch"),
+  "plugins/mysql": tintedPlugin("mysql"),
   "plugins/notion": dashboard("notion", "notion-light"),
   "plugins/openai-compatible": tintedPlugin("openai-compatible"),
   "plugins/openrouter": dashboard("open-router", "open-router-dark"),
