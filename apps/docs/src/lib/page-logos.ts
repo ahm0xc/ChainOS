@@ -16,6 +16,7 @@ export const pageLogos: Record<string, Logo> = {
   "plugins/airtable": dashboard("airtable"),
   "plugins/calendly": plugin("calendly"),
   "plugins/clerk": plugin("clerk"),
+  "plugins/clickup": plugin("clickup"),
   "plugins/discord": dashboard("discord"),
   "plugins/dropbox": dashboard("dropbox"),
   "plugins/elevenlabs": tintedPlugin("elevenlabs"),
