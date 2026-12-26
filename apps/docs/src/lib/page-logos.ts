@@ -43,6 +43,7 @@ export const pageLogos: Record<string, Logo> = {
   "plugins/s3": dashboard("s3"),
   "plugins/shopify": dashboard("shopify"),
   "plugins/slack": dashboard("slack"),
+  "plugins/stripe": plugin("stripe"),
   "plugins/supabase": dashboard("supabase"),
   "plugins/telegram": dashboard("telegram"),
   "plugins/tinyfish": plugin("tinyfish"),

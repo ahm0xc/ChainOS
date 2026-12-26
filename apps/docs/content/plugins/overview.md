@@ -78,6 +78,7 @@ A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS ha
 | [Vercel](/plugins/vercel/)         | React to deployments and events, and redeploy, promote and cancel.     |
 | [Clerk](/plugins/clerk/)           | Manage users, organizations and invitations, and react to sign-ups.    |
 | [Shopify](/plugins/shopify/)       | React to orders, and manage orders, customers, products and inventory. |
+| [Stripe](/plugins/stripe/)         | React to payments, and manage customers, invoices and subscriptions.   |
 | [RevenueCat](/plugins/revenuecat/) | Look up customers and subscriptions, and react to purchases.           |
 
 ## Install a plugin
