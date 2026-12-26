@@ -79,6 +79,7 @@ A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS ha
 | [Clerk](/plugins/clerk/)           | Manage users, organizations and invitations, and react to sign-ups.    |
 | [Shopify](/plugins/shopify/)       | React to orders, and manage orders, customers, products and inventory. |
 | [RevenueCat](/plugins/revenuecat/) | Look up customers and subscriptions, and react to purchases.           |
+| [HubSpot](/plugins/hubspot/)       | Manage contacts, companies, deals and tickets, and react to changes.   |
 
 ## Install a plugin
 
