@@ -35,6 +35,7 @@ A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS ha
 | [Gmail](/plugins/gmail/)                       | Send, read, search and organize email.                                     |
 | [Outlook](/plugins/outlook/)                   | Send, read, search and organize email.                                     |
 | [iCloud Mail](/plugins/icloud-mail/)           | Send, read, search and organize email, and react to new email.             |
+| [SendGrid](/plugins/sendgrid/)                 | Send email and templates, manage contacts, and react to email events.      |
 | [Google Calendar](/plugins/google-calendar/)   | Search and manage events, calendars, RSVPs and availability.               |
 | [Outlook Calendar](/plugins/outlook-calendar/) | React to calendar changes, and manage events, RSVPs and availability.      |
 | [iCloud](/plugins/icloud/)                     | List calendars, and search and manage iCloud Calendar events.              |

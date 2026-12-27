@@ -112,6 +112,7 @@ const sidebar: { label: string; groups: Group[] }[] = [
           "gmail",
           "outlook",
           "icloud-mail",
+          "sendgrid",
           "google-calendar",
           "outlook-calendar",
           "icloud",
