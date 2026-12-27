@@ -136,11 +136,20 @@ const sidebar: { label: string; groups: Group[] }[] = [
       },
       {
         label: "Productivity and forms",
-        items: plugins(["notion", "linear", "todoist", "google-forms", "typeform"]),
+        items: plugins([
+          "notion",
+          "linear",
+          "jira",
+          "todoist",
+          "clickup",
+          "google-docs",
+          "google-forms",
+          "typeform",
+        ]),
       },
       {
         label: "Developer and commerce",
-        items: plugins(["github", "vercel", "clerk", "shopify", "revenuecat"]),
+        items: plugins(["github", "vercel", "clerk", "shopify", "stripe", "revenuecat", "hubspot"]),
       },
     ],
   },
