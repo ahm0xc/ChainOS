@@ -66,7 +66,10 @@ A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS ha
 | -------------------------------------- | ----------------------------------------------------------------- |
 | [Notion](/plugins/notion/)             | Update pages and databases, add blocks, and react to changes.     |
 | [Linear](/plugins/linear/)             | Create, update and search issues, and react to issue changes.     |
+| [Jira](/plugins/jira/)                 | Create, update, move and search issues, and react to changes.     |
 | [Todoist](/plugins/todoist/)           | Add, find, update and complete tasks, and react to changes.       |
+| [Google Docs](/plugins/google-docs/)   | Create, read and edit documents, and fill in templates.           |
+| [ClickUp](/plugins/clickup/)           | Create, find and update tasks, and react to task changes.         |
 | [Google Forms](/plugins/google-forms/) | Create and update forms, read responses, and react to changes.    |
 | [Typeform](/plugins/typeform/)         | React to form responses, and read and manage forms and responses. |
 
@@ -103,7 +106,7 @@ Nothing is picked for you, and a workflow cannot be published while a plugin nod
 
 ## Google plugins
 
-Gmail, Google Calendar, Google Drive, Google Forms, Google Sheets and the YouTube account install sign in with Google. You bring your own Google OAuth client, which you create once and reuse for all of them. [Google Cloud setup](/plugins/google-cloud/) walks through it step by step. Each plugin's own page then tells you which API to turn on.
+Gmail, Google Calendar, Google Docs, Google Drive, Google Forms, Google Sheets and the YouTube account install sign in with Google. You bring your own Google OAuth client, which you create once and reuse for all of them. [Google Cloud setup](/plugins/google-cloud/) walks through it step by step. Each plugin's own page then tells you which API to turn on.
 
 ### Scopes
 
