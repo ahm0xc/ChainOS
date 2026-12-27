@@ -138,6 +138,7 @@ const sidebar: { label: string; groups: Group[] }[] = [
         items: plugins([
           "notion",
           "linear",
+          "jira",
           "todoist",
           "clickup",
           "google-docs",

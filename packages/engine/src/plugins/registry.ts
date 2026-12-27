@@ -37,6 +37,7 @@ import { githubPlugin } from "./github/index.ts";
 import { gmailPlugin } from "./gmail/index.ts";
 import { icloudMailPlugin } from "./icloud-mail/index.ts";
 import { icloudPlugin } from "./icloud/index.ts";
+import { jiraPlugin } from "./jira/index.ts";
 import { linearPlugin } from "./linear/index.ts";
 import { meilisearchPlugin } from "./meilisearch/index.ts";
 import { notionPlugin } from "./notion/index.ts";
@@ -379,6 +380,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   shopifyPlugin,
   redisPlugin,
   postgresPlugin,
+  jiraPlugin,
 ];
 
 export const registry = createRegistry(builtInPlugins);

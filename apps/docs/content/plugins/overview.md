@@ -66,6 +66,7 @@ A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS ha
 | -------------------------------------- | ----------------------------------------------------------------- |
 | [Notion](/plugins/notion/)             | Update pages and databases, add blocks, and react to changes.     |
 | [Linear](/plugins/linear/)             | Create, update and search issues, and react to issue changes.     |
+| [Jira](/plugins/jira/)                 | Create, update, move and search issues, and react to changes.     |
 | [Todoist](/plugins/todoist/)           | Add, find, update and complete tasks, and react to changes.       |
 | [Google Docs](/plugins/google-docs/)   | Create, read and edit documents, and fill in templates.           |
 | [ClickUp](/plugins/clickup/)           | Create, find and update tasks, and react to task changes.         |
