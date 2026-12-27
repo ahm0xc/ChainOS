@@ -43,6 +43,7 @@ export const pageLogos: Record<string, Logo> = {
   "plugins/outlook-calendar": plugin("outlook-calendar"),
   "plugins/postgresql": dashboard("postgresql"),
   "plugins/redis": dashboard("redis"),
+  "plugins/resend": tintedPlugin("resend"),
   "plugins/revenuecat": plugin("revenuecat"),
   "plugins/s3": dashboard("s3"),
   "plugins/shopify": dashboard("shopify"),

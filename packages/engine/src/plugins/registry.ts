@@ -50,6 +50,7 @@ import { exampleOfShape } from "./output.ts";
 import type { OutputShape } from "./output.ts";
 import { postgresPlugin } from "./postgres/index.ts";
 import { redisPlugin } from "./redis/index.ts";
+import { resendPlugin } from "./resend/index.ts";
 import { revenuecatPlugin } from "./revenuecat/index.ts";
 import { s3Plugin } from "./s3/index.ts";
 import { sheetsPlugin } from "./sheets/index.ts";
@@ -359,6 +360,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   calendlyPlugin,
   icloudPlugin,
   icloudMailPlugin,
+  resendPlugin,
   aiAgentPlugin,
   openrouterPlugin,
   elevenlabsPlugin,
