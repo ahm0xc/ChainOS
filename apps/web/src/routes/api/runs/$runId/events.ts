@@ -8,23 +8,36 @@ import { runningNodeIdsOf, subscribeToRun } from "~/lib/runner/events";
 import { flushSteps } from "~/lib/runner/step-recorder";
 import { isFinished } from "~/lib/runs/types";
 import type { RunEvent } from "~/lib/runs/types";
-import { toRunView, toStepView } from "~/lib/runs/views";
+import { runViewColumns, toRunView, toStepView } from "~/lib/runs/views";
 
 const keepAliveMs = 20_000;
 
-async function loadRun(runId: string, userId: string) {
+function ownedRun(runId: string, userId: string) {
+  return and(eq(run.id, runId), eq(project.ownerId, userId));
+}
+
+async function isOwnedRun(runId: string, userId: string) {
   const [found] = await db
-    .select({ run })
+    .select({ id: run.id })
     .from(run)
     .innerJoin(project, eq(project.id, run.projectId))
-    .where(and(eq(run.id, runId), eq(project.ownerId, userId)));
-  return found?.run ?? null;
+    .where(ownedRun(runId, userId));
+  return Boolean(found);
+}
+
+async function loadRun(runId: string, userId: string) {
+  const [found] = await db
+    .select(runViewColumns)
+    .from(run)
+    .innerJoin(project, eq(project.id, run.projectId))
+    .where(ownedRun(runId, userId));
+  return found ?? null;
 }
 
 async function streamRun({ request, params }: { request: Request; params: { runId: string } }) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) return new Response("Sign in to watch this run.", { status: 401 });
-  if (!(await loadRun(params.runId, session.user.id))) {
+  if (!(await isOwnedRun(params.runId, session.user.id))) {
     return new Response("Run not found.", { status: 404 });
   }
 

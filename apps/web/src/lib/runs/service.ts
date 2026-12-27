@@ -26,7 +26,7 @@ import { resumeRun, runInfoOf, waitOf } from "~/lib/runner/waits";
 
 import type { ListRunsInput, ReplayRunInput, StartRunInput } from "./schemas";
 import { isFinished } from "./types";
-import { toRunView, toStepView } from "./views";
+import { runViewColumns, toRunView, toStepView } from "./views";
 
 const pageSize = 50;
 const sampleRuns = 5;
@@ -70,7 +70,7 @@ export function newestRuns(
   const isNarrow = Boolean(projectId || input.workflowId);
   return db
     .select({
-      run,
+      run: runViewColumns,
       workflowName: workflow.name,
       projectSlug: project.slug,
       projectName: project.name,
