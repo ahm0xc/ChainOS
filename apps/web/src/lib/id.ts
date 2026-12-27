@@ -29,6 +29,12 @@ export function uuidv7() {
   return `${value.slice(0, 8)}-${value.slice(8, 12)}-${value.slice(12, 16)}-${value.slice(16, 20)}-${value.slice(20)}`;
 }
 
+// No id made at or after this time sorts below it, so it can bound a range of ids by time.
+export function smallestUuidv7At(time: number) {
+  const value = Math.max(0, Math.floor(time)).toString(16).padStart(12, "0");
+  return `${value.slice(0, 8)}-${value.slice(8)}-7000-8000-000000000000`;
+}
+
 export function randomToken(length = 32) {
   const bytes = crypto.getRandomValues(new Uint8Array(length));
   return Array.from(bytes, (byte) => tokenAlphabet[byte % tokenAlphabet.length]).join("");

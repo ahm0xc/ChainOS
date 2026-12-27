@@ -11,6 +11,7 @@ const { env } = await import("~/env");
 const { db } = await import("~/lib/db");
 const { applyMigrations } = await import("~/lib/db/migrate");
 const { run } = await import("~/lib/db/schema");
+const { runCountsSince } = await import("~/lib/overview/service");
 const { newestRuns } = await import("~/lib/runs/service");
 const { isUnfinished } = await import("~/lib/runs/unfinished");
 const { oldestQueued, oldestQueuedWithRoom } = await import("./worker");
@@ -63,4 +64,10 @@ test.each([
 test("deleting a snapshot does not read every run", async () => {
   const plan = await planOf(sql`select id from run where snapshot_id = 'x'`);
   expect(plan.join()).toContain("run_snapshot_idx");
+});
+
+test("counting the runs of the last day reads only the newest runs of each project", async () => {
+  const plan = await planOf(runCountsSince("user", new Date()).getSQL());
+  expect(plan.join()).toContain("run_project_idx (project_id=? AND id>?)");
+  expect(plan.join()).not.toContain("SCAN run");
 });
