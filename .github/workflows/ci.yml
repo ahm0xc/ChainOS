@@ -21,6 +21,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Results of type checks and tests whose inputs have not changed are
+      # reused. A pull request reads the newest results from main or from its
+      # own earlier runs. A push to main reads nothing, so main always runs
+      # every task for real. Results from another workflow file are not read,
+      # because the Bun and Node versions set here are not part of turbo's hash.
+      - name: Restore turbo results
+        uses: actions/cache@v4
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ hashFiles('.github/workflows/ci.yml') }}-${{ github.sha }}
+          restore-keys: ${{ github.event_name == 'pull_request' && format('turbo-{0}-{1}-', runner.os, hashFiles('.github/workflows/ci.yml')) || '' }}
+
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.5.0
