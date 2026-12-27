@@ -30,11 +30,18 @@ export async function buildServer(authInfo: AuthInfo | undefined) {
   const userId = typeof authInfo?.extra?.userId === "string" ? authInfo.extra.userId : null;
   if (!authInfo || !userId) throw new Error("The MCP request has no signed-in user.");
 
+  let logActivity: Promise<boolean> | undefined;
   const context: McpContext = {
     userId,
     clientId: authInfo.clientId,
     scopes: new Set(authInfo.scopes.filter(isMcpScope)),
-    logActivity: await activityLogEnabled(userId),
+    logActivity: () => {
+      logActivity ??= activityLogEnabled(userId).catch((error: unknown) => {
+        console.error("Could not read the MCP activity setting", error);
+        return true;
+      });
+      return logActivity;
+    },
   };
 
   const server = new McpServer({ name: "chainos", version: "1.0.0" }, { instructions });
