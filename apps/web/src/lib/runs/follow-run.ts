@@ -105,13 +105,15 @@ export function followRun(options: FollowRunOptions, env: FollowRunEnv) {
   }
 
   function open() {
+    source?.close();
     const opened = env.openSource(`/api/runs/${runId}/events`);
     source = opened;
     opened.onmessage = (message) => {
+      if (opened !== source) return;
       const event = JSON.parse(String(message.data)) as RunEvent;
       // A poll still in flight holds an older snapshot than the stream, so its result is dropped.
       pollId += 1;
-      env.clearTimer(pollTimer);
+      clearTimers();
       fallback = false;
       polling = false;
       closures = 0;
@@ -122,7 +124,7 @@ export function followRun(options: FollowRunOptions, env: FollowRunEnv) {
       if (endsRun(event)) stop();
     };
     opened.onerror = () => {
-      if (done || opened.readyState !== sourceClosed) return;
+      if (done || opened !== source || opened.readyState !== sourceClosed) return;
       fallback = true;
       closures += 1;
       if (env.isHidden()) return;
@@ -137,7 +139,7 @@ export function followRun(options: FollowRunOptions, env: FollowRunEnv) {
       clearTimers();
       return;
     }
-    scheduleReconnect();
+    if (source?.readyState === sourceClosed) scheduleReconnect();
     void poll();
   });
 

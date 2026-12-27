@@ -26,6 +26,7 @@ function harness(initial: RunView["status"]) {
     status: initial,
     hidden: false,
     streamUp: false,
+    connectMs: 0,
     pollFails: false,
     polls: 0,
     listener: null as (() => void) | null,
@@ -57,8 +58,10 @@ function harness(initial: RunView["status"]) {
     return state.timerId;
   }
 
-  function send(event: RunEvent) {
-    sources.at(-1)?.onmessage?.({ data: JSON.stringify(event) });
+  function broadcast(event: RunEvent) {
+    for (const source of sources) {
+      if (source.readyState === 1) source.onmessage?.({ data: JSON.stringify(event) });
+    }
   }
 
   function openSource() {
@@ -76,12 +79,19 @@ function harness(initial: RunView["status"]) {
       if (source.readyState === 2) return;
       if (state.streamUp) {
         source.readyState = 1;
-        send({ type: "snapshot", run: runOf(state.status), steps: [], runningNodeIds: [] });
+        source.onmessage?.({
+          data: JSON.stringify({
+            type: "snapshot",
+            run: runOf(state.status),
+            steps: [],
+            runningNodeIds: [],
+          }),
+        });
         return;
       }
       source.readyState = 2;
       source.onerror?.();
-    }, 0);
+    }, state.connectMs);
     return source;
   }
 
@@ -132,7 +142,7 @@ function harness(initial: RunView["status"]) {
     events,
     finished,
     advance,
-    send,
+    broadcast,
     setHidden,
     pollsIn,
     stop,
@@ -219,5 +229,37 @@ describe("followRun in the fallback state", () => {
     expect(run.timers.size).toBe(0);
     expect(run.state.listener).toBeNull();
     expect(await run.pollsIn(5 * minute)).toBe(0);
+  });
+
+  test("hiding and showing the tab while the stream reopens leaves one stream", async () => {
+    const run = harness("running");
+    await run.advance(1000);
+    run.state.streamUp = true;
+    run.state.connectMs = 1000;
+    await run.advance(4500);
+    expect(run.sources.length).toBe(2);
+    run.setHidden(true);
+    run.setHidden(false);
+    await run.advance(2 * minute);
+    expect(run.sources.filter((source) => source.readyState !== 2).length).toBe(1);
+    expect(run.sources.length).toBe(2);
+    expect(run.timers.size).toBe(0);
+    const before = run.events.length;
+    run.broadcast({ type: "running", nodeIds: ["node_1"] });
+    expect(run.events.length - before).toBe(1);
+    run.stop();
+    expect(run.sources.every((source) => source.readyState === 2)).toBe(true);
+  });
+
+  test("a stream that was replaced is closed and no longer heard", async () => {
+    const run = harness("running");
+    run.state.connectMs = minute;
+    await run.advance(5000);
+    const first = run.sources[0];
+    if (!first) throw new Error("no stream was opened");
+    expect(run.sources.length).toBe(2);
+    const before = run.events.length;
+    first.onmessage?.({ data: JSON.stringify({ type: "running", nodeIds: [] }) });
+    expect(run.events.length).toBe(before);
   });
 });
