@@ -1,8 +1,24 @@
-import type { run, runStep } from "~/lib/db/schema";
+import { run } from "~/lib/db/schema";
+import type { runStep } from "~/lib/db/schema";
 
 import type { RunView, StepView } from "./types";
 
-export function toRunView(row: typeof run.$inferSelect): RunView {
+export const runViewColumns = {
+  id: run.id,
+  workflowId: run.workflowId,
+  status: run.status,
+  trigger: run.trigger,
+  triggerNodeId: run.triggerNodeId,
+  error: run.error,
+  createdAt: run.createdAt,
+  startedAt: run.startedAt,
+  finishedAt: run.finishedAt,
+  waitUntil: run.waitUntil,
+};
+
+export function toRunView(
+  row: Pick<typeof run.$inferSelect, keyof typeof runViewColumns>,
+): RunView {
   return {
     id: row.id,
     workflowId: row.workflowId,

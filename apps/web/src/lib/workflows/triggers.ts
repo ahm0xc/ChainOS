@@ -28,20 +28,22 @@ export async function listTriggers(workflowId: string) {
 
 export async function ensureTriggers(workflowId: string, graph: WorkflowGraph) {
   const urlTriggers = urlTriggersOf(graph);
-  if (urlTriggers.length > 0) {
-    await db
-      .insert(workflowTrigger)
-      .values(
-        urlTriggers.map((trigger) => ({
-          id: uuidv7(),
-          workflowId,
-          nodeId: trigger.nodeId,
-          type: trigger.type,
-          token: randomToken(),
-        })),
-      )
-      .onConflictDoNothing();
-  }
+  const existing = await listTriggers(workflowId);
+  const existingNodeIds = new Set(existing.map((trigger) => trigger.nodeId));
+  const missing = urlTriggers.filter((trigger) => !existingNodeIds.has(trigger.nodeId));
+  if (missing.length === 0) return existing;
+  await db
+    .insert(workflowTrigger)
+    .values(
+      missing.map((trigger) => ({
+        id: uuidv7(),
+        workflowId,
+        nodeId: trigger.nodeId,
+        type: trigger.type,
+        token: randomToken(),
+      })),
+    )
+    .onConflictDoNothing();
   return listTriggers(workflowId);
 }
 
