@@ -1,6 +1,7 @@
 import {
   createPluginHttp,
   createPluginNet,
+  createPluginMysql,
   createPluginPostgres,
   createRedactor,
   secretValuesOf,
@@ -18,6 +19,7 @@ import { db } from "~/lib/db";
 import { installedPlugin, project, workflow, workflowSnapshot } from "~/lib/db/schema";
 import { uuidv7 } from "~/lib/id";
 import { engineLimits } from "~/lib/runner/limits";
+import { runMysqlQuery } from "~/lib/runner/mysql";
 import { runPostgresQuery } from "~/lib/runner/postgres";
 
 import type {
@@ -263,8 +265,9 @@ export async function testPlugin(userId: string, input: TestPluginInput) {
   const http = createPluginHttp(target);
   const net = createPluginNet(target);
   const postgres = createPluginPostgres({ ...target, driver: runPostgresQuery });
+  const mysql = createPluginMysql({ ...target, driver: runMysqlQuery });
   try {
-    const message = await definition.test({ values, http, net, postgres, signal });
+    const message = await definition.test({ values, http, net, postgres, mysql, signal });
     return { ok: true, message: message || "The plugin works." };
   } catch (error) {
     const raw = error instanceof Error ? error.message : String(error);

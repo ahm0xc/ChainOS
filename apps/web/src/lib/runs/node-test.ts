@@ -14,6 +14,7 @@ import { resolveInstalledPlugins, saveRefreshedValues } from "~/lib/plugins/serv
 import { limitPayload, projectSecrets } from "~/lib/runner/execute-run";
 import { createProjectStorage } from "~/lib/runner/host";
 import { engineLimits } from "~/lib/runner/limits";
+import { runMysqlQuery } from "~/lib/runner/mysql";
 import { runPostgresQuery } from "~/lib/runner/postgres";
 import { flushSteps } from "~/lib/runner/step-recorder";
 import { settingsOf } from "~/lib/settings/queries";
@@ -99,6 +100,7 @@ function testHost(projectId: string, runId: string): EngineHost {
   return {
     storage: createProjectStorage(projectId),
     postgres: runPostgresQuery,
+    mysql: runMysqlQuery,
     files: createRunFiles({ projectId, runId }),
     async runWorkflow() {
       throw new Error(

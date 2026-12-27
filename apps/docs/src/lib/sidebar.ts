@@ -112,6 +112,7 @@ const sidebar: { label: string; groups: Group[] }[] = [
           "gmail",
           "outlook",
           "icloud-mail",
+          "resend",
           "sendgrid",
           "google-calendar",
           "outlook-calendar",
@@ -127,6 +128,7 @@ const sidebar: { label: string; groups: Group[] }[] = [
         label: "Databases and data",
         items: plugins([
           "postgresql",
+          "mysql",
           "supabase",
           "redis",
           "airtable",
@@ -136,11 +138,20 @@ const sidebar: { label: string; groups: Group[] }[] = [
       },
       {
         label: "Productivity and forms",
-        items: plugins(["notion", "linear", "todoist", "google-forms", "typeform"]),
+        items: plugins([
+          "notion",
+          "linear",
+          "jira",
+          "todoist",
+          "clickup",
+          "google-docs",
+          "google-forms",
+          "typeform",
+        ]),
       },
       {
         label: "Developer and commerce",
-        items: plugins(["github", "vercel", "clerk", "shopify", "revenuecat"]),
+        items: plugins(["github", "vercel", "clerk", "shopify", "stripe", "revenuecat", "hubspot"]),
       },
     ],
   },
