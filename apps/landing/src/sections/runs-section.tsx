@@ -8,7 +8,7 @@ export function RunsSection() {
       id="runs"
       title={runs.title}
       lead={runs.lead}
-      tint="deep"
+      tint="dawn"
       layout="below"
       points={runs.cards}
       demo={RunsDemo}

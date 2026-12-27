@@ -8,7 +8,7 @@ export function EditorSection() {
       id="editor"
       title={editor.title}
       lead={editor.lead}
-      tint="deep"
+      tint="dawn"
       layout="right"
       points={editor.points}
       demo={EditorDemo}
