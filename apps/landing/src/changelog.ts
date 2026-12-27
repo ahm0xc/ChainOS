@@ -30,6 +30,36 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.35",
+    date: "2026-12-27",
+    title: "Eight new plugins",
+    summary:
+      "Connect Stripe, HubSpot, Jira, ClickUp, Google Docs, Resend, SendGrid and MySQL to start workflows from their events and act on their data.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "Stripe plugin with a signed event trigger and actions for customers, payments, refunds, invoices, subscriptions and more.",
+          "HubSpot plugin with contact, company, deal, ticket and activity actions and New Record and Record Updated triggers.",
+          "Jira plugin with issue and comment triggers and actions to create, update, move, assign and search issues.",
+          "ClickUp plugin with task, comment and custom field actions and a signed event trigger.",
+          "Google Docs plugin with actions to create, edit and fill documents from a template and New Document and Document Updated triggers.",
+          "Resend plugin with email, contact, segment and domain actions and a signed event trigger.",
+          "SendGrid plugin with email, template, contact, list and suppression actions and a signed event trigger.",
+          "MySQL and MariaDB plugin with query and row actions and New Row and Updated Row triggers.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: ["The docs are now grouped into Guides, Plugins, Cloud and Self-hosted."],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has no database migrations. To reach a MySQL or MariaDB server on your private network, set ALLOW_PRIVATE_NETWORK to true.",
+    },
+  },
+  {
     version: "0.1.34",
     date: "2026-12-25",
     title: "AI Agent, error handling and faster runs",
