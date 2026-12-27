@@ -14,6 +14,7 @@ const { run } = await import("~/lib/db/schema");
 const { runCountsSince } = await import("~/lib/overview/service");
 const { newestRuns } = await import("~/lib/runs/service");
 const { isUnfinished } = await import("~/lib/runs/unfinished");
+const { pendingScheduleRun } = await import("./scheduler");
 const { oldestQueued, oldestQueuedWithRoom } = await import("./worker");
 
 beforeAll(async () => {
@@ -48,6 +49,13 @@ test("counting unfinished runs does not read finished ones", async () => {
     .from(run)
     .where(and(eq(run.workflowId, "x"), isUnfinished, eq(run.status, "queued")));
   const plan = await planOf(query.getSQL());
+  expect(plan.join()).not.toContain("SCAN run");
+});
+
+test("a schedule looks for its pending run without reading finished runs", async () => {
+  const plan = await planOf(pendingScheduleRun("x", "y").getSQL());
+  expect(plan.join()).toContain("run_unfinished_idx");
+  expect(plan.join()).not.toContain("run_workflow_idx");
   expect(plan.join()).not.toContain("SCAN run");
 });
 
