@@ -54,6 +54,7 @@ import { redisPlugin } from "./redis/index.ts";
 import { resendPlugin } from "./resend/index.ts";
 import { revenuecatPlugin } from "./revenuecat/index.ts";
 import { s3Plugin } from "./s3/index.ts";
+import { sendgridPlugin } from "./sendgrid/index.ts";
 import { sheetsPlugin } from "./sheets/index.ts";
 import { shopifyPlugin } from "./shopify/index.ts";
 import { slackPlugin } from "./slack/index.ts";
@@ -389,6 +390,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   postgresPlugin,
   jiraPlugin,
   mysqlPlugin,
+  sendgridPlugin,
 ];
 
 export const registry = createRegistry(builtInPlugins);

@@ -47,6 +47,7 @@ export const pageLogos: Record<string, Logo> = {
   "plugins/resend": tintedPlugin("resend"),
   "plugins/revenuecat": plugin("revenuecat"),
   "plugins/s3": dashboard("s3"),
+  "plugins/sendgrid": plugin("sendgrid"),
   "plugins/shopify": dashboard("shopify"),
   "plugins/slack": dashboard("slack"),
   "plugins/stripe": plugin("stripe"),

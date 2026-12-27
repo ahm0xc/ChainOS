@@ -41,6 +41,7 @@ const logos: Record<string, Logo> = {
   resend: { src: "/plugin-icons/resend.svg", tinted: true },
   revenuecat: { src: "/plugin-icons/revenuecat.svg" },
   s3: { src: "/plugin-icons/s3.svg" },
+  sendgrid: { src: "/plugin-icons/sendgrid.svg" },
   sheets: { src: "/plugin-icons/sheets.svg" },
   shopify: { src: "/plugin-icons/shopify.svg" },
   slack: { src: "/plugin-icons/slack.svg" },
