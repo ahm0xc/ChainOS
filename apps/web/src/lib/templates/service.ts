@@ -97,15 +97,10 @@ function draftMatchesPublished(draft: WorkflowGraph, publishedHash: string) {
   return graphHash(draft) === publishedHash;
 }
 
-async function knownSecretValuesOf(projectId: string) {
-  const secrets = await db
-    .select({ valueEncrypted: secret.valueEncrypted })
-    .from(secret)
-    .where(eq(secret.projectId, projectId));
-  const plugins = await db
-    .select({ valuesEncrypted: installedPlugin.valuesEncrypted })
-    .from(installedPlugin)
-    .where(eq(installedPlugin.projectId, projectId));
+function decryptedValuesOf(
+  secrets: { valueEncrypted: string }[],
+  plugins: { valuesEncrypted: string }[],
+) {
   const values: string[] = [];
   for (const row of secrets) {
     try {
@@ -125,6 +120,72 @@ async function knownSecretValuesOf(projectId: string) {
     }
   }
   return values;
+}
+
+function secretCiphertextsOf(projectId: string) {
+  return db
+    .select({ valueEncrypted: secret.valueEncrypted })
+    .from(secret)
+    .where(eq(secret.projectId, projectId));
+}
+
+async function knownSecretValuesOf(projectId: string) {
+  const secrets = await secretCiphertextsOf(projectId);
+  const plugins = await db
+    .select({ valuesEncrypted: installedPlugin.valuesEncrypted })
+    .from(installedPlugin)
+    .where(eq(installedPlugin.projectId, projectId));
+  return decryptedValuesOf(secrets, plugins);
+}
+
+function installsWithCiphertextsOf(projectId: string) {
+  return db
+    .select({
+      id: installedPlugin.id,
+      name: installedPlugin.name,
+      plugin: installedPlugin.plugin,
+      type: installedPlugin.type,
+      valuesEncrypted: installedPlugin.valuesEncrypted,
+    })
+    .from(installedPlugin)
+    .where(eq(installedPlugin.projectId, projectId))
+    .orderBy(installedPlugin.name);
+}
+
+async function templateWithVersionsOf(userId: string, workflowId: string) {
+  const rows = await db
+    .select({
+      id: template.id,
+      token: template.token,
+      name: template.name,
+      summary: template.summary,
+      isShared: template.isShared,
+      wantsListing: template.wantsListing,
+      importCount: template.importCount,
+      version: templateVersion.version,
+      versionName: templateVersion.name,
+      versionSummary: templateVersion.summary,
+      reviewStatus: templateVersion.reviewStatus,
+      sourceHash: templateVersion.sourceHash,
+    })
+    .from(template)
+    .leftJoin(templateVersion, eq(templateVersion.templateId, template.id))
+    .where(and(eq(template.workflowId, workflowId), eq(template.ownerId, userId)))
+    .orderBy(desc(templateVersion.version));
+  const versions = rows.flatMap((row) =>
+    row.version === null || row.reviewStatus === null
+      ? []
+      : [
+          {
+            version: row.version,
+            name: row.versionName,
+            summary: row.versionSummary,
+            reviewStatus: row.reviewStatus,
+            sourceHash: row.sourceHash,
+          },
+        ],
+  );
+  return { row: rows[0] ?? null, versions };
 }
 
 function assertNoBlockingLeaks(leaks: TemplateLeak[], acknowledgeWarnings?: boolean) {
@@ -167,8 +228,8 @@ function detailsOf(version: typeof templateVersion.$inferSelect) {
 
 function detailsAwaitingReviewOf(
   wantsListing: boolean,
-  latest: typeof templateVersion.$inferSelect | null,
-  approved: typeof templateVersion.$inferSelect | null,
+  latest: { reviewStatus: TemplateReviewStatus } | null,
+  approved: { reviewStatus: TemplateReviewStatus } | null,
 ) {
   return Boolean(wantsListing && latest?.reviewStatus === "pending" && approved);
 }
@@ -235,15 +296,13 @@ async function publicTemplateOf(
 
 export async function templateStateOf(userId: string, workflowId: string) {
   const found = await ownedWorkflow(userId, workflowId);
-  const [row] = await db
-    .select()
-    .from(template)
-    .where(and(eq(template.workflowId, found.workflow.id), eq(template.ownerId, userId)));
-  const published = await publishedSnapshotOf(
-    found.workflow.id,
-    found.workflow.publishedSnapshotId,
-  );
-  const versions = row ? await versionsOf(row.id) : [];
+  const snapshotId = found.workflow.publishedSnapshotId;
+  const [{ row, versions }, published, installs, secrets] = await Promise.all([
+    templateWithVersionsOf(userId, found.workflow.id),
+    publishedSnapshotOf(found.workflow.id, snapshotId),
+    snapshotId ? installsWithCiphertextsOf(found.project.id) : [],
+    snapshotId ? secretCiphertextsOf(found.project.id) : [],
+  ]);
   const latest = latestOf(versions);
   const approved = latestApprovedOf(versions);
   const publishedClean =
@@ -265,10 +324,9 @@ export async function templateStateOf(userId: string, workflowId: string) {
 
   let preview: { requirements: TemplateRequirements; leaks: TemplateLeak[] } | null = null;
   if (published) {
-    const installs = await installedPluginOptionsOf(found.project.id);
     preview = {
       requirements: toTemplateGraph(published.graph, installs).requirements,
-      leaks: findLeaks(published.graph, await knownSecretValuesOf(found.project.id)),
+      leaks: findLeaks(published.graph, decryptedValuesOf(secrets, installs)),
     };
   }
 

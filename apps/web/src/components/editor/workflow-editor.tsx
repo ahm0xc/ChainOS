@@ -180,7 +180,6 @@ function Editor({
     onSaved: (saved) => {
       setSavedDraftHash(saved.draftHash);
       setTriggers(saved.triggers);
-      void refreshTemplateState();
     },
   });
   const notify = autosave.notify;
@@ -193,9 +192,12 @@ function Editor({
 
   async function refreshTemplateState() {
     try {
-      setTemplateState(await templateStateOf({ data: { workflowId } }));
+      const next = await templateStateOf({ data: { workflowId } });
+      setTemplateState(next);
+      return next;
     } catch (error) {
       report("Couldn’t load the template", error);
+      return null;
     }
   }
 
@@ -863,6 +865,7 @@ function Editor({
         listening={listeningNodeId !== null}
         publishing={publishing}
         canPublish={hasUnpublishedChanges}
+        hasUnpublishedChanges={hasUnpublishedChanges}
         templateState={templateState}
         onRename={(next) => void rename(next)}
         onActiveChange={(next) => void changeActive(next)}
