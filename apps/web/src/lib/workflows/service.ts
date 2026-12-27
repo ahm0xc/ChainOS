@@ -7,10 +7,9 @@ import { ownedProject, ownedProjectBySlug, ownedWorkflow } from "~/lib/access";
 import { activateWorkflow } from "~/lib/billing/limits";
 import { db } from "~/lib/db";
 import { installedPlugin, project, run, secret, workflow, workflowSnapshot } from "~/lib/db/schema";
-import type { RunStatus } from "~/lib/db/schema";
 import { uuidv7 } from "~/lib/id";
 import { installedPluginOptionsOf } from "~/lib/plugins/service";
-import { errorTriggerOf } from "~/lib/runner/error-workflow";
+import { hasErrorTrigger } from "~/lib/runner/error-workflow";
 import { syncPluginWebhooks } from "~/lib/runner/plugin-webhooks";
 import { syncSchedules } from "~/lib/runner/schedules";
 import { graphHash, upsertSnapshot } from "~/lib/runner/snapshots";
@@ -27,20 +26,27 @@ export async function listWorkflows(userId: string, projectSlug?: string, limit?
       name: workflow.name,
       isActive: workflow.isActive,
       isPublished: sql<number>`${workflow.publishedSnapshotId} is not null`,
-      draftGraph: workflow.draftGraph,
-      publishedHash: sql<
-        string | null
-      >`(select s.hash from workflow_snapshot s where s.id = ${workflow.publishedSnapshotId})`,
+      changedDraft: sql<WorkflowGraph | null>`case
+        when ${workflowSnapshot.id} is null or ${workflow.draftGraph} = ${workflowSnapshot.graph} then null
+        else ${workflow.draftGraph}
+      end`.mapWith(workflow.draftGraph),
+      publishedHash: workflowSnapshot.hash,
       updatedAt: workflow.updatedAt,
       projectSlug: project.slug,
       projectName: project.name,
-      lastRunStatus: sql<RunStatus | null>`(select r.status from run r where r.workflow_id = ${workflow.id} order by r.id desc limit 1)`,
-      lastRunAt: sql<
-        number | null
-      >`(select r.created_at from run r where r.workflow_id = ${workflow.id} order by r.id desc limit 1)`,
+      lastRunStatus: run.status,
+      lastRunAt: sql<number | null>`${run.createdAt}`,
     })
     .from(workflow)
     .innerJoin(project, eq(project.id, workflow.projectId))
+    .leftJoin(workflowSnapshot, eq(workflowSnapshot.id, workflow.publishedSnapshotId))
+    .leftJoin(
+      run,
+      eq(
+        run.id,
+        sql`(select r.id from run r where r.workflow_id = ${workflow.id} order by r.id desc limit 1)`,
+      ),
+    )
     .where(
       and(
         eq(project.ownerId, userId),
@@ -51,10 +57,11 @@ export async function listWorkflows(userId: string, projectSlug?: string, limit?
     )
     .orderBy(desc(workflow.updatedAt));
   const rows = await (limit ? query.limit(limit) : query);
-  return rows.map(({ draftGraph, publishedHash, ...row }) => ({
+  return rows.map(({ changedDraft, publishedHash, ...row }) => ({
     ...row,
     isPublished: Boolean(row.isPublished),
-    hasUnpublishedChanges: publishedHash !== null && graphHash(draftGraph) !== publishedHash,
+    hasUnpublishedChanges:
+      publishedHash !== null && changedDraft !== null && graphHash(changedDraft) !== publishedHash,
     updatedAt: row.updatedAt.getTime(),
   }));
 }
@@ -109,7 +116,11 @@ export async function getWorkflow(userId: string, workflowId: string) {
       .where(eq(secret.projectId, found.project.id))
       .orderBy(secret.name),
     db
-      .select({ id: workflow.id, name: workflow.name, draftGraph: workflow.draftGraph })
+      .select({
+        id: workflow.id,
+        name: workflow.name,
+        hasErrorTrigger: hasErrorTrigger(workflow.draftGraph),
+      })
       .from(workflow)
       .where(
         and(
@@ -139,11 +150,7 @@ export async function getWorkflow(userId: string, workflowId: string) {
     triggers,
     secretNames: secrets.map((row) => row.name),
     installedPlugins,
-    workflows: siblings.map((sibling) => ({
-      id: sibling.id,
-      name: sibling.name,
-      hasErrorTrigger: errorTriggerOf(sibling.draftGraph) !== null,
-    })),
+    workflows: siblings,
   };
 }
 

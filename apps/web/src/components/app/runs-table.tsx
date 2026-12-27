@@ -222,6 +222,7 @@ export function RunsTable({
                 <Link
                   to="/p/$projectSlug/$workflowId/runs/$runId"
                   params={params}
+                  prefetch="hover"
                   className="focus-visible:outline-ring rounded-[4px] outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
                   onClick={(event) => event.stopPropagation()}
                 >

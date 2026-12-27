@@ -1,5 +1,6 @@
 import { CheckCircleIcon } from "@solar-icons/react/bold/check-circle";
 import { CloseIcon } from "@solar-icons/react/outline/close";
+import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 
@@ -18,6 +19,7 @@ import { Field, FieldDescription, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
 import { OptionSelect } from "~/components/ui/option-select";
 import { PasswordInput } from "~/components/ui/password-input";
+import { discardPreloads } from "~/lib/router/preload";
 import { setSecrets } from "~/lib/secrets/functions";
 import { installOfSecret } from "~/lib/workflows/setup-tasks";
 import type { ExampleValue, MissingConnection, SetupTasks } from "~/lib/workflows/setup-tasks";
@@ -111,6 +113,7 @@ function SecretTask({
   projectId: string;
   onSaved: () => void;
 }) {
+  const router = useRouter();
   const [saving, setSaving] = useState(false);
   const install = installOfSecret(name);
   const inputId = `setup-secret-${name}`;
@@ -122,6 +125,7 @@ function SecretTask({
     setSaving(true);
     try {
       await setSecrets({ data: { projectId, secrets: [{ name, value }] } });
+      discardPreloads(router);
       onSaved();
     } catch (error) {
       notifyError("Couldn’t save the secret", error);
