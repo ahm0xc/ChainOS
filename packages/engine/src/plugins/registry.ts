@@ -5,6 +5,7 @@ import { airtablePlugin } from "./airtable/index.ts";
 import { calendarPlugin } from "./calendar/index.ts";
 import { calendlyPlugin } from "./calendly/index.ts";
 import { clerkPlugin } from "./clerk/index.ts";
+import { clickupPlugin } from "./clickup/index.ts";
 import type {
   ActionDefinition,
   AnyPlugin,
@@ -25,6 +26,7 @@ import type {
 import { corePluginId } from "./contract.ts";
 import { corePlugin } from "./core/index.ts";
 import { discordPlugin } from "./discord/index.ts";
+import { docsPlugin } from "./docs/index.ts";
 import { drivePlugin } from "./drive/index.ts";
 import { dropboxPlugin } from "./dropbox/index.ts";
 import { elevenlabsPlugin } from "./elevenlabs/index.ts";
@@ -33,8 +35,10 @@ import { firecrawlPlugin } from "./firecrawl/index.ts";
 import { formsPlugin } from "./forms/index.ts";
 import { githubPlugin } from "./github/index.ts";
 import { gmailPlugin } from "./gmail/index.ts";
+import { hubspotPlugin } from "./hubspot/index.ts";
 import { icloudMailPlugin } from "./icloud-mail/index.ts";
 import { icloudPlugin } from "./icloud/index.ts";
+import { jiraPlugin } from "./jira/index.ts";
 import { linearPlugin } from "./linear/index.ts";
 import { meilisearchPlugin } from "./meilisearch/index.ts";
 import { notionPlugin } from "./notion/index.ts";
@@ -345,6 +349,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   drivePlugin,
   dropboxPlugin,
   formsPlugin,
+  docsPlugin,
   sheetsPlugin,
   airtablePlugin,
   slackPlugin,
@@ -373,10 +378,13 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   linearPlugin,
   meilisearchPlugin,
   todoistPlugin,
+  clickupPlugin,
   shopifyPlugin,
+  hubspotPlugin,
   stripePlugin,
   redisPlugin,
   postgresPlugin,
+  jiraPlugin,
 ];
 
 export const registry = createRegistry(builtInPlugins);

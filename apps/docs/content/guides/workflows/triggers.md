@@ -119,11 +119,12 @@ On a host that stops the process between requests, schedules need an outside cro
 
 ## Plugin triggers
 
-Some plugins add triggers for their own events. The [Clerk](/plugins/clerk/), [GitHub](/plugins/github/), [Google Forms](/plugins/google-forms/), [Linear](/plugins/linear/), [Notion](/plugins/notion/), [RevenueCat](/plugins/revenuecat/), [Shopify](/plugins/shopify/), [Slack](/plugins/slack/), [Stripe](/plugins/stripe/), [Todoist](/plugins/todoist/) and [Typeform](/plugins/typeform/) plugins each have one, and the [Vercel](/plugins/vercel/) plugin has two.
+Some plugins add triggers for their own events. The [Clerk](/plugins/clerk/), [ClickUp](/plugins/clickup/), [GitHub](/plugins/github/), [Google Forms](/plugins/google-forms/), [Jira](/plugins/jira/), [Linear](/plugins/linear/), [Notion](/plugins/notion/), [RevenueCat](/plugins/revenuecat/), [Shopify](/plugins/shopify/), [Slack](/plugins/slack/), [Stripe](/plugins/stripe/), [Todoist](/plugins/todoist/) and [Typeform](/plugins/typeform/) plugins each have one, and the [Vercel](/plugins/vercel/) plugin has two.
 
 ### Polling triggers
 
-A service that cannot call a webhook gets a polling trigger instead. ChainOS checks the service on a timer, every 5 minutes unless the trigger says otherwise, and the trigger's settings show how often. The **New Email** trigger of the [iCloud Mail](/plugins/icloud-mail/) plugin works this way, as do **New Record** and **Record Updated** of the [Airtable](/plugins/airtable/) plugin, and **Task Finished** and **Task Failed** of the [Meilisearch](/plugins/meilisearch/) plugin.
+A service that cannot call a webhook gets a polling trigger instead. ChainOS checks the service on a timer, every 5 minutes unless the trigger says otherwise, and the trigger's settings show how often. The **New Email** trigger of the [iCloud Mail](/plugins/icloud-mail/) plugin works this way, as do **New Record** and **Record Updated** of the [Airtable](/plugins/airtable/) plugin, **New Document** and **Document Updated** of the [Google Docs](/plugins/google-docs/) plugin, and **Task Finished** and **Task Failed** of the [Meilisearch](/plugins/meilisearch/) plugin.
+A service that cannot call a webhook gets a polling trigger instead. ChainOS checks the service on a timer, every 5 minutes unless the trigger says otherwise, and the trigger's settings show how often. The **New Email** trigger of the [iCloud Mail](/plugins/icloud-mail/) plugin works this way, as do **New Record** and **Record Updated** of the [Airtable](/plugins/airtable/) and [HubSpot](/plugins/hubspot/) plugins, and **Task Finished** and **Task Failed** of the [Meilisearch](/plugins/meilisearch/) plugin.
 
 - Each new item starts one run, with that item as `trigger`. A check that finds nothing starts no run.
 - Checking starts when the workflow is published and Active. Items from before that are skipped, and so are items that arrive while the workflow is off.
