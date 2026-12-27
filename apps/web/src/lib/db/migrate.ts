@@ -40,7 +40,8 @@ function newerDatabaseMessage(databaseFile: string | null) {
   ];
   if (databaseFile) {
     const recorded = readRecordedVersion(databaseFile);
-    if (recorded !== "unknown") lines.push(`It was last used by ChainOS ${recorded}.`);
+    if (recorded !== "unknown" && recorded !== currentVersion)
+      lines.push(`It was last used by ChainOS ${recorded}.`);
     const backup = listBackups(databaseFile)[0];
     if (backup) {
       lines.push(

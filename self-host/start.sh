@@ -45,7 +45,12 @@ case "${1:-}" in
     fi
     echo "Backups in $backups_dir, newest first:"
     for name in $names; do
-      echo "  $name  (made before upgrading from $(backup_version "$name"))"
+      version=$(backup_version "$name")
+      if [ "$version" = unknown ]; then
+        echo "  $name  (made before an upgrade from a version that was not recorded)"
+      else
+        echo "  $name  (made before upgrading from $version)"
+      fi
     done
     exit 0
     ;;
