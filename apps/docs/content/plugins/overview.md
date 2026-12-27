@@ -35,6 +35,7 @@ A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS ha
 | [Gmail](/plugins/gmail/)                       | Send, read, search and organize email.                                     |
 | [Outlook](/plugins/outlook/)                   | Send, read, search and organize email.                                     |
 | [iCloud Mail](/plugins/icloud-mail/)           | Send, read, search and organize email, and react to new email.             |
+| [Resend](/plugins/resend/)                     | Send email, manage contacts, and react to deliveries, bounces and clicks.  |
 | [Google Calendar](/plugins/google-calendar/)   | Search and manage events, calendars, RSVPs and availability.               |
 | [Outlook Calendar](/plugins/outlook-calendar/) | React to calendar changes, and manage events, RSVPs and availability.      |
 | [iCloud](/plugins/icloud/)                     | List calendars, and search and manage iCloud Calendar events.              |
@@ -67,7 +68,10 @@ A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS ha
 | -------------------------------------- | ----------------------------------------------------------------- |
 | [Notion](/plugins/notion/)             | Update pages and databases, add blocks, and react to changes.     |
 | [Linear](/plugins/linear/)             | Create, update and search issues, and react to issue changes.     |
+| [Jira](/plugins/jira/)                 | Create, update, move and search issues, and react to changes.     |
 | [Todoist](/plugins/todoist/)           | Add, find, update and complete tasks, and react to changes.       |
+| [Google Docs](/plugins/google-docs/)   | Create, read and edit documents, and fill in templates.           |
+| [ClickUp](/plugins/clickup/)           | Create, find and update tasks, and react to task changes.         |
 | [Google Forms](/plugins/google-forms/) | Create and update forms, read responses, and react to changes.    |
 | [Typeform](/plugins/typeform/)         | React to form responses, and read and manage forms and responses. |
 
@@ -79,7 +83,9 @@ A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS ha
 | [Vercel](/plugins/vercel/)         | React to deployments and events, and redeploy, promote and cancel.     |
 | [Clerk](/plugins/clerk/)           | Manage users, organizations and invitations, and react to sign-ups.    |
 | [Shopify](/plugins/shopify/)       | React to orders, and manage orders, customers, products and inventory. |
+| [Stripe](/plugins/stripe/)         | React to payments, and manage customers, invoices and subscriptions.   |
 | [RevenueCat](/plugins/revenuecat/) | Look up customers and subscriptions, and react to purchases.           |
+| [HubSpot](/plugins/hubspot/)       | Manage contacts, companies, deals and tickets, and react to changes.   |
 
 ## Install a plugin
 
@@ -103,7 +109,7 @@ Nothing is picked for you, and a workflow cannot be published while a plugin nod
 
 ## Google plugins
 
-Gmail, Google Calendar, Google Drive, Google Forms, Google Sheets and the YouTube account install sign in with Google. You bring your own Google OAuth client, which you create once and reuse for all of them. [Google Cloud setup](/plugins/google-cloud/) walks through it step by step. Each plugin's own page then tells you which API to turn on.
+Gmail, Google Calendar, Google Docs, Google Drive, Google Forms, Google Sheets and the YouTube account install sign in with Google. You bring your own Google OAuth client, which you create once and reuse for all of them. [Google Cloud setup](/plugins/google-cloud/) walks through it step by step. Each plugin's own page then tells you which API to turn on.
 
 ### Scopes
 
