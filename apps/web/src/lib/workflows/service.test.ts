@@ -227,7 +227,9 @@ describe("a heavy user", () => {
       rows = await listWorkflows(heavyOwner);
     });
     const openBytes = await bytesReadBy(() => getWorkflow(heavyOwner, first[10]!.id));
-    if (process.env.MEASURE) console.log({ graphBytes, listBytes, openBytes });
+    if (process.env.MEASURE) {
+      process.stdout.write(`${JSON.stringify({ graphBytes, listBytes, openBytes })}\n`);
+    }
 
     expect(rows.length).toBe(projectSize * 2);
     expect(rows.filter((row) => row.isPublished).length).toBe(76);
