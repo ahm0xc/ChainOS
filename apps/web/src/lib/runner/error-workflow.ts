@@ -1,6 +1,8 @@
 import type { JsonValue } from "@repo/engine/graph";
-import { nodeOf } from "@repo/engine/registry";
-import { and, eq, isNull } from "drizzle-orm";
+import { nodeDefinitions, nodeOf } from "@repo/engine/registry";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
+import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import { env } from "~/env";
 import { db } from "~/lib/db";
@@ -19,6 +21,24 @@ export function sendsErrorWorkflow(row: Pick<RunRow, "trigger" | "parentRunId">)
 
 export function errorTriggerOf(graph: { nodes: { id: string; type: string }[] }) {
   return graph.nodes.find((node) => nodeOf(node.type)?.trigger?.kind === "error") ?? null;
+}
+
+const errorTriggerTypes = nodeDefinitions
+  .filter((definition) => definition.trigger?.kind === "error")
+  .map((definition) => definition.type);
+
+// Answers errorTriggerOf in the database, so a list of workflows does not have to load every graph.
+// A graph that is not valid JSON counts as having none instead of failing the whole query.
+export function hasErrorTrigger(graph: AnySQLiteColumn): SQL<boolean> {
+  if (errorTriggerTypes.length === 0) return sql<boolean>`0`.mapWith(Boolean);
+  const types = sql.join(
+    errorTriggerTypes.map((type) => sql`${type}`),
+    sql`, `,
+  );
+  return sql<boolean>`case when json_valid(${graph}) then exists (
+    select 1 from json_each(${graph}, '$.nodes') node
+    where case when node.type = 'object' then json_extract(node.value, '$.type') end in (${types})
+  ) else 0 end`.mapWith(Boolean);
 }
 
 export async function startErrorWorkflow(row: RunRow, error: RunError | null) {
