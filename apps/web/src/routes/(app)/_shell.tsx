@@ -6,8 +6,10 @@ import { PendingOutlet } from "~/components/app/pending-outlet";
 import { SidebarInset, SidebarProvider } from "~/components/ui/sidebar";
 import { useWarmRoutes } from "~/hooks/use-warm-routes";
 import { listProjects } from "~/lib/projects/functions";
+import { layoutStaleTime } from "~/lib/router/invalidate";
 
 export const Route = createFileRoute("/(app)/_shell")({
+  staleTime: layoutStaleTime,
   loader: () => listProjects(),
   component: RouteComponent,
   pendingComponent: ShellPending,

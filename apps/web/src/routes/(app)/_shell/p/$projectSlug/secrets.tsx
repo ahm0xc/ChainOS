@@ -27,6 +27,7 @@ import {
   TrayTitle,
 } from "~/components/ui/tray";
 import { getProject } from "~/lib/projects/functions";
+import { invalidatePage } from "~/lib/router/invalidate";
 import { parseDotenv } from "~/lib/secrets/dotenv";
 import {
   deleteSecret,
@@ -125,7 +126,7 @@ function SecretRow({
         setEditing(false);
         setDraft("");
         setRevealed(null);
-        await router.invalidate();
+        await invalidatePage(router);
         notifySuccess(`Updated ${secret.name}`);
       } catch (error) {
         notifyError("Couldn’t update the secret", error);
@@ -297,7 +298,7 @@ function Secrets({
         await setSecrets({ data: { projectId: project.id, secrets: entries } });
         setDrafts([emptyDraft()]);
         setChecked(false);
-        await router.invalidate();
+        await invalidatePage(router);
         if (entries.length === 1 && first) {
           notifySuccess(
             replacedCount === 1 ? `Replaced ${first.name}` : `Saved ${first.name}`,
@@ -320,7 +321,7 @@ function Secrets({
   async function remove(secret: { id: string; name: string }) {
     try {
       await deleteSecret({ data: { secretId: secret.id } });
-      await router.invalidate();
+      await invalidatePage(router);
       notifySuccess(`Deleted ${secret.name}`);
     } catch (error) {
       notifyError("Couldn’t delete the secret", error);

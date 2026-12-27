@@ -29,6 +29,7 @@ import { OptionSelect } from "~/components/ui/option-select";
 import { createApiKey } from "~/lib/api-keys/functions";
 import { apiKeyScopes, requiredApiKeyScope } from "~/lib/api-keys/schemas";
 import { mcpScopeDetails } from "~/lib/mcp/scopes";
+import { invalidatePage } from "~/lib/router/invalidate";
 
 const dayMs = 24 * 60 * 60 * 1000;
 
@@ -139,7 +140,7 @@ export function NewApiKeyDialog({
           data: { name, scopes, projectIds: access === "chosen" ? chosen : null, expiresAt },
         });
         setCreated({ name: result.name, key: result.key });
-        await router.invalidate();
+        await invalidatePage(router);
       } catch (error) {
         notifyError("Couldn’t create the API key", error);
       }

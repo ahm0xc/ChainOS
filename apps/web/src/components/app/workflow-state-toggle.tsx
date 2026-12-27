@@ -4,6 +4,7 @@ import { useState } from "react";
 import { notifyError } from "~/components/app/notify";
 import { Badge } from "~/components/ui/badge";
 import { Switch } from "~/components/ui/switch";
+import { invalidatePage } from "~/lib/router/invalidate";
 import { setWorkflowActive } from "~/lib/workflows/functions";
 
 export function WorkflowStateToggle({
@@ -25,7 +26,7 @@ export function WorkflowStateToggle({
     setPending(next);
     try {
       await setWorkflowActive({ data: { workflowId: workflow.id, isActive: next } });
-      await router.invalidate();
+      await invalidatePage(router);
     } catch (error) {
       notifyError(next ? "Couldn’t turn the workflow on" : "Couldn’t turn the workflow off", error);
     }

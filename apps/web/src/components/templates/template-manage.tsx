@@ -35,6 +35,7 @@ import {
   TrayRow,
   TrayTitle,
 } from "~/components/ui/tray";
+import { invalidatePage } from "~/lib/router/invalidate";
 import {
   deleteTemplate,
   exportTemplatePayload,
@@ -139,7 +140,7 @@ export function TemplateManage({
         });
         setDetailsAck(false);
         setTextLeaks([]);
-        await router.invalidate();
+        await invalidatePage(router);
         notifySuccess(
           template.wantsListing && template.latestReviewStatus === "approved"
             ? "Saved details for review"
@@ -166,7 +167,7 @@ export function TemplateManage({
   async function toggleShared(isShared: boolean) {
     try {
       await setTemplateShared({ data: { templateId: template.id, isShared } });
-      await router.invalidate();
+      await invalidatePage(router);
     } catch (error) {
       notifyError("Couldn’t update the share link", error);
     }
@@ -175,7 +176,7 @@ export function TemplateManage({
   async function resetLink() {
     try {
       await regenerateTemplateToken({ data: { templateId: template.id } });
-      await router.invalidate();
+      await invalidatePage(router);
       notifySuccess("Share link reset", "The old link no longer works.");
     } catch (error) {
       notifyError("Couldn’t reset the link", error);
@@ -188,7 +189,7 @@ export function TemplateManage({
         data: { templateId: template.id, acknowledgeWarnings },
       });
       setNeedsAck(false);
-      await router.invalidate();
+      await invalidatePage(router);
       notifySuccess("Updated to the published version");
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
@@ -218,7 +219,7 @@ export function TemplateManage({
   async function toggleListing(wantsListing: boolean) {
     try {
       await setTemplateListing({ data: { templateId: template.id, wantsListing } });
-      await router.invalidate();
+      await invalidatePage(router);
     } catch (error) {
       notifyError("Couldn’t update the listing", error);
     }

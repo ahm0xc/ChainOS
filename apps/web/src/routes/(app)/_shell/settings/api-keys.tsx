@@ -29,6 +29,7 @@ import {
 import { deleteApiKey, getApiKeys } from "~/lib/api-keys/functions";
 import { formatDateTime } from "~/lib/format";
 import { mcpScopeDetails } from "~/lib/mcp/scopes";
+import { invalidatePage } from "~/lib/router/invalidate";
 
 const docsUrl = "https://docs.chainos.run/guides/api/overview/";
 
@@ -56,7 +57,7 @@ function KeyRow({ apiKey }: { apiKey: ApiKeys["keys"][number] }) {
   async function remove() {
     try {
       await deleteApiKey({ data: { keyId: apiKey.id } });
-      await router.invalidate();
+      await invalidatePage(router);
       notifySuccess(`${apiKey.name} deleted`, "Requests that use it are refused from now on.");
     } catch (error) {
       notifyError("Couldn’t delete the API key", error);

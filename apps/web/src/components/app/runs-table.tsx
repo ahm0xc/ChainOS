@@ -30,6 +30,7 @@ import {
 } from "~/components/ui/table";
 import type { RunStatus } from "~/lib/db/schema";
 import { durationOf, formatDuration } from "~/lib/format";
+import { invalidatePage } from "~/lib/router/invalidate";
 import { listRuns, replayRun, stopRun } from "~/lib/runs/functions";
 import { isFinished } from "~/lib/runs/types";
 
@@ -126,7 +127,7 @@ function RunActions({ run }: { run: RunRow }) {
     try {
       await stopRun({ data: { runId: run.id } });
       notifySuccess("Run stopped");
-      await router.invalidate();
+      await invalidatePage(router);
     } catch (error) {
       notifyError("Couldn’t stop the run", error);
     }

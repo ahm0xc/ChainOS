@@ -16,8 +16,10 @@ import {
 } from "~/components/ui/empty";
 import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { getProject } from "~/lib/projects/functions";
+import { layoutStaleTime } from "~/lib/router/invalidate";
 
 export const Route = createFileRoute("/(app)/_shell/p/$projectSlug")({
+  staleTime: layoutStaleTime,
   loader: ({ params }) => getProject({ data: { slug: params.projectSlug } }),
   component: ProjectLayout,
   pendingComponent: ProjectPending,

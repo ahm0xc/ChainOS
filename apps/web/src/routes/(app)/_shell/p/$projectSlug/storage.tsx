@@ -32,6 +32,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
 import { Tray, TrayDescription, TrayHeader, TrayPanel, TrayTitle } from "~/components/ui/tray";
 import { getProject } from "~/lib/projects/functions";
+import { invalidatePage } from "~/lib/router/invalidate";
 import {
   deleteStorageEntry,
   getStorageEntry,
@@ -352,7 +353,7 @@ function ValuePane({
         cache.current.set(`${entry.key}:${updatedAt}`, next);
         setLoaded({ entryKey: entry.key, value: next });
         setDraft(undefined);
-        await router.invalidate();
+        await invalidatePage(router);
         notifySuccess(`Saved ${entry.key}`);
       } catch (error) {
         notifyError("Couldn’t save the value", error);
@@ -365,7 +366,7 @@ function ValuePane({
       await deleteStorageEntry({ data: { projectId: project.id, key: entry.key } });
       setDraft(undefined);
       onDeleted();
-      await router.invalidate();
+      await invalidatePage(router);
       notifySuccess(`Deleted ${entry.key}`);
     } catch (error) {
       notifyError("Couldn’t delete the stored value", error);
@@ -488,7 +489,7 @@ function NewValuePane({
     startSaving(async () => {
       try {
         await setStorageEntry({ data: { projectId: project.id, key: draft.name, value } });
-        await router.invalidate();
+        await invalidatePage(router);
         onCreated(draft.name);
         notifySuccess(`Added ${draft.name}`);
       } catch (error) {
