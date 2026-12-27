@@ -30,6 +30,46 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.36",
+    date: "2026-12-28",
+    title: "REST API and safer upgrades",
+    summary:
+      "Manage and run workflows from your own code with an API key, and roll back an upgrade with the database backup ChainOS now makes for you.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "A REST API for projects, workflows and runs, with an OpenAPI 3.1 file and a reference in the docs.",
+          "API keys under Settings, with read, write and run permissions, a choice of projects and an expiry date.",
+          "A backup of the SQLite database before an upgrade changes it. UPGRADE_BACKUPS sets how many are kept.",
+          "Rollback with install.sh --rollback on Linux, and backups and restore commands on Docker.",
+          "A CHAINOS_IMAGE_TAG setting in docker-compose.yml to stay on one version.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "A version no longer starts on a database that a newer version changed, unless ALLOW_NEWER_DATABASE is true.",
+          "Listing, opening and autosaving workflows, listing runs, counting runs on the overview, queuing webhook runs and saving several secrets do less database work.",
+          "Schedules that are due at the same time now start side by side.",
+          "Opening a page you hovered over no longer loads its data twice, and table rows preload once your pointer rests on them.",
+          "A run page that loses its live connection now waits longer between retries instead of checking every second.",
+          "The update check asks GitHub at most once an hour, however many people are signed in.",
+        ],
+      },
+      {
+        label: "Fixed",
+        items: [
+          "A run page can no longer keep a replaced live connection open after it reconnects.",
+        ],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has one database migration, which adds a table for API keys. ChainOS backs up a SQLite database before applying it. On Docker that first backup is named from-unknown, so to roll back, restore it and run version 0.1.35. A docker-compose.yml from an earlier release has no CHAINOS_IMAGE_TAG setting, so change latest in its image line to 0.1.35 instead.",
+    },
+  },
+  {
     version: "0.1.35",
     date: "2026-12-27",
     title: "Eight new plugins",
