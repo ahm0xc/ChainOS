@@ -1,6 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
 
-import { createPluginHttp, createPluginNet, createPluginPostgres } from "@repo/engine";
+import {
+  createPluginHttp,
+  createPluginMysql,
+  createPluginNet,
+  createPluginPostgres,
+} from "@repo/engine";
 import type { InstallValues, OAuthDefinition } from "@repo/engine";
 import { installOf } from "@repo/engine/registry";
 import { setCookie } from "@tanstack/react-start/server";
@@ -269,6 +274,7 @@ async function exchangeCode(pending: Pending, code: string) {
     http,
     net: createPluginNet(target),
     postgres: createPluginPostgres(target),
+    mysql: createPluginMysql(target),
     signal,
   });
   return { ...values, account };

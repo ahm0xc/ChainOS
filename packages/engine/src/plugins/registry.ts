@@ -41,6 +41,7 @@ import { icloudPlugin } from "./icloud/index.ts";
 import { jiraPlugin } from "./jira/index.ts";
 import { linearPlugin } from "./linear/index.ts";
 import { meilisearchPlugin } from "./meilisearch/index.ts";
+import { mysqlPlugin } from "./mysql/index.ts";
 import { notionPlugin } from "./notion/index.ts";
 import { openaiCompatiblePlugin } from "./openai-compatible/index.ts";
 import { openrouterPlugin } from "./openrouter/index.ts";
@@ -387,6 +388,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   redisPlugin,
   postgresPlugin,
   jiraPlugin,
+  mysqlPlugin,
 ];
 
 export const registry = createRegistry(builtInPlugins);

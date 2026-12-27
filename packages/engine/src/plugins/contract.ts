@@ -155,10 +155,42 @@ export type PluginPostgres = {
   query: (input: PluginPostgresRequest) => Promise<PostgresResult>;
 };
 
+export type MysqlSslMode = "disable" | "prefer" | "require" | "verify-full";
+
+export type MysqlConnection = {
+  host: string;
+  port: number;
+  database: string;
+  user: string;
+  password: string;
+  ssl: MysqlSslMode;
+};
+
+export type MysqlResult = {
+  rows: Record<string, JsonValue>[];
+  rowCount: number;
+  fields: { name: string; type: string }[];
+  truncated: boolean;
+  insertId: number | string | null;
+};
+
+export type PluginMysqlRequest = {
+  connection: MysqlConnection;
+  text: string;
+  params?: JsonValue[];
+  maxRows?: number;
+  timeoutMs?: number;
+};
+
+export type PluginMysql = {
+  query: (input: PluginMysqlRequest) => Promise<MysqlResult>;
+};
+
 export type PluginContext = {
   http: PluginHttp;
   net: PluginNet;
   postgres: PluginPostgres;
+  mysql: PluginMysql;
   files: PluginFiles;
   storage: PluginStorage;
   limits: EngineLimits;
@@ -306,6 +338,7 @@ export type InstallTestContext = {
   http: PluginHttp;
   net: PluginNet;
   postgres?: PluginPostgres;
+  mysql?: PluginMysql;
   signal?: AbortSignal;
 };
 
