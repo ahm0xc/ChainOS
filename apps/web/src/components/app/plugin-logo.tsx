@@ -13,6 +13,7 @@ const logos: Record<string, Logo> = {
   calendar: { src: "/plugin-icons/calendar.svg" },
   calendly: { src: "/plugin-icons/calendly.svg" },
   clerk: { src: "/plugin-icons/clerk.svg" },
+  clickup: { src: "/plugin-icons/clickup.svg" },
   discord: { src: "/plugin-icons/discord.svg" },
   drive: { src: "/plugin-icons/drive.svg" },
   dropbox: { src: "/plugin-icons/dropbox.svg" },

@@ -5,6 +5,7 @@ import { airtablePlugin } from "./airtable/index.ts";
 import { calendarPlugin } from "./calendar/index.ts";
 import { calendlyPlugin } from "./calendly/index.ts";
 import { clerkPlugin } from "./clerk/index.ts";
+import { clickupPlugin } from "./clickup/index.ts";
 import type {
   ActionDefinition,
   AnyPlugin,
@@ -372,6 +373,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   linearPlugin,
   meilisearchPlugin,
   todoistPlugin,
+  clickupPlugin,
   shopifyPlugin,
   redisPlugin,
   postgresPlugin,
