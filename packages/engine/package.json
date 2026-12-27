@@ -15,7 +15,7 @@
     "./validate": "./src/validate.ts"
   },
   "scripts": {
-    "test": "bun test --parallel",
+    "test": "bun test --parallel=2",
     "check-types": "tsc --noEmit"
   },
   "dependencies": {
