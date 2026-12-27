@@ -204,6 +204,7 @@ export function EditorTopBar({
   listening,
   publishing,
   canPublish,
+  hasUnpublishedChanges,
   templateState,
   onRename,
   onActiveChange,
@@ -232,6 +233,7 @@ export function EditorTopBar({
   listening: boolean;
   publishing: boolean;
   canPublish: boolean;
+  hasUnpublishedChanges: boolean;
   templateState: TemplateState | null;
   onRename: (name: string) => void;
   onActiveChange: (isActive: boolean) => void;
@@ -241,7 +243,7 @@ export function EditorTopBar({
   onStop: () => void;
   onPublish: () => void;
   onPublishAndUpdateTemplate: () => void;
-  onRefreshTemplate: () => Promise<void>;
+  onRefreshTemplate: () => Promise<TemplateState | null>;
   errorWorkflowId: string | null;
   workflows: ErrorWorkflowOption[];
   onErrorWorkflowChange: (errorWorkflowId: string | null) => void;
@@ -361,6 +363,7 @@ export function EditorTopBar({
           workflowId={workflowId}
           workflowName={name}
           state={templateState}
+          hasUnpublishedChanges={hasUnpublishedChanges}
           onRefresh={onRefreshTemplate}
         />
         <PublishControl

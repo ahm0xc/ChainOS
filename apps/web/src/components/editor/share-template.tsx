@@ -38,13 +38,16 @@ import {
   createTemplate,
   previewTemplateTextLeaks,
   setTemplateShared,
-  templateStateOf,
   updateTemplateVersion,
 } from "~/lib/templates/functions";
+import type { templateStateOf } from "~/lib/templates/functions";
 import type { TemplateLeak } from "~/lib/templates/leaks";
 import type { TemplateRequirements } from "~/lib/templates/sanitize";
 
 export type TemplateState = Awaited<ReturnType<typeof templateStateOf>>;
+
+const publishFirstReason =
+  "Publish this workflow first. Templates are made from the published version.";
 
 const categoryOptions = [
   { value: "", label: "No category" },
@@ -247,13 +250,15 @@ function LeakStep({
 export function ShareTemplateButton({
   workflowId,
   workflowName,
-  state,
+  state: loaded,
+  hasUnpublishedChanges,
   onRefresh,
 }: {
   workflowId: string;
   workflowName: string;
   state: TemplateState | null;
-  onRefresh: () => Promise<void>;
+  hasUnpublishedChanges: boolean;
+  onRefresh: () => Promise<TemplateState | null>;
 }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [popoverOpen, setPopoverOpen] = useState(false);
@@ -273,7 +278,13 @@ export function ShareTemplateButton({
   const [updating, setUpdating] = useState(false);
   const [textLeaks, setTextLeaks] = useState<TemplateLeak[]>([]);
   const opened = useRef(false);
+  const wasUnpublished = useRef(hasUnpublishedChanges);
+  const refresh = useRef(onRefresh);
 
+  const state =
+    loaded && hasUnpublishedChanges
+      ? { ...loaded, canCreate: false, canUpdate: false, blockedReason: publishFirstReason }
+      : loaded;
   const template = state?.template ?? null;
   const preview = state?.preview ?? null;
   const leaks = [...(preview?.leaks ?? []), ...textLeaks];
@@ -308,12 +319,18 @@ export function ShareTemplateButton({
     if (!createOpen) opened.current = false;
   }, [createOpen]);
 
+  useEffect(() => {
+    refresh.current = onRefresh;
+  });
+
+  useEffect(() => {
+    const becameClean = wasUnpublished.current && !hasUnpublishedChanges;
+    wasUnpublished.current = hasUnpublishedChanges;
+    if (becameClean && (popoverOpen || createOpen)) void refresh.current();
+  }, [hasUnpublishedChanges, popoverOpen, createOpen]);
+
   async function openShare() {
-    await onRefresh();
-    const next = await templateStateOf({ data: { workflowId } }).catch((error) => {
-      notifyError("Couldn’t load the template", error);
-      return null;
-    });
+    const next = await onRefresh();
     if (!next) return;
     if (next.template) setPopoverOpen(true);
     else setCreateOpen(true);
