@@ -135,7 +135,15 @@ const sidebar: { label: string; groups: Group[] }[] = [
       },
       {
         label: "Productivity and forms",
-        items: plugins(["notion", "linear", "todoist", "clickup", "google-forms", "typeform"]),
+        items: plugins([
+          "notion",
+          "linear",
+          "todoist",
+          "clickup",
+          "google-docs",
+          "google-forms",
+          "typeform",
+        ]),
       },
       {
         label: "Developer and commerce",
