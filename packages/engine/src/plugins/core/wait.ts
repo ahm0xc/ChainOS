@@ -181,21 +181,24 @@ export async function runWait({
 
   if (config.resume === "interval" || config.resume === "time") {
     let ms: number;
+    let from: number;
     if (config.resume === "interval") {
       const amount = await resolveText(config.amount, evaluate);
       setInput({ resume: "interval", amount: Number(amount), unit: config.unit });
       ms = durationOf(amount, config.unit, "Wait for");
+      from = Date.now();
     } else {
       const dateTime = await resolveText(config.dateTime, evaluate);
       setInput({ resume: "time", dateTime });
-      ms = Math.max(timeOf(dateTime) - Date.now(), 0);
+      from = Date.now();
+      ms = Math.max(timeOf(dateTime) - from, 0);
     }
     tooLong(ms);
     if (ms <= limits.inlineWaitMs) {
       await sleep(ms, signal);
       return done({ resumedBy: "time", waitedSeconds: ms / 1000 });
     }
-    const until = Date.now() + ms;
+    const until = from + ms;
     const input: JsonValue =
       config.resume === "interval"
         ? { resume: "interval", seconds: ms / 1000, until: new Date(until).toISOString() }
