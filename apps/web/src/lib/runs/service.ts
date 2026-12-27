@@ -65,6 +65,7 @@ export function newestRuns(
   input: ListRunsInput,
   projectId: string | null,
   amount: number,
+  onlyProjectIds?: readonly string[],
 ) {
   const isNarrow = Boolean(projectId || input.workflowId);
   return db
@@ -83,6 +84,7 @@ export function newestRuns(
         isNull(project.deletedAt),
         isNull(workflow.deletedAt),
         projectId ? eq(run.projectId, projectId) : undefined,
+        onlyProjectIds ? inArray(run.projectId, [...onlyProjectIds]) : undefined,
         isNarrow ? undefined : inArray(run.id, newestOfEachProject(input, amount)),
         matching(run, input),
       ),
@@ -91,9 +93,14 @@ export function newestRuns(
     .limit(amount);
 }
 
-export async function listRuns(userId: string, input: ListRunsInput, limit = pageSize) {
+export async function listRuns(
+  userId: string,
+  input: ListRunsInput,
+  limit = pageSize,
+  onlyProjectIds?: readonly string[],
+) {
   const scope = input.projectSlug ? await ownedProjectBySlug(userId, input.projectSlug) : null;
-  const rows = await newestRuns(userId, input, scope?.id ?? null, limit + 1);
+  const rows = await newestRuns(userId, input, scope?.id ?? null, limit + 1, onlyProjectIds);
   const page = rows.slice(0, limit);
   return {
     runs: page.map((row) => ({
@@ -205,7 +212,7 @@ function parseManualInput(raw: JsonValue | undefined): JsonValue {
 export async function startRun(
   userId: string,
   input: StartRunInput,
-  trigger: Extract<RunTrigger, "manual" | "mcp"> = "manual",
+  trigger: Extract<RunTrigger, "manual" | "mcp" | "api"> = "manual",
 ) {
   const found = await ownedWorkflow(userId, input.workflowId);
 
@@ -255,7 +262,7 @@ export async function startRun(
 export async function replayRun(
   userId: string,
   input: ReplayRunInput,
-  trigger: Extract<RunTrigger, "manual" | "mcp"> = "manual",
+  trigger: Extract<RunTrigger, "manual" | "mcp" | "api"> = "manual",
 ) {
   const [original] = await db
     .select({

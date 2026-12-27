@@ -26,11 +26,11 @@ import { additive, destructive, idempotent, projectRef, readOnly, workflowId } f
 
 const origin = new URL(env.BETTER_AUTH_URL).origin;
 
-function issuesOf(graph: WorkflowGraph) {
+export function issuesOf(graph: WorkflowGraph) {
   return [...validateGraph(graph), ...configIssues(graph)];
 }
 
-function triggerUrls(triggers: { nodeId: string; token: string; type: string }[]) {
+export function triggerUrls(triggers: { nodeId: string; token: string; type: string }[]) {
   return {
     webhooks: triggers
       .filter((trigger) => trigger.type !== "form")
