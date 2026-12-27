@@ -1,6 +1,6 @@
 services:
   chainos:
-    image: ghcr.io/ahm0xc/chainos:latest
+    image: ghcr.io/ahm0xc/chainos:${CHAINOS_IMAGE_TAG:-latest}
     restart: unless-stopped
     ports:
       - "${PORT:-5690}:${PORT:-5690}"

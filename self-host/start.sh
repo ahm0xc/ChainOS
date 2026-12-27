@@ -13,6 +13,80 @@ saved_secret() {
   sed -n "s/^$1=//p" "$secrets_file"
 }
 
+find_database_file() {
+  case "${DATABASE_URL:-}" in
+    "") db_file=$data_dir/chainos.db ;;
+    file:/*) db_file=${DATABASE_URL#file:} ;;
+    *)
+      echo "error: backups are only kept for a SQLite file with an absolute path. DATABASE_URL is $DATABASE_URL." >&2
+      exit 1
+      ;;
+  esac
+}
+
+list_backups() {
+  [ -d "$1" ] || return 0
+  ls -1 "$1" | grep '^chainos-[0-9]\{8\}T[0-9]\{6\}Z-from-.*\.db$' | sort -r || true
+}
+
+backup_version() {
+  printf '%s' "$1" | sed -n 's/^chainos-[0-9TZ]*-from-\(.*\)\.db$/\1/p'
+}
+
+case "${1:-}" in
+  "") ;;
+  backups)
+    find_database_file
+    backups_dir=$(dirname "$db_file")/backups
+    names=$(list_backups "$backups_dir")
+    if [ -z "$names" ]; then
+      echo "There are no backups in $backups_dir."
+      exit 0
+    fi
+    echo "Backups in $backups_dir, newest first:"
+    for name in $names; do
+      echo "  $name  (made before upgrading from $(backup_version "$name"))"
+    done
+    exit 0
+    ;;
+  restore)
+    find_database_file
+    backups_dir=$(dirname "$db_file")/backups
+    name=${2:-$(list_backups "$backups_dir" | head -n 1)}
+    if [ -z "$name" ]; then
+      echo "error: there are no backups in $backups_dir." >&2
+      exit 1
+    fi
+    name=$(basename "$name")
+    version=$(backup_version "$name")
+    if [ -z "$version" ] || [ ! -f "$backups_dir/$name" ]; then
+      echo "error: $name is not a backup in $backups_dir. Run the backups command to list them." >&2
+      exit 1
+    fi
+    if [ -f "$db_file" ]; then
+      replaced=$backups_dir/replaced-$(date -u +%Y%m%dT%H%M%SZ)
+      mkdir -p "$replaced"
+      for file in "$db_file" "$db_file-wal" "$db_file-shm"; do
+        [ ! -f "$file" ] || mv "$file" "$replaced/"
+      done
+      echo "Moved the current database to $replaced."
+    fi
+    cp "$backups_dir/$name" "$db_file"
+    echo "$version" >"$(dirname "$db_file")/chainos.version"
+    echo "Restored $name."
+    if [ "$version" = unknown ]; then
+      echo "Now start the ChainOS version you ran before the upgrade."
+    else
+      echo "Now start ChainOS $version. The Docker image tag is ${version#v}."
+    fi
+    exit 0
+    ;;
+  *)
+    echo "error: unknown command $1. Use backups or restore, or no command to start ChainOS." >&2
+    exit 1
+    ;;
+esac
+
 mkdir -p "$data_dir"
 
 if [ ! -f "$secrets_file" ]; then
