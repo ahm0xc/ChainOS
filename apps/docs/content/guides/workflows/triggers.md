@@ -119,7 +119,7 @@ On a host that stops the process between requests, schedules need an outside cro
 
 ## Plugin triggers
 
-Some plugins add triggers for their own events. The [Clerk](/plugins/clerk/), [GitHub](/plugins/github/), [Google Forms](/plugins/google-forms/), [Linear](/plugins/linear/), [Notion](/plugins/notion/), [RevenueCat](/plugins/revenuecat/), [Shopify](/plugins/shopify/), [Slack](/plugins/slack/), [Todoist](/plugins/todoist/) and [Typeform](/plugins/typeform/) plugins each have one, and the [Vercel](/plugins/vercel/) plugin has two.
+Some plugins add triggers for their own events. The [Clerk](/plugins/clerk/), [ClickUp](/plugins/clickup/), [GitHub](/plugins/github/), [Google Forms](/plugins/google-forms/), [Linear](/plugins/linear/), [Notion](/plugins/notion/), [RevenueCat](/plugins/revenuecat/), [Shopify](/plugins/shopify/), [Slack](/plugins/slack/), [Todoist](/plugins/todoist/) and [Typeform](/plugins/typeform/) plugins each have one, and the [Vercel](/plugins/vercel/) plugin has two.
 
 ### Polling triggers
 
