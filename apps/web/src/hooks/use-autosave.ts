@@ -1,7 +1,9 @@
 import type { WorkflowGraph } from "@repo/engine/graph";
+import { useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { toast } from "~/components/ui/toast";
+import { discardPreloads } from "~/lib/router/preload";
 import { saveDraft } from "~/lib/workflows/functions";
 
 export type SaveStatus = "saved" | "saving" | "unsaved" | "conflict";
@@ -25,6 +27,7 @@ export function useAutosave({
   savedJson: string;
   onSaved: (saved: SavedDraft) => void;
 }) {
+  const router = useRouter();
   const [status, setStatus] = useState<SaveStatus>("saved");
   const onSavedRef = useRef(onSaved);
   const store = useRef({
@@ -46,6 +49,7 @@ export function useAutosave({
           graph: JSON.parse(json) as WorkflowGraph,
         },
       });
+      discardPreloads(router);
       current.revision = saved.revision;
       current.savedJson = json;
       onSavedRef.current(saved);

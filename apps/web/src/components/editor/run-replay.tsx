@@ -6,7 +6,7 @@ import { AltArrowDownIcon } from "@solar-icons/react/outline/alt-arrow-down";
 import { ArrowLeftIcon } from "@solar-icons/react/outline/arrow-left";
 import { PenIcon } from "@solar-icons/react/outline/pen";
 import { RestartIcon } from "@solar-icons/react/outline/restart";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { ReactFlowProvider, useEdgesState } from "@xyflow/react";
 import { useState } from "react";
 
@@ -30,6 +30,7 @@ import { useRunStream } from "~/hooks/use-run-stream";
 import { useRunWait } from "~/hooks/use-run-wait";
 import type { RunTrigger } from "~/lib/db/schema";
 import { durationOf, formatDateTime, formatDuration } from "~/lib/format";
+import { discardPreloads } from "~/lib/router/preload";
 import type { getRun } from "~/lib/runs/functions";
 import { replayRun, resumeRun, stopRun } from "~/lib/runs/functions";
 import { isFinished } from "~/lib/runs/types";
@@ -130,6 +131,7 @@ function Replay({ data }: { data: ReplayRun }) {
   const activeStep = nodeSteps.find((step) => step.id === pickedStepId) ?? nodeSteps[0];
   const params = { projectSlug: data.projectSlug, workflowId: run.workflowId };
   const navigate = useNavigate();
+  const router = useRouter();
   const [replaying, setReplaying] = useState(false);
 
   function selectStep(step: StepView) {
@@ -147,6 +149,7 @@ function Replay({ data }: { data: ReplayRun }) {
     setReplaying(true);
     try {
       const started = await replayRun({ data: { runId: run.id, mode } });
+      discardPreloads(router);
       await navigate({
         to: "/p/$projectSlug/$workflowId/runs/$runId",
         params: { ...params, runId: started.runId },
@@ -164,6 +167,7 @@ function Replay({ data }: { data: ReplayRun }) {
   async function stop() {
     try {
       await stopRun({ data: { runId: run.id } });
+      discardPreloads(router);
     } catch (error) {
       toast.add({
         type: "error",
@@ -176,6 +180,7 @@ function Replay({ data }: { data: ReplayRun }) {
   async function resume() {
     try {
       await resumeRun({ data: { runId: run.id } });
+      discardPreloads(router);
     } catch (error) {
       toast.add({
         type: "error",

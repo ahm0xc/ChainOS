@@ -6,7 +6,7 @@ import { AddIcon } from "@solar-icons/react/outline/add";
 import { NotesIcon } from "@solar-icons/react/outline/notes";
 import { SelectionIcon } from "@solar-icons/react/outline/selection";
 import { VideoFramePlayHorizontalIcon } from "@solar-icons/react/outline/video-frame-play-horizontal";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { Panel, ReactFlowProvider, useEdgesState, useReactFlow } from "@xyflow/react";
 import type { Connection, OnNodesChange, PositionChange, XYPosition } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -23,6 +23,7 @@ import { useRunWait } from "~/hooks/use-run-wait";
 import { useWorkflowHistory } from "~/hooks/use-workflow-history";
 import { samplesOf } from "~/lib/expressions/samples";
 import type { NodeSample } from "~/lib/expressions/samples";
+import { discardPreloads } from "~/lib/router/preload";
 import { getNodeSamples, listenForTestWebhook, startRun, stopRun } from "~/lib/runs/functions";
 import { isFinished } from "~/lib/runs/types";
 import { templateStateOf, updateTemplateVersion } from "~/lib/templates/functions";
@@ -135,6 +136,7 @@ function Editor({
 }) {
   const flow = useReactFlow<CanvasNode, FlowEdge>();
   const navigate = useNavigate();
+  const router = useRouter();
   const { nodes, setNodes, annotations, setAnnotations, canvasNodes, onCanvasNodesChange } =
     useCanvasNodes(workflow.draftGraph);
   const [edges, setEdges, onEdgesChange] = useEdgesState<FlowEdge>(
@@ -180,7 +182,6 @@ function Editor({
     onSaved: (saved) => {
       setSavedDraftHash(saved.draftHash);
       setTriggers(saved.triggers);
-      void refreshTemplateState();
     },
   });
   const notify = autosave.notify;
@@ -193,9 +194,12 @@ function Editor({
 
   async function refreshTemplateState() {
     try {
-      setTemplateState(await templateStateOf({ data: { workflowId } }));
+      const next = await templateStateOf({ data: { workflowId } });
+      setTemplateState(next);
+      return next;
     } catch (error) {
       report("Couldn’t load the template", error);
+      return null;
     }
   }
 
@@ -621,6 +625,7 @@ function Editor({
         const started = await startRun({
           data: { workflowId: workflow.id, triggerNodeId, mode: "draft" },
         });
+        discardPreloads(router);
         setRunId(started.runId);
       }
     } catch (error) {
@@ -661,6 +666,7 @@ function Editor({
     if (!runId) return;
     try {
       await stopRun({ data: { runId } });
+      discardPreloads(router);
     } catch (error) {
       report("Couldn’t stop the run", error);
     }
@@ -675,6 +681,7 @@ function Editor({
         ...(acknowledgeWarnings ? { acknowledgeWarnings: true } : {}),
       },
     });
+    discardPreloads(router);
     setPublished({
       snapshotId: result.snapshotId,
       version: result.version,
@@ -732,6 +739,7 @@ function Editor({
       const result = await updateTemplateVersion({
         data: { templateId, acknowledgeWarnings: true },
       });
+      discardPreloads(router);
       setTemplateWarning(null);
       await refreshTemplateState();
       toast.add({
@@ -783,6 +791,7 @@ function Editor({
     setName(next);
     try {
       await renameWorkflow({ data: { workflowId: workflow.id, name: next } });
+      discardPreloads(router);
     } catch (error) {
       setName(previous);
       report("Couldn’t rename the workflow", error);
@@ -793,6 +802,7 @@ function Editor({
     setIsActive(next);
     try {
       await setWorkflowActive({ data: { workflowId: workflow.id, isActive: next } });
+      discardPreloads(router);
     } catch (error) {
       setIsActive(!next);
       report(next ? "Couldn’t turn the workflow on" : "Couldn’t turn the workflow off", error);
@@ -863,6 +873,7 @@ function Editor({
         listening={listeningNodeId !== null}
         publishing={publishing}
         canPublish={hasUnpublishedChanges}
+        hasUnpublishedChanges={hasUnpublishedChanges}
         templateState={templateState}
         onRename={(next) => void rename(next)}
         onActiveChange={(next) => void changeActive(next)}

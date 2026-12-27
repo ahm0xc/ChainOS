@@ -1,6 +1,7 @@
 import { plugins } from "@repo/engine/registry";
 import { CopyIcon } from "@solar-icons/react/outline/copy";
 import { ShareIcon } from "@solar-icons/react/outline/share";
+import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
 import { Link } from "~/components/app/link";
@@ -33,18 +34,22 @@ import { Spinner } from "~/components/ui/spinner";
 import { Switch } from "~/components/ui/switch";
 import { Textarea } from "~/components/ui/textarea";
 import { getAppSession } from "~/lib/auth/functions";
+import { discardPreloads } from "~/lib/router/preload";
 import { categoryLabels, isTemplateCategory, templateCategories } from "~/lib/templates/categories";
 import {
   createTemplate,
   previewTemplateTextLeaks,
   setTemplateShared,
-  templateStateOf,
   updateTemplateVersion,
 } from "~/lib/templates/functions";
+import type { templateStateOf } from "~/lib/templates/functions";
 import type { TemplateLeak } from "~/lib/templates/leaks";
 import type { TemplateRequirements } from "~/lib/templates/sanitize";
 
 export type TemplateState = Awaited<ReturnType<typeof templateStateOf>>;
+
+const publishFirstReason =
+  "Publish this workflow first. Templates are made from the published version.";
 
 const categoryOptions = [
   { value: "", label: "No category" },
@@ -247,13 +252,15 @@ function LeakStep({
 export function ShareTemplateButton({
   workflowId,
   workflowName,
-  state,
+  state: loaded,
+  hasUnpublishedChanges,
   onRefresh,
 }: {
   workflowId: string;
   workflowName: string;
   state: TemplateState | null;
-  onRefresh: () => Promise<void>;
+  hasUnpublishedChanges: boolean;
+  onRefresh: () => Promise<TemplateState | null>;
 }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [popoverOpen, setPopoverOpen] = useState(false);
@@ -273,7 +280,14 @@ export function ShareTemplateButton({
   const [updating, setUpdating] = useState(false);
   const [textLeaks, setTextLeaks] = useState<TemplateLeak[]>([]);
   const opened = useRef(false);
+  const router = useRouter();
+  const wasUnpublished = useRef(hasUnpublishedChanges);
+  const refresh = useRef(onRefresh);
 
+  const state =
+    loaded && hasUnpublishedChanges
+      ? { ...loaded, canCreate: false, canUpdate: false, blockedReason: publishFirstReason }
+      : loaded;
   const template = state?.template ?? null;
   const preview = state?.preview ?? null;
   const leaks = [...(preview?.leaks ?? []), ...textLeaks];
@@ -308,12 +322,18 @@ export function ShareTemplateButton({
     if (!createOpen) opened.current = false;
   }, [createOpen]);
 
+  useEffect(() => {
+    refresh.current = onRefresh;
+  });
+
+  useEffect(() => {
+    const becameClean = wasUnpublished.current && !hasUnpublishedChanges;
+    wasUnpublished.current = hasUnpublishedChanges;
+    if (becameClean && (popoverOpen || createOpen)) void refresh.current();
+  }, [hasUnpublishedChanges, popoverOpen, createOpen]);
+
   async function openShare() {
-    await onRefresh();
-    const next = await templateStateOf({ data: { workflowId } }).catch((error) => {
-      notifyError("Couldn’t load the template", error);
-      return null;
-    });
+    const next = await onRefresh();
     if (!next) return;
     if (next.template) setPopoverOpen(true);
     else setCreateOpen(true);
@@ -335,6 +355,7 @@ export function ShareTemplateButton({
           acknowledgeWarnings: warningLeaks.length > 0 ? acknowledged : undefined,
         },
       });
+      discardPreloads(router);
       setCreatedUrl(shareUrlOf(created.token));
       setStep("done");
       await onRefresh();
@@ -349,6 +370,7 @@ export function ShareTemplateButton({
     setSharing(true);
     try {
       await setTemplateShared({ data: { templateId: template.id, isShared } });
+      discardPreloads(router);
       await onRefresh();
     } catch (error) {
       notifyError(isShared ? "Couldn’t turn the link on" : "Couldn’t turn the link off", error);
@@ -380,6 +402,7 @@ export function ShareTemplateButton({
           acknowledgeWarnings: graphWarningLeaks.length > 0 ? true : undefined,
         },
       });
+      discardPreloads(router);
       notifySuccess(`Updated the template to version ${result.version}`);
       setUpdateAcknowledged(false);
       await onRefresh();
