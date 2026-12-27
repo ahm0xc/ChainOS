@@ -25,7 +25,7 @@ export function withCors(response: Response) {
   });
 }
 
-const mcpHandler = createMcpHandler((request) => buildServer(request.authInfo), {
+export const mcpHandler = createMcpHandler((request) => buildServer(request.authInfo), {
   legacy: "stateless",
   onerror: (error) => console.error("MCP request failed", error),
 });
