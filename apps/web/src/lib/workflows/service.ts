@@ -7,7 +7,6 @@ import { ownedProject, ownedProjectBySlug, ownedWorkflow } from "~/lib/access";
 import { activateWorkflow } from "~/lib/billing/limits";
 import { db } from "~/lib/db";
 import { installedPlugin, project, run, secret, workflow, workflowSnapshot } from "~/lib/db/schema";
-import type { RunStatus } from "~/lib/db/schema";
 import { uuidv7 } from "~/lib/id";
 import { installedPluginOptionsOf } from "~/lib/plugins/service";
 import { hasErrorTrigger } from "~/lib/runner/error-workflow";
