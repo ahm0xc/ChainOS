@@ -1,5 +1,5 @@
 import { notFound } from "@tanstack/react-router";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import { ownedProject } from "~/lib/access";
 import { decryptSecret, encryptSecret } from "~/lib/crypto";
@@ -31,20 +31,29 @@ export async function setSecret(userId: string, input: SetSecretInput) {
     });
 }
 
+// SQLite limits the bound values of one statement, so a long list is split into several inserts.
+// They go in one batch, which is a single request and a single transaction.
+const secretsPerInsert = 100;
+
 export async function setSecrets(userId: string, input: SetSecretsInput) {
   const owner = await ownedProject(userId, input.projectId);
-  await db.transaction(async (tx) => {
-    for (const entry of input.secrets) {
-      const valueEncrypted = encryptSecret(entry.value);
-      await tx
-        .insert(secret)
-        .values({ id: uuidv7(), projectId: owner.id, name: entry.name, valueEncrypted })
-        .onConflictDoUpdate({
-          target: [secret.projectId, secret.name],
-          set: { valueEncrypted, updatedAt: new Date() },
-        });
-    }
-  });
+  const rows = input.secrets.map((entry) => ({
+    id: uuidv7(),
+    projectId: owner.id,
+    name: entry.name,
+    valueEncrypted: encryptSecret(entry.value),
+  }));
+  const inserts = Array.from({ length: Math.ceil(rows.length / secretsPerInsert) }, (_, index) =>
+    db
+      .insert(secret)
+      .values(rows.slice(index * secretsPerInsert, (index + 1) * secretsPerInsert))
+      .onConflictDoUpdate({
+        target: [secret.projectId, secret.name],
+        set: { valueEncrypted: sql`excluded.value_encrypted`, updatedAt: new Date() },
+      }),
+  );
+  const [first, ...rest] = inserts;
+  if (first) await db.batch([first, ...rest]);
 }
 
 async function ownedSecret(userId: string, secretId: string) {
