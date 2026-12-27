@@ -1,6 +1,7 @@
 import { plugins } from "@repo/engine/registry";
 import { CopyIcon } from "@solar-icons/react/outline/copy";
 import { ShareIcon } from "@solar-icons/react/outline/share";
+import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
 import { Link } from "~/components/app/link";
@@ -33,6 +34,7 @@ import { Spinner } from "~/components/ui/spinner";
 import { Switch } from "~/components/ui/switch";
 import { Textarea } from "~/components/ui/textarea";
 import { getAppSession } from "~/lib/auth/functions";
+import { discardPreloads } from "~/lib/router/preload";
 import { categoryLabels, isTemplateCategory, templateCategories } from "~/lib/templates/categories";
 import {
   createTemplate,
@@ -278,6 +280,7 @@ export function ShareTemplateButton({
   const [updating, setUpdating] = useState(false);
   const [textLeaks, setTextLeaks] = useState<TemplateLeak[]>([]);
   const opened = useRef(false);
+  const router = useRouter();
   const wasUnpublished = useRef(hasUnpublishedChanges);
   const refresh = useRef(onRefresh);
 
@@ -352,6 +355,7 @@ export function ShareTemplateButton({
           acknowledgeWarnings: warningLeaks.length > 0 ? acknowledged : undefined,
         },
       });
+      discardPreloads(router);
       setCreatedUrl(shareUrlOf(created.token));
       setStep("done");
       await onRefresh();
@@ -366,6 +370,7 @@ export function ShareTemplateButton({
     setSharing(true);
     try {
       await setTemplateShared({ data: { templateId: template.id, isShared } });
+      discardPreloads(router);
       await onRefresh();
     } catch (error) {
       notifyError(isShared ? "Couldn’t turn the link on" : "Couldn’t turn the link off", error);
@@ -397,6 +402,7 @@ export function ShareTemplateButton({
           acknowledgeWarnings: graphWarningLeaks.length > 0 ? true : undefined,
         },
       });
+      discardPreloads(router);
       notifySuccess(`Updated the template to version ${result.version}`);
       setUpdateAcknowledged(false);
       await onRefresh();
