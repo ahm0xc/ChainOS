@@ -8,7 +8,7 @@ export function AgentsSection() {
       id="agents"
       title={agents.title}
       lead={agents.lead}
-      tint="pale"
+      tint="edge"
       layout="left"
       points={agents.steps}
       demo={AgentsDemo}

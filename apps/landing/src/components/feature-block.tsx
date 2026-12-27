@@ -4,8 +4,8 @@ import type { ComponentType } from "react";
 import { Container } from "./container.tsx";
 
 const tints = {
-  deep: "bg-tint-deep",
-  pale: "bg-tint-pale",
+  dawn: "frame-dawn",
+  edge: "frame-edge",
 };
 
 const layouts = {

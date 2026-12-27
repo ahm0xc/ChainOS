@@ -13,7 +13,7 @@ export function Hero() {
       aria-labelledby="hero-title"
       className="relative flex h-svh min-h-[720px] flex-col overflow-hidden pt-[88px] sm:pt-[120px]"
     >
-      <Container className="animate-rise flex flex-col items-start text-left">
+      <Container className="animate-rise relative z-10 flex flex-col items-start text-left">
         <a
           href={hero.star.href}
           className="group bg-raised shadow-control text-soft hover:text-ink inline-flex h-7 max-w-full items-center gap-2 rounded-full pr-2.5 pl-3 text-[12.5px]/5 transition-colors"
@@ -36,7 +36,7 @@ export function Hero() {
         >
           {hero.title}
         </h1>
-        <p className="text-muted mt-5 max-w-[580px] text-[16px]/[26px] text-pretty sm:text-[18px]/7">
+        <p className="text-ink/80 mt-5 max-w-[580px] text-[16px]/[26px] text-pretty sm:text-[18px]/7">
           {hero.lead}
         </p>
         <div className="mt-7 flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
@@ -58,11 +58,14 @@ export function Hero() {
           </LinkButton>
         </div>
       </Container>
-      <Container className="mt-8 flex min-h-0 flex-1 flex-col sm:mt-10">
-        <div className="hero-frame animate-rise flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[16px] px-3 pt-3 [animation-delay:140ms] sm:px-10 sm:pt-8">
-          <Island component={HeroDemo} on="idle" />
-        </div>
-      </Container>
+      <div className="relative mt-16 flex min-h-0 flex-1 flex-col sm:mt-24">
+        <div aria-hidden="true" className="ice-edge" />
+        <Container className="relative flex min-h-0 flex-1 flex-col">
+          <div className="animate-rise flex min-h-0 flex-1 flex-col [mask-image:linear-gradient(black_80%,transparent)] [animation-delay:140ms]">
+            <Island component={HeroDemo} on="idle" />
+          </div>
+        </Container>
+      </div>
     </section>
   );
 }
