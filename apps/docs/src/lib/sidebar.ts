@@ -69,6 +69,10 @@ const sidebar: { label: string; groups: Group[] }[] = [
         items: ["guides/agents/connect", "guides/agents/tools"],
       },
       {
+        label: "Build with code",
+        items: [{ label: "API", slug: "guides/api/overview" }, "guides/api/reference"],
+      },
+      {
         label: "Projects",
         items: [
           { label: "Overview", slug: "guides/projects/overview" },

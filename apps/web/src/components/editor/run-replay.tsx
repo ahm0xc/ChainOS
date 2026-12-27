@@ -52,6 +52,7 @@ const triggerLabels: Record<RunTrigger, string> = {
   schedule: "Started by a schedule",
   workflow: "Started by another workflow",
   mcp: "Started by an AI agent",
+  api: "Started over the API",
   form: "Started by a form",
   poll: "Started when a poll found a new item",
   error: "Started because another workflow failed",

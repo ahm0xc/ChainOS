@@ -52,6 +52,7 @@ export const runTriggers = [
   "schedule",
   "workflow",
   "mcp",
+  "api",
   "form",
   "poll",
   "error",
@@ -436,5 +437,27 @@ export const mcpActivity = sqliteTable(
   (table) => [
     index("mcp_activity_user_idx").on(table.userId, table.id),
     index("mcp_activity_client_idx").on(table.userId, table.clientId, table.id),
+  ],
+);
+
+export const apiKey = sqliteTable(
+  "api_key",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    keyHash: text("key_hash").notNull(),
+    preview: text("preview").notNull(),
+    scopes: text("scopes", { mode: "json" }).$type<string[]>().notNull(),
+    projectIds: text("project_ids", { mode: "json" }).$type<string[]>(),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }),
+    lastUsedAt: integer("last_used_at", { mode: "timestamp_ms" }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex("api_key_hash_idx").on(table.keyHash),
+    index("api_key_user_idx").on(table.userId, table.id),
   ],
 );
