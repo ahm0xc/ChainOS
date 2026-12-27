@@ -103,17 +103,23 @@ Leave it empty to keep this off. ChainOS then sends nothing to Better Auth, and 
 
 ## Database
 
-| Variable              | Default                          | What it does                                             |
-| --------------------- | -------------------------------- | -------------------------------------------------------- |
-| `DATABASE_URL`        | A SQLite file in the data folder | A `file:` path or a database server URL.                 |
-| `DATABASE_AUTH_TOKEN` |                                  | The token for a database server that asks for one.       |
-| `AUTO_MIGRATE`        | `true`                           | Applies pending database changes when the server starts. |
+| Variable               | Default                          | What it does                                             |
+| ---------------------- | -------------------------------- | -------------------------------------------------------- |
+| `DATABASE_URL`         | A SQLite file in the data folder | A `file:` path or a database server URL.                 |
+| `DATABASE_AUTH_TOKEN`  |                                  | The token for a database server that asks for one.       |
+| `AUTO_MIGRATE`         | `true`                           | Applies pending database changes when the server starts. |
+| `UPGRADE_BACKUPS`      | `3`                              | Backups kept from before upgrades, 0 to 50. 0 is off.    |
+| `ALLOW_NEWER_DATABASE` | `false`                          | Starts on a database a newer version has changed.        |
 
 Leave both empty to use a SQLite file in the data folder. To keep the file somewhere else, set `DATABASE_URL` to a path such as `file:/var/lib/chainos/chainos.db`.
 
 To use a database server instead, set `DATABASE_URL` to its URL and `DATABASE_AUTH_TOKEN` to its token. The server must speak the [libSQL](https://github.com/tursodatabase/libsql) protocol. A hosted database from a provider such as [Turso](https://turso.tech) works, and so does a server you run yourself. Plain SQLite has no network protocol, so a standard SQLite file cannot be reached over a URL.
 
-With `AUTO_MIGRATE=false`, a new version does not change the database by itself, and you apply the changes yourself before starting it.
+With `AUTO_MIGRATE=false`, a new version does not change the database by itself, and you apply the changes yourself before starting it. ChainOS then makes no backup and does not check which version the database belongs to.
+
+Before a new version changes a SQLite database, ChainOS copies it into a `backups` folder beside it, and `UPGRADE_BACKUPS` is how many of those copies it keeps. A rollback restores one. See [Automatic backups](/self-hosted/upgrading/#automatic-backups).
+
+An older version stops when it finds a database that a newer version has changed. `ALLOW_NEWER_DATABASE=true` lets it start anyway. See [An older version will not start](/self-hosted/upgrading/#an-older-version-will-not-start).
 
 ## Limits
 

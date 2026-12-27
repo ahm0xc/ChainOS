@@ -7,6 +7,8 @@ export const env = createEnv({
     DATABASE_AUTH_TOKEN: z.string().optional().default(""),
     AUTO_MIGRATE: z.enum(["true", "false"]).default("false"),
     MIGRATIONS_DIR: z.string().default("drizzle"),
+    UPGRADE_BACKUPS: z.coerce.number().int().min(0).max(50).default(3),
+    ALLOW_NEWER_DATABASE: z.enum(["true", "false"]).default("false"),
     BETTER_AUTH_SECRET: z.string().min(32),
     BETTER_AUTH_URL: z.url(),
     BETTER_AUTH_API_KEY: z.string().optional(),

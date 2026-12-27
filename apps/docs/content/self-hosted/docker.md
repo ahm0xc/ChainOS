@@ -19,7 +19,7 @@ Open `http://localhost:5690` and [create your account](/self-hosted/first-steps/
 ```yaml title="docker-compose.yml"
 services:
   chainos:
-    image: ghcr.io/ahm0xc/chainos:latest
+    image: ghcr.io/ahm0xc/chainos:${CHAINOS_IMAGE_TAG:-latest}
     restart: unless-stopped
     ports:
       - "${PORT:-5690}:${PORT:-5690}"
@@ -67,14 +67,14 @@ docker compose pull
 docker compose up -d
 ```
 
-Database changes are applied when the new version starts.
+Database changes are applied when the new version starts, after a backup of the database. To go back to the version before, see [Roll back on Docker](/self-hosted/upgrading/#roll-back-on-docker).
 
 ## Pin a version
 
-`latest` follows the newest release. To stay on one version, set the image tag to a version number in `docker-compose.yml`:
+`latest` follows the newest release. To stay on one version, set `CHAINOS_IMAGE_TAG` to a version number in `.env`:
 
-```yaml
-image: ghcr.io/ahm0xc/chainos:0.1.1
+```sh
+CHAINOS_IMAGE_TAG=0.1.1
 ```
 
 ## Logs
