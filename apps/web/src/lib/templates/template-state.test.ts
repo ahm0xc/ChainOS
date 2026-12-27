@@ -162,10 +162,10 @@ test("a secret value left in the published graph is reported as a leak", async (
   expect(state.preview?.leaks.map((leak) => leak.kind)).toContain("secret-value");
 });
 
-test("an autosave costs four statements", async () => {
+test("an autosave costs three statements", async () => {
   const workflowId = await workflowOf("Autosaved");
   const { statements } = await statementsOf(() =>
     saveDraft(userId, { workflowId, revision: 0, graph: graphOf("two") }),
   );
-  expect(statements).toBe(4);
+  expect(statements).toBe(3);
 });
