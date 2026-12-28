@@ -51,14 +51,15 @@ A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS ha
 
 ### Databases and data
 
-| Plugin                                   | What it does                                                          |
-| ---------------------------------------- | --------------------------------------------------------------------- |
-| [PostgreSQL](/plugins/postgresql/)       | Read and change rows in your database, and start runs from new rows.  |
-| [Supabase](/plugins/supabase/)           | Work with your database, files, users and Edge Functions.             |
-| [Redis](/plugins/redis/)                 | Cache values, run queues, limit rates and react to data.              |
-| [Airtable](/plugins/airtable/)           | Read and change records, and react to new and changed ones.           |
-| [Google Sheets](/plugins/google-sheets/) | Read, add, update and clear rows in spreadsheets.                     |
-| [Meilisearch](/plugins/meilisearch/)     | Search and manage indexes and documents, and react to finished tasks. |
+| Plugin                                       | What it does                                                          |
+| -------------------------------------------- | --------------------------------------------------------------------- |
+| [PostgreSQL](/plugins/postgresql/)           | Read and change rows in your database, and start runs from new rows.  |
+| [Supabase](/plugins/supabase/)               | Work with your database, files, users and Edge Functions.             |
+| [Redis](/plugins/redis/)                     | Cache values, run queues, limit rates and react to data.              |
+| [Airtable](/plugins/airtable/)               | Read and change records, and react to new and changed ones.           |
+| [Google Sheets](/plugins/google-sheets/)     | Read, add, update and clear rows in spreadsheets.                     |
+| [Microsoft Excel](/plugins/microsoft-excel/) | Read and change rows, ranges and tables, and react to new rows.       |
+| [Meilisearch](/plugins/meilisearch/)         | Search and manage indexes and documents, and react to finished tasks. |
 
 ### Productivity and forms
 

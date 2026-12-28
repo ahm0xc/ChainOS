@@ -130,6 +130,7 @@ const sidebar: { label: string; groups: Group[] }[] = [
           "redis",
           "airtable",
           "google-sheets",
+          "microsoft-excel",
           "meilisearch",
         ]),
       },
