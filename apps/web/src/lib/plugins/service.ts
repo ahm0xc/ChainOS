@@ -69,6 +69,19 @@ function decryptValues(valuesEncrypted: string, name: string): InstallValues {
   }
 }
 
+function withSavedSecrets(
+  found: { plugin: string; type: string; name: string; valuesEncrypted: string },
+  values: Record<string, string>,
+) {
+  const stored = decryptValues(found.valuesEncrypted, found.name);
+  const merged = { ...values };
+  for (const field of typeOrThrow(found.plugin, found.type).fields) {
+    const saved = stored[field.name];
+    if (field.kind === "secret" && saved && !merged[field.name]?.trim()) merged[field.name] = saved;
+  }
+  return merged;
+}
+
 async function assertNameFree(projectId: string, name: string, exceptId?: string) {
   const [taken] = await db
     .select({ id: installedPlugin.id })
@@ -212,14 +225,31 @@ export async function updatePlugin(userId: string, input: UpdatePluginInput) {
   const name = input.name ?? found.name;
   if (input.values && isOAuth(found.plugin, found.type)) throw connectInApp(found.name);
   if (name !== found.name) await assertNameFree(found.projectId, name, found.id);
-  const valuesEncrypted = input.values
-    ? encryptSecret(JSON.stringify(cleanValues(found.plugin, found.type, input.values)))
+  const values =
+    input.values && input.keepSavedSecrets ? withSavedSecrets(found, input.values) : input.values;
+  const valuesEncrypted = values
+    ? encryptSecret(JSON.stringify(cleanValues(found.plugin, found.type, values)))
     : found.valuesEncrypted;
   await db
     .update(installedPlugin)
     .set({ name, valuesEncrypted, updatedAt: new Date() })
     .where(eq(installedPlugin.id, found.id));
   return { id: found.id, name, plugin: found.plugin, type: found.type };
+}
+
+export async function pluginSettingsOf(userId: string, installedPluginId: string) {
+  const found = await ownedPlugin(userId, installedPluginId);
+  if (isOAuth(found.plugin, found.type)) throw connectInApp(found.name);
+  const stored = decryptValues(found.valuesEncrypted, found.name);
+  const values: InstallValues = {};
+  const savedSecrets: string[] = [];
+  for (const field of typeOrThrow(found.plugin, found.type).fields) {
+    const saved = stored[field.name];
+    if (!saved) continue;
+    if (field.kind === "secret") savedSecrets.push(field.name);
+    else values[field.name] = saved;
+  }
+  return { values, savedSecrets };
 }
 
 export async function deletePlugin(userId: string, installedPluginId: string) {
@@ -243,7 +273,10 @@ export async function testPlugin(userId: string, input: TestPluginInput) {
     const found = await ownedPlugin(userId, input.installedPluginId);
     plugin = found.plugin;
     type = found.type;
-    values = decryptValues(found.valuesEncrypted, found.name);
+    if (input.values && isOAuth(plugin, type)) throw connectInApp(found.name);
+    values = input.values
+      ? cleanValues(plugin, type, withSavedSecrets(found, input.values))
+      : decryptValues(found.valuesEncrypted, found.name);
   } else {
     await ownedProject(userId, input.projectId);
     plugin = input.plugin;
