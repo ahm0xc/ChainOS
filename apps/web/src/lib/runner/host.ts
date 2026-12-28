@@ -9,6 +9,7 @@ import { saveRefreshedValues } from "~/lib/plugins/service";
 import { maxStoredValueBytes } from "~/lib/storage/schemas";
 
 import { respondToHeldRequest } from "./held-requests";
+import { runMysqlQuery } from "./mysql";
 import { runPostgresQuery } from "./postgres";
 
 const maxDepth = 5;
@@ -117,6 +118,7 @@ export function createHost(context: RunContext, executeChild: ExecuteChild): Eng
     storage: createProjectStorage(projectId),
     files: createRunFiles({ projectId, runId: context.rootRunId }),
     postgres: runPostgresQuery,
+    mysql: runMysqlQuery,
     async runWorkflow(workflowId, input, signal) {
       if (context.depth + 1 >= maxDepth) {
         throw new Error(`Workflows can call each other at most ${maxDepth} levels deep.`);

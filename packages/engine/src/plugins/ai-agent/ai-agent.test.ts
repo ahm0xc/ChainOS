@@ -5,7 +5,7 @@ import type { GraphEdge, GraphNode, JsonValue, WorkflowGraph } from "../../graph
 import { runSingleNode } from "../../run-single-node.ts";
 import { toolParametersOf, toolSchemaOf } from "../../tools.ts";
 import { defaultLimits } from "../../types.ts";
-import type { EngineHost, StepRecord } from "../../types.ts";
+import type { EngineHost, ExecuteResult, ResumeInput, StepRecord } from "../../types.ts";
 import { validateGraph } from "../../validate.ts";
 import type { InstalledPlugin } from "../contract.ts";
 import { toolResultText } from "./agent.ts";
@@ -17,6 +17,7 @@ let server: ReturnType<typeof Bun.serve>;
 let replies: Reply[] = [];
 let requests: ChatRequest[] = [];
 let flakyCalls = 0;
+let sent: string[] = [];
 
 beforeAll(() => {
   server = Bun.serve({
@@ -30,6 +31,10 @@ beforeAll(() => {
         return flakyCalls === 1
           ? Response.json({ error: "busy" }, { status: 503 })
           : Response.json({ ok: true });
+      }
+      if (url.pathname === "/send") {
+        sent.push(url.searchParams.get("to") ?? "");
+        return Response.json({ delivered: true });
       }
       const body = (await request.json()) as ChatRequest;
       requests.push(body);
@@ -49,6 +54,7 @@ beforeEach(() => {
   replies = [];
   requests = [];
   flakyCalls = 0;
+  sent = [];
 });
 
 function answer(text: string): Reply {
@@ -161,7 +167,12 @@ function createHost() {
   return { host, store };
 }
 
-async function run(graph: WorkflowGraph, host = createHost().host, question = "Weather in Oslo?") {
+async function run(
+  graph: WorkflowGraph,
+  host = createHost().host,
+  question = "Weather in Oslo?",
+  resume?: ResumeInput,
+) {
   const steps: StepRecord[] = [];
   const result = await executeWorkflow({
     graph,
@@ -171,11 +182,63 @@ async function run(graph: WorkflowGraph, host = createHost().host, question = "W
     installedPlugins: installedPlugins(),
     host,
     limits: { ...defaultLimits, allowPrivateNetwork: true },
+    resume,
     onStep: (step) => {
       steps.push(step);
     },
   });
   return { result, steps };
+}
+
+type Waiting = Extract<ExecuteResult, { status: "waiting" }>;
+
+function waitingOf(result: ExecuteResult): Waiting {
+  if (result.status !== "waiting") throw new Error(`The run is ${result.status}, not waiting.`);
+  return result;
+}
+
+function approvalIdOf(waiting: Waiting) {
+  const { request } = waiting.wait;
+  if (request.kind !== "approval") throw new Error("The run is not waiting for an approval.");
+  return request.approval.id;
+}
+
+// What a pause saves goes through JSON, as it does when the app writes it to the database and a new process reads it.
+function decide(
+  waiting: Waiting,
+  graph: WorkflowGraph,
+  decision: "approve" | "reject",
+  reason: string | null = null,
+  host = createHost().host,
+) {
+  const saved = JSON.parse(
+    JSON.stringify({ journal: waiting.journal, wait: waiting.wait }),
+  ) as Pick<ResumeInput, "journal" | "wait">;
+  return run(graph, host, "Weather in Oslo?", {
+    ...saved,
+    payload: {
+      resumedBy: "approval",
+      data: { approvalId: approvalIdOf(waiting), decision, reason, decidedBy: "Dana", via: "app" },
+    },
+  });
+}
+
+function sendTool(): GraphNode {
+  return {
+    ...node("send", "http_request", {
+      url: `${baseUrl()}/send`,
+      method: "POST",
+      query: [{ key: "to", value: '{{ fromAI("to", "Who to send it to") }}' }],
+    }),
+    needsApproval: true,
+  };
+}
+
+function approvalGraph(config: Record<string, JsonValue> = {}): WorkflowGraph {
+  const graph = agentGraph(config);
+  graph.nodes.push(sendTool());
+  graph.edges.push(edge("agent_1", "send", "tools"));
+  return graph;
 }
 
 function outputOf(steps: StepRecord[], nodeId: string) {
@@ -413,6 +476,336 @@ describe("tool parameters", () => {
     const text = toolResultText({ output: "x".repeat(30_000), error: null });
     expect(text.length).toBeLessThan(20_100);
     expect(text).toContain("30000 characters in all");
+  });
+});
+
+describe("tool approval", () => {
+  test("a tool that asks for approval pauses the run before it runs", async () => {
+    replies = [callTools({ name: "send", args: { to: "dana@example.com" } })];
+    const { result, steps } = await run(approvalGraph());
+
+    const waiting = waitingOf(result);
+    expect(sent).toEqual([]);
+    expect(steps.map((step) => step.nodeId)).toEqual(["start"]);
+    expect(waiting.wait.nodeId).toBe("agent_1");
+    expect(waiting.wait.request).toMatchObject({
+      kind: "approval",
+      approval: { tool: "send", nodeId: "send", args: { to: "dana@example.com" } },
+    });
+  });
+
+  test("approving runs the tool with the model's arguments and the agent carries on", async () => {
+    const graph = approvalGraph();
+    replies = [callTools({ name: "send", args: { to: "dana@example.com" } })];
+    const paused = await run(graph);
+    const waiting = waitingOf(paused.result);
+
+    replies = [answer("Sent.")];
+    const { result, steps } = await decide(waiting, graph, "approve");
+
+    expect(result.status).toBe("success");
+    expect(result.output).toEqual({ answer: "Sent." });
+    expect(sent).toEqual(["dana@example.com"]);
+    expect(steps.map((step) => step.nodeId)).toEqual(["send", "agent_1", "after"]);
+    expect(steps[0]?.approval).toMatchObject({
+      id: approvalIdOf(waiting),
+      decision: "approved",
+      decidedBy: "Dana",
+      via: "app",
+      reason: null,
+    });
+    expect(steps[1]?.approval).toBeUndefined();
+
+    const agentOutput = outputOf(steps, "agent_1");
+    expect(agentOutput.turns).toBe(2);
+    expect(agentOutput.usage).toEqual({ promptTokens: 30, completionTokens: 13, totalTokens: 43 });
+    expect(agentOutput.steps).toMatchObject([
+      {
+        tool: "send",
+        args: { to: "dana@example.com" },
+        error: null,
+        approval: { decision: "approved", decidedBy: "Dana", via: "app", reason: null },
+      },
+    ]);
+    expect(requests).toHaveLength(2);
+    expect(requests[1]?.messages.slice(0, 2)).toEqual([
+      { role: "user", content: "Weather in Oslo?" },
+      {
+        role: "assistant",
+        content: null,
+        tool_calls: [
+          {
+            id: "call_0",
+            type: "function",
+            function: { name: "send", arguments: '{"to":"dana@example.com"}' },
+          },
+        ],
+      },
+    ]);
+    expect(requests[1]?.messages[2]).toMatchObject({ role: "tool", tool_call_id: "call_0" });
+  });
+
+  test("rejecting skips the tool and tells the model why", async () => {
+    const graph = approvalGraph();
+    replies = [callTools({ name: "send", args: { to: "dana@example.com" } })];
+    const waiting = waitingOf((await run(graph)).result);
+
+    replies = [answer("I did not send it.")];
+    const { result, steps } = await decide(waiting, graph, "reject", "Wrong address");
+
+    expect(result.status).toBe("success");
+    expect(sent).toEqual([]);
+    const message = "A person rejected this tool call, so it did not run. Reason: Wrong address";
+    expect(requests[1]?.messages.at(-1)).toEqual({
+      role: "tool",
+      tool_call_id: "call_0",
+      content: JSON.stringify({ error: message }),
+    });
+    expect(steps.map((step) => [step.nodeId, step.status])).toEqual([
+      ["send", "error"],
+      ["agent_1", "success"],
+      ["after", "success"],
+    ]);
+    expect(steps[0]).toMatchObject({
+      input: { to: "dana@example.com" },
+      error: message,
+      approval: { decision: "rejected", decidedBy: "Dana", reason: "Wrong address" },
+    });
+    expect(outputOf(steps, "agent_1").steps).toMatchObject([
+      {
+        tool: "send",
+        output: null,
+        error: message,
+        approval: { decision: "rejected", decidedBy: "Dana", reason: "Wrong address" },
+      },
+    ]);
+  });
+
+  test("an approval nobody answers in time counts as rejected", async () => {
+    const graph = approvalGraph({ approvalLimitAmount: "2", approvalLimitUnit: "hours" });
+    replies = [callTools({ name: "send", args: { to: "dana@example.com" } })];
+    const before = Date.now();
+    const waiting = waitingOf((await run(graph)).result);
+    const until = waiting.wait.request.until ?? 0;
+    expect(until).toBeGreaterThanOrEqual(before + 2 * 60 * 60_000);
+    expect(until).toBeLessThanOrEqual(Date.now() + 2 * 60 * 60_000);
+
+    replies = [answer("Nobody answered.")];
+    const { result, steps } = await run(graph, undefined, undefined, {
+      journal: waiting.journal,
+      wait: waiting.wait,
+      payload: { resumedBy: "timeout" },
+    });
+
+    expect(result.status).toBe("success");
+    expect(sent).toEqual([]);
+    expect(steps[0]?.approval).toMatchObject({
+      decision: "rejected",
+      decidedBy: null,
+      via: "timeout",
+    });
+  });
+
+  test("a resume that is not a decision on this request does not run the tool", async () => {
+    const graph = approvalGraph();
+    replies = [callTools({ name: "send", args: { to: "dana@example.com" } })];
+    const waiting = waitingOf((await run(graph)).result);
+
+    const payloads: JsonValue[] = [
+      { resumedBy: "manual" },
+      { resumedBy: "approval", data: { approvalId: "another", decision: "approve" } },
+    ];
+    for (const payload of payloads) {
+      replies = [answer("Not sent.")];
+      const { result } = await run(graph, undefined, undefined, {
+        journal: structuredClone(waiting.journal),
+        wait: waiting.wait,
+        payload,
+      });
+      expect(result.status).toBe("success");
+    }
+    expect(sent).toEqual([]);
+  });
+
+  test("tools that do not ask for approval run without a pause, before and after one", async () => {
+    const graph = approvalGraph();
+    replies = [
+      callTools({ name: "weather", args: { city: "Oslo" } }),
+      callTools(
+        { name: "send", args: { to: "dana@example.com" } },
+        { name: "weather", args: { city: "Rome" } },
+      ),
+    ];
+    const paused = await run(graph);
+    const waiting = waitingOf(paused.result);
+    expect(paused.steps.map((step) => step.nodeId)).toEqual(["start", "weather"]);
+
+    replies = [answer("Done.")];
+    const { result, steps } = await decide(waiting, graph, "approve");
+
+    expect(result.status).toBe("success");
+    expect(sent).toEqual(["dana@example.com"]);
+    expect(steps.map((step) => step.nodeId)).toEqual(["send", "weather", "agent_1", "after"]);
+    expect(steps[1]?.output).toEqual({ city: "Rome", degrees: 21 });
+    expect(new Set([...paused.steps, ...steps].map((step) => step.seq)).size).toBe(6);
+    const agentOutput = outputOf(steps, "agent_1");
+    expect(agentOutput.turns).toBe(3);
+    expect(
+      (agentOutput.steps as JsonValue[]).map((step) => (step as { tool: string }).tool),
+    ).toEqual(["weather", "send", "weather"]);
+    expect((agentOutput.steps as { output: JsonValue }[])[0]?.output).toEqual({
+      city: "Oslo",
+      degrees: 21,
+    });
+  });
+
+  test("each call of an approval tool asks again", async () => {
+    const graph = approvalGraph();
+    replies = [
+      callTools(
+        { name: "send", args: { to: "a@example.com" } },
+        { name: "send", args: { to: "b@example.com" } },
+      ),
+    ];
+    const first = waitingOf((await run(graph)).result);
+    const second = waitingOf((await decide(first, graph, "approve")).result);
+    expect(sent).toEqual(["a@example.com"]);
+    expect(approvalIdOf(second)).not.toBe(approvalIdOf(first));
+    expect(second.wait.request).toMatchObject({ approval: { args: { to: "b@example.com" } } });
+
+    replies = [answer("Both sent.")];
+    const { result, steps } = await decide(second, graph, "approve");
+    expect(result.status).toBe("success");
+    expect(sent).toEqual(["a@example.com", "b@example.com"]);
+    expect(requests).toHaveLength(2);
+    expect(outputOf(steps, "agent_1").steps).toMatchObject([
+      { args: { to: "a@example.com" }, approval: { decision: "approved" } },
+      { args: { to: "b@example.com" }, approval: { decision: "approved" } },
+    ]);
+  });
+
+  test("a retry after an approval does not run the approved tool again", async () => {
+    const graph = approvalGraph();
+    const agentNode = graph.nodes.find((item) => item.id === "agent_1")!;
+    agentNode.retry = { maxTries: 2, waitMs: 0 };
+    replies = [callTools({ name: "send", args: { to: "dana@example.com" } })];
+    const waiting = waitingOf((await run(graph)).result);
+
+    replies = [() => ({ choices: [] }), answer("Sent once.")];
+    const { result, steps } = await decide(waiting, graph, "approve");
+
+    expect(result.status).toBe("success");
+    expect(sent).toEqual(["dana@example.com"]);
+    expect(steps.filter((step) => step.nodeId === "send")).toHaveLength(1);
+    expect(requests[2]?.messages.map((message) => (message as { role: string }).role)).toEqual([
+      "user",
+      "assistant",
+      "tool",
+    ]);
+    const agentOutput = outputOf(steps, "agent_1");
+    expect(agentOutput.steps).toHaveLength(1);
+    expect(agentOutput.usage).toEqual({ promptTokens: 30, completionTokens: 13, totalTokens: 43 });
+  });
+
+  test("a graph without approval tools keeps no journal and never waits", async () => {
+    const graph = approvalGraph();
+    delete graph.nodes.find((item) => item.id === "send")!.needsApproval;
+    replies = [callTools({ name: "send", args: { to: "dana@example.com" } }), answer("Sent.")];
+    const { result, steps } = await run(graph);
+
+    expect(result.status).toBe("success");
+    expect(sent).toEqual(["dana@example.com"]);
+    expect(steps.map((step) => step.nodeId)).toEqual(["start", "send", "agent_1", "after"]);
+    expect(steps.every((step) => step.approval === undefined)).toBe(true);
+    expect(outputOf(steps, "agent_1").steps).toEqual([
+      {
+        tool: "send",
+        args: { to: "dana@example.com" },
+        output: steps[1]?.output ?? null,
+        error: null,
+      },
+    ]);
+  });
+
+  test("secrets in the arguments are hidden in the pending request", async () => {
+    const graph = approvalGraph();
+    replies = [callTools({ name: "send", args: { to: "sk-test-secret-key" } })];
+    const waiting = waitingOf((await run(graph)).result);
+
+    expect(JSON.stringify(waiting.wait.request)).not.toContain("sk-test-secret-key");
+    replies = [answer("Sent.")];
+    await decide(waiting, graph, "approve");
+    expect(sent).toEqual(["sk-test-secret-key"]);
+  });
+
+  test("testing the agent alone cannot ask for approval", async () => {
+    replies = [callTools({ name: "send", args: { to: "dana@example.com" } })];
+    const result = await runSingleNode({
+      graph: approvalGraph(),
+      nodeId: "agent_1",
+      scope: { trigger: { question: "Send it" }, nodes: {}, loop: null },
+      secrets: {},
+      installedPlugins: installedPlugins(),
+      host: createHost().host,
+      limits: { ...defaultLimits, allowPrivateNetwork: true },
+    });
+
+    expect(result.status).toBe("error");
+    expect(result.error).toContain("would pause the run here");
+    expect(sent).toEqual([]);
+  });
+
+  test("approval inside an agent that is itself a tool is refused", async () => {
+    const graph = approvalGraph();
+    graph.nodes.push(
+      node("helper", "ai_agent.agent", {
+        plugin: "model_1",
+        model: "test-model",
+        prompt: '{{ fromAI("task", "What the helper should do") }}',
+      }),
+    );
+    graph.edges = graph.edges.filter((item) => item.target !== "send");
+    graph.edges.push(edge("agent_1", "helper", "tools"), edge("helper", "send", "tools"));
+
+    expect(validateGraph(graph).map((issue) => issue.message)).toEqual([
+      "send: Approval cannot be asked for inside helper, because another agent uses it as a tool. Ask for approval on helper instead.",
+    ]);
+
+    replies = [
+      callTools({ name: "helper", args: { task: "Send it" } }),
+      callTools({ name: "send", args: { to: "dana@example.com" } }),
+      answer("The helper could not send it."),
+    ];
+    const { result, steps } = await run(graph);
+    expect(result.status).toBe("success");
+    expect(sent).toEqual([]);
+    expect(steps.find((step) => step.nodeId === "helper")?.error).toBe(
+      "helper cannot ask for approval while another agent uses it as a tool. Ask for approval on helper instead.",
+    );
+  });
+
+  test("an agent used as a tool can itself ask for approval", async () => {
+    const graph = agentGraph();
+    graph.nodes.push({
+      ...node("helper", "ai_agent.agent", {
+        plugin: "model_1",
+        model: "test-model",
+        prompt: '{{ fromAI("task", "What the helper should do") }}',
+      }),
+      needsApproval: true,
+    });
+    graph.edges.push(edge("agent_1", "helper", "tools"));
+    expect(validateGraph(graph)).toEqual([]);
+
+    replies = [callTools({ name: "helper", args: { task: "Look it up" } })];
+    const waiting = waitingOf((await run(graph)).result);
+    expect(requests).toHaveLength(1);
+
+    replies = [answer("Looked up."), answer("The helper looked it up.")];
+    const { result, steps } = await decide(waiting, graph, "approve");
+    expect(result.status).toBe("success");
+    expect(steps.map((step) => step.nodeId)).toEqual(["helper", "agent_1", "after"]);
+    expect(requests[1]?.messages).toEqual([{ role: "user", content: "Look it up" }]);
   });
 });
 

@@ -123,7 +123,7 @@ export async function handleWebhook(request: Request, token: string, mode: "live
       workflowId: workflow.id,
       projectId: workflow.projectId,
       isActive: workflow.isActive,
-      draftGraph: workflow.draftGraph,
+      graph: mode === "live" ? workflowSnapshot.graph : workflow.draftGraph,
       publishedSnapshotId: workflow.publishedSnapshotId,
       workflowDeletedAt: workflow.deletedAt,
       projectDeletedAt: project.deletedAt,
@@ -131,19 +131,12 @@ export async function handleWebhook(request: Request, token: string, mode: "live
     .from(workflowTrigger)
     .innerJoin(workflow, eq(workflow.id, workflowTrigger.workflowId))
     .innerJoin(project, eq(project.id, workflow.projectId))
+    .leftJoin(workflowSnapshot, eq(workflowSnapshot.id, workflow.publishedSnapshotId))
     .where(eq(workflowTrigger.token, token));
   if (!found || found.workflowDeletedAt || found.projectDeletedAt) return notFound();
-
-  let graph: WorkflowGraph = found.draftGraph;
-  if (mode === "live") {
-    if (!found.isActive || !found.publishedSnapshotId) return notFound();
-    const [snapshot] = await db
-      .select({ graph: workflowSnapshot.graph })
-      .from(workflowSnapshot)
-      .where(eq(workflowSnapshot.id, found.publishedSnapshotId));
-    if (!snapshot) return notFound();
-    graph = snapshot.graph;
-  }
+  if (mode === "live" && (!found.isActive || !found.publishedSnapshotId)) return notFound();
+  const graph: WorkflowGraph | null = found.graph;
+  if (!graph) return notFound();
 
   const node = graph.nodes.find((item) => item.id === found.nodeId);
   const definition = node ? nodeOf(node.type) : null;
@@ -219,7 +212,9 @@ export async function handleWebhook(request: Request, token: string, mode: "live
 
   let started = false;
   try {
-    if (!(await hasQueueRoom(found.workflowId))) return queueFull();
+    // A live request is admitted by enqueueIfRoom alone. A test request is checked here first,
+    // so that a full queue does not use up the listener.
+    if (mode === "test" && !(await hasQueueRoom(found.workflowId))) return queueFull();
 
     const testListener = mode === "test" ? takeTestListener(token) : null;
     if (mode === "test" && !testListener) return notFound();

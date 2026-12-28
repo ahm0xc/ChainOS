@@ -3,7 +3,13 @@ import type { z } from "zod";
 import type { Evaluate } from "../expressions.ts";
 import type { GraphNode, JsonValue } from "../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../http.ts";
-import type { EngineHost, EngineLimits, WaitRequest, WebhookResponse } from "../types.ts";
+import type {
+  EngineHost,
+  EngineLimits,
+  ToolApproval,
+  WaitRequest,
+  WebhookResponse,
+} from "../types.ts";
 import type { FileValue } from "./files.ts";
 import type { OutputShape } from "./output.ts";
 import type { SetupDefinition } from "./setup.ts";
@@ -155,10 +161,42 @@ export type PluginPostgres = {
   query: (input: PluginPostgresRequest) => Promise<PostgresResult>;
 };
 
+export type MysqlSslMode = "disable" | "prefer" | "require" | "verify-full";
+
+export type MysqlConnection = {
+  host: string;
+  port: number;
+  database: string;
+  user: string;
+  password: string;
+  ssl: MysqlSslMode;
+};
+
+export type MysqlResult = {
+  rows: Record<string, JsonValue>[];
+  rowCount: number;
+  fields: { name: string; type: string }[];
+  truncated: boolean;
+  insertId: number | string | null;
+};
+
+export type PluginMysqlRequest = {
+  connection: MysqlConnection;
+  text: string;
+  params?: JsonValue[];
+  maxRows?: number;
+  timeoutMs?: number;
+};
+
+export type PluginMysql = {
+  query: (input: PluginMysqlRequest) => Promise<MysqlResult>;
+};
+
 export type PluginContext = {
   http: PluginHttp;
   net: PluginNet;
   postgres: PluginPostgres;
+  mysql: PluginMysql;
   files: PluginFiles;
   storage: PluginStorage;
   limits: EngineLimits;
@@ -172,7 +210,8 @@ export type NodeTool = {
   nodeId: string;
   description: string;
   parameters: { [key: string]: JsonValue };
-  call: (args: { [key: string]: JsonValue }) => Promise<NodeToolResult>;
+  needsApproval: boolean;
+  call: (args: { [key: string]: JsonValue }, approval?: ToolApproval) => Promise<NodeToolResult>;
 };
 
 export type NodeContext<TConfig> = PluginContext & {
@@ -307,6 +346,7 @@ export type InstallTestContext = {
   http: PluginHttp;
   net: PluginNet;
   postgres?: PluginPostgres;
+  mysql?: PluginMysql;
   signal?: AbortSignal;
 };
 

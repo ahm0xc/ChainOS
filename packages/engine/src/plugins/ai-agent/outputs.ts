@@ -19,6 +19,18 @@ const stepOutput = out.object(
     args: out.nullable(out.record("The arguments the agent passed, read with fromAI().")),
     output: out.unknown("What the tool node returned."),
     error: out.nullable(out.string("Why the tool failed. Empty when it worked.")),
+    approval: out.optional(
+      out.object(
+        {
+          decision: out.string("approved or rejected.", "approved"),
+          decidedBy: out.nullable(out.string("Who decided. Empty when nobody answered in time.")),
+          via: out.string("Where the decision came from: app, mcp, api or timeout.", "app"),
+          reason: out.nullable(out.string("The reason the person gave, if any.")),
+          decidedAt: out.string("When the decision was made.", "2027-01-31T09:00:00.000Z"),
+        },
+        "The decision on this call. Only on tools that ask for approval.",
+      ),
+    ),
   },
   "One tool call.",
 );

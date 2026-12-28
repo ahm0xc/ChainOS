@@ -170,11 +170,13 @@ choose_mode() {
 }
 
 mode=${CHAINOS_MODE:-}
+rollback=0
 for arg in "$@"; do
   case "$arg" in
     --user) mode=user ;;
     --isolated) mode=isolated ;;
-    *) fail "unknown option $arg. Use --user or --isolated." ;;
+    --rollback) rollback=1 ;;
+    *) fail "unknown option $arg. Use --user, --isolated or --rollback." ;;
   esac
 done
 case "$mode" in
@@ -185,7 +187,9 @@ esac
 printf '\n%sChainOS installer%s\n' "$bold" "$reset"
 
 version=${CHAINOS_VERSION:-latest}
-if [ "$version" = "latest" ] && command -v curl >/dev/null 2>&1; then
+if [ "$rollback" -eq 1 ]; then
+  version=${CHAINOS_VERSION:-}
+elif [ "$version" = "latest" ] && command -v curl >/dev/null 2>&1; then
   latest_url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$repo/releases/latest" 2>/dev/null || true)
   case "$latest_url" in
     */releases/tag/*) version=${latest_url##*/} ;;
@@ -203,7 +207,10 @@ if [ "$version" = "latest" ]; then
 else
   target_name="ChainOS $version"
 fi
-if [ -z "$installed_version" ]; then
+if [ "$rollback" -eq 1 ]; then
+  [ -n "$installed_version" ] || fail "ChainOS is not installed, so there is nothing to roll back."
+  printf '%sRolling ChainOS back from %s%s\n' "$bold" "$installed_version" "$reset"
+elif [ -z "$installed_version" ]; then
   printf '%sInstalling %s%s\n' "$bold" "$target_name" "$reset"
 elif [ "$installed_version" = "$version" ]; then
   printf '%sReinstalling %s%s\n' "$bold" "$target_name" "$reset"
@@ -270,6 +277,33 @@ if [ "$mode" = isolated ]; then
   ok "Runs isolated as the chainos system user"
 else
   ok "Runs as $service_user"
+fi
+
+db_url=
+[ ! -f "$env_file" ] || db_url=$(sed -n 's/^DATABASE_URL=//p' "$env_file")
+case "$db_url" in
+  "") db_file=$data_dir/chainos.db ;;
+  file:/*) db_file=${db_url#file:} ;;
+  *) db_file= ;;
+esac
+
+if [ "$rollback" -eq 1 ]; then
+  [ -n "$db_file" ] || fail "a rollback restores a SQLite file with an absolute path, and DATABASE_URL in $env_file is $db_url. Restore the database with your database server's own backups."
+  backups_dir=$(dirname "$db_file")/backups
+  backup=${CHAINOS_BACKUP:-}
+  if [ -z "$backup" ] && [ -d "$backups_dir" ]; then
+    backup=$(ls -1 "$backups_dir" | grep '^chainos-[0-9]\{8\}T[0-9]\{6\}Z-from-.*\.db$' | sort | tail -n 1 || true)
+  fi
+  [ -n "$backup" ] || fail "there are no backups in $backups_dir. ChainOS makes one each time a new version changes the database."
+  backup=$(basename "$backup")
+  backup_version=$(printf '%s' "$backup" | sed -n 's/^chainos-[0-9TZ]*-from-\(.*\)\.db$/\1/p')
+  [ -n "$backup_version" ] && [ -f "$backups_dir/$backup" ] || fail "$backup is not a backup in $backups_dir."
+  if [ -z "$version" ]; then
+    [ "$backup_version" != unknown ] || fail "$backup does not record the version it was made on. Run this again with CHAINOS_VERSION set to the version you ran before the upgrade, for example CHAINOS_VERSION=v0.1.35."
+    version=$backup_version
+  fi
+  target_name="ChainOS $version"
+  ok "Found the backup $backup, made on $backup_version"
 fi
 
 node_bin=${CHAINOS_NODE:-}
@@ -340,7 +374,9 @@ ok "Unpacked the archive"
 [ -f "$tmp/app/server/index.mjs" ] || fail "the downloaded archive is not a ChainOS release."
 ok "Checked that it is a ChainOS release"
 
-if [ -d "$app_dir" ]; then
+if [ "$rollback" -eq 1 ]; then
+  step 4 "Restoring the backup and installing $target_name in $app_dir"
+elif [ -d "$app_dir" ]; then
   step 4 "Upgrading the install in $app_dir"
 else
   step 4 "Installing to $app_dir"
@@ -368,6 +404,35 @@ if [ -f "$data_dir/chainos.db" ]; then
   ok "Kept your data in $data_dir"
 else
   ok "Data directory ready at $data_dir"
+fi
+
+version_record=
+[ -z "$db_file" ] || version_record=$(dirname "$db_file")/chainos.version
+
+if [ "$rollback" -eq 1 ]; then
+  systemctl stop chainos 2>/dev/null || true
+  ok "Stopped ChainOS"
+  if [ -f "$db_file" ]; then
+    replaced=$backups_dir/replaced-$(date -u +%Y%m%dT%H%M%SZ)
+    mkdir -p "$replaced"
+    for file in "$db_file" "$db_file-wal" "$db_file-shm"; do
+      [ ! -f "$file" ] || mv "$file" "$replaced/"
+    done
+    chown -R "$service_user:$service_group" "$replaced"
+    ok "Moved the current database to $replaced"
+  fi
+  cp "$backups_dir/$backup" "$db_file"
+  echo "$version" >"$version_record"
+  chown "$service_user:$service_group" "$db_file" "$version_record"
+  ok "Restored the database from $backup"
+elif [ -n "$version_record" ] && [ -f "$db_file" ] && [ ! -f "$version_record" ]; then
+  case "$installed_version" in
+    "" | unknown | latest) ;;
+    *)
+      echo "$installed_version" >"$version_record"
+      chown "$service_user:$service_group" "$version_record"
+      ;;
+  esac
 fi
 
 rm -rf "$app_dir"
@@ -493,3 +558,4 @@ echo "  Settings  $env_file (see $app_dir/.env.example for every option)"
 echo "  Data      $data_dir"
 echo "  Logs      journalctl -u chainos -f"
 echo "  Upgrade   run this installer again"
+echo "  Roll back run this installer again with --rollback"

@@ -12,6 +12,7 @@ import type {
   PendingWait,
   RunJournal,
   StepRecord,
+  ToolApproval,
   WaitRequest,
 } from "./types.ts";
 import { hasCycle } from "./validate.ts";
@@ -34,6 +35,14 @@ function nodeFailure(message: string, nodeId: string): NodeFailure {
 
 function suspensionOf(request: WaitRequest, state: JsonValue): Suspension {
   return { isSuspension: true, request, state };
+}
+
+function rejectionOf(approval: ToolApproval) {
+  const outcome =
+    approval.via === "timeout"
+      ? "Nobody answered the approval request in time, so this tool call was rejected and did not run."
+      : "A person rejected this tool call, so it did not run.";
+  return approval.reason ? `${outcome} Reason: ${approval.reason}` : outcome;
 }
 
 function isNodeFailure(error: unknown): error is NodeFailure {
@@ -201,7 +210,10 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
   const { redactor } = runner;
   const resume = options.resume ?? null;
   // Only runs that can pause keep every node result, so other runs hold no more memory than before.
-  const journaling = graph.nodes.some((node) => registry.nodeOf(node.type)?.suspends);
+  const journaling = graph.nodes.some(
+    (node) =>
+      registry.nodeOf(node.type)?.suspends || (node.needsApproval && toolNodeIds.has(node.id)),
+  );
   // Branches run side by side, so a result is filed under the node's place in the graph, not the order it ran in.
   const journal: RunJournal = resume?.journal ?? {
     entries: {},
@@ -215,6 +227,8 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
   let seq = journal.seq;
   let recorded = journal.recorded;
   let emitQueue = Promise.resolve();
+  // A node that is retried after an approval gets the first result again, so one approval never runs a tool twice.
+  const decided = new Map<string, NodeToolResult>();
 
   function setNodeOutput(key: string, value: JsonValue) {
     runner.setNodeOutput(key, value);
@@ -223,7 +237,8 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
 
   function emit(step: StepRecord) {
     const run = emitQueue.then(async () => {
-      if (step.status !== "error" && recorded >= limits.maxRecordedSteps) return;
+      const isKept = step.status === "error" || step.approval !== undefined;
+      if (!isKept && recorded >= limits.maxRecordedSteps) return;
       recorded++;
       await options.onStep({
         ...step,
@@ -234,6 +249,15 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     });
     emitQueue = run.catch(() => undefined);
     return run;
+  }
+
+  // The request of an approval is kept where the app can show it, so it is cleaned like a step is.
+  function recordedRequest(request: WaitRequest): WaitRequest {
+    if (request.kind !== "approval") return request;
+    return {
+      ...request,
+      approval: { ...request.approval, args: redactor.json(request.approval.args) },
+    };
   }
 
   async function runLoop(
@@ -335,13 +359,56 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     args: ToolArgs,
     loopValue: JsonValue,
     path: string,
+    approval: ToolApproval | null,
   ): Promise<NodeToolResult> {
+    if (tool.needsApproval && !approval) {
+      throw new Error(`${tool.key} needs a person's approval before it runs.`);
+    }
+    const known = approval ? decided.get(approval.id) : undefined;
+    if (known) return known;
+    const result = await runTool(tool, args, loopValue, path, approval);
+    if (approval) decided.set(approval.id, result);
+    return result;
+  }
+
+  async function runTool(
+    tool: GraphNode,
+    args: ToolArgs,
+    loopValue: JsonValue,
+    path: string,
+    approval: ToolApproval | null,
+  ): Promise<NodeToolResult> {
+    if (approval?.decision === "rejected") {
+      const message = rejectionOf(approval);
+      await emit({
+        nodeId: tool.id,
+        seq: seq++,
+        status: "error",
+        input: args,
+        output: null,
+        error: message,
+        startedAt: approval.requestedAt,
+        finishedAt: approval.decidedAt,
+        approval,
+      });
+      return { output: null, error: message };
+    }
     try {
-      const { output } = await executeNode(tool, loopValue, path, args);
+      const { output } = await executeNode(tool, loopValue, path, args, approval);
       return { output, error: null };
     } catch (error) {
       if (isNodeFailure(error)) return { output: null, error: error.message };
       throw error;
+    }
+  }
+
+  function forgetToolCalls(key: string) {
+    const prefix = `${key}/`;
+    for (const saved of Object.keys(journal.entries)) {
+      if (saved.startsWith(prefix)) delete journal.entries[saved];
+    }
+    for (const saved of Object.keys(journal.loops)) {
+      if (saved.startsWith(prefix)) delete journal.loops[saved];
     }
   }
 
@@ -350,6 +417,7 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     loopValue: JsonValue,
     path: string,
     toolArgs: ToolArgs | null = null,
+    approval: ToolApproval | null = null,
   ) {
     throwIfAborted();
     const key = path + node.id;
@@ -365,6 +433,7 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     const setInput = (value: JsonValue) => {
       input = value;
     };
+    const approved = approval ? { approval } : {};
     try {
       if (parked) throw suspensionOf(parked.request, parked.state);
       const definition = runner.definitionOf(node);
@@ -374,13 +443,21 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
         node,
         definition,
         registry,
-        call: (tool, args) => callTool(tool, args, loopValue, `${key}/${toolCalls++}/`),
+        call: (tool, args, decision) =>
+          callTool(tool, args, loopValue, `${key}/${toolCalls++}/`, decision ?? null),
       });
+      // The node kept the results of its earlier tool calls in what it saved, and it numbers the next ones from zero again.
+      if (resumed && tools.length > 0) forgetToolCalls(key);
       const pause: NodePause = {
         resumed: resumed
           ? { payload: resumed.payload, state: resumed.wait.state, startedAt }
           : null,
         suspend: (request, state = null) => {
+          if (toolArgs && request.kind === "approval") {
+            throw new Error(
+              `${node.key} cannot ask for approval while another agent uses it as a tool. Ask for approval on ${node.key} instead.`,
+            );
+          }
           if (toolArgs) {
             throw new Error(`${definition.label} cannot pause while an agent uses it as a tool.`);
           }
@@ -410,6 +487,7 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
         error: null,
         startedAt,
         finishedAt: Date.now(),
+        ...approved,
       });
       throwIfAborted();
       return { handles, output: result.output };
@@ -424,7 +502,7 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
           key,
           seq: stepSeq,
           startedAt,
-          request: error.request,
+          request: recordedRequest(error.request),
           state: error.state,
         };
         // A run waits for one thing at a time. A second node that pauses is kept and pauses again once the first is done.
@@ -446,6 +524,7 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
         error: message,
         startedAt,
         finishedAt: Date.now(),
+        ...approved,
       });
       if (node.onError === "stop") throw nodeFailure(message, node.id);
       const handles = [node.onError === "errorOutput" ? errorHandle : defaultHandle];

@@ -45,6 +45,7 @@ export function registerTools(server: McpServer, context: McpContext, tools: Too
         const started = Date.now();
         let status: "success" | "error" = "success";
         let failure: string | null = null;
+        const logActivity = context.logActivity();
         try {
           const structured = asStructured(await tool.run(context, args));
           return {
@@ -56,7 +57,7 @@ export function registerTools(server: McpServer, context: McpContext, tools: Too
           failure = errorMessage(error);
           return { content: [{ type: "text" as const, text: failure }], isError: true };
         } finally {
-          if (context.logActivity) {
+          if (await logActivity) {
             await recordActivity({
               userId: context.userId,
               clientId: context.clientId,

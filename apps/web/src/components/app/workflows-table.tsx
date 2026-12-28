@@ -232,6 +232,7 @@ export function WorkflowsTable({
                     projectSlug: workflow.projectSlug,
                     workflowId: workflow.id,
                   }}
+                  prefetch="hover"
                   className="focus-visible:outline-ring rounded-[4px] outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
                   onClick={(event) => event.stopPropagation()}
                 >

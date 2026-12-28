@@ -5,24 +5,24 @@
   --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --font-hand: "Caveat", "Bradley Hand", "Segoe Print", cursive;
 
-  --color-page: #121212;
-  --color-raised: #1c1c1f;
-  --color-ink: #edeef0;
-  --color-soft: #b5b8c0;
-  --color-muted: #8b8e98;
-  --color-faint: #5f626b;
-  --color-line: #2a2b30;
-  --color-accent: #3361ff;
-  --color-code: #9db0ff;
-  --color-horizon: #3652d9;
-  --color-glow: #d5dbf7;
-  --color-tint-deep: #1f2850;
-  --color-tint-pale: #c6cbe8;
-  --color-canvas: #161618;
-  --color-well: #0e0e10;
+  --color-page: #01040b;
+  --color-raised: #0c1424;
+  --color-ink: #eef1f4;
+  --color-soft: #b4bdd0;
+  --color-muted: #8591ab;
+  --color-faint: #55617d;
+  --color-line: #17213a;
+  --color-accent: #0e52ec;
+  --color-code: #6db8f9;
+  --color-glow: #e4eed2;
+  --color-sky: #108ef0;
+  --color-deep: #0a3eb7;
+  --color-night: #020a26;
+  --color-canvas: #050a16;
+  --color-well: #000207;
   --color-ok: #3ecf73;
-  --color-ok-soft: #12301f;
-  --color-ok-line: #1f5a37;
+  --color-ok-soft: #0c2a1f;
+  --color-ok-line: #1a5238;
   --color-bad: #f0616d;
   --color-bad-soft: #3a1a1e;
   --color-bad-line: #6b2a31;
@@ -33,11 +33,19 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
   --animate-rise: rise 0.7s var(--ease-out) both;
+  --animate-dawn: dawn 1.4s var(--ease-out) both;
 
   @keyframes rise {
     from {
       opacity: 0;
       transform: translateY(12px);
+    }
+  }
+
+  @keyframes dawn {
+    from {
+      opacity: 0;
+      transform: translateY(48px);
     }
   }
 }
@@ -49,6 +57,7 @@
     scroll-padding-top: 88px;
     background: var(--color-page);
     --solar-size: 1em;
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.55 .55 .55 0 -.325 .55 .55 .55 0 -.325 .55 .55 .55 0 -.325 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
   }
 
   body {
@@ -102,15 +111,73 @@
 }
 
 @layer components {
-  .hero-frame {
+  .ice-edge {
+    --r: max(760px, 115vw);
+    --sky: 340px;
+    --lift: 28px;
+    --rim: calc(var(--sky) + var(--r));
+    position: absolute;
+    inset: calc((var(--sky) + var(--lift)) * -1) 0 0;
+    pointer-events: none;
     background:
+      var(--grain),
       radial-gradient(
-        72% 96% at 50% 0%,
-        color-mix(in oklab, var(--color-glow) 72%, transparent),
-        transparent 72%
-      ),
-      var(--color-horizon);
-    mask-image: linear-gradient(black 80%, transparent);
+        circle var(--r) at 50% var(--rim) in oklch,
+        var(--color-page) calc(var(--r) - 360px),
+        var(--color-deep) calc(var(--r) - 170px),
+        var(--color-accent) calc(var(--r) - 80px),
+        var(--color-sky) calc(var(--r) - 30px),
+        var(--color-glow) calc(var(--r) - 6px),
+        var(--color-glow) var(--r),
+        var(--color-sky) calc(var(--r) + 20px),
+        var(--color-accent) calc(var(--r) + 64px),
+        var(--color-deep) calc(var(--r) + 130px),
+        var(--color-page) calc(var(--r) + 290px)
+      );
+    background-blend-mode: overlay, normal;
+    mask-image: linear-gradient(transparent, black 80px, black calc(100% - 120px), transparent);
+    animation: var(--animate-dawn);
+
+    @media (width >= 40rem) {
+      --lift: 40px;
+    }
+  }
+
+  .frame-dawn,
+  .frame-edge {
+    background-blend-mode: overlay, normal;
+  }
+
+  .frame-dawn {
+    background:
+      var(--grain),
+      radial-gradient(
+        85% 75% at 50% 110% in oklch,
+        var(--color-glow) 15%,
+        var(--color-sky) 34%,
+        var(--color-accent) 56%,
+        var(--color-deep) 78%,
+        var(--color-night)
+      );
+  }
+
+  .frame-edge {
+    --r: 1500px;
+    background:
+      var(--grain),
+      radial-gradient(
+        circle var(--r) at 28% calc(64% + var(--r)) in oklch,
+        var(--color-page) calc(var(--r) - 220px),
+        var(--color-deep) calc(var(--r) - 110px),
+        var(--color-accent) calc(var(--r) - 50px),
+        var(--color-sky) calc(var(--r) - 20px),
+        var(--color-glow) calc(var(--r) - 4px),
+        var(--color-glow) var(--r),
+        var(--color-sky) calc(var(--r) + 18px),
+        var(--color-accent) calc(var(--r) + 70px),
+        var(--color-deep) calc(var(--r) + 260px),
+        var(--color-night) calc(var(--r) + 520px)
+      );
   }
 
   .footer-horizon {
@@ -120,15 +187,17 @@
     pointer-events: none;
     background:
       linear-gradient(
-          90deg,
+          90deg in oklch,
           transparent,
-          color-mix(in oklab, var(--color-glow) 60%, var(--color-horizon)) 50%,
+          var(--color-sky) 30%,
+          var(--color-glow) 50%,
+          var(--color-sky) 70%,
           transparent
         )
         top / 100% 1px no-repeat,
       radial-gradient(
         50% 100% at 50% 0%,
-        color-mix(in oklab, var(--color-horizon) 26%, transparent),
+        color-mix(in oklab, var(--color-accent) 34%, transparent),
         transparent
       );
   }

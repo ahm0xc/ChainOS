@@ -66,6 +66,8 @@ const pageIcons: Record<string, ComponentType> = {
   "plugins/overview": BlocksIcon,
   "guides/agents/connect": PlugIcon,
   "guides/agents/tools": CpuIcon,
+  "guides/api/overview": KeyIcon,
+  "guides/api/reference": CodeIcon,
   "guides/reference/limits": SpeedometerMiddleIcon,
   "guides/reference/faq": QuestionCircleIcon,
   "cloud/overview": CloudIcon,

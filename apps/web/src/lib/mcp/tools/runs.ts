@@ -10,6 +10,7 @@ import { assertCanChangeTestConfig, nodeTestSourceOf } from "~/lib/mcp/node-test
 import * as nodeTest from "~/lib/runs/node-test";
 import type { NodeTestScopeResult } from "~/lib/runs/node-test-scope";
 import * as runs from "~/lib/runs/service";
+import { approvalReasonMax } from "~/lib/runs/types";
 import { getWorkflow } from "~/lib/workflows/service";
 
 import { additive, idempotent, projectRef, readOnly, workflowId } from "./shared";
@@ -83,6 +84,7 @@ async function runReport(userId: string, id: string, limit: number) {
       durationMs: step.finishedAt - step.startedAt,
       input: truncateJson(step.input, limit),
       output: truncateJson(step.output, limit),
+      ...(step.approval ? { approval: step.approval } : {}),
     })),
   };
 }
@@ -93,7 +95,7 @@ export const runTools = [
     title: "Run a workflow",
     description: [
       "Start a run and, by default, wait for it to finish and return each step result.",
-      "A run that reaches a long Wait node comes back with status waiting and waitingFor, which says what resumes it.",
+      "A run that reaches a long Wait node, or an AI Agent tool that needs approval, comes back with status waiting and waitingFor, which says what resumes it.",
       "mode draft runs the current draft (good for testing changes); mode published runs the published version.",
       "The trigger defaults to the Manual Trigger, or the only trigger. For a Webhook Trigger, input becomes the request body. A Schedule Trigger runs at once, with { scheduledAt, firedAt, cron, timezone } as the trigger unless input is given. A poll trigger runs at once with its sample item as the trigger unless input is given; pass one item shaped like the node's output.",
     ].join(" "),
@@ -295,14 +297,49 @@ export const runTools = [
   defineTool({
     name: "resume_run",
     title: "Resume a waiting run",
-    description:
+    description: [
       "Resume a run that is paused at a Wait node now, without waiting for its time, webhook call or form. The Wait node reports resumedBy manual.",
+      "A run whose waitingFor.kind is approval is paused because an AI Agent wants to call a tool that needs a person's approval; waitingFor.approval shows the tool and the arguments. Pass decision approve to run that call, or reject to skip it and tell the agent, with an optional reason, together with approvalId set to waitingFor.approval.id. Decide only as the user asked: approving runs the tool for real.",
+    ].join(" "),
     scope: "chainos:run",
-    input: z.object({ runId }),
+    input: z.object({
+      runId,
+      decision: z
+        .enum(["approve", "reject"])
+        .optional()
+        .describe("Needed when the run waits for an approval. Leave out for a Wait node."),
+      reason: z
+        .string()
+        .max(approvalReasonMax)
+        .optional()
+        .describe(
+          "Why. The agent reads it when the call is rejected, and the run history keeps it.",
+        ),
+      approvalId: z
+        .string()
+        .optional()
+        .describe(
+          "waitingFor.approval.id of the request being answered. Needed with decision, so a repeated or late call cannot decide a later request.",
+        ),
+    }),
     annotations: idempotent,
     run: async (context, args) => {
-      await runs.resumeRunNow(context.userId, args.runId);
-      return { resumed: true, runId: args.runId };
+      if (!args.decision) {
+        await runs.resumeRunNow(context.userId, args.runId);
+        return { resumed: true, runId: args.runId };
+      }
+      if (!args.approvalId) {
+        throw new Error(
+          "Pass approvalId with a decision. It is waitingFor.approval.id of the request you are answering, from get_run.",
+        );
+      }
+      const decided = await runs.decideApproval(
+        context.userId,
+        args.runId,
+        { decision: args.decision, reason: args.reason, approvalId: args.approvalId },
+        "mcp",
+      );
+      return { resumed: true, runId: args.runId, ...decided };
     },
   }),
   defineTool({

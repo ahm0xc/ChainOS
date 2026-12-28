@@ -39,11 +39,13 @@ import { Route as ApiTemplatesIndexRouteImport } from './routes/api/templates/in
 import { Route as ApiTemplatesTokenRouteImport } from './routes/api/templates/$token'
 import { Route as ApiTemplatesAllRouteImport } from './routes/api/templates/all'
 import { Route as ApiUpdatesCheckRouteImport } from './routes/api/updates/check'
+import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
 import { Route as appShellPProjectSlugRouteRouteImport } from './routes/(app)/_shell/p/$projectSlug/route'
 import { Route as appShellReviewTemplatesIndexRouteImport } from './routes/(app)/_shell/review-templates/index'
 import { Route as appShellReviewTemplatesVersionIdRouteImport } from './routes/(app)/_shell/review-templates/$versionId'
 import { Route as appShellSettingsIndexRouteImport } from './routes/(app)/_shell/settings/index'
 import { Route as appShellSettingsAccountRouteImport } from './routes/(app)/_shell/settings/account'
+import { Route as appShellSettingsApiKeysRouteImport } from './routes/(app)/_shell/settings/api-keys'
 import { Route as appShellSettingsBillingRouteImport } from './routes/(app)/_shell/settings/billing'
 import { Route as appShellSettingsTrashRouteImport } from './routes/(app)/_shell/settings/trash'
 import { Route as appShellTemplatesIndexRouteImport } from './routes/(app)/_shell/templates/index'
@@ -209,6 +211,11 @@ const ApiUpdatesCheckRoute = ApiUpdatesCheckRouteImport.update({
   path: '/api/updates/check',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
+  id: '/api/v1/$',
+  path: '/api/v1/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const appShellPProjectSlugRouteRoute =
   appShellPProjectSlugRouteRouteImport.update({
     id: '/p/$projectSlug',
@@ -235,6 +242,11 @@ const appShellSettingsIndexRoute = appShellSettingsIndexRouteImport.update({
 const appShellSettingsAccountRoute = appShellSettingsAccountRouteImport.update({
   id: '/account',
   path: '/account',
+  getParentRoute: () => appShellSettingsRouteRoute,
+} as any)
+const appShellSettingsApiKeysRoute = appShellSettingsApiKeysRouteImport.update({
+  id: '/api-keys',
+  path: '/api-keys',
   getParentRoute: () => appShellSettingsRouteRoute,
 } as any)
 const appShellSettingsBillingRoute = appShellSettingsBillingRouteImport.update({
@@ -363,11 +375,13 @@ export interface FileRoutesByFullPath {
   '/api/templates/$token': typeof ApiTemplatesTokenRoute
   '/api/templates/all': typeof ApiTemplatesAllRoute
   '/api/updates/check': typeof ApiUpdatesCheckRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/paywall/': typeof appPaywallIndexRoute
   '/api/templates/': typeof ApiTemplatesIndexRoute
   '/p/$projectSlug': typeof appShellPProjectSlugRouteRouteWithChildren
   '/review-templates/$versionId': typeof appShellReviewTemplatesVersionIdRoute
   '/settings/account': typeof appShellSettingsAccountRoute
+  '/settings/api-keys': typeof appShellSettingsApiKeysRoute
   '/settings/billing': typeof appShellSettingsBillingRoute
   '/settings/trash': typeof appShellSettingsTrashRoute
   '/templates/$templateId': typeof appShellTemplatesTemplateIdRoute
@@ -413,10 +427,12 @@ export interface FileRoutesByTo {
   '/api/templates/$token': typeof ApiTemplatesTokenRoute
   '/api/templates/all': typeof ApiTemplatesAllRoute
   '/api/updates/check': typeof ApiUpdatesCheckRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/paywall': typeof appPaywallIndexRoute
   '/api/templates': typeof ApiTemplatesIndexRoute
   '/review-templates/$versionId': typeof appShellReviewTemplatesVersionIdRoute
   '/settings/account': typeof appShellSettingsAccountRoute
+  '/settings/api-keys': typeof appShellSettingsApiKeysRoute
   '/settings/billing': typeof appShellSettingsBillingRoute
   '/settings/trash': typeof appShellSettingsTrashRoute
   '/templates/$templateId': typeof appShellTemplatesTemplateIdRoute
@@ -467,12 +483,14 @@ export interface FileRoutesById {
   '/api/templates/$token': typeof ApiTemplatesTokenRoute
   '/api/templates/all': typeof ApiTemplatesAllRoute
   '/api/updates/check': typeof ApiUpdatesCheckRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/(app)/_shell/': typeof appShellIndexRoute
   '/(app)/paywall/': typeof appPaywallIndexRoute
   '/api/templates/': typeof ApiTemplatesIndexRoute
   '/(app)/_shell/p/$projectSlug': typeof appShellPProjectSlugRouteRouteWithChildren
   '/(app)/_shell/review-templates/$versionId': typeof appShellReviewTemplatesVersionIdRoute
   '/(app)/_shell/settings/account': typeof appShellSettingsAccountRoute
+  '/(app)/_shell/settings/api-keys': typeof appShellSettingsApiKeysRoute
   '/(app)/_shell/settings/billing': typeof appShellSettingsBillingRoute
   '/(app)/_shell/settings/trash': typeof appShellSettingsTrashRoute
   '/(app)/_shell/templates/$templateId': typeof appShellTemplatesTemplateIdRoute
@@ -521,11 +539,13 @@ export interface FileRouteTypes {
     | '/api/templates/$token'
     | '/api/templates/all'
     | '/api/updates/check'
+    | '/api/v1/$'
     | '/paywall/'
     | '/api/templates/'
     | '/p/$projectSlug'
     | '/review-templates/$versionId'
     | '/settings/account'
+    | '/settings/api-keys'
     | '/settings/billing'
     | '/settings/trash'
     | '/templates/$templateId'
@@ -571,10 +591,12 @@ export interface FileRouteTypes {
     | '/api/templates/$token'
     | '/api/templates/all'
     | '/api/updates/check'
+    | '/api/v1/$'
     | '/paywall'
     | '/api/templates'
     | '/review-templates/$versionId'
     | '/settings/account'
+    | '/settings/api-keys'
     | '/settings/billing'
     | '/settings/trash'
     | '/templates/$templateId'
@@ -624,12 +646,14 @@ export interface FileRouteTypes {
     | '/api/templates/$token'
     | '/api/templates/all'
     | '/api/updates/check'
+    | '/api/v1/$'
     | '/(app)/_shell/'
     | '/(app)/paywall/'
     | '/api/templates/'
     | '/(app)/_shell/p/$projectSlug'
     | '/(app)/_shell/review-templates/$versionId'
     | '/(app)/_shell/settings/account'
+    | '/(app)/_shell/settings/api-keys'
     | '/(app)/_shell/settings/billing'
     | '/(app)/_shell/settings/trash'
     | '/(app)/_shell/templates/$templateId'
@@ -666,6 +690,7 @@ export interface RootRouteChildren {
   ApiTemplatesTokenRoute: typeof ApiTemplatesTokenRoute
   ApiTemplatesAllRoute: typeof ApiTemplatesAllRoute
   ApiUpdatesCheckRoute: typeof ApiUpdatesCheckRoute
+  ApiV1SplatRoute: typeof ApiV1SplatRoute
   ApiTemplatesIndexRoute: typeof ApiTemplatesIndexRoute
   ApiHooksTestTokenRoute: typeof ApiHooksTestTokenRoute
   ApiPluginsOauthCallbackRoute: typeof ApiPluginsOauthCallbackRoute
@@ -884,6 +909,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiUpdatesCheckRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/$': {
+      id: '/api/v1/$'
+      path: '/api/v1/$'
+      fullPath: '/api/v1/$'
+      preLoaderRoute: typeof ApiV1SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/(app)/_shell/p/$projectSlug': {
       id: '/(app)/_shell/p/$projectSlug'
       path: '/p/$projectSlug'
@@ -917,6 +949,13 @@ declare module '@tanstack/react-router' {
       path: '/account'
       fullPath: '/settings/account'
       preLoaderRoute: typeof appShellSettingsAccountRouteImport
+      parentRoute: typeof appShellSettingsRouteRoute
+    }
+    '/(app)/_shell/settings/api-keys': {
+      id: '/(app)/_shell/settings/api-keys'
+      path: '/api-keys'
+      fullPath: '/settings/api-keys'
+      preLoaderRoute: typeof appShellSettingsApiKeysRouteImport
       parentRoute: typeof appShellSettingsRouteRoute
     }
     '/(app)/_shell/settings/billing': {
@@ -1050,6 +1089,7 @@ declare module '@tanstack/react-router' {
 
 interface appShellSettingsRouteRouteChildren {
   appShellSettingsAccountRoute: typeof appShellSettingsAccountRoute
+  appShellSettingsApiKeysRoute: typeof appShellSettingsApiKeysRoute
   appShellSettingsBillingRoute: typeof appShellSettingsBillingRoute
   appShellSettingsTrashRoute: typeof appShellSettingsTrashRoute
   appShellSettingsIndexRoute: typeof appShellSettingsIndexRoute
@@ -1057,6 +1097,7 @@ interface appShellSettingsRouteRouteChildren {
 
 const appShellSettingsRouteRouteChildren: appShellSettingsRouteRouteChildren = {
   appShellSettingsAccountRoute: appShellSettingsAccountRoute,
+  appShellSettingsApiKeysRoute: appShellSettingsApiKeysRoute,
   appShellSettingsBillingRoute: appShellSettingsBillingRoute,
   appShellSettingsTrashRoute: appShellSettingsTrashRoute,
   appShellSettingsIndexRoute: appShellSettingsIndexRoute,
@@ -1198,6 +1239,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTemplatesTokenRoute: ApiTemplatesTokenRoute,
   ApiTemplatesAllRoute: ApiTemplatesAllRoute,
   ApiUpdatesCheckRoute: ApiUpdatesCheckRoute,
+  ApiV1SplatRoute: ApiV1SplatRoute,
   ApiTemplatesIndexRoute: ApiTemplatesIndexRoute,
   ApiHooksTestTokenRoute: ApiHooksTestTokenRoute,
   ApiPluginsOauthCallbackRoute: ApiPluginsOauthCallbackRoute,

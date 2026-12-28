@@ -4,6 +4,7 @@ import { requireUser } from "~/lib/auth/session";
 
 import * as nodeTest from "./node-test";
 import {
+  decideApprovalInput,
   listenForTestWebhookInput,
   listRunsInput,
   nodeSamplesInput,
@@ -69,6 +70,13 @@ export const resumeRun = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const user = await requireUser();
     await service.resumeRunNow(user.id, data.runId);
+  });
+
+export const decideApproval = createServerFn({ method: "POST" })
+  .validator(decideApprovalInput)
+  .handler(async ({ data }) => {
+    const user = await requireUser();
+    await service.decideApproval(user.id, data.runId, data);
   });
 
 export const listenForTestWebhook = createServerFn({ method: "POST" })

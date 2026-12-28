@@ -14,6 +14,7 @@ import { installedValuesOf } from "~/lib/plugins/service";
 
 import { createProjectStorage } from "./host";
 import { engineLimits } from "./limits";
+import { runMysqlQuery } from "./mysql";
 import { runPostgresQuery } from "./postgres";
 import { enqueueRunWithId, queueRoomOf } from "./queue";
 
@@ -118,7 +119,11 @@ export async function firePoll(target: PollTarget, registry: Registry = builtInR
         poll.poll({
           ...createPluginContext({
             plugin: definition.plugin,
-            host: { storage: createProjectStorage(projectId), postgres: runPostgresQuery },
+            host: {
+              storage: createProjectStorage(projectId),
+              postgres: runPostgresQuery,
+              mysql: runMysqlQuery,
+            },
             limits: engineLimits(),
             signal: AbortSignal.timeout(pollTimeoutMs),
           }),
