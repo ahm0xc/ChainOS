@@ -38,6 +38,8 @@ Open a run to see it on a read-only copy of the canvas. The view updates live wh
 
 A waiting run shows what it is waiting for, with the address to call or the form to open. **Resume now** carries on without waiting.
 
+A run that waits for a person to approve an [AI Agent tool call](/plugins/ai-agent/#ask-for-approval) shows the tool and the arguments the agent chose, with **Approve** and **Reject**. Afterwards the tool's step shows who decided, what they decided and when.
+
 **Stop** cancels a run that is queued, running or waiting. **Open in editor** takes you to the workflow.
 
 ## Replay a run

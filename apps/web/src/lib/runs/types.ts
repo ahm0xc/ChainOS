@@ -25,7 +25,19 @@ export type StepView = {
   error: string | null;
   startedAt: number;
   finishedAt: number;
+  approval: StepApproval | null;
 };
+
+export type StepApproval = {
+  decision: "approved" | "rejected";
+  decidedBy: string | null;
+  via: string;
+  reason: string | null;
+  requestedAt: number;
+  decidedAt: number;
+};
+
+export const approvalReasonMax = 500;
 
 export type RunEvent =
   | { type: "snapshot"; run: RunView; steps: StepView[]; runningNodeIds: string[] }

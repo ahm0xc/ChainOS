@@ -118,16 +118,37 @@ export const stepSchema = z.object({
   finishedAt: timestampSchema,
   input: jsonSchema,
   output: jsonSchema,
+  approval: z
+    .object({
+      decision: z.enum(["approved", "rejected"]),
+      decidedBy: z.string().nullable().describe("Who decided, or null when nobody answered."),
+      via: z.string().describe("Where the decision came from: app, mcp, api or timeout."),
+      reason: z.string().nullable(),
+      requestedAt: timestampSchema,
+      decidedAt: timestampSchema,
+    })
+    .nullable()
+    .describe("The decision on this tool call, when the tool asks for approval."),
 });
 
 const waitSchema = z.object({
-  kind: z.enum(["time", "webhook", "form", "workflow"]),
+  kind: z.enum(["time", "webhook", "form", "workflow", "approval"]),
   nodeId: z.string(),
   until: timestampSchema.nullable(),
   method: z.string().nullable(),
   resumeUrl: z.string().nullable(),
   resumeFormUrl: z.string().nullable(),
   childRunId: z.string().nullable(),
+  approval: z
+    .object({
+      id: z.string().describe("Send it back with the decision so it applies to this request."),
+      tool: z.string().describe("The key of the tool node the agent wants to call."),
+      nodeId: z.string(),
+      args: jsonSchema.describe("The arguments the agent chose."),
+      requestedAt: timestampSchema,
+    })
+    .nullable()
+    .describe("The tool call an AI Agent is waiting to have approved or rejected."),
 });
 
 export const runDetailSchema = runSchema.extend({

@@ -21,6 +21,7 @@ export const expressionGuide = [
   "Stop and Error fails the run on purpose with its message.",
   "A workflow with an Error Trigger can be set as another workflow's error workflow (set_error_workflow). It runs when that workflow fails, except for runs started by hand.",
   "A node may set retry { maxTries 2-5, waitMs 0-5000 } to try again after failing, and timeoutMs (1000-3600000) to fail when it runs too long.",
+  "A node connected to an AI Agent's tools output may set needsApproval true. The run then pauses with waitingFor.kind approval each time the agent calls it, until resume_run is sent decision approve or reject.",
 ].join("\n");
 
 export type InstalledPluginRef = { id: string; name: string; plugin: string; type: string };

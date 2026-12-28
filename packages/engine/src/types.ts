@@ -12,6 +12,24 @@ import type { Registry } from "./plugins/registry.ts";
 
 export type StepStatus = "success" | "error";
 
+export type ToolApprovalRequest = {
+  id: string;
+  tool: string;
+  nodeId: string;
+  args: JsonValue;
+  requestedAt: number;
+};
+
+export type ToolApproval = {
+  id: string;
+  decision: "approved" | "rejected";
+  decidedBy: string | null;
+  via: string;
+  reason: string | null;
+  requestedAt: number;
+  decidedAt: number;
+};
+
 export type StepRecord = {
   nodeId: string;
   seq: number;
@@ -21,6 +39,7 @@ export type StepRecord = {
   error: string | null;
   startedAt: number;
   finishedAt: number;
+  approval?: ToolApproval;
 };
 
 export type WebhookResponse = {
@@ -43,7 +62,8 @@ export type WaitRequest =
   | { kind: "time"; until: number }
   | { kind: "webhook"; until: number; method: string }
   | { kind: "form"; until: number; form: WaitForm }
-  | { kind: "workflow"; until: null; runId: string };
+  | { kind: "workflow"; until: null; runId: string }
+  | { kind: "approval"; until: number; approval: ToolApprovalRequest };
 
 export type WaitKind = WaitRequest["kind"];
 

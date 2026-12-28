@@ -14,7 +14,14 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "~/components/ui/field";
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
 import { OptionSelect } from "~/components/ui/option-select";
 import { Switch } from "~/components/ui/switch";
@@ -57,6 +64,7 @@ export type NodeSettingsActions = {
     nodeId: string,
     settings: { retry?: NodeRetry; timeoutMs?: number },
   ) => void;
+  onApprovalChange: (nodeId: string, needsApproval: boolean) => void;
   onListen: (nodeId: string) => void;
   onCancelListen: () => void;
   onConnectPlugin: (nodeId: string, plugin: string, install: string, label: string) => void;
@@ -253,14 +261,8 @@ function accessHelpOf(node: FlowNode) {
   return `This node needs ${needed.map(permissionLabelOf).join(", ")}.`;
 }
 
-function availablePathsOf(
-  node: FlowNode,
-  nodes: FlowNode[],
-  edges: FlowEdge[],
-  secretNames: string[],
-) {
-  const upstream = upstreamOf(node.id, edges);
-  const agents = new Set(
+function agentIdsOf(node: FlowNode, nodes: FlowNode[], edges: FlowEdge[]) {
+  return new Set(
     edges
       .filter((edge) => {
         const source = nodes.find((other) => other.id === edge.source);
@@ -269,6 +271,16 @@ function availablePathsOf(
       })
       .map((edge) => edge.source),
   );
+}
+
+function availablePathsOf(
+  node: FlowNode,
+  nodes: FlowNode[],
+  edges: FlowEdge[],
+  secretNames: string[],
+  agents: Set<string>,
+) {
+  const upstream = upstreamOf(node.id, edges);
   const before = nodes.filter((other) => upstream.has(other.id) && !agents.has(other.id));
   return [
     ...(agents.size > 0 ? ['fromAI("name", "description")'] : []),
@@ -322,6 +334,7 @@ export function NodeSettings({
   const { definition } = view;
   const config = shownConfigOf(node.data.nodeType, node.data.config);
   const fields = (definition?.fields ?? []).filter((spec) => isFieldVisible(spec, config));
+  const agents = agentIdsOf(node, nodes, edges);
   const scope = view.isTrigger
     ? null
     : lazyScope({
@@ -398,6 +411,24 @@ export function NodeSettings({
       {definition?.trigger?.kind === "poll" ? (
         <PollNote definition={definition} config={config} />
       ) : null}
+      {agents.size > 0 ? (
+        <Field orientation="horizontal">
+          <FieldContent>
+            <FieldLabel htmlFor={`${idPrefix}-approval`}>Ask for approval</FieldLabel>
+            <FieldDescription>
+              {node.data.needsApproval
+                ? "Each time the agent calls this tool the run pauses until a person approves or rejects the call."
+                : "The agent calls this tool without asking anyone."}
+            </FieldDescription>
+          </FieldContent>
+          <Switch
+            id={`${idPrefix}-approval`}
+            checked={node.data.needsApproval === true}
+            disabled={readOnly}
+            onCheckedChange={(checked) => actions.onApprovalChange(node.id, checked)}
+          />
+        </Field>
+      ) : null}
       {view.isTrigger || stopsRun ? null : (
         <Field>
           <FieldLabel htmlFor={`${idPrefix}-on-error`}>On error</FieldLabel>
@@ -423,7 +454,7 @@ export function NodeSettings({
       )}
       {view.isTrigger ? null : (
         <AvailableData
-          paths={availablePathsOf(node, nodes, edges, secretNames)}
+          paths={availablePathsOf(node, nodes, edges, secretNames, agents)}
           wrap={node.data.nodeType !== "code"}
         />
       )}

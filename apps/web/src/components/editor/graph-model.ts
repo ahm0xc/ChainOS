@@ -30,6 +30,7 @@ export type FlowNodeData = {
   onError: ErrorMode;
   retry?: NodeRetry;
   timeoutMs?: number;
+  needsApproval?: boolean;
 };
 
 export type FlowNode = Node<FlowNodeData, "workflow">;
@@ -176,6 +177,7 @@ export function toFlowNodes(graph: WorkflowGraph): FlowNode[] {
       onError: node.onError,
       ...(node.retry ? { retry: node.retry } : {}),
       ...(node.timeoutMs === undefined ? {} : { timeoutMs: node.timeoutMs }),
+      ...(node.needsApproval ? { needsApproval: true } : {}),
     },
   }));
 }
@@ -208,6 +210,7 @@ export function toGraph(
       onError: node.data.onError,
       ...(node.data.retry ? { retry: node.data.retry } : {}),
       ...(node.data.timeoutMs === undefined ? {} : { timeoutMs: node.data.timeoutMs }),
+      ...(node.data.needsApproval ? { needsApproval: true } : {}),
     })),
     edges: edges.map((edge) => ({
       id: edge.id,

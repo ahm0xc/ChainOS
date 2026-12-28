@@ -11,6 +11,7 @@ import { runDetailSchema, runSchema, toTimestamp, waitSecondsSchema } from "~/li
 import { db } from "~/lib/db";
 import { runStatuses, workflowSnapshot } from "~/lib/db/schema";
 import * as runs from "~/lib/runs/service";
+import { approvalReasonMax } from "~/lib/runs/types";
 import type { RunView } from "~/lib/runs/types";
 
 const runParams = z.object({ runId: z.string().describe("Run id.") });
@@ -56,7 +57,18 @@ async function runDetail(context: ApiContext, runId: string, waitFor = 0) {
       version: found.version,
       replayOf: found.source?.id ?? null,
       input: found.input,
-      waitingFor: waitingFor ? { ...waitingFor, until: toTimestamp(waitingFor.until) } : null,
+      waitingFor: waitingFor
+        ? {
+            ...waitingFor,
+            until: toTimestamp(waitingFor.until),
+            approval: waitingFor.approval
+              ? {
+                  ...waitingFor.approval,
+                  requestedAt: toTimestamp(waitingFor.approval.requestedAt),
+                }
+              : null,
+          }
+        : null,
       steps: found.steps.map((step) => ({
         id: step.id,
         nodeId: step.nodeId,
@@ -68,6 +80,13 @@ async function runDetail(context: ApiContext, runId: string, waitFor = 0) {
         finishedAt: toTimestamp(step.finishedAt),
         input: step.input,
         output: step.output,
+        approval: step.approval
+          ? {
+              ...step.approval,
+              requestedAt: toTimestamp(step.approval.requestedAt),
+              decidedAt: toTimestamp(step.approval.decidedAt),
+            }
+          : null,
       })),
     },
   };
@@ -238,14 +257,42 @@ export const runEndpoints = [
     tag: "Runs",
     summary: "Resume a waiting run",
     description:
-      "Resume a run that is paused at a Wait node now, without waiting for its time, webhook call or form.",
+      "Resume a run that is paused at a Wait node now, without waiting for its time, webhook call or form. For a run whose waitingFor.kind is approval, send decision to approve or reject the tool call an AI Agent asked for.",
     scope: "chainos:run",
     params: runParams,
-    body: z.object({ waitSeconds }),
+    body: z.object({
+      waitSeconds,
+      decision: z
+        .enum(["approve", "reject"])
+        .optional()
+        .describe(
+          "Needed when the run waits for an approval. approve runs the tool call; reject skips it and tells the agent.",
+        ),
+      reason: z
+        .string()
+        .max(approvalReasonMax)
+        .optional()
+        .describe("Why, for the agent to read when the call is rejected, and for the run history."),
+      approvalId: z
+        .string()
+        .optional()
+        .describe(
+          "waitingFor.approval.id. When sent, the decision only applies if the run still waits for that request.",
+        ),
+    }),
     response: runResponse,
     run: async (context, { params, body }) => {
       await runFor(context, params.runId);
-      await runs.resumeRunNow(context.userId, params.runId);
+      if (body.decision) {
+        await runs.decideApproval(
+          context.userId,
+          params.runId,
+          { decision: body.decision, reason: body.reason, approvalId: body.approvalId },
+          "api",
+        );
+      } else {
+        await runs.resumeRunNow(context.userId, params.runId);
+      }
       return runDetail(context, params.runId, body.waitSeconds);
     },
   }),

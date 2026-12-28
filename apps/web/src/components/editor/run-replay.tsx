@@ -125,7 +125,7 @@ function Replay({ data }: { data: ReplayRun }) {
   const finished = isFinished(run.status);
   const wait = useRunWait(run.id, run.status);
   const waiting = run.status === "waiting";
-  const statuses = nodeStatusesOf(steps, stream.runningNodeIds, wait?.nodeId);
+  const statuses = nodeStatusesOf(steps, stream.runningNodeIds, wait);
   const selectedNode = nodes.find((node) => node.selected);
   const nodeSteps = selectedNode ? stepsOfNode(steps, selectedNode.id) : [];
   const activeStep = nodeSteps.find((step) => step.id === pickedStepId) ?? nodeSteps[0];
@@ -175,6 +175,14 @@ function Replay({ data }: { data: ReplayRun }) {
         description: error instanceof Error ? error.message : "Something went wrong.",
       });
     }
+  }
+
+  function isAwaited(nodeId: string) {
+    return nodeId === wait?.nodeId || nodeId === wait?.approval?.nodeId;
+  }
+
+  function refresh() {
+    discardPreloads(router);
   }
 
   async function resume() {
@@ -250,7 +258,7 @@ function Replay({ data }: { data: ReplayRun }) {
           </span>
         </div>
         <div className="ms-auto flex shrink-0 items-center gap-2">
-          {wait && wait.kind !== "workflow" ? (
+          {wait && wait.kind !== "workflow" && wait.kind !== "approval" ? (
             <Button variant="secondary" onClick={() => void resume()}>
               <PlayBoldIcon data-icon="inline-start" />
               Resume now
@@ -371,9 +379,12 @@ function Replay({ data }: { data: ReplayRun }) {
                       </p>
                     ) : null}
                   </div>
+                  {wait?.approval && isAwaited(selectedNode.id) ? (
+                    <RunWaitNotice wait={wait} runId={run.id} onDecided={refresh} />
+                  ) : null}
                   {activeStep ? (
                     <StepDetails step={activeStep} />
-                  ) : (
+                  ) : wait?.approval && isAwaited(selectedNode.id) ? null : (
                     <p className="text-fg-tertiary text-[12.5px]/[18px] tracking-[-0.005em]">
                       {statuses.get(selectedNode.id) === "running"
                         ? "This node is running."
@@ -388,7 +399,7 @@ function Replay({ data }: { data: ReplayRun }) {
               ) : (
                 <>
                   {run.error ? <ErrorBlock message={run.error.message} /> : null}
-                  {wait ? <RunWaitNotice wait={wait} /> : null}
+                  {wait ? <RunWaitNotice wait={wait} runId={run.id} onDecided={refresh} /> : null}
                   <JsonBlock title="Trigger input" value={data.input} />
                   <p className="text-fg-tertiary text-[12.5px]/[18px] tracking-[-0.005em]">
                     Select a node or a step to see what it received and returned.

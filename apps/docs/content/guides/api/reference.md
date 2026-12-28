@@ -79,14 +79,14 @@ To rename a workflow, send only `name`. To set the workflow that runs when this 
 
 ## Runs
 
-| Endpoint                            | Permission | What it does                                          |
-| ----------------------------------- | ---------- | ----------------------------------------------------- |
-| `POST /workflows/{workflowId}/runs` | `run`      | Starts a run.                                         |
-| `GET /runs`                         | `read`     | Lists runs, newest first.                             |
-| `GET /runs/{runId}`                 | `read`     | Reads a run with every step.                          |
-| `POST /runs/{runId}/cancel`         | `run`      | Stops a queued, running or waiting run.               |
-| `POST /runs/{runId}/replay`         | `run`      | Starts a new run with the trigger data of a past run. |
-| `POST /runs/{runId}/resume`         | `run`      | Resumes a run that is paused at a Wait node.          |
+| Endpoint                            | Permission | What it does                                                                                       |
+| ----------------------------------- | ---------- | -------------------------------------------------------------------------------------------------- |
+| `POST /workflows/{workflowId}/runs` | `run`      | Starts a run.                                                                                      |
+| `GET /runs`                         | `read`     | Lists runs, newest first.                                                                          |
+| `GET /runs/{runId}`                 | `read`     | Reads a run with every step.                                                                       |
+| `POST /runs/{runId}/cancel`         | `run`      | Stops a queued, running or waiting run.                                                            |
+| `POST /runs/{runId}/replay`         | `run`      | Starts a new run with the trigger data of a past run.                                              |
+| `POST /runs/{runId}/resume`         | `run`      | Resumes a run paused at a Wait node, or approves or rejects an AI Agent tool call with `decision`. |
 
 ### Start a run
 

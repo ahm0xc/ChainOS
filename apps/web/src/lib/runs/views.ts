@@ -44,5 +44,15 @@ export function toStepView(row: typeof runStep.$inferSelect): StepView {
     error: row.error,
     startedAt: row.startedAt.getTime(),
     finishedAt: row.finishedAt.getTime(),
+    approval: row.approval
+      ? {
+          decision: row.approval.decision,
+          decidedBy: row.approval.decidedBy,
+          via: row.approval.via,
+          reason: row.approval.reason,
+          requestedAt: row.approval.requestedAt,
+          decidedAt: row.approval.decidedAt,
+        }
+      : null,
   };
 }

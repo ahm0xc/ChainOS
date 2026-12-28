@@ -3,6 +3,8 @@ import { z } from "zod";
 
 import { runStatuses } from "~/lib/db/schema";
 
+import { approvalReasonMax } from "./types";
+
 export const listRunsInput = z.object({
   projectSlug: z.string().optional(),
   workflowId: z.string().optional(),
@@ -11,6 +13,13 @@ export const listRunsInput = z.object({
 });
 
 export const runIdInput = z.object({ runId: z.string() });
+
+export const decideApprovalInput = z.object({
+  runId: z.string(),
+  approvalId: z.string(),
+  decision: z.enum(["approve", "reject"]),
+  reason: z.string().max(approvalReasonMax).optional(),
+});
 
 export const startRunInput = z.object({
   workflowId: z.string(),
