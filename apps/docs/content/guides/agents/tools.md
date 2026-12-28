@@ -56,7 +56,7 @@ Where a tool takes a `project`, it accepts the project's id or its slug.
 
 `run_workflow` runs the draft unless told otherwise, and waits 30 seconds by default. A run started this way is shown as started by **AI agent**.
 
-A run can pause because an AI Agent node wants to call a tool that [asks for approval](/plugins/ai-agent/#ask-for-approval). Its `waitingFor.kind` is then `approval`, and `waitingFor.approval` holds the tool, the arguments and an `id`. `resume_run` with `decision` set to `approve` runs the call, and `reject` skips it and tells the agent, with an optional `reason`. Pass the `id` as `approvalId` so the decision only applies to that request. The run history records that the decision came through MCP. Without `decision`, `resume_run` leaves such a run waiting and says so.
+A run can pause because an AI Agent node wants to call a tool that [asks for approval](/plugins/ai-agent/#ask-for-approval). Its `waitingFor.kind` is then `approval`, and `waitingFor.approval` holds the tool, the arguments and an `id`. `resume_run` with `decision` set to `approve` runs the call, and `reject` skips it and tells the agent, with an optional `reason`. The `id` must be passed as `approvalId`, so the decision only applies to that request. The run history records that the decision came through MCP. Without `decision`, `resume_run` leaves such a run waiting and says so.
 
 `listen_for_test_request` returns when the request arrives or the wait ends, so you send the test request or fill in the test form while the agent is waiting.
 

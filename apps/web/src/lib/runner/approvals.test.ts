@@ -248,13 +248,13 @@ describe("tool approvals", () => {
   });
 
   test("rejecting skips the tool, tells the agent why and records it", async () => {
-    const { runId } = await pausedRun();
+    const { runId, approval } = await pausedRun();
 
     replies = [answer("I did not send it.")];
     await runs.decideApproval(
       userId,
       runId,
-      { decision: "reject", reason: " Wrong person " },
+      { decision: "reject", reason: " Wrong person ", approvalId: approval.id },
       "mcp",
     );
     await settled(runId, "success");
@@ -285,11 +285,11 @@ describe("tool approvals", () => {
   });
 
   test("a plain resume, another user and an old request cannot decide", async () => {
-    const { runId } = await pausedRun();
+    const { runId, approval } = await pausedRun();
 
     await expect(runs.resumeRunNow(userId, runId)).rejects.toThrow("Approve or reject it");
     await expect(
-      runs.decideApproval(strangerId, runId, { decision: "approve" }),
+      runs.decideApproval(strangerId, runId, { decision: "approve", approvalId: approval.id }),
     ).rejects.toBeDefined();
     await expect(
       runs.decideApproval(userId, runId, { decision: "approve", approvalId: "old" }),

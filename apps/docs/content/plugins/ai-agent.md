@@ -136,7 +136,7 @@ Every call asks again. When the model asks for several tools at once, the agent 
 
 The run history keeps the decision. The tool's step shows who approved or rejected the call, when, from where and the reason. A rejected call shows as a failed step marked **Rejected**, since the tool did not run.
 
-An AI agent connected over [MCP](/guides/agents/tools/) can decide with `resume_run`, and a script can with [`POST /runs/{runId}/resume`](/guides/api/reference/). Both take `decision`, which is `approve` or `reject`, and an optional `reason`. The pending request is in the run's `waitingFor.approval`, with the tool, the arguments and an `id`. Send that `id` back as `approvalId` so the decision cannot land on a later request by mistake. **Resume now** and a `resume_run` without a decision do not approve anything.
+An AI agent connected over [MCP](/guides/agents/tools/) can decide with `resume_run`, and a script can with [`POST /runs/{runId}/resume`](/guides/api/reference/). Both take `decision`, which is `approve` or `reject`, an `approvalId` and an optional `reason`. The pending request is in the run's `waitingFor.approval`, with the tool, the arguments and an `id`. Send that `id` back as `approvalId`. It is required, so a repeated or late decision cannot land on a later request. **Resume now** and a `resume_run` without a decision do not approve anything.
 
 ::::note
 The request shows the arguments with secrets hidden, the same way run steps do.
