@@ -697,6 +697,14 @@ describe("tool approval", () => {
     expect(result.status).toBe("success");
     expect(sent).toEqual(["dana@example.com"]);
     expect(steps.filter((step) => step.nodeId === "send")).toHaveLength(1);
+    expect(requests[2]?.messages.map((message) => (message as { role: string }).role)).toEqual([
+      "user",
+      "assistant",
+      "tool",
+    ]);
+    const agentOutput = outputOf(steps, "agent_1");
+    expect(agentOutput.steps).toHaveLength(1);
+    expect(agentOutput.usage).toEqual({ promptTokens: 30, completionTokens: 13, totalTokens: 43 });
   });
 
   test("a graph without approval tools keeps no journal and never waits", async () => {

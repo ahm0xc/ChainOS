@@ -336,7 +336,7 @@ export async function getRunWait(userId: string, runId: string) {
 export type ApprovalDecision = {
   decision: "approve" | "reject";
   reason?: string;
-  approvalId?: string;
+  approvalId: string;
 };
 
 export async function decideApproval(
@@ -352,7 +352,7 @@ export async function decideApproval(
   }
   const { approval } = waiting.wait;
   const stale = "This approval was already answered. Read the run again to see what it waits for.";
-  if (input.approvalId !== undefined && input.approvalId !== approval.id) throw new Error(stale);
+  if (input.approvalId !== approval.id) throw new Error(stale);
   const [decider] = await db
     .select({ name: user.name, email: user.email })
     .from(user)

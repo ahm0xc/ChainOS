@@ -245,20 +245,17 @@ export async function runAgent(run: AgentRun): Promise<JsonValue> {
     role: "user",
     content: attachments.length > 0 ? [{ type: "text", text: prompt }, ...attachments] : prompt,
   };
-  const messages: JsonValue[] = paused?.messages ?? [
-    ...(system ? [{ role: "system", content: system }] : []),
-    ...history,
-    userMessage,
-  ];
+  // A retry starts from what the pause saved again, so that is copied and never changed.
+  const messages: JsonValue[] = paused
+    ? [...paused.messages]
+    : [...(system ? [{ role: "system", content: system }] : []), ...history, userMessage];
   const userIndex = paused?.userIndex ?? messages.length - 1;
   // Images are left out of what a pause saves, so they are read again here.
   messages[userIndex] = userMessage;
-  const steps: JsonValue[] = paused?.steps ?? [];
-  const usage: Usage = paused?.usage ?? {
-    promptTokens: null,
-    completionTokens: null,
-    totalTokens: null,
-  };
+  const steps: JsonValue[] = paused ? [...paused.steps] : [];
+  const usage: Usage = paused
+    ? { ...paused.usage }
+    : { promptTokens: null, completionTokens: null, totalTokens: null };
   let turn = paused?.turn ?? 0;
   let calls = paused?.calls ?? [];
   let next = paused?.next ?? 0;

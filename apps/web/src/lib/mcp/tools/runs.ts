@@ -299,7 +299,7 @@ export const runTools = [
     title: "Resume a waiting run",
     description: [
       "Resume a run that is paused at a Wait node now, without waiting for its time, webhook call or form. The Wait node reports resumedBy manual.",
-      "A run whose waitingFor.kind is approval is paused because an AI Agent wants to call a tool that needs a person's approval; waitingFor.approval shows the tool and the arguments. Pass decision approve to run that call, or reject to skip it and tell the agent, with an optional reason. Decide only as the user asked: approving runs the tool for real.",
+      "A run whose waitingFor.kind is approval is paused because an AI Agent wants to call a tool that needs a person's approval; waitingFor.approval shows the tool and the arguments. Pass decision approve to run that call, or reject to skip it and tell the agent, with an optional reason, together with approvalId set to waitingFor.approval.id. Decide only as the user asked: approving runs the tool for real.",
     ].join(" "),
     scope: "chainos:run",
     input: z.object({
@@ -319,7 +319,7 @@ export const runTools = [
         .string()
         .optional()
         .describe(
-          "waitingFor.approval.id. When given, the decision only applies if the run still waits for that request.",
+          "waitingFor.approval.id of the request being answered. Needed with decision, so a repeated or late call cannot decide a later request.",
         ),
     }),
     annotations: idempotent,
@@ -327,6 +327,11 @@ export const runTools = [
       if (!args.decision) {
         await runs.resumeRunNow(context.userId, args.runId);
         return { resumed: true, runId: args.runId };
+      }
+      if (!args.approvalId) {
+        throw new Error(
+          "Pass approvalId with a decision. It is waitingFor.approval.id of the request you are answering, from get_run.",
+        );
       }
       const decided = await runs.decideApproval(
         context.userId,

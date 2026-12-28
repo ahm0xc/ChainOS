@@ -257,7 +257,7 @@ export const runEndpoints = [
     tag: "Runs",
     summary: "Resume a waiting run",
     description:
-      "Resume a run that is paused at a Wait node now, without waiting for its time, webhook call or form. For a run whose waitingFor.kind is approval, send decision to approve or reject the tool call an AI Agent asked for.",
+      "Resume a run that is paused at a Wait node now, without waiting for its time, webhook call or form. For a run whose waitingFor.kind is approval, send decision and approvalId to approve or reject the tool call an AI Agent asked for.",
     scope: "chainos:run",
     params: runParams,
     body: z.object({
@@ -277,13 +277,20 @@ export const runEndpoints = [
         .string()
         .optional()
         .describe(
-          "waitingFor.approval.id. When sent, the decision only applies if the run still waits for that request.",
+          "waitingFor.approval.id of the request being answered. Needed with decision, so a repeated or late call cannot decide a later request.",
         ),
     }),
     response: runResponse,
     run: async (context, { params, body }) => {
       await runFor(context, params.runId);
-      if (body.decision) {
+      if (body.decision && !body.approvalId) {
+        throw apiError(
+          422,
+          "unprocessable",
+          "Send approvalId with a decision. It is waitingFor.approval.id of the request you are answering.",
+        );
+      }
+      if (body.decision && body.approvalId) {
         await runs.decideApproval(
           context.userId,
           params.runId,
