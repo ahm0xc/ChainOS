@@ -119,7 +119,7 @@ On a host that stops the process between requests, schedules need an outside cro
 
 ## Plugin triggers
 
-Some plugins add triggers for their own events. The [Clerk](/plugins/clerk/), [ClickUp](/plugins/clickup/), [GitHub](/plugins/github/), [Google Forms](/plugins/google-forms/), [Jira](/plugins/jira/), [Linear](/plugins/linear/), [Notion](/plugins/notion/), [Resend](/plugins/resend/), [RevenueCat](/plugins/revenuecat/), [SendGrid](/plugins/sendgrid/), [Shopify](/plugins/shopify/), [Slack](/plugins/slack/), [Stripe](/plugins/stripe/), [Todoist](/plugins/todoist/) and [Typeform](/plugins/typeform/) plugins each have one, and the [Vercel](/plugins/vercel/) plugin has two.
+Some plugins add triggers for their own events. The [Clerk](/plugins/clerk/), [ClickUp](/plugins/clickup/), [GitHub](/plugins/github/), [Google Forms](/plugins/google-forms/), [Jira](/plugins/jira/), [Linear](/plugins/linear/), [Notion](/plugins/notion/), [Resend](/plugins/resend/), [RevenueCat](/plugins/revenuecat/), [SendGrid](/plugins/sendgrid/), [Shopify](/plugins/shopify/), [Slack](/plugins/slack/), [Stripe](/plugins/stripe/), [Todoist](/plugins/todoist/) and [Typeform](/plugins/typeform/) plugins each have one, and the [Vercel](/plugins/vercel/) plugin has two. The [Twilio](/plugins/twilio/) plugin has four.
 
 ### Polling triggers
 

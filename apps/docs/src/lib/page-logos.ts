@@ -55,6 +55,7 @@ export const pageLogos: Record<string, Logo> = {
   "plugins/telegram": dashboard("telegram"),
   "plugins/tinyfish": plugin("tinyfish"),
   "plugins/todoist": dashboard("todoist"),
+  "plugins/twilio": plugin("twilio"),
   "plugins/typeform": tintedPlugin("typeform"),
   "plugins/vercel": dashboard("vercel", "vercel-light"),
   "plugins/whatsapp": dashboard("whatsapp"),

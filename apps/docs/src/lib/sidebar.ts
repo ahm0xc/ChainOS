@@ -108,7 +108,7 @@ const sidebar: { label: string; groups: Group[] }[] = [
       },
       {
         label: "Messaging",
-        items: plugins(["slack", "discord", "telegram", "whatsapp"]),
+        items: plugins(["slack", "discord", "telegram", "whatsapp", "twilio"]),
       },
       {
         label: "Email and calendar",

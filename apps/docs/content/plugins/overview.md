@@ -27,6 +27,7 @@ A plugin adds nodes, and sometimes a trigger, for an outside service. ChainOS ha
 | [Discord](/plugins/discord/)            | Send messages to channels and members.                             |
 | [Telegram](/plugins/telegram/)          | Run a bot that reads and sends messages, files and buttons.        |
 | [WhatsApp Business](/plugins/whatsapp/) | Receive and send WhatsApp messages, templates, media and buttons.  |
+| [Twilio](/plugins/twilio/)              | Send SMS, MMS and WhatsApp messages, make calls and react to them. |
 
 ### Email and calendar
 

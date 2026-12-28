@@ -50,6 +50,7 @@ const logos: Record<string, Logo> = {
   telegram: { src: "/plugin-icons/telegram.svg" },
   tinyfish: { src: "/plugin-icons/tinyfish.svg" },
   todoist: { src: "/plugin-icons/todoist.svg" },
+  twilio: { src: "/plugin-icons/twilio.svg" },
   typeform: { src: "/plugin-icons/typeform.svg", tinted: true },
   vercel: { src: "/plugin-icons/vercel.svg", tinted: true },
   whatsapp: { src: "/plugin-icons/whatsapp.svg" },
