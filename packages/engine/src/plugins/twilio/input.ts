@@ -93,7 +93,7 @@ export function webUrlOf(value: JsonValue | undefined, label: string) {
 export function mediaUrlsOf(value: JsonValue | undefined) {
   const parts = Array.isArray(value)
     ? value.map((item) => textOf(item))
-    : textOf(value ?? "").split(/[\n,]/);
+    : textOf(value ?? "").split("\n");
   const urls = [...new Set(parts.map((part) => part.trim()).filter(Boolean))];
   if (urls.length > maxMediaUrls) {
     throw new Error(`A message takes at most ${maxMediaUrls} media files.`);

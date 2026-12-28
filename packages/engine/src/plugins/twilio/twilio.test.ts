@@ -341,12 +341,12 @@ describe("twilio messages", () => {
       {
         to: "+14155550123",
         from: "+14155550100",
-        mediaUrls: "https://example.com/a.jpg\nhttps://example.com/b.jpg",
+        mediaUrls: "https://example.com/w_300,h_200/a.jpg\nhttps://example.com/b.jpg",
       },
       [{ body: { ...rawMessage, num_media: "2" } }],
     );
     expect(formOf(requests[0]).filter(([name]) => name === "MediaUrl")).toEqual([
-      ["MediaUrl", "https://example.com/a.jpg"],
+      ["MediaUrl", "https://example.com/w_300,h_200/a.jpg"],
       ["MediaUrl", "https://example.com/b.jpg"],
     ]);
     expect(formOf(requests[0]).some(([name]) => name === "Body")).toBe(false);
@@ -818,6 +818,38 @@ describe("twilio number setup", () => {
       previousUrl: "https://old.example.com/sms",
       previousMethod: "GET",
     });
+  });
+
+  test("turning on again keeps the first old address", async () => {
+    const { definition, webhook } = webhookOf("twilio.incoming_message");
+    const config = definition.config.parse({ connect: "auto", number: "+14155550100" });
+    const again = hookOf([
+      { body: { incoming_phone_numbers: [{ sid: numberSid, sms_url: hookUrl }] } },
+      { body: { sid: numberSid } },
+    ]);
+    const state = await webhook.enable?.({ ...(again.context as object), config } as never);
+    expect(state).toEqual({ numberSid, line: "sms", previousUrl: null, previousMethod: "POST" });
+    const off = hookOf([]);
+    await webhook.disable?.({ ...(off.context as object), config, state } as never);
+    expect(off.requests).toHaveLength(0);
+    const first = hookOf([
+      { body: { sid: numberSid, sms_url: hookUrl } },
+      { body: { sid: numberSid } },
+    ]);
+    await webhook.disable?.({
+      ...(first.context as object),
+      config,
+      state: {
+        numberSid,
+        line: "sms",
+        previousUrl: "https://old.example.com/sms",
+        previousMethod: "GET",
+      },
+    } as never);
+    expect(formOf(first.requests[1])).toEqual([
+      ["SmsUrl", "https://old.example.com/sms"],
+      ["SmsMethod", "GET"],
+    ]);
   });
 
   test("a manual trigger changes nothing in Twilio", async () => {

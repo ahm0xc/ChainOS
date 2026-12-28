@@ -293,6 +293,8 @@ function updateNumber(hook: Hook, sid: string, line: Line, url: string, method: 
 }
 
 // What the number pointed at before is kept, so turning the workflow off can put it back.
+// A number that already points here was set up by an earlier turn-on that is still stored,
+// so this one keeps no address and leaves putting it back to that one.
 export async function connectNumber(hook: Hook, wanted: JsonValue, line: Line) {
   const number = optionalText(wanted);
   if (!number) {
@@ -305,7 +307,7 @@ export async function connectNumber(hook: Hook, wanted: JsonValue, line: Line) {
   return {
     numberSid: sid,
     line,
-    previousUrl: current === hook.webhookUrl ? "" : current,
+    previousUrl: current === hook.webhookUrl ? null : current,
     previousMethod: stringOf(found[lineFields[line].method]) ?? "POST",
   };
 }
@@ -315,7 +317,8 @@ export async function disconnectNumber(hook: Hook, state: JsonValue) {
   if (!isRecord(state)) return;
   const sid = stringOf(state.numberSid);
   const line = state.line === "voice" ? "voice" : "sms";
-  if (!sid) return;
+  const previousUrl = stringOf(state.previousUrl);
+  if (!sid || previousUrl === null) return;
   const found = await callTwilio({
     http: hook.http,
     values: hook.installed,
@@ -324,11 +327,5 @@ export async function disconnectNumber(hook: Hook, state: JsonValue) {
     allowMissing: true,
   });
   if (!isRecord(found) || found[lineFields[line].url] !== hook.webhookUrl) return;
-  await updateNumber(
-    hook,
-    sid,
-    line,
-    stringOf(state.previousUrl) ?? "",
-    stringOf(state.previousMethod) ?? "POST",
-  );
+  await updateNumber(hook, sid, line, previousUrl, stringOf(state.previousMethod) ?? "POST");
 }
