@@ -1,14 +1,17 @@
 import { textOf } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
-import type { EngineLimits } from "../../types.ts";
+import type { EngineLimits, ToolApproval, ToolApprovalRequest } from "../../types.ts";
 import type {
   InstallValues,
+  NodeContext,
   NodeTool,
   NodeToolResult,
   PluginFiles,
   PluginHttp,
   PluginStorage,
 } from "../contract.ts";
+import type { waitUnits } from "../core/schemas.ts";
+import { daysOf, durationOf } from "../core/wait.ts";
 import { callApi, hostOf } from "../openai-compatible/api.ts";
 import { isRecord, numberOf, stringOf } from "../openrouter/api.ts";
 import type { JsonRecord } from "../openrouter/api.ts";
@@ -36,6 +39,8 @@ export type AgentConfig = {
   outputFormat: (typeof outputFormats)[number];
   jsonSchema: JsonValue;
   timeoutSeconds: number;
+  approvalLimitAmount: JsonValue;
+  approvalLimitUnit: (typeof waitUnits)[number];
 };
 
 export type AgentRun = {
@@ -47,9 +52,22 @@ export type AgentRun = {
   limits: EngineLimits;
   tools: NodeTool[];
   setInput: (input: JsonValue) => void;
+  resumed: NodeContext<unknown>["resumed"];
+  suspend: NodeContext<unknown>["suspend"];
 };
 
 type ToolCall = { id: string; name: string; arguments: string };
+
+type PausedAgent = {
+  messages: JsonValue[];
+  userIndex: number;
+  steps: JsonValue[];
+  usage: Usage;
+  turn: number;
+  calls: ToolCall[];
+  next: number;
+  request: ToolApprovalRequest;
+};
 
 type Usage = {
   promptTokens: number | null;
@@ -125,8 +143,43 @@ function assertAnswered(choice: JsonRecord, message: JsonRecord, text: string) {
   }
 }
 
-async function callTool(tools: Map<string, NodeTool>, call: ToolCall): Promise<NodeToolResult> {
-  const tool = tools.get(call.name);
+function pausedOf(state: JsonValue | undefined): PausedAgent | null {
+  if (!isRecord(state) || !Array.isArray(state.messages) || !isRecord(state.request)) return null;
+  return state as unknown as PausedAgent;
+}
+
+function approvalOf(payload: JsonValue, request: ToolApprovalRequest): ToolApproval {
+  const record = isRecord(payload) ? payload : {};
+  const data = isRecord(record.data) ? record.data : {};
+  const answered = record.resumedBy === "approval" && data.approvalId === request.id;
+  return {
+    id: request.id,
+    decision: answered && data.decision === "approve" ? "approved" : "rejected",
+    decidedBy: answered ? stringOf(data.decidedBy) : null,
+    via: answered ? (stringOf(data.via) ?? "app") : "timeout",
+    reason: answered ? stringOf(data.reason) : null,
+    requestedAt: request.requestedAt,
+    decidedAt: (answered ? numberOf(data.decidedAt) : null) ?? Date.now(),
+  };
+}
+
+function approvalLimitOf(config: AgentConfig, limits: EngineLimits) {
+  const text = textOf(config.approvalLimitAmount).trim();
+  if (!text) return limits.maxWaitMs;
+  const ms = durationOf(text, config.approvalLimitUnit, "Reject approvals after");
+  if (ms > limits.maxWaitMs) {
+    throw new Error(`An approval can wait for at most ${daysOf(limits.maxWaitMs)}.`);
+  }
+  return ms;
+}
+
+async function callTool(
+  tool: NodeTool | undefined,
+  tools: Map<string, NodeTool>,
+  call: ToolCall,
+  args: { [key: string]: JsonValue } | null,
+  approval: ToolApproval | null,
+): Promise<NodeToolResult> {
   if (!tool) {
     const names = [...tools.keys()].join(", ") || "none";
     return {
@@ -134,14 +187,13 @@ async function callTool(tools: Map<string, NodeTool>, call: ToolCall): Promise<N
       error: `There is no tool called ${call.name}. The tools are: ${names}.`,
     };
   }
-  const args = argsOf(call.arguments);
   if (!args) {
     return {
       output: null,
       error: "The arguments were not a JSON object. Call the tool again with valid JSON.",
     };
   }
-  return tool.call(args);
+  return tool.call(args, approval ?? undefined);
 }
 
 export async function runAgent(run: AgentRun): Promise<JsonValue> {
@@ -185,18 +237,84 @@ export async function runAgent(run: AgentRun): Promise<JsonValue> {
     history: history.length,
   });
 
-  const messages: JsonValue[] = [
-    ...(system ? [{ role: "system", content: system }] : []),
-    ...history,
-    {
-      role: "user",
-      content: attachments.length > 0 ? [{ type: "text", text: prompt }, ...attachments] : prompt,
-    },
-  ];
-  const steps: JsonValue[] = [];
-  const usage: Usage = { promptTokens: null, completionTokens: null, totalTokens: null };
+  const approvalLimit = run.tools.some((tool) => tool.needsApproval)
+    ? approvalLimitOf(config, run.limits)
+    : 0;
+  const paused = run.resumed ? pausedOf(run.resumed.state) : null;
+  const userMessage: JsonValue = {
+    role: "user",
+    content: attachments.length > 0 ? [{ type: "text", text: prompt }, ...attachments] : prompt,
+  };
+  // A retry starts from what the pause saved again, so that is copied and never changed.
+  const messages: JsonValue[] = paused
+    ? [...paused.messages]
+    : [...(system ? [{ role: "system", content: system }] : []), ...history, userMessage];
+  const userIndex = paused?.userIndex ?? messages.length - 1;
+  // Images are left out of what a pause saves, so they are read again here.
+  messages[userIndex] = userMessage;
+  const steps: JsonValue[] = paused ? [...paused.steps] : [];
+  const usage: Usage = paused
+    ? { ...paused.usage }
+    : { promptTokens: null, completionTokens: null, totalTokens: null };
+  let turn = paused?.turn ?? 0;
+  let calls = paused?.calls ?? [];
+  let next = paused?.next ?? 0;
+  let decision = paused && run.resumed ? approvalOf(run.resumed.payload, paused.request) : null;
 
-  for (let turn = 1; turn <= config.maxSteps; turn++) {
+  for (;;) {
+    for (; next < calls.length; next++) {
+      const call = calls[next]!;
+      const tool = tools.get(call.name);
+      const args = argsOf(call.arguments);
+      const approval = tool?.needsApproval && args ? decision : null;
+      if (tool?.needsApproval && args && !approval) {
+        const request: ToolApprovalRequest = {
+          id: crypto.randomUUID(),
+          tool: tool.name,
+          nodeId: tool.nodeId,
+          args,
+          requestedAt: Date.now(),
+        };
+        const state: PausedAgent = {
+          messages: messages.map((message, index) =>
+            index === userIndex ? { role: "user", content: prompt } : message,
+          ),
+          userIndex,
+          steps,
+          usage,
+          turn,
+          calls,
+          next,
+          request,
+        };
+        run.suspend(
+          { kind: "approval", until: request.requestedAt + approvalLimit, approval: request },
+          state,
+        );
+      }
+      if (approval) decision = null;
+      const result = await callTool(tool, tools, call, args, approval);
+      steps.push({
+        tool: call.name,
+        args,
+        output: result.output,
+        error: result.error,
+        ...(approval
+          ? {
+              approval: {
+                decision: approval.decision,
+                decidedBy: approval.decidedBy,
+                via: approval.via,
+                reason: approval.reason,
+                decidedAt: new Date(approval.decidedAt).toISOString(),
+              },
+            }
+          : {}),
+      });
+      messages.push({ role: "tool", tool_call_id: call.id, content: toolResultText(result) });
+    }
+    if (turn >= config.maxSteps) break;
+    turn++;
     const body = await callApi({
       http,
       values,
@@ -221,7 +339,8 @@ export async function runAgent(run: AgentRun): Promise<JsonValue> {
     if (!choice) throw new Error(`${host} returned no answer.`);
     const message = isRecord(choice.message) ? choice.message : {};
     const text = contentOf(message.content);
-    const calls = toolCallsOf(message);
+    calls = toolCallsOf(message);
+    next = 0;
 
     if (calls.length === 0) {
       assertAnswered(choice, message, text);
@@ -255,16 +374,6 @@ export async function runAgent(run: AgentRun): Promise<JsonValue> {
         function: { name: call.name, arguments: call.arguments },
       })),
     });
-    for (const call of calls) {
-      const result = await callTool(tools, call);
-      steps.push({
-        tool: call.name,
-        args: argsOf(call.arguments),
-        output: result.output,
-        error: result.error,
-      });
-      messages.push({ role: "tool", tool_call_id: call.id, content: toolResultText(result) });
-    }
   }
 
   throw new Error(

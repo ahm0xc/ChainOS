@@ -5,6 +5,7 @@ import { airtablePlugin } from "./airtable/index.ts";
 import { calendarPlugin } from "./calendar/index.ts";
 import { calendlyPlugin } from "./calendly/index.ts";
 import { clerkPlugin } from "./clerk/index.ts";
+import { clickupPlugin } from "./clickup/index.ts";
 import type {
   ActionDefinition,
   AnyPlugin,
@@ -25,6 +26,7 @@ import type {
 import { corePluginId } from "./contract.ts";
 import { corePlugin } from "./core/index.ts";
 import { discordPlugin } from "./discord/index.ts";
+import { docsPlugin } from "./docs/index.ts";
 import { drivePlugin } from "./drive/index.ts";
 import { dropboxPlugin } from "./dropbox/index.ts";
 import { elevenlabsPlugin } from "./elevenlabs/index.ts";
@@ -33,11 +35,14 @@ import { firecrawlPlugin } from "./firecrawl/index.ts";
 import { formsPlugin } from "./forms/index.ts";
 import { githubPlugin } from "./github/index.ts";
 import { gmailPlugin } from "./gmail/index.ts";
+import { hubspotPlugin } from "./hubspot/index.ts";
 import { icloudMailPlugin } from "./icloud-mail/index.ts";
 import { icloudPlugin } from "./icloud/index.ts";
+import { jiraPlugin } from "./jira/index.ts";
 import { linearPlugin } from "./linear/index.ts";
 import { meilisearchPlugin } from "./meilisearch/index.ts";
 import { microsoftExcelPlugin } from "./microsoft-excel/index.ts";
+import { mysqlPlugin } from "./mysql/index.ts";
 import { notionPlugin } from "./notion/index.ts";
 import { openaiCompatiblePlugin } from "./openai-compatible/index.ts";
 import { openrouterPlugin } from "./openrouter/index.ts";
@@ -47,15 +52,19 @@ import { exampleOfShape } from "./output.ts";
 import type { OutputShape } from "./output.ts";
 import { postgresPlugin } from "./postgres/index.ts";
 import { redisPlugin } from "./redis/index.ts";
+import { resendPlugin } from "./resend/index.ts";
 import { revenuecatPlugin } from "./revenuecat/index.ts";
 import { s3Plugin } from "./s3/index.ts";
+import { sendgridPlugin } from "./sendgrid/index.ts";
 import { sheetsPlugin } from "./sheets/index.ts";
 import { shopifyPlugin } from "./shopify/index.ts";
 import { slackPlugin } from "./slack/index.ts";
+import { stripePlugin } from "./stripe/index.ts";
 import { supabasePlugin } from "./supabase/index.ts";
 import { telegramPlugin } from "./telegram/index.ts";
 import { tinyfishPlugin } from "./tinyfish/index.ts";
 import { todoistPlugin } from "./todoist/index.ts";
+import { twilioPlugin } from "./twilio/index.ts";
 import { typeformPlugin } from "./typeform/index.ts";
 import { vercelPlugin } from "./vercel/index.ts";
 import { whatsappPlugin } from "./whatsapp/index.ts";
@@ -345,16 +354,19 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   drivePlugin,
   dropboxPlugin,
   formsPlugin,
+  docsPlugin,
   sheetsPlugin,
   microsoftExcelPlugin,
   airtablePlugin,
   slackPlugin,
   telegramPlugin,
   whatsappPlugin,
+  twilioPlugin,
   calendarPlugin,
   calendlyPlugin,
   icloudPlugin,
   icloudMailPlugin,
+  resendPlugin,
   aiAgentPlugin,
   openrouterPlugin,
   elevenlabsPlugin,
@@ -374,9 +386,15 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   linearPlugin,
   meilisearchPlugin,
   todoistPlugin,
+  clickupPlugin,
   shopifyPlugin,
+  hubspotPlugin,
+  stripePlugin,
   redisPlugin,
   postgresPlugin,
+  jiraPlugin,
+  mysqlPlugin,
+  sendgridPlugin,
 ];
 
 export const registry = createRegistry(builtInPlugins);

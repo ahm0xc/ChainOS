@@ -12,7 +12,7 @@ export type McpContext = {
   userId: string;
   clientId: string;
   scopes: ReadonlySet<McpScope>;
-  logActivity: boolean;
+  logActivity: () => Promise<boolean>;
 };
 
 export async function activityLogEnabled(userId: string) {

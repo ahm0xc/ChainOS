@@ -81,6 +81,12 @@ Run the installer again. It replaces the app and keeps your data and settings.
 curl -fsSL https://chainos.run/install.sh | sudo sh
 ```
 
+To go back to the version before, run it with `--rollback`. It restores the backup ChainOS made before the upgrade, so everything created since is lost. See [Roll back on Linux](/self-hosted/upgrading/#roll-back-on-linux).
+
+```sh
+curl -fsSL https://chainos.run/install.sh | sudo sh -s -- --rollback
+```
+
 ## Remove
 
 Stop the service and delete the app and its settings:

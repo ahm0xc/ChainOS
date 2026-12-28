@@ -69,6 +69,10 @@ const sidebar: { label: string; groups: Group[] }[] = [
         items: ["guides/agents/connect", "guides/agents/tools"],
       },
       {
+        label: "Build with code",
+        items: [{ label: "API", slug: "guides/api/overview" }, "guides/api/reference"],
+      },
+      {
         label: "Projects",
         items: [
           { label: "Overview", slug: "guides/projects/overview" },
@@ -104,7 +108,7 @@ const sidebar: { label: string; groups: Group[] }[] = [
       },
       {
         label: "Messaging",
-        items: plugins(["slack", "discord", "telegram", "whatsapp"]),
+        items: plugins(["slack", "discord", "telegram", "whatsapp", "twilio"]),
       },
       {
         label: "Email and calendar",
@@ -112,6 +116,8 @@ const sidebar: { label: string; groups: Group[] }[] = [
           "gmail",
           "outlook",
           "icloud-mail",
+          "resend",
+          "sendgrid",
           "google-calendar",
           "outlook-calendar",
           "icloud",
@@ -126,6 +132,7 @@ const sidebar: { label: string; groups: Group[] }[] = [
         label: "Databases and data",
         items: plugins([
           "postgresql",
+          "mysql",
           "supabase",
           "redis",
           "airtable",
@@ -136,11 +143,20 @@ const sidebar: { label: string; groups: Group[] }[] = [
       },
       {
         label: "Productivity and forms",
-        items: plugins(["notion", "linear", "todoist", "google-forms", "typeform"]),
+        items: plugins([
+          "notion",
+          "linear",
+          "jira",
+          "todoist",
+          "clickup",
+          "google-docs",
+          "google-forms",
+          "typeform",
+        ]),
       },
       {
         label: "Developer and commerce",
-        items: plugins(["github", "vercel", "clerk", "shopify", "revenuecat"]),
+        items: plugins(["github", "vercel", "clerk", "shopify", "stripe", "revenuecat", "hubspot"]),
       },
     ],
   },

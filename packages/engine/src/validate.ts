@@ -82,7 +82,8 @@ function toolIssuesOf(graph: WorkflowGraph, registry: Registry): GraphIssue[] {
     const node = byId.get(id);
     return node ? (registry.nodeOf(node.type)?.toolHandle ?? null) : null;
   };
-  for (const id of toolNodeIdsOf(graph, registry)) {
+  const toolIds = toolNodeIdsOf(graph, registry);
+  for (const id of toolIds) {
     const tool = byId.get(id);
     const definition = tool ? registry.nodeOf(tool.type) : null;
     if (!tool || !definition || definition.isTrigger) continue;
@@ -92,6 +93,17 @@ function toolIssuesOf(graph: WorkflowGraph, registry: Registry): GraphIssue[] {
       issue("A Loop cannot be an agent's tool.");
     } else if (definition.suspends) {
       issue(`${definition.label} pauses the run, so it cannot be an agent's tool.`);
+    }
+    const nestedAgent = tool.needsApproval
+      ? graph.edges
+          .filter((edge) => edge.target === id && edge.sourceHandle === toolHandleOf(edge.source))
+          .map((edge) => byId.get(edge.source))
+          .find((agent) => agent && toolIds.has(agent.id))
+      : undefined;
+    if (nestedAgent) {
+      issue(
+        `Approval cannot be asked for inside ${nestedAgent.key}, because another agent uses it as a tool. Ask for approval on ${nestedAgent.key} instead.`,
+      );
     }
     const strayIncoming = graph.edges.some(
       (edge) => edge.target === id && edge.sourceHandle !== toolHandleOf(edge.source),

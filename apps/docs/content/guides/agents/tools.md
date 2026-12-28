@@ -49,12 +49,14 @@ Where a tool takes a `project`, it accepts the project's id or its slug.
 | `get_run`                 | `read`     | Reads a run with every step.                                                            |
 | `wait_for_run`            | `read`     | Waits for a run to finish or pause, for up to 120 seconds.                              |
 | `replay_run`              | `run`      | Starts a new run with the trigger data of a past run.                                   |
-| `resume_run`              | `run`      | Carries on a run that is paused at a Wait node.                                         |
+| `resume_run`              | `run`      | Carries on a run that is paused at a Wait node, or approves or rejects a tool call.     |
 | `cancel_run`              | `run`      | Stops a queued, running or waiting run.                                                 |
 | `get_node_test_input`     | `read`     | Builds the data one node would read, from example values or from a past run.            |
 | `test_node`               | `run`      | Runs one node of the draft on its own, with example, past or given input values.        |
 
 `run_workflow` runs the draft unless told otherwise, and waits 30 seconds by default. A run started this way is shown as started by **AI agent**.
+
+A run can pause because an AI Agent node wants to call a tool that [asks for approval](/plugins/ai-agent/#ask-for-approval). Its `waitingFor.kind` is then `approval`, and `waitingFor.approval` holds the tool, the arguments and an `id`. `resume_run` with `decision` set to `approve` runs the call, and `reject` skips it and tells the agent, with an optional `reason`. The `id` must be passed as `approvalId`, so the decision only applies to that request. The run history records that the decision came through MCP. Without `decision`, `resume_run` leaves such a run waiting and says so.
 
 `listen_for_test_request` returns when the request arrives or the wait ends, so you send the test request or fill in the test form while the agent is waiting.
 

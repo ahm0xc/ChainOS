@@ -17,7 +17,7 @@ const unitMs: Record<WaitUnit, number> = {
   days: 24 * 60 * 60_000,
 };
 
-const unitOptions = [
+export const unitOptions = [
   { value: "seconds", label: "Seconds" },
   { value: "minutes", label: "Minutes" },
   { value: "hours", label: "Hours" },
@@ -123,12 +123,12 @@ function recordOf(value: JsonValue): Record<string, JsonValue> {
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
 
-function daysOf(ms: number) {
+export function daysOf(ms: number) {
   const days = Math.floor(ms / unitMs.days);
   return days >= 1 ? `${days} ${days === 1 ? "day" : "days"}` : `${Math.round(ms / 1000)} seconds`;
 }
 
-function durationOf(text: string, unit: WaitUnit, label: string) {
+export function durationOf(text: string, unit: WaitUnit, label: string) {
   const amount = Number(text.trim());
   if (text.trim() === "" || !Number.isFinite(amount) || amount < 0) {
     throw new Error(`${label} must be a number of zero or more.`);

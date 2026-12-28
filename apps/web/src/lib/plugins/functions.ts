@@ -7,9 +7,11 @@ import {
   createPluginInput,
   deletePluginInput,
   listPluginsInput,
+  pluginSettingsInput,
   renamePluginInput,
   startPluginOAuthInput,
   testPluginInput,
+  updatePluginInput,
 } from "./schemas";
 import * as service from "./service";
 
@@ -32,6 +34,20 @@ export const renamePlugin = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const user = await requireUser();
     await service.renamePlugin(user.id, data);
+  });
+
+export const getPluginSettings = createServerFn({ method: "GET" })
+  .validator(pluginSettingsInput)
+  .handler(async ({ data }) => {
+    const user = await requireUser();
+    return service.pluginSettingsOf(user.id, data.installedPluginId);
+  });
+
+export const updatePlugin = createServerFn({ method: "POST" })
+  .validator(updatePluginInput)
+  .handler(async ({ data }) => {
+    const user = await requireUser();
+    await service.updatePlugin(user.id, { ...data, keepSavedSecrets: true });
   });
 
 export const deletePlugin = createServerFn({ method: "POST" })

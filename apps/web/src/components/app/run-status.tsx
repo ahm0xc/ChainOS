@@ -25,6 +25,7 @@ const triggerLabels: Record<RunTrigger, string> = {
   schedule: "Schedule",
   workflow: "Another workflow",
   mcp: "AI agent",
+  api: "API",
   form: "Form",
   poll: "Poll",
   error: "Failed workflow",

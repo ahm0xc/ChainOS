@@ -3,6 +3,7 @@ import { createRouter as createTanStackRouter } from "@tanstack/react-router";
 
 import { NotFound } from "./components/app/not-found";
 import { createAppSessionCache } from "./lib/auth/app-session";
+import { preloadOptions } from "./lib/router/preload";
 import { routeTree } from "./routeTree.gen";
 
 export function getRouter() {
@@ -13,8 +14,7 @@ export function getRouter() {
     routeTree,
     context: { appSession, queryClient },
     scrollRestoration: true,
-    defaultPreload: "intent",
-    defaultPreloadStaleTime: 0,
+    ...preloadOptions,
     defaultPendingMs: 0,
     defaultPendingMinMs: 0,
     defaultGcTime: 30 * 60_000,

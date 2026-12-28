@@ -12,7 +12,7 @@ import {
 } from "~/components/ui/code-block";
 import { useHighlightedCode } from "~/hooks/use-highlighted-code";
 import { formatDateTime, formatDuration } from "~/lib/format";
-import type { StepView } from "~/lib/runs/types";
+import type { StepApproval, StepView } from "~/lib/runs/types";
 
 const highlightLimit = 20_000;
 const displayLimit = 200_000;
@@ -58,16 +58,54 @@ export function ErrorBlock({ message }: { message: string }) {
   );
 }
 
+const approvalSources: Record<string, string> = {
+  app: "in the app",
+  mcp: "through the MCP server",
+  api: "over the API",
+};
+
+function approvalSummaryOf(approval: StepApproval) {
+  const time = formatDateTime(approval.decidedAt);
+  if (approval.via === "timeout") return `Nobody answered by ${time}, so the call was rejected.`;
+  const decision = approval.decision === "approved" ? "Approved" : "Rejected";
+  const source = approvalSources[approval.via];
+  return `${decision} by ${approval.decidedBy ?? "someone"} on ${time}${source ? `, ${source}` : ""}.`;
+}
+
+function ApprovalNote({ approval }: { approval: StepApproval }) {
+  return (
+    <div className="border-edge-card bg-surface-card flex flex-col gap-0.5 rounded-[10px] border-[0.5px] px-3 py-2.5">
+      <span className="text-fg-primary text-[13px]/5 font-medium tracking-[-0.01em]">
+        {approvalSummaryOf(approval)}
+      </span>
+      {approval.reason ? (
+        <span className="text-fg-secondary text-[13px]/5 tracking-[-0.005em]">
+          Reason: {approval.reason}
+        </span>
+      ) : null}
+      <span className="text-fg-tertiary text-[12.5px]/[18px] tracking-[-0.005em]">
+        The agent asked on {formatDateTime(approval.requestedAt)}.
+      </span>
+    </div>
+  );
+}
+
+function statusLabelOf(step: StepView) {
+  if (step.approval?.decision === "rejected") return "Rejected";
+  return step.status === "success" ? "Succeeded" : "Failed";
+}
+
 export function StepDetails({ step }: { step: StepView }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="text-fg-muted flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px]/4">
         <Badge variant={step.status === "success" ? "success" : "destructive"}>
-          {step.status === "success" ? "Succeeded" : "Failed"}
+          {statusLabelOf(step)}
         </Badge>
         <span className="tabular-nums">{formatDuration(step.finishedAt - step.startedAt)}</span>
         <span className="tabular-nums">{formatDateTime(step.startedAt)}</span>
       </div>
+      {step.approval ? <ApprovalNote approval={step.approval} /> : null}
       {step.error ? <ErrorBlock message={step.error} /> : null}
       <JsonBlock title="Output" value={step.output} />
       <JsonBlock title="Input" value={step.input} />

@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import { defaultHandle } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
+import { waitUnits } from "../core/schemas.ts";
+import { unitOptions } from "../core/wait.ts";
 import { callApi, dataOf, hostOf } from "../openai-compatible/api.ts";
 import { isRecord } from "../openrouter/api.ts";
 import { isBlank } from "../openrouter/input.ts";
@@ -83,9 +85,9 @@ export const aiAgentPlugin = definePlugin({
       toolHandle: toolsHandle,
       docs: {
         result:
-          "{ text, json, steps, turns, model, finishReason, usage, memory }. text is the final answer. json is the parsed answer when Output is JSON. steps lists each tool call as { tool, args, output, error }. memory is { key, messages } when Memory key is set.",
+          "{ text, json, steps, turns, model, finishReason, usage, memory }. text is the final answer. json is the parsed answer when Output is JSON. steps lists each tool call as { tool, args, output, error }, with approval { decision, decidedBy, via, reason, decidedAt } when the tool asked for approval. memory is { key, messages } when Memory key is set.",
         outputs:
-          "tools (connect action nodes here; each one becomes a tool the agent can call, and their fields read the agent's arguments with fromAI(name, description, type, default)), out (Done, runs once the agent has answered)",
+          "tools (connect action nodes here; each one becomes a tool the agent can call, and their fields read the agent's arguments with fromAI(name, description, type, default); a tool node with needsApproval true pauses the run until a person approves or rejects each call), out (Done, runs once the agent has answered)",
       },
       output: agentOutput,
       sample: agentSample,
@@ -103,6 +105,8 @@ export const aiAgentPlugin = definePlugin({
         outputFormat: z.enum(outputFormats).default("text"),
         jsonSchema: z.json().default(""),
         timeoutSeconds: z.coerce.number().min(1).max(maxTimeoutSeconds).default(120),
+        approvalLimitAmount: z.json().default(""),
+        approvalLimitUnit: z.enum(waitUnits).default("hours"),
       }),
       fields: [
         {
@@ -202,6 +206,19 @@ export const aiAgentPlugin = definePlugin({
           label: "Timeout in seconds",
           help: `How long to wait for each model reply. Up to ${maxTimeoutSeconds} seconds.`,
         },
+        {
+          kind: "text",
+          name: "approvalLimitAmount",
+          label: "Reject approvals after",
+          placeholder: "No limit",
+          help: "Only for tools that ask for approval. When nobody answers a request in this much time it counts as rejected. Leave empty to wait as long as the server allows.",
+        },
+        {
+          kind: "select",
+          name: "approvalLimitUnit",
+          label: "Unit",
+          options: unitOptions,
+        },
       ],
       outputs: () => [
         { id: toolsHandle, label: "Tools" },
@@ -215,7 +232,18 @@ export const aiAgentPlugin = definePlugin({
         }
         return null;
       },
-      run: async ({ config, installed, http, files, storage, limits, tools, setInput }) => ({
+      run: async ({
+        config,
+        installed,
+        http,
+        files,
+        storage,
+        limits,
+        tools,
+        setInput,
+        resumed,
+        suspend,
+      }) => ({
         output: await runAgent({
           config,
           installed,
@@ -225,6 +253,8 @@ export const aiAgentPlugin = definePlugin({
           limits,
           tools,
           setInput,
+          resumed,
+          suspend,
         }),
       }),
     },

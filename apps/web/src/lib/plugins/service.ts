@@ -1,6 +1,7 @@
 import {
   createPluginHttp,
   createPluginNet,
+  createPluginMysql,
   createPluginPostgres,
   createRedactor,
   secretValuesOf,
@@ -18,6 +19,7 @@ import { db } from "~/lib/db";
 import { installedPlugin, project, workflow, workflowSnapshot } from "~/lib/db/schema";
 import { uuidv7 } from "~/lib/id";
 import { engineLimits } from "~/lib/runner/limits";
+import { runMysqlQuery } from "~/lib/runner/mysql";
 import { runPostgresQuery } from "~/lib/runner/postgres";
 
 import type {
@@ -65,6 +67,19 @@ function decryptValues(valuesEncrypted: string, name: string): InstallValues {
   } catch {
     throw new Error(`The plugin ${name} could not be read. Delete it and add it again.`);
   }
+}
+
+function withSavedSecrets(
+  found: { plugin: string; type: string; name: string; valuesEncrypted: string },
+  values: Record<string, string>,
+) {
+  const stored = decryptValues(found.valuesEncrypted, found.name);
+  const merged = { ...values };
+  for (const field of typeOrThrow(found.plugin, found.type).fields) {
+    const saved = stored[field.name];
+    if (field.kind === "secret" && saved && !merged[field.name]?.trim()) merged[field.name] = saved;
+  }
+  return merged;
 }
 
 async function assertNameFree(projectId: string, name: string, exceptId?: string) {
@@ -210,14 +225,31 @@ export async function updatePlugin(userId: string, input: UpdatePluginInput) {
   const name = input.name ?? found.name;
   if (input.values && isOAuth(found.plugin, found.type)) throw connectInApp(found.name);
   if (name !== found.name) await assertNameFree(found.projectId, name, found.id);
-  const valuesEncrypted = input.values
-    ? encryptSecret(JSON.stringify(cleanValues(found.plugin, found.type, input.values)))
+  const values =
+    input.values && input.keepSavedSecrets ? withSavedSecrets(found, input.values) : input.values;
+  const valuesEncrypted = values
+    ? encryptSecret(JSON.stringify(cleanValues(found.plugin, found.type, values)))
     : found.valuesEncrypted;
   await db
     .update(installedPlugin)
     .set({ name, valuesEncrypted, updatedAt: new Date() })
     .where(eq(installedPlugin.id, found.id));
   return { id: found.id, name, plugin: found.plugin, type: found.type };
+}
+
+export async function pluginSettingsOf(userId: string, installedPluginId: string) {
+  const found = await ownedPlugin(userId, installedPluginId);
+  if (isOAuth(found.plugin, found.type)) throw connectInApp(found.name);
+  const stored = decryptValues(found.valuesEncrypted, found.name);
+  const values: InstallValues = {};
+  const savedSecrets: string[] = [];
+  for (const field of typeOrThrow(found.plugin, found.type).fields) {
+    const saved = stored[field.name];
+    if (!saved) continue;
+    if (field.kind === "secret") savedSecrets.push(field.name);
+    else values[field.name] = saved;
+  }
+  return { values, savedSecrets };
 }
 
 export async function deletePlugin(userId: string, installedPluginId: string) {
@@ -241,7 +273,10 @@ export async function testPlugin(userId: string, input: TestPluginInput) {
     const found = await ownedPlugin(userId, input.installedPluginId);
     plugin = found.plugin;
     type = found.type;
-    values = decryptValues(found.valuesEncrypted, found.name);
+    if (input.values && isOAuth(plugin, type)) throw connectInApp(found.name);
+    values = input.values
+      ? cleanValues(plugin, type, withSavedSecrets(found, input.values))
+      : decryptValues(found.valuesEncrypted, found.name);
   } else {
     await ownedProject(userId, input.projectId);
     plugin = input.plugin;
@@ -263,8 +298,9 @@ export async function testPlugin(userId: string, input: TestPluginInput) {
   const http = createPluginHttp(target);
   const net = createPluginNet(target);
   const postgres = createPluginPostgres({ ...target, driver: runPostgresQuery });
+  const mysql = createPluginMysql({ ...target, driver: runMysqlQuery });
   try {
-    const message = await definition.test({ values, http, net, postgres, signal });
+    const message = await definition.test({ values, http, net, postgres, mysql, signal });
     return { ok: true, message: message || "The plugin works." };
   } catch (error) {
     const raw = error instanceof Error ? error.message : String(error);

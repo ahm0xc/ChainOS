@@ -151,17 +151,26 @@ export async function waitOf(runId: string) {
   return { ...found, turn: (found.wait as StoredWait).turn ?? 0 };
 }
 
-export async function resumeRun(runId: string, payload: JsonValue, turn?: number) {
+export async function resumeRun(
+  runId: string,
+  payload: JsonValue,
+  turn?: number,
+  approvalId?: string,
+) {
   // Checked as the run is claimed, because it can reach its next wait while a request is being read.
   const isSameTurn =
     turn === undefined
       ? undefined
       : sql`exists (select 1 from ${runCheckpoint} where ${runCheckpoint.runId} = ${runId} and coalesce(json_extract(${runCheckpoint.wait}, '$.turn'), 0) = ${turn})`;
+  const isSameApproval =
+    approvalId === undefined
+      ? undefined
+      : sql`exists (select 1 from ${runCheckpoint} where ${runCheckpoint.runId} = ${runId} and json_extract(${runCheckpoint.wait}, '$.approval.id') = ${approvalId})`;
   const resumed = await db.transaction(async (tx) => {
     const [claimed] = await tx
       .update(run)
       .set({ status: "queued", waitUntil: null })
-      .where(and(eq(run.id, runId), eq(run.status, "waiting"), isSameTurn))
+      .where(and(eq(run.id, runId), eq(run.status, "waiting"), isSameTurn, isSameApproval))
       .returning();
     if (!claimed) return null;
     await tx.update(runCheckpoint).set({ payload }).where(eq(runCheckpoint.runId, runId));

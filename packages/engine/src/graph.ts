@@ -45,6 +45,7 @@ export const graphNodeSchema = z.object({
   onError: z.enum(errorModes).default("stop"),
   retry: nodeRetrySchema.optional(),
   timeoutMs: z.number().int().min(minNodeTimeoutMs).max(maxNodeTimeoutMs).optional(),
+  needsApproval: z.boolean().optional(),
 });
 
 export const graphEdgeSchema = z.object({
@@ -168,6 +169,7 @@ export function canonicalGraphJson(graph: WorkflowGraph) {
         ? { retry: { maxTries: node.retry.maxTries, waitMs: node.retry.waitMs } }
         : {}),
       ...(node.timeoutMs === undefined ? {} : { timeoutMs: node.timeoutMs }),
+      ...(node.needsApproval ? { needsApproval: true } : {}),
     }));
   const edges = [...graph.edges]
     .sort((a, b) => a.id.localeCompare(b.id))

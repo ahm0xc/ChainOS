@@ -24,7 +24,7 @@ Each row shows the status, the workflow, what started the run, when it started a
 | **Failed**    | A node failed, or the run hit a limit. |
 | **Canceled**  | Someone stopped it.                    |
 
-A run is started by one of: **Manual**, **Webhook**, **Schedule**, **Form**, **Poll**, **Another workflow** or **AI agent**. **Poll** is a [polling trigger](/guides/workflows/triggers/#polling-triggers) that found a new item.
+A run is started by one of: **Manual**, **Webhook**, **Schedule**, **Form**, **Poll**, **Another workflow**, **AI agent** or **API**. **Poll** is a [polling trigger](/guides/workflows/triggers/#polling-triggers) that found a new item.
 
 ## The run view
 
@@ -37,6 +37,8 @@ Open a run to see it on a read-only copy of the canvas. The view updates live wh
 - With nothing selected, the panel shows the trigger input and, for a failed run, the error.
 
 A waiting run shows what it is waiting for, with the address to call or the form to open. **Resume now** carries on without waiting.
+
+A run that waits for a person to approve an [AI Agent tool call](/plugins/ai-agent/#ask-for-approval) shows the tool and the arguments the agent chose, with **Approve** and **Reject**. Afterwards the tool's step shows who decided, what they decided and when.
 
 **Stop** cancels a run that is queued, running or waiting. **Open in editor** takes you to the workflow.
 

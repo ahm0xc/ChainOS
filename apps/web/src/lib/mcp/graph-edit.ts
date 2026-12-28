@@ -66,6 +66,12 @@ const timeoutInput = graphNodeSchema.shape.timeoutMs
   .unwrap()
   .describe("Fail the node when it runs longer than this many milliseconds (1000-3600000).");
 
+const approvalInput = z
+  .boolean()
+  .describe(
+    "For a node connected to an AI Agent's tools output: pause the run until a person approves or rejects each call the agent makes to it.",
+  );
+
 const sizeInput = z.object({
   width: z.number().min(40).max(20_000),
   height: z.number().min(40).max(20_000),
@@ -105,6 +111,7 @@ export const graphOperation = z.discriminatedUnion("op", [
     onError: z.enum(errorModes).optional(),
     retry: retryInput.optional(),
     timeoutMs: timeoutInput.optional(),
+    needsApproval: approvalInput.optional(),
     position: positionInput.optional(),
     after: z
       .object({
@@ -136,6 +143,7 @@ export const graphOperation = z.discriminatedUnion("op", [
     onError: z.enum(errorModes).optional(),
     retry: retryInput.nullable().optional().describe("null turns retries off."),
     timeoutMs: timeoutInput.nullable().optional().describe("null removes the time limit."),
+    needsApproval: approvalInput.optional(),
     position: positionInput.optional(),
   }),
   z.object({ op: z.literal("remove_node"), node: nodeRef }),
@@ -384,6 +392,7 @@ export function applyOperations(
           onError: operation.onError ?? "stop",
           ...(operation.retry ? { retry: operation.retry } : {}),
           ...(operation.timeoutMs === undefined ? {} : { timeoutMs: operation.timeoutMs }),
+          ...(operation.needsApproval ? { needsApproval: true } : {}),
         };
         checkConfig(node);
         graph.nodes.push(node);
@@ -411,6 +420,8 @@ export function applyOperations(
         else if (operation.retry) node.retry = operation.retry;
         if (operation.timeoutMs === null) delete node.timeoutMs;
         else if (operation.timeoutMs !== undefined) node.timeoutMs = operation.timeoutMs;
+        if (operation.needsApproval === false) delete node.needsApproval;
+        else if (operation.needsApproval) node.needsApproval = true;
         if (operation.position) node.position = operation.position;
         checkConfig(node);
         const handles = new Set(nodeHandlesOf(node).map((item) => item.id));

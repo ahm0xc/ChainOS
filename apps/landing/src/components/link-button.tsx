@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { AppLink } from "./app-link.tsx";
 
 const variants = {
-  primary: "bg-ink text-page hover:bg-white",
+  primary: "bg-glow text-page hover:bg-white",
   secondary: "bg-raised text-ink shadow-control hover:bg-line",
   ghost: "text-ink hover:bg-ink/10",
 };

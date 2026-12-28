@@ -14,6 +14,8 @@ Everything ChainOS keeps is in its data folder:
 
 With `BINARY_DATA_MODE=filesystem` there is also a `files` folder. It only holds the files of runs in progress, so it does not need a backup.
 
+The data folder also holds a `backups` folder and a `chainos.version` file. ChainOS writes both for [rolling back an upgrade](/self-hosted/upgrading/#roll-back). The copies in `backups` are on the same disk as the database, so they do not protect you from losing the server. Keep making your own backups.
+
 The data folder is the `chainos-data` volume on Docker, and on the Linux install it is `~/.local/share/chainos` when ChainOS runs as your account, or `/var/lib/chainos` when it runs isolated. `DATA_DIR` in `/etc/chainos/chainos.env` shows which.
 
 ::danger
@@ -56,4 +58,4 @@ Stop ChainOS, unpack the backup into an empty data folder, and start it again. K
 
 ## Upgrade
 
-Make a backup before every upgrade. [Upgrading](/self-hosted/upgrading/) has the steps for Docker and Linux, and how to roll back.
+ChainOS backs up the database by itself before an upgrade changes it. [Upgrading](/self-hosted/upgrading/) has the steps for Docker and Linux, and how to roll back.

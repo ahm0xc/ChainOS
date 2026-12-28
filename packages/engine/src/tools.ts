@@ -1,6 +1,7 @@
 import type { GraphNode, JsonValue, WorkflowGraph } from "./graph.ts";
 import type { NodeTool, NodeToolResult } from "./plugins/contract.ts";
 import type { RegisteredNode, Registry } from "./plugins/registry.ts";
+import type { ToolApproval } from "./types.ts";
 
 export const toolParameterTypes = [
   "string",
@@ -98,7 +99,11 @@ export function createNodeTools(options: {
   node: GraphNode;
   definition: RegisteredNode;
   registry: Registry;
-  call: (tool: GraphNode, args: { [key: string]: JsonValue }) => Promise<NodeToolResult>;
+  call: (
+    tool: GraphNode,
+    args: { [key: string]: JsonValue },
+    approval?: ToolApproval,
+  ) => Promise<NodeToolResult>;
 }): NodeTool[] {
   const { definition, registry } = options;
   if (!definition.toolHandle) return [];
@@ -111,7 +116,8 @@ export function createNodeTools(options: {
       nodeId: tool.id,
       description: summary ? `${label}. ${summary}` : label,
       parameters: toolSchemaOf(toolParametersOf(tool.config)),
-      call: (args) => options.call(tool, args),
+      needsApproval: tool.needsApproval === true,
+      call: (args, approval) => options.call(tool, args, approval),
     };
   });
 }

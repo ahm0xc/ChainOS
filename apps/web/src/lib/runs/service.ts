@@ -8,6 +8,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 
 import { ownedProjectBySlug, ownedWorkflow } from "~/lib/access";
 import { db } from "~/lib/db";
+import { user } from "~/lib/db/auth-schema";
 import {
   project,
   run,
@@ -26,7 +27,7 @@ import { resumeRun, runInfoOf, waitOf } from "~/lib/runner/waits";
 
 import type { ListRunsInput, ReplayRunInput, StartRunInput } from "./schemas";
 import { isFinished } from "./types";
-import { toRunView, toStepView } from "./views";
+import { runViewColumns, toRunView, toStepView } from "./views";
 
 const pageSize = 50;
 const sampleRuns = 5;
@@ -65,11 +66,12 @@ export function newestRuns(
   input: ListRunsInput,
   projectId: string | null,
   amount: number,
+  onlyProjectIds?: readonly string[],
 ) {
   const isNarrow = Boolean(projectId || input.workflowId);
   return db
     .select({
-      run,
+      run: runViewColumns,
       workflowName: workflow.name,
       projectSlug: project.slug,
       projectName: project.name,
@@ -83,6 +85,7 @@ export function newestRuns(
         isNull(project.deletedAt),
         isNull(workflow.deletedAt),
         projectId ? eq(run.projectId, projectId) : undefined,
+        onlyProjectIds ? inArray(run.projectId, [...onlyProjectIds]) : undefined,
         isNarrow ? undefined : inArray(run.id, newestOfEachProject(input, amount)),
         matching(run, input),
       ),
@@ -91,9 +94,14 @@ export function newestRuns(
     .limit(amount);
 }
 
-export async function listRuns(userId: string, input: ListRunsInput, limit = pageSize) {
+export async function listRuns(
+  userId: string,
+  input: ListRunsInput,
+  limit = pageSize,
+  onlyProjectIds?: readonly string[],
+) {
   const scope = input.projectSlug ? await ownedProjectBySlug(userId, input.projectSlug) : null;
-  const rows = await newestRuns(userId, input, scope?.id ?? null, limit + 1);
+  const rows = await newestRuns(userId, input, scope?.id ?? null, limit + 1, onlyProjectIds);
   const page = rows.slice(0, limit);
   return {
     runs: page.map((row) => ({
@@ -205,7 +213,7 @@ function parseManualInput(raw: JsonValue | undefined): JsonValue {
 export async function startRun(
   userId: string,
   input: StartRunInput,
-  trigger: Extract<RunTrigger, "manual" | "mcp"> = "manual",
+  trigger: Extract<RunTrigger, "manual" | "mcp" | "api"> = "manual",
 ) {
   const found = await ownedWorkflow(userId, input.workflowId);
 
@@ -255,7 +263,7 @@ export async function startRun(
 export async function replayRun(
   userId: string,
   input: ReplayRunInput,
-  trigger: Extract<RunTrigger, "manual" | "mcp"> = "manual",
+  trigger: Extract<RunTrigger, "manual" | "mcp" | "api"> = "manual",
 ) {
   const [original] = await db
     .select({
@@ -321,7 +329,46 @@ export async function getRunWait(userId: string, runId: string) {
     resumeUrl: wait.kind === "webhook" ? links.resumeUrl : null,
     resumeFormUrl: wait.kind === "form" ? links.resumeFormUrl : null,
     childRunId: wait.kind === "workflow" ? wait.runId : null,
+    approval: wait.kind === "approval" ? wait.approval : null,
   };
+}
+
+export type ApprovalDecision = {
+  decision: "approve" | "reject";
+  reason?: string;
+  approvalId: string;
+};
+
+export async function decideApproval(
+  userId: string,
+  runId: string,
+  input: ApprovalDecision,
+  via: "app" | "mcp" | "api" = "app",
+) {
+  const found = await ownedRunId(userId, runId);
+  const waiting = await waitOf(found.id);
+  if (waiting?.wait.kind !== "approval") {
+    throw new Error("This run is not waiting for an approval.");
+  }
+  const { approval } = waiting.wait;
+  const stale = "This approval was already answered. Read the run again to see what it waits for.";
+  if (input.approvalId !== approval.id) throw new Error(stale);
+  const [decider] = await db
+    .select({ name: user.name, email: user.email })
+    .from(user)
+    .where(eq(user.id, userId));
+  const data = {
+    approvalId: approval.id,
+    decision: input.decision,
+    reason: input.reason?.trim() || null,
+    decidedBy: decider?.name.trim() || decider?.email || null,
+    via,
+    decidedAt: Date.now(),
+  };
+  if (!(await resumeRun(found.id, { resumedBy: "approval", data }, undefined, approval.id))) {
+    throw new Error(stale);
+  }
+  return { tool: approval.tool, decision: input.decision };
 }
 
 export async function resumeRunNow(userId: string, runId: string) {
@@ -330,6 +377,11 @@ export async function resumeRunNow(userId: string, runId: string) {
   if (!waiting) throw new Error("This run is not waiting.");
   if (waiting.wait.kind === "workflow") {
     throw new Error("This run is waiting for a workflow it called. Resume that run instead.");
+  }
+  if (waiting.wait.kind === "approval") {
+    throw new Error(
+      `This run is waiting for a person to approve or reject the tool call ${waiting.wait.approval.tool}. Approve or reject it instead.`,
+    );
   }
   if (!(await resumeRun(found.id, { resumedBy: "manual" }))) {
     throw new Error("This run is not waiting.");

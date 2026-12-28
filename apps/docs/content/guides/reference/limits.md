@@ -73,6 +73,13 @@ These apply to your account. See [Runs](/guides/workflows/runs/#how-long-runs-ar
 | Stored value        | 256 KB          |
 | Plugin install name | 80 characters   |
 
+### Account
+
+| Limit        | Value         |
+| ------------ | ------------- |
+| API keys     | 50            |
+| API key name | 60 characters |
+
 ## Files
 
 A file travels between nodes as a value that holds its name, type and size. How large it can be depends on where the server keeps files, which is set with `BINARY_DATA_MODE`:
