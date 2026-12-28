@@ -11,6 +11,7 @@ import { createFileRoute, getRouteApi, useNavigate, useRouter } from "@tanstack/
 import { useEffect, useState, useTransition } from "react";
 
 import { ConfirmDialog } from "~/components/app/confirm-dialog";
+import { EditPluginDialog } from "~/components/app/edit-plugin-dialog";
 import { InstallPluginDialog } from "~/components/app/install-plugin-dialog";
 import { notifyError, notifySuccess } from "~/components/app/notify";
 import { PageBody } from "~/components/app/page";
@@ -187,23 +188,34 @@ function InstalledItem({ installed }: { installed: PluginRow }) {
         </Button>
       ) : null}
       {installed.isOAuth ? (
-        <ReconnectPluginDialog
+        <>
+          <ReconnectPluginDialog
+            installed={installed}
+            trigger={
+              <Button variant="ghost" size="icon-sm" aria-label={`Reconnect ${installed.name}`}>
+                <RefreshIcon />
+              </Button>
+            }
+          />
+          <RenamePluginDialog
+            installed={installed}
+            trigger={
+              <Button variant="ghost" size="icon-sm" aria-label={`Rename ${installed.name}`}>
+                <PenIcon />
+              </Button>
+            }
+          />
+        </>
+      ) : (
+        <EditPluginDialog
           installed={installed}
           trigger={
-            <Button variant="ghost" size="icon-sm" aria-label={`Reconnect ${installed.name}`}>
-              <RefreshIcon />
+            <Button variant="ghost" size="icon-sm" aria-label={`Edit ${installed.name}`}>
+              <PenIcon />
             </Button>
           }
         />
-      ) : null}
-      <RenamePluginDialog
-        installed={installed}
-        trigger={
-          <Button variant="ghost" size="icon-sm" aria-label={`Rename ${installed.name}`}>
-            <PenIcon />
-          </Button>
-        }
-      />
+      )}
       <RemoveButton installed={installed} />
     </TrayRow>
   );

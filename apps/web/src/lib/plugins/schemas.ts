@@ -23,6 +23,7 @@ export const updatePluginInput = z.object({
   installedPluginId: z.string(),
   name: pluginNameSchema.optional(),
   values: valuesSchema.optional(),
+  keepSavedSecrets: z.boolean().optional(),
 });
 
 const customScopesSchema = z.string().max(4096).optional();
@@ -47,8 +48,10 @@ export const startPluginOAuthInput = z.union([
 
 export const deletePluginInput = z.object({ installedPluginId: z.string() });
 
+export const pluginSettingsInput = z.object({ installedPluginId: z.string() });
+
 export const testPluginInput = z.union([
-  z.object({ installedPluginId: z.string() }),
+  z.object({ installedPluginId: z.string(), values: valuesSchema.optional() }),
   z.object({
     projectId: z.string(),
     plugin: z.string().min(1).max(64),
