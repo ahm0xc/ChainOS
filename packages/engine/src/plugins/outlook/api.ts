@@ -15,7 +15,11 @@ export type OutlookRequest = {
   json?: JsonValue;
 };
 
-export type OutlookService = { notFound: string; invalidId: string };
+export type OutlookService = {
+  notFound: string;
+  invalidId: string;
+  explain?: (response: HttpResponseOutput) => string | null;
+};
 
 export type OutlookCall = {
   http: PluginHttp;
@@ -172,6 +176,8 @@ export function failureOf(
   if (response.status === 401) {
     return `Microsoft did not accept the connection. ${reconnectHint}`;
   }
+  const explained = service.explain?.(response);
+  if (explained) return explained;
   if (/MailboxNotEnabledForRESTAPI|MailboxNotSupportedForRESTAPI|MailboxNotFound/.test(code)) {
     return "This Microsoft account has no mailbox the Outlook API can use. Outlook.com and Microsoft 365 mailboxes are supported.";
   }

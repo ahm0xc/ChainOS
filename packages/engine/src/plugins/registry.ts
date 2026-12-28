@@ -41,6 +41,7 @@ import { icloudPlugin } from "./icloud/index.ts";
 import { jiraPlugin } from "./jira/index.ts";
 import { linearPlugin } from "./linear/index.ts";
 import { meilisearchPlugin } from "./meilisearch/index.ts";
+import { microsoftExcelPlugin } from "./microsoft-excel/index.ts";
 import { mysqlPlugin } from "./mysql/index.ts";
 import { notionPlugin } from "./notion/index.ts";
 import { openaiCompatiblePlugin } from "./openai-compatible/index.ts";
@@ -355,6 +356,7 @@ export const builtInPlugins: readonly AnyPlugin[] = [
   formsPlugin,
   docsPlugin,
   sheetsPlugin,
+  microsoftExcelPlugin,
   airtablePlugin,
   slackPlugin,
   telegramPlugin,

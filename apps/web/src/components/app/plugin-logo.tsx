@@ -30,6 +30,7 @@ const logos: Record<string, Logo> = {
   jira: { src: "/plugin-icons/jira.svg" },
   linear: { src: "/plugin-icons/linear.svg", tinted: true },
   meilisearch: { src: "/plugin-icons/meilisearch.svg" },
+  "microsoft-excel": { src: "/plugin-icons/microsoft-excel.svg" },
   mysql: { src: "/plugin-icons/mysql.svg", tinted: true },
   notion: { src: "/plugin-icons/notion.svg" },
   "openai-compatible": { src: "/plugin-icons/openai-compatible.svg", tinted: true },
