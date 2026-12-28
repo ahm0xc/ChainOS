@@ -3,7 +3,13 @@ import type { z } from "zod";
 import type { Evaluate } from "../expressions.ts";
 import type { GraphNode, JsonValue } from "../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../http.ts";
-import type { EngineHost, EngineLimits, WaitRequest, WebhookResponse } from "../types.ts";
+import type {
+  EngineHost,
+  EngineLimits,
+  ToolApproval,
+  WaitRequest,
+  WebhookResponse,
+} from "../types.ts";
 import type { FileValue } from "./files.ts";
 import type { OutputShape } from "./output.ts";
 import type { SetupDefinition } from "./setup.ts";
@@ -204,7 +210,8 @@ export type NodeTool = {
   nodeId: string;
   description: string;
   parameters: { [key: string]: JsonValue };
-  call: (args: { [key: string]: JsonValue }) => Promise<NodeToolResult>;
+  needsApproval: boolean;
+  call: (args: { [key: string]: JsonValue }, approval?: ToolApproval) => Promise<NodeToolResult>;
 };
 
 export type NodeContext<TConfig> = PluginContext & {

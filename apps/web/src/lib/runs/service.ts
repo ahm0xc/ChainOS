@@ -8,6 +8,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 
 import { ownedProjectBySlug, ownedWorkflow } from "~/lib/access";
 import { db } from "~/lib/db";
+import { user } from "~/lib/db/auth-schema";
 import {
   project,
   run,
@@ -328,7 +329,46 @@ export async function getRunWait(userId: string, runId: string) {
     resumeUrl: wait.kind === "webhook" ? links.resumeUrl : null,
     resumeFormUrl: wait.kind === "form" ? links.resumeFormUrl : null,
     childRunId: wait.kind === "workflow" ? wait.runId : null,
+    approval: wait.kind === "approval" ? wait.approval : null,
   };
+}
+
+export type ApprovalDecision = {
+  decision: "approve" | "reject";
+  reason?: string;
+  approvalId?: string;
+};
+
+export async function decideApproval(
+  userId: string,
+  runId: string,
+  input: ApprovalDecision,
+  via: "app" | "mcp" | "api" = "app",
+) {
+  const found = await ownedRunId(userId, runId);
+  const waiting = await waitOf(found.id);
+  if (waiting?.wait.kind !== "approval") {
+    throw new Error("This run is not waiting for an approval.");
+  }
+  const { approval } = waiting.wait;
+  const stale = "This approval was already answered. Read the run again to see what it waits for.";
+  if (input.approvalId !== undefined && input.approvalId !== approval.id) throw new Error(stale);
+  const [decider] = await db
+    .select({ name: user.name, email: user.email })
+    .from(user)
+    .where(eq(user.id, userId));
+  const data = {
+    approvalId: approval.id,
+    decision: input.decision,
+    reason: input.reason?.trim() || null,
+    decidedBy: decider?.name.trim() || decider?.email || null,
+    via,
+    decidedAt: Date.now(),
+  };
+  if (!(await resumeRun(found.id, { resumedBy: "approval", data }, undefined, approval.id))) {
+    throw new Error(stale);
+  }
+  return { tool: approval.tool, decision: input.decision };
 }
 
 export async function resumeRunNow(userId: string, runId: string) {
@@ -337,6 +377,11 @@ export async function resumeRunNow(userId: string, runId: string) {
   if (!waiting) throw new Error("This run is not waiting.");
   if (waiting.wait.kind === "workflow") {
     throw new Error("This run is waiting for a workflow it called. Resume that run instead.");
+  }
+  if (waiting.wait.kind === "approval") {
+    throw new Error(
+      `This run is waiting for a person to approve or reject the tool call ${waiting.wait.approval.tool}. Approve or reject it instead.`,
+    );
   }
   if (!(await resumeRun(found.id, { resumedBy: "manual" }))) {
     throw new Error("This run is not waiting.");

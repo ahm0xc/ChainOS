@@ -253,7 +253,7 @@ function Editor({
     () => ({ ...savedSamples, ...samplesOf(stream.steps) }),
     [savedSamples, stream.steps],
   );
-  const statuses = nodeStatusesOf(stream.steps, stream.runningNodeIds, wait?.nodeId);
+  const statuses = nodeStatusesOf(stream.steps, stream.runningNodeIds, wait);
   const runInProgress =
     runId !== null &&
     (stream.run === null || !(isFinished(stream.run.status) || stream.run.status === "waiting"));
@@ -831,6 +831,7 @@ function Editor({
       );
     },
     onRunSettingsChange: (nodeId, settings) => patchNode(nodeId, settings),
+    onApprovalChange: (nodeId, needsApproval) => patchNode(nodeId, { needsApproval }),
     onListen: (nodeId) => void listen(nodeId),
     onCancelListen: cancelListen,
     onConnectPlugin: startConnectPlugin,
