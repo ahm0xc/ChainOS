@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
-import { checkCondition, conditionsIssue, evaluateConditions } from "./conditions.ts";
+import {
+  checkCondition,
+  conditionsIssue,
+  evaluateConditions,
+  sandboxedRegex,
+} from "./conditions.ts";
 import type { ConditionOptions, ConditionType } from "./conditions.ts";
 import type { JsonValue } from "./graph.ts";
 
@@ -41,6 +46,13 @@ describe("checkCondition", () => {
   test("reads a regex written with slashes and flags", async () => {
     expect(await check("string", "Order 42", "regex", "/order \\d+/i")).toBe(true);
     expect(await check("string", "Order", "notRegex", "\\d")).toBe(true);
+  });
+
+  test("reads slashes as a regex literal only when valid flags follow", async () => {
+    expect(await check("string", "/users/list", "regex", "/users/list")).toBe(true);
+    expect(await check("string", "users", "regex", "/users/list")).toBe(false);
+    expect(await check("string", "a/b/ii", "regex", "/b/ii")).toBe(true);
+    expect(await check("string", "ORDER", "regex", "/order/i")).toBe(true);
   });
 
   test("compares numbers and reads the second value as a number", async () => {
@@ -130,6 +142,20 @@ describe("evaluateConditions", () => {
     expect(
       evaluateConditions({ combinator: "and", conditions: bad }, strict, evaluate),
     ).rejects.toThrow("Condition 1 needs a number");
+  });
+});
+
+describe("sandboxedRegex", () => {
+  test("a failure reports the reason without the tested text", async () => {
+    const text = "x".repeat(50_000);
+    const evaluate = async (code: string): Promise<JsonValue> => {
+      throw new Error(`{{ ${code} }} failed: Invalid regular expression: /(/: Unterminated group`);
+    };
+    const failure = await sandboxedRegex(evaluate)("(", "", text).catch((error: Error) => error);
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).toBe(
+      "has a regex that could not run. Invalid regular expression: /(/: Unterminated group",
+    );
   });
 });
 

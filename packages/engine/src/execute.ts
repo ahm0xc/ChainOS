@@ -305,8 +305,12 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
       if (stoppedPasses.delete(path)) break;
       if (plan.mode !== "until") continue;
       const loop = journal.loops[key];
+      if (loop?.ended === index) break;
       if (index < (loop?.decided ?? 0)) continue;
-      if (await runner.loopIsDone(plan.until, pass)) break;
+      if (await runner.loopIsDone(plan.until, pass)) {
+        if (loop) loop.ended = index;
+        break;
+      }
       if (loop) loop.decided = index + 1;
     }
     return { output: results, handles: ["done"] };

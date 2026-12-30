@@ -57,6 +57,18 @@ export function validateGraph(
       });
       continue;
     }
+    const source = graph.nodes.find((node) => node.id === edge.source);
+    const handles = source && registry.nodeOf(source.type) ? registry.nodeHandlesOf(source) : [];
+    if (
+      source &&
+      handles.length > 0 &&
+      !handles.some((handle) => handle.id === edge.sourceHandle)
+    ) {
+      issues.push({
+        nodeId: source.id,
+        message: `${source.key}: A connection leaves the output ${edge.sourceHandle}, which this node no longer has. Remove the connection or draw it from another output.`,
+      });
+    }
     const target = graph.nodes.find((node) => node.id === edge.target);
     if (target && registry.isTriggerType(target.type)) {
       issues.push({ nodeId: target.id, message: "A trigger cannot have an incoming connection." });

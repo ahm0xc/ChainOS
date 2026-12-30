@@ -226,10 +226,14 @@ function sameText(left: JsonValue, right: JsonValue, caseSensitive: boolean) {
   return text(left) === text(right);
 }
 
+const regexFlags = /^(?!.*(.).*\1)[dgimsuvy]*$/;
+
+// Text between slashes is a regex literal only when what follows the last slash can be its flags, so a path such as /users/list stays a plain pattern.
 function regexOf(source: string, caseSensitive: boolean) {
   const literal = /^\/(.+)\/([a-z]*)$/s.exec(source);
-  const pattern = literal ? literal[1]! : source;
-  const flags = literal ? literal[2]! : "";
+  const isLiteral = literal !== null && regexFlags.test(literal[2]!);
+  const pattern = isLiteral ? literal[1]! : source;
+  const flags = isLiteral ? literal[2]! : "";
   return { pattern, flags: caseSensitive || flags.includes("i") ? flags : `${flags}i` };
 }
 
@@ -321,8 +325,13 @@ export function sandboxedRegex(evaluate: Evaluate): MatchRegex {
     try {
       return (await evaluate(call)) === true;
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      throw new Error(`has a regex that could not run. ${reason}`);
+      const message = error instanceof Error ? error.message : String(error);
+      // The failure quotes the expression it ran, which holds the whole tested text.
+      const reason = message
+        .split(call)
+        .at(-1)!
+        .replace(/^\s*\}\}\s*failed:\s*/, "");
+      throw new Error(`has a regex that could not run. ${reason.slice(0, 300)}`);
     }
   };
 }

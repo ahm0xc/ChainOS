@@ -84,13 +84,14 @@ export type LoopPlan =
   | { mode: "items"; items: JsonValue[]; batchSize: number }
   | { mode: "until"; until: string; maxPasses: number };
 
-// plan and decided are missing on a loop saved before batches and until loops existed, which went through items one at a time.
+// plan, decided and ended are missing on a loop saved before batches and until loops existed, which went through items one at a time.
 export type JournalLoop = {
   items: JsonValue[];
   startedAt: number;
   seq: number;
   plan?: LoopPlan;
   decided?: number;
+  ended?: number;
 };
 
 export type RunJournal = {

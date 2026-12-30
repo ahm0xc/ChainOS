@@ -65,37 +65,46 @@ function loopItemsFrom(loop: GraphNode, roots: Record<string, JsonValue>) {
   return { items: Array.isArray(sample) ? sample : [], real: false };
 }
 
-function batchSizeOf(loop: GraphNode) {
-  const size = Number(loop.config.batchSize ?? 1);
-  return Number.isInteger(size) && size > 1 ? size : 1;
+function inputOf(step: RecordedStep | undefined) {
+  const input = step?.status === "success" ? step.input : null;
+  return typeof input === "object" && input !== null && !Array.isArray(input) ? input : null;
 }
 
-function passCountOf(loop: GraphNode, items: JsonValue[]) {
-  return Math.ceil(items.length / batchSizeOf(loop));
+// A finished loop recorded the batch size it used, and leaves it out when each pass took one item.
+function batchSizeOf(
+  loop: GraphNode,
+  roots: Record<string, JsonValue>,
+  loopStep: RecordedStep | undefined,
+) {
+  const recorded = inputOf(loopStep);
+  const source = loop.config.batchSize ?? 1;
+  const parts = typeof source === "string" ? parseTemplate(source) : [];
+  const [only] = parts;
+  const written =
+    parts.length === 1 && only?.kind === "expression" ? valueAtPath(only.value, roots) : source;
+  const size = Number(recorded ? (recorded.batchSize ?? 1) : written);
+  return Number.isInteger(size) && size > 1 ? size : 1;
 }
 
 function passAt(
   loop: GraphNode,
   items: JsonValue[],
   index: number,
+  size: number,
 ): NonNullable<NodeTestScope["loop"]> {
   if (loop.config.mode === "until") return { item: null, index: Math.max(0, index), items: [] };
-  const size = batchSizeOf(loop);
-  const clamped = Math.max(0, Math.min(index, passCountOf(loop, items) - 1));
+  const clamped = Math.max(0, Math.min(index, Math.ceil(items.length / size) - 1));
   if (size === 1) return { item: items[clamped] ?? null, index: clamped };
   const batch = items.slice(clamped * size, (clamped + 1) * size);
   return { item: batch[0] ?? null, index: clamped, items: batch };
 }
 
 function mockLoopOf(loop: GraphNode, roots: Record<string, JsonValue>): NodeTestScope["loop"] {
-  return passAt(loop, loopItemsFrom(loop, roots).items, 0);
+  return passAt(loop, loopItemsFrom(loop, roots).items, 0, batchSizeOf(loop, roots, undefined));
 }
 
 function recordedItemsOf(step: RecordedStep | undefined) {
-  if (step?.status !== "success") return undefined;
-  const input = step.input;
-  const items =
-    typeof input === "object" && input !== null && !Array.isArray(input) ? input.items : undefined;
+  const items = inputOf(step)?.items;
   return Array.isArray(items) ? items : undefined;
 }
 
@@ -122,25 +131,31 @@ function recordedLoopOf(
   }
   const passes = Math.max(0, ...counts.values());
 
+  const size = batchSizeOf(loop, roots, loopStep);
   if (loop.config.mode === "until") {
     return {
-      loop: passAt(loop, [], passes - 1),
+      loop: passAt(loop, [], passes - 1, size),
       warning: `The loop ${loop.key} repeats until its condition is true, so loop.index is the last pass it ran in that run.`,
     };
   }
 
   const finishedItems = recordedItemsOf(loopStep);
-  const finishedPasses = finishedItems ? passCountOf(loop, finishedItems) : 0;
+  const finishedPasses = finishedItems ? Math.ceil(finishedItems.length / size) : 0;
   if (finishedItems && finishedPasses > 0 && passes <= finishedPasses) {
+    const ranPasses = passes > 0 ? passes : finishedPasses;
+    const pass = passAt(loop, finishedItems, ranPasses - 1, size);
     return {
-      loop: passAt(loop, finishedItems, finishedPasses - 1),
-      warning: `The loop ${loop.key} went through all its items in that run, so loop.item is its last item, the pass the nodes inside it recorded last.`,
+      loop: pass,
+      warning:
+        ranPasses < finishedPasses
+          ? `The loop ${loop.key} was stopped after pass ${pass.index + 1} of ${finishedPasses} in that run, so loop.item is the item of that pass.`
+          : `The loop ${loop.key} went through all its items in that run, so loop.item is its last item, the pass the nodes inside it recorded last.`,
     };
   }
 
   const stoppedPasses = finishedItems ? passes - finishedPasses : passes;
   const { items, real } = loopItemsFrom(loop, roots);
-  const pass = passAt(loop, items, stoppedPasses - 1);
+  const pass = passAt(loop, items, stoppedPasses - 1, size);
   if (!real) {
     return {
       loop: pass,

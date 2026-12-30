@@ -47,6 +47,35 @@ describe("validateGraph for branching and loops", () => {
     ]);
   });
 
+  test("flags a connection from an output the node no longer has", () => {
+    const route = (config: Record<string, JsonValue>) => [
+      node("route", "switch", config),
+      node("next", "set"),
+    ];
+    const cases = { value: "a", cases: [{ id: "c1", value: "a" }] };
+    const stale = "route: A connection leaves the output c1, which this node no longer has.";
+    expect(messagesOf(route(cases), [edge("start", "route"), edge("route", "next", "c1")])).toEqual(
+      [],
+    );
+    const changed = messagesOf(route({ ...cases, mode: "expression" }), [
+      edge("start", "route"),
+      edge("route", "next", "c1"),
+    ]);
+    expect(changed).toHaveLength(1);
+    expect(changed[0]).toContain(stale);
+    const lowered = messagesOf(route({ mode: "expression", outputCount: 1 }), [
+      edge("route", "next", "1"),
+    ]);
+    expect(lowered[0]).toContain("leaves the output 1,");
+    const noFallback = messagesOf(route({ ...cases, fallback: "none" }), [
+      edge("route", "next", "default"),
+    ]);
+    expect(noFallback[0]).toContain("leaves the output default,");
+    expect(
+      messagesOf([node("check", "if", { condition: "{{ 1 }}" })], [edge("check", "start2", "out")]),
+    ).toEqual(["A connection points at a node that no longer exists."]);
+  });
+
   test("a Stop Loop node must sit inside a loop", () => {
     const nodes = [node("each", "loop", { items: "{{ [] }}" }), node("stop", "stop_loop")];
     expect(messagesOf(nodes, [edge("start", "each"), edge("each", "stop", "each")])).toEqual([]);

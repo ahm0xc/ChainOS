@@ -1884,6 +1884,72 @@ describe("loop batches, until and stop", () => {
     expect(mock.store.get("tries")).toBe(3);
   });
 
+  test("a regex that fails does not put the tested text in the step error", async () => {
+    const { result } = await run(
+      {
+        nodes: [
+          node("start", "manual_trigger"),
+          node("check", "if", {
+            mode: "conditions",
+            conditions: [
+              {
+                id: "a",
+                left: "{{ trigger.body }}",
+                type: "string",
+                operator: "regex",
+                right: "(",
+              },
+            ],
+          }),
+        ],
+        edges: [edge("start", "check")],
+      },
+      { payload: { body: "secret-text ".repeat(2000) } },
+    );
+    expect(result.error?.message).toContain("Condition 1 has a regex that could not run");
+    expect(result.error?.message).not.toContain("secret-text");
+    expect(result.error?.message.length).toBeLessThan(500);
+  });
+
+  test("an until loop that ended is not checked again after a later wait", async () => {
+    const mock = createHost();
+    const graph: WorkflowGraph = {
+      nodes: [
+        node("start", "manual_trigger"),
+        node("poll", "loop", {
+          mode: "until",
+          until: "{{ nodes.count >= 2 }}",
+          maxPasses: "5",
+        }),
+        node("count", "storage", { operation: "increment", key: "tries" }),
+        node("gate", "wait", { resume: "webhook" }),
+        node("end", "set", { fields: [{ key: "passes", value: "{{ nodes.poll.length }}" }] }),
+      ],
+      edges: [
+        edge("start", "poll"),
+        edge("poll", "count", "each"),
+        edge("poll", "gate", "done"),
+        edge("gate", "end"),
+      ],
+    };
+    const first = await run(graph, { mock });
+    if (first.result.status !== "waiting") throw new Error("The run did not pause.");
+    const saved = JSON.parse(
+      JSON.stringify({ journal: first.result.journal, wait: first.result.wait }),
+    ) as Pick<ResumeInput, "journal" | "wait">;
+    expect(saved.journal.loops.poll).toMatchObject({ decided: 1, ended: 1 });
+    const plan = saved.journal.loops.poll!.plan;
+    if (plan?.mode !== "until") throw new Error("The loop did not save its plan.");
+    plan.until = "{{ false }}";
+    const second = await run(graph, {
+      mock,
+      steps: first.steps,
+      resume: { ...saved, payload: { resumedBy: "webhook", data: { method: "POST" } } },
+    });
+    expect(second.result.output).toEqual({ passes: 2 });
+    expect(mock.store.get("tries")).toBe(2);
+  });
+
   test("a loop saved before batches existed resumes one item at a time", async () => {
     const graph: WorkflowGraph = {
       nodes: [
