@@ -1,6 +1,6 @@
 ---
 title: Lists
-description: Merge, filter, sort, limit, group and compare lists of items.
+description: Filter, sort, limit, group and compare lists of items.
 ---
 
 The list nodes take a list and give back a new one. Use them to shape data between the node that fetches it and the node that uses it.
@@ -32,38 +32,6 @@ Some fields name a field of each item. Write the name as plain text, not as an e
 Where a field takes several names, separate them with commas.
 
 To change each item in a way these nodes cannot, use a [Loop](/guides/nodes/logic/#loop) or a [Code](/guides/nodes/code/) node.
-
-## Merge
-
-Joins two lists into one.
-
-| Field       | Notes                                                                                       |
-| ----------- | ------------------------------------------------------------------------------------------- |
-| **Mode**    | **Append**, **Combine by matching field**, **Combine by position** or **Choose one input**. |
-| **Input A** | An expression that gives a list.                                                            |
-| **Input B** | An expression that gives a list.                                                            |
-
-An input that is empty counts as an empty list. This lets Merge join the two branches of an If node, where only one branch ran.
-
-| Mode                          | Output                                                                  |
-| ----------------------------- | ----------------------------------------------------------------------- |
-| **Append**                    | The items of A, then the items of B.                                    |
-| **Combine by matching field** | One item for each pair whose fields are equal, with the fields of both. |
-| **Combine by position**       | The first item of A joined with the first of B, and so on.              |
-| **Choose one input**          | A, B, or the first of the two that has items.                           |
-
-**Combine by matching field** has more settings:
-
-| Field                             | Default                   | Notes                                                             |
-| --------------------------------- | ------------------------- | ----------------------------------------------------------------- |
-| **Field in A**                    |                           | The field to match on. Required.                                  |
-| **Field in B**                    | Same as A                 | Fill it in when B uses another name.                              |
-| **Keep**                          | **Only items that match** | Or everything from A, everything from B, or everything from both. |
-| **When both have the same field** | **Use the value from B**  | Or the value from A.                                              |
-
-Values are compared as text, so an `id` of `7` matches an `id` of `"7"`. An item whose field is missing matches nothing. When one item of A matches several items of B, the output has one item for each pair.
-
-In **Combine by position**, **Items without a partner** decides what happens when one list is longer than the other.
 
 ## Filter
 

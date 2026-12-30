@@ -16,7 +16,6 @@ import { DollarIcon as DollarBoldIcon } from "@solar-icons/react/bold/dollar";
 import { FileSpreadsheetIcon as FileSpreadsheetBoldIcon } from "@solar-icons/react/bold/file-spreadsheet";
 import { FilterIcon as FilterBoldIcon } from "@solar-icons/react/bold/filter";
 import { GitBranchIcon as GitBranchBoldIcon } from "@solar-icons/react/bold/git-branch";
-import { GitMergeIcon as GitMergeBoldIcon } from "@solar-icons/react/bold/git-merge";
 import { GlobeIcon as GlobeBoldIcon } from "@solar-icons/react/bold/globe";
 import { HourglassIcon as HourglassBoldIcon } from "@solar-icons/react/bold/hourglass";
 import { LayersIcon as LayersBoldIcon } from "@solar-icons/react/bold/layers";
@@ -70,7 +69,6 @@ const icons: Record<string, NodeIcon> = {
   FileCsv: FileSpreadsheetBoldIcon,
   Funnel: FilterBoldIcon,
   GitBranch: GitBranchBoldIcon,
-  GitMerge: GitMergeBoldIcon,
   GithubLogo: GithubIcon,
   Globe: GlobeBoldIcon,
   GoogleCalendarLogo: GoogleCalendarIcon,

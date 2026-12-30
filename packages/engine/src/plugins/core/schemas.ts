@@ -164,17 +164,6 @@ export const coreConfigSchemas = {
     key: z.string().default(""),
     value: z.string().default(""),
   }),
-  merge: z.object({
-    mode: z.enum(["append", "matchFields", "position", "choose"]).default("append"),
-    inputA: z.string().default(""),
-    inputB: z.string().default(""),
-    fieldA: z.string().default(""),
-    fieldB: z.string().default(""),
-    join: z.enum(["inner", "left", "right", "outer"]).default("inner"),
-    clash: z.enum(["preferB", "preferA"]).default("preferB"),
-    unpaired: z.enum(["drop", "keep"]).default("drop"),
-    choose: z.enum(["a", "b", "firstWithData"]).default("firstWithData"),
-  }),
   filter: z.object({
     items: z.string().default(""),
     match: z.enum(["all", "any"]).default("all"),

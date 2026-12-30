@@ -77,7 +77,6 @@ const idsOf = (value: JsonValue) => (value as { id: number }[]).map((item) => it
 
 describe("registration", () => {
   const types = [
-    "merge",
     "filter",
     "sort",
     "limit",
@@ -108,98 +107,6 @@ describe("registration", () => {
       "same",
       "different",
     ]);
-  });
-});
-
-describe("Merge", () => {
-  const a = [
-    { id: 1, name: "Ada" },
-    { id: 2, name: "Bo" },
-    { id: 3, name: "Cy" },
-  ];
-  const b: JsonValue[] = [
-    { userId: "1", plan: "pro", name: "A." },
-    { userId: 3, plan: "free" },
-    { userId: 9, plan: "team" },
-  ];
-  const inputs = { inputA: "{{ trigger.a }}", inputB: "{{ trigger.b }}" };
-
-  test("appends B after A", async () => {
-    expect(await outputOf("merge", inputs, { a: [1, 2], b: [3] })).toEqual([1, 2, 3]);
-  });
-
-  test("treats a missing input as an empty list", async () => {
-    expect(await outputOf("merge", inputs, { a: [1], b: null })).toEqual([1]);
-  });
-
-  test("joins items whose fields match, with B winning a clash", async () => {
-    const config = { ...inputs, mode: "matchFields", fieldA: "id", fieldB: "userId" };
-    expect(await outputOf("merge", config, { a, b })).toEqual([
-      { id: 1, name: "A.", userId: "1", plan: "pro" },
-      { id: 3, name: "Cy", userId: 3, plan: "free" },
-    ]);
-  });
-
-  test("keeps unmatched items when asked, and can prefer A", async () => {
-    const config = {
-      ...inputs,
-      mode: "matchFields",
-      fieldA: "id",
-      fieldB: "userId",
-      join: "outer",
-      clash: "preferA",
-    };
-    expect(await outputOf("merge", config, { a, b })).toEqual([
-      { id: 1, name: "Ada", userId: "1", plan: "pro" },
-      { id: 2, name: "Bo" },
-      { id: 3, name: "Cy", userId: 3, plan: "free" },
-      { userId: 9, plan: "team" },
-    ]);
-    expect(idsOf(await outputOf("merge", { ...config, join: "left" }, { a, b }))).toEqual([
-      1, 2, 3,
-    ]);
-  });
-
-  test("gives one item per matching pair", async () => {
-    const config = { ...inputs, mode: "matchFields", fieldA: "k" };
-    const output = await outputOf("merge", config, {
-      a: [{ k: "x", left: 1 }],
-      b: [
-        { k: "x", right: 1 },
-        { k: "x", right: 2 },
-      ],
-    });
-    expect(output).toEqual([
-      { k: "x", left: 1, right: 1 },
-      { k: "x", left: 1, right: 2 },
-    ]);
-  });
-
-  test("joins by position", async () => {
-    const trigger = { a: [{ x: 1 }, { x: 2 }], b: [{ y: 1 }] };
-    expect(await outputOf("merge", { ...inputs, mode: "position" }, trigger)).toEqual([
-      { x: 1, y: 1 },
-    ]);
-    expect(
-      await outputOf("merge", { ...inputs, mode: "position", unpaired: "keep" }, trigger),
-    ).toEqual([{ x: 1, y: 1 }, { x: 2 }]);
-  });
-
-  test("chooses one input", async () => {
-    const trigger = { a: [], b: [2] };
-    expect(await outputOf("merge", { ...inputs, mode: "choose" }, trigger)).toEqual([2]);
-    expect(await outputOf("merge", { ...inputs, mode: "choose", choose: "a" }, trigger)).toEqual(
-      [],
-    );
-  });
-
-  test("fails when an input is not a list", async () => {
-    expect(await errorOf("merge", inputs, { a: { id: 1 }, b: [] })).toContain(
-      "Input A must be a list",
-    );
-    expect(await errorOf("merge", { ...inputs, mode: "matchFields" }, { a: [], b: [] })).toBe(
-      "Enter the field to match on.",
-    );
   });
 });
 

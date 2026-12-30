@@ -146,7 +146,6 @@ export const coreOutputs = {
     if (config.operation === "increment") return out.number("The value after adding the amount.");
     return out.unknown("The stored value.");
   },
-  merge: out.list(out.unknown(), "The merged list."),
   filter: out.list(out.unknown(), "The items that matched the conditions."),
   sort: out.list(out.unknown(), "The items in their new order."),
   limit: out.list(out.unknown(), "The items that were kept."),

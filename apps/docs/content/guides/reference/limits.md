@@ -45,7 +45,7 @@ These apply to your account. See [Runs](/guides/workflows/runs/#how-long-runs-ar
 | Node key                            | 64 characters |
 | Cases in a Switch                   | 20            |
 | Conditions in a Filter              | 20            |
-| Items a Merge or Split Out gives    | 100,000       |
+| Items a Split Out gives             | 100,000       |
 | Rows in a CSV                       | 100,000       |
 | Wait                                | 300 seconds   |
 | Workflows calling workflows         | 5 levels deep |

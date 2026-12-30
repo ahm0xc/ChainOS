@@ -73,11 +73,6 @@ const summaryOptions: { value: SummaryOperation; label: string }[] = [
   { value: "list", label: "Collect as list" },
 ];
 
-function combined(a: JsonValue, b: JsonValue, clash: "preferA" | "preferB") {
-  if (isRecord(a) && isRecord(b)) return clash === "preferA" ? { ...b, ...a } : { ...a, ...b };
-  return clash === "preferA" ? a : b;
-}
-
 function indexOf(items: JsonValue[], paths: string[][]) {
   const index = new Map<string, number[]>();
   items.forEach((item, at) => {
@@ -88,54 +83,6 @@ function indexOf(items: JsonValue[], paths: string[][]) {
     else index.set(key, [at]);
   });
   return index;
-}
-
-function mergedByFields(
-  a: JsonValue[],
-  b: JsonValue[],
-  pathsA: string[][],
-  pathsB: string[][],
-  join: "inner" | "left" | "right" | "outer",
-  clash: "preferA" | "preferB",
-) {
-  const index = indexOf(b, pathsB);
-  const matchedB = new Set<number>();
-  const merged: JsonValue[] = [];
-  for (const item of a) {
-    const key = matchKeyOf(item, pathsA);
-    const matches = key === null ? [] : (index.get(key) ?? []);
-    if (matches.length === 0) {
-      if (join === "left" || join === "outer") merged.push(item);
-      continue;
-    }
-    for (const at of matches) {
-      matchedB.add(at);
-      merged.push(combined(item, b[at]!, clash));
-    }
-    capped(merged, "The merged list");
-  }
-  if (join === "right" || join === "outer") {
-    b.forEach((item, at) => {
-      if (!matchedB.has(at)) merged.push(item);
-    });
-  }
-  return merged;
-}
-
-function mergedByPosition(
-  a: JsonValue[],
-  b: JsonValue[],
-  clash: "preferA" | "preferB",
-  keepUnpaired: boolean,
-) {
-  const length = keepUnpaired ? Math.max(a.length, b.length) : Math.min(a.length, b.length);
-  const merged: JsonValue[] = [];
-  for (let at = 0; at < length; at++) {
-    if (at >= a.length) merged.push(b[at]!);
-    else if (at >= b.length) merged.push(a[at]!);
-    else merged.push(combined(a[at]!, b[at]!, clash));
-  }
-  return merged;
 }
 
 function numbersOf(values: JsonValue[]) {
@@ -306,127 +253,6 @@ function compared(
   });
   return result;
 }
-
-const merge: CoreAction<"merge"> = {
-  label: "Merge",
-  description: "Join two lists into one.",
-  category: "data",
-  keyPrefix: "merge",
-  icon: "GitMerge",
-  templates: "raw",
-  docs: {
-    result:
-      "The merged list. inputA and inputB are expressions that each give a list; a value of null counts as an empty list. mode append puts B after A, matchFields joins items whose fieldA and fieldB values are equal, position joins items at the same index, choose returns one of the two lists.",
-  },
-  config: coreConfigSchemas.merge,
-  output: coreOutputs.merge,
-  fields: [
-    {
-      kind: "select",
-      name: "mode",
-      label: "Mode",
-      options: [
-        { value: "append", label: "Append" },
-        { value: "matchFields", label: "Combine by matching field" },
-        { value: "position", label: "Combine by position" },
-        { value: "choose", label: "Choose one input" },
-      ],
-    },
-    {
-      kind: "text",
-      name: "inputA",
-      label: "Input A",
-      placeholder: "{{ nodes.http_1.body.items }}",
-      help: "An expression that gives a list. An input that is empty or was skipped counts as an empty list.",
-    },
-    {
-      kind: "text",
-      name: "inputB",
-      label: "Input B",
-      placeholder: "{{ nodes.http_2.body.items }}",
-    },
-    {
-      kind: "text",
-      name: "fieldA",
-      label: "Field in A",
-      placeholder: "id",
-      help: "The field to match on. Separate several fields with commas.",
-      showWhen: { field: "mode", equals: ["matchFields"] },
-    },
-    {
-      kind: "text",
-      name: "fieldB",
-      label: "Field in B",
-      placeholder: "customerId",
-      help: "Leave empty when B uses the same field names as A.",
-      showWhen: { field: "mode", equals: ["matchFields"] },
-    },
-    {
-      kind: "select",
-      name: "join",
-      label: "Keep",
-      options: [
-        { value: "inner", label: "Only items that match" },
-        { value: "left", label: "Everything from A" },
-        { value: "right", label: "Everything from B" },
-        { value: "outer", label: "Everything from both" },
-      ],
-      showWhen: { field: "mode", equals: ["matchFields"] },
-    },
-    {
-      kind: "select",
-      name: "unpaired",
-      label: "Items without a partner",
-      options: [
-        { value: "drop", label: "Leave out" },
-        { value: "keep", label: "Keep" },
-      ],
-      showWhen: { field: "mode", equals: ["position"] },
-    },
-    {
-      kind: "select",
-      name: "clash",
-      label: "When both have the same field",
-      options: [
-        { value: "preferB", label: "Use the value from B" },
-        { value: "preferA", label: "Use the value from A" },
-      ],
-      showWhen: { field: "mode", equals: ["matchFields", "position"] },
-    },
-    {
-      kind: "select",
-      name: "choose",
-      label: "Output",
-      options: [
-        { value: "firstWithData", label: "The first input that has items" },
-        { value: "a", label: "Input A" },
-        { value: "b", label: "Input B" },
-      ],
-      showWhen: { field: "mode", equals: ["choose"] },
-    },
-  ],
-  run: async ({ config, evaluate, setInput }) => {
-    const a = listOrEmpty(await resolveTemplate(config.inputA, evaluate), "Input A");
-    const b = listOrEmpty(await resolveTemplate(config.inputB, evaluate), "Input B");
-    setInput({ mode: config.mode, inputA: a, inputB: b });
-    if (config.mode === "append") return done(capped([...a, ...b], "The merged list"));
-    if (config.mode === "choose") {
-      if (config.choose === "a") return done(a);
-      if (config.choose === "b") return done(b);
-      return done(a.length > 0 ? a : b);
-    }
-    if (config.mode === "position") {
-      return done(mergedByPosition(a, b, config.clash, config.unpaired === "keep"));
-    }
-    const pathsA = pathsOf(config.fieldA);
-    const pathsB = config.fieldB.trim() ? pathsOf(config.fieldB) : pathsA;
-    if (pathsA.length === 0) throw new Error("Enter the field to match on.");
-    if (pathsA.length !== pathsB.length) {
-      throw new Error("Field in A and Field in B must name the same number of fields.");
-    }
-    return done(mergedByFields(a, b, pathsA, pathsB, config.join, config.clash));
-  },
-};
 
 const filter: CoreAction<"filter"> = {
   label: "Filter",
@@ -940,7 +766,6 @@ const compareDatasets: CoreAction<"compare_datasets"> = {
 };
 
 export const listActions = {
-  merge,
   filter,
   sort,
   limit,
