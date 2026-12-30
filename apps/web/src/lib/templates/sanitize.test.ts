@@ -101,6 +101,30 @@ describe("toTemplateGraph", () => {
   });
 });
 
+test("a shared webhook keeps the names of its secrets and drops who may call it", () => {
+  const graph: WorkflowGraph = {
+    nodes: [
+      node("hook", "webhook_trigger", {
+        auth: "basic",
+        authUsername: "ops@internal.example",
+        authPassword: "{{ secrets.HOOK_PASSWORD }}",
+        ipAllowlist: "203.0.113.7, 10.2.0.0/16",
+        allowedOrigins: "https://admin.internal.example",
+      }),
+    ],
+    edges: [],
+  };
+  const { graph: sanitised, requirements } = toTemplateGraph(graph, []);
+  expect(sanitised.nodes[0]?.config).toEqual({
+    auth: "basic",
+    authUsername: "",
+    authPassword: "{{ secrets.HOOK_PASSWORD }}",
+    ipAllowlist: "",
+    allowedOrigins: "",
+  });
+  expect(requirements.secrets).toEqual(["HOOK_PASSWORD"]);
+});
+
 describe("fromTemplateGraph", () => {
   const template: WorkflowGraph = {
     nodes: [

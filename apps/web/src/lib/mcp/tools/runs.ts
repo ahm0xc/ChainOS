@@ -159,6 +159,7 @@ export const runTools = [
     description: [
       "Wait for one request to a Webhook Trigger's testUrl, or one submission of a Form Trigger's test form, and run the current draft once with it. get_workflow lists both addresses under webhooks and forms.",
       "The call returns when the request arrives or the wait ends, so the request has to be sent by the user or another program while this call is open; ask the user to send it, then call this. Only one listener can be open per trigger, and a new one replaces the old.",
+      "The testUrl makes every check the production URL makes, with the draft's settings: a request that fails the trigger's authentication, IP allowlist or file limits is refused with 401, 403 or 413, starts no run, and leaves this call waiting.",
       "received false means nothing arrived in time. It runs for real and counts as a run.",
     ].join(" "),
     scope: "chainos:run",

@@ -44,15 +44,33 @@ export const coreOutputs = {
     const shape = jsonTextShape(config.input, "The input JSON the run was started with.");
     return shape.type === "object" ? { ...shape, open: true } : shape;
   },
-  webhook_trigger: out.object(
-    {
-      method: out.string("The HTTP method of the request.", "POST"),
-      headers: out.record("The request headers, keyed by lower-case name."),
-      query: out.record("The query string values, keyed by name."),
-      body: out.unknown("The request body. Parsed JSON when the request sent JSON."),
-    },
-    "The HTTP request that started the run.",
-  ),
+  webhook_trigger: (config: ConfigOf<"webhook_trigger">) =>
+    out.object(
+      {
+        method: out.string("The HTTP method of the request.", "POST"),
+        headers: out.record("The request headers, keyed by lower-case name."),
+        query: out.record("The query string values, keyed by name."),
+        body: out.unknown(
+          config.files === "yes"
+            ? "The request body. Parsed JSON when the request sent JSON, and the text fields of a multipart form."
+            : "The request body. Parsed JSON when the request sent JSON.",
+        ),
+        ...(config.rawBody === "yes"
+          ? { rawBody: out.string("The request body as the exact text that was sent.") }
+          : {}),
+        ...(config.files === "yes"
+          ? {
+              files: out.record(
+                "The uploaded files, keyed by form field name. A binary body is under data.",
+              ),
+            }
+          : {}),
+        ...(config.auth === "jwt"
+          ? { jwt: out.record("The claims of the token the request was signed in with.") }
+          : {}),
+      },
+      "The HTTP request that started the run.",
+    ),
   form_trigger: (config: ConfigOf<"form_trigger">) =>
     out.object(
       Object.fromEntries(

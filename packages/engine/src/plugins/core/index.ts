@@ -18,6 +18,7 @@ import { done, resolveJsonText, resolvePairs, resolveText } from "./resolve.ts";
 import { coreSamples } from "./samples.ts";
 import { coreConfigSchemas, hourSteps, httpMethods, minuteSteps, options } from "./schemas.ts";
 import { runWait, upgradeWait, waitFields } from "./wait.ts";
+import { webhookAccessOf, webhookFields, webhookIssue, webhookPayloadOf } from "./webhook.ts";
 
 const weekdays = [
   { value: "1", label: "Monday" },
@@ -107,39 +108,17 @@ export const corePlugin = definePlugin({
       icon: "WebhooksLogo",
       docs: {
         result:
-          "{ method, headers, query, body } of the HTTP request. headers never includes cookie, authorization or proxy-authorization.",
+          "{ method, headers, query, body } of the HTTP request. headers never includes cookie, authorization, proxy-authorization or the header used for header authentication. rawBody is the body as text when Raw body is on. files holds each upload as a file, keyed by form field name or data for a binary body, when Accept files is on. jwt holds the token's claims with JWT authentication. authPassword, authHeaderValue, jwtKey and hmacSecret each take one project secret, written {{ secrets.NAME }}, and nothing else.",
       },
       config: coreConfigSchemas.webhook_trigger,
       output: coreOutputs.webhook_trigger,
       sample: coreSamples.webhook_trigger,
-      fields: [
-        {
-          kind: "select",
-          name: "method",
-          label: "Method",
-          options: options(["ANY", ...httpMethods]),
-        },
-        {
-          kind: "select",
-          name: "respond",
-          label: "Reply",
-          help: "Reply at once with the run id, or hold the request for a Respond to Webhook node.",
-          options: [
-            { value: "immediately", label: "Immediately" },
-            { value: "node", label: "With a Respond to Webhook node" },
-          ],
-        },
-      ],
+      validate: webhookIssue,
+      fields: webhookFields,
       method: (config) => config.method,
-      respondsLater: (config) => config.respond === "node",
-      parse: ({ request }) => ({
-        payload: {
-          method: request.method,
-          headers: request.headers,
-          query: request.query,
-          body: request.body,
-        },
-      }),
+      respondsLater: (config) => config.respond !== "immediately",
+      access: webhookAccessOf,
+      parse: ({ request, config }) => ({ payload: webhookPayloadOf(request, config) }),
     },
     form_trigger: {
       kind: "form",

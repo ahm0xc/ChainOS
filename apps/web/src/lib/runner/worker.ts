@@ -16,6 +16,7 @@ import { startTemplateReviewSweep } from "~/lib/templates/review-sweep";
 
 import { publishRunEvent } from "./events";
 import { executeRun } from "./execute-run";
+import { hasInlineFile, withExpiredFiles } from "./file-data";
 import { engineLimits } from "./limits";
 import { startMaintenance } from "./maintenance";
 import { kickScheduler } from "./scheduler";
@@ -41,10 +42,19 @@ async function wakeCallersOfFinishedRuns() {
 
 export async function recover() {
   const message = "The server restarted while this run was in progress.";
-  await db
+  const failed = await db
     .update(run)
     .set({ status: "error", error: { message, nodeId: null }, finishedAt: new Date() })
-    .where(and(isUnfinished, eq(run.status, "running")));
+    .where(and(isUnfinished, eq(run.status, "running")))
+    .returning({ id: run.id, input: run.input });
+  for (const row of failed) {
+    const input = row.input ?? null;
+    if (!hasInlineFile(input)) continue;
+    await db
+      .update(run)
+      .set({ input: withExpiredFiles(input) })
+      .where(eq(run.id, row.id));
+  }
   await db.delete(runCheckpoint).where(
     notInArray(
       runCheckpoint.runId,
