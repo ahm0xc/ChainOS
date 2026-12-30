@@ -186,6 +186,7 @@ export const typeformPlugin = definePlugin({
   hosts: apiHosts,
   installs: {
     token: {
+      httpAuth: ({ values }) => ({ headers: authorizationOf(values) }),
       label: "Typeform account",
       description: "Read forms and responses, and react to new submissions.",
       setupGuide: "/plugins/typeform/#set-up",

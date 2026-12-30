@@ -8,6 +8,7 @@ import { mailboxesOf } from "../gmail/mime.ts";
 import type { Mailbox } from "../gmail/mime.ts";
 import { isRecord } from "../google/api.ts";
 import type { JsonRecord } from "../google/api.ts";
+import { microsoftHttpAuth } from "./api.ts";
 import { accountOf, callOutlook, microsoftAuthorizeUrl, microsoftTokenUrl } from "./api.ts";
 import type { SaveInstalled } from "./api.ts";
 import {
@@ -355,6 +356,7 @@ export const outlookPlugin = definePlugin({
   hosts: ["graph.microsoft.com", "login.microsoftonline.com"],
   installs: {
     account: {
+      httpAuth: microsoftHttpAuth,
       label: "Outlook account",
       description: "Send, read, search and organize email in one Microsoft account.",
       setupGuide: "/plugins/outlook/#set-up",

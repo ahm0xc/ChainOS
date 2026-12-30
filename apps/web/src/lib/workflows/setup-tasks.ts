@@ -2,7 +2,7 @@ import type { GraphNode, JsonValue, WorkflowGraph } from "@repo/engine/graph";
 import { installOf, installedPluginField, nodeOf } from "@repo/engine/registry";
 import type { RegisteredInstall } from "@repo/engine/registry";
 
-import { requirementsOfTemplateGraph } from "~/lib/templates/sanitize";
+import { requirementsOfTemplateGraph, slotKindOf } from "~/lib/templates/sanitize";
 
 type SetupGraphNode = Pick<GraphNode, "id" | "key" | "type" | "config">;
 
@@ -153,10 +153,14 @@ function missingConnectionsOf(nodes: SetupGraphNode[], installed: InstalledPlugi
   const installedIds = new Set(installed.map((item) => item.id));
   const missing = new Map<string, MissingConnection>();
   for (const node of nodes) {
-    const install = nodeOf(node.type)?.install;
-    if (!install) continue;
-    const current = node.config[installedPluginField];
+    const definition = nodeOf(node.type);
+    const field = definition?.install ? installedPluginField : definition?.credentialField;
+    if (!field) continue;
+    const current = node.config[field];
     if (typeof current === "string" && installedIds.has(current)) continue;
+    const wanted = slotKindOf(current);
+    const install = definition?.install ?? (wanted ? installOf(wanted.plugin, wanted.type) : null);
+    if (!install) continue;
     const id = `${install.plugin.id}:${install.name}`;
     const existing = missing.get(id);
     if (existing) {

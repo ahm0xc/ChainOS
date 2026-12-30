@@ -5,6 +5,7 @@ import type { JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec, NodeResult } from "../contract.ts";
 import { isTextMimeType, textOfBytes } from "../files.ts";
+import { googleHttpAuth } from "../google/api.ts";
 import { accountOf, googleAuthorizeUrl, googleTokenUrl, isRecord } from "../google/api.ts";
 import { googleSetup } from "../google/setup.ts";
 import { isEnclosedQuery } from "../search-query.ts";
@@ -129,6 +130,7 @@ export const drivePlugin = definePlugin({
   hosts: ["www.googleapis.com", "oauth2.googleapis.com", "openidconnect.googleapis.com"],
   installs: {
     account: {
+      httpAuth: googleHttpAuth,
       label: "Google Drive account",
       description: "Search, read, upload and share files in one Google Drive.",
       setupGuide: "/plugins/google-drive/#set-up",

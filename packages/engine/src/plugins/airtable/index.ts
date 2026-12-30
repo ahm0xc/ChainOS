@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec, InstallValues, PluginHttp } from "../contract.ts";
+import { tokenOf } from "./api.ts";
 import { apiBase, callAirtable, isRecord, listAll, listIn, stringOf } from "./api.ts";
 import type { AirtableCall } from "./api.ts";
 import {
@@ -278,6 +279,7 @@ export const airtablePlugin = definePlugin({
   hosts: ["api.airtable.com"],
   installs: {
     token: {
+      httpAuth: ({ values }) => ({ headers: { Authorization: `Bearer ${tokenOf(values)}` } }),
       label: "Airtable account",
       description: "Read and write records in the bases a personal access token can access.",
       setupGuide: "/plugins/airtable/#set-up",

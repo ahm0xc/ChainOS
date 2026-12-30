@@ -320,6 +320,7 @@ export const exaPlugin = definePlugin({
   http: { maxTimeoutMs: httpTimeoutOf(maxTimeoutSeconds) },
   installs: {
     api_key: {
+      httpAuth: ({ values }) => ({ headers: headersOf(values) }),
       label: "Exa API key",
       description:
         "Search the web, read pages and get answers with sources. Billed to your Exa account.",

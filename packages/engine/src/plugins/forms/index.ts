@@ -4,6 +4,7 @@ import { textOf } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec, InstallValues, PluginHttp, WebhookParseResult } from "../contract.ts";
+import { googleHttpAuth } from "../google/api.ts";
 import { accountOf, googleAuthorizeUrl, googleTokenUrl, isRecord } from "../google/api.ts";
 import type { JsonRecord } from "../google/api.ts";
 import { googleSetup } from "../google/setup.ts";
@@ -280,6 +281,7 @@ export const formsPlugin = definePlugin({
   hosts: ["forms.googleapis.com", "oauth2.googleapis.com", "openidconnect.googleapis.com"],
   installs: {
     account: {
+      httpAuth: googleHttpAuth,
       label: "Google Forms account",
       description:
         "Create and update forms, read responses and react to changes in one Google account.",

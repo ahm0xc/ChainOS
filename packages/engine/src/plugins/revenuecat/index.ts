@@ -139,6 +139,7 @@ export const revenuecatPlugin = definePlugin({
   hosts: ["api.revenuecat.com"],
   installs: {
     api_key: {
+      httpAuth: ({ values }) => ({ headers: { Authorization: `Bearer ${secretKeyOf(values)}` } }),
       label: "RevenueCat project",
       description: "Look up customers and subscriptions in one RevenueCat project.",
       setupGuide: "/plugins/revenuecat/#set-up",

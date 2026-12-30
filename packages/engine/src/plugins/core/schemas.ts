@@ -164,6 +164,7 @@ export const coreConfigSchemas = {
   http_request: z.object({
     method: z.enum(httpMethods).default("GET"),
     url: z.string().default(""),
+    credential: z.string().default(""),
     headers: z.array(pairSchema).default([]),
     query: z.array(pairSchema).default([]),
     bodyType: z.enum(["none", "json", "text", "form"]).default("none"),

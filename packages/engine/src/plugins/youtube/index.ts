@@ -4,6 +4,7 @@ import { textOf } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { ActionDefinition, ConfigSchema, FieldSpec } from "../contract.ts";
+import { googleHttpAuth } from "../google/api.ts";
 import { accountOf, googleAuthorizeUrl, googleTokenUrl, statusOf } from "../google/api.ts";
 import type { JsonRecord } from "../google/api.ts";
 import { googleSetup } from "../google/setup.ts";
@@ -517,6 +518,7 @@ export const youtubePlugin = definePlugin({
   hosts: ["www.googleapis.com", "oauth2.googleapis.com", "openidconnect.googleapis.com"],
   installs: {
     account: {
+      httpAuth: googleHttpAuth,
       label: "YouTube account",
       description: "Search YouTube and manage the videos and comments of your own channel.",
       setupGuide: "/plugins/youtube/#set-up-an-account",

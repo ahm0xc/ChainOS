@@ -5,6 +5,7 @@ import type { JsonValue } from "../../graph.ts";
 import { blankAsUnset } from "../blank-as-unset.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec, InstallValues, PluginHttp } from "../contract.ts";
+import { headersOf } from "./api.ts";
 import {
   apiBase,
   booleanOf,
@@ -337,6 +338,7 @@ export const elevenlabsPlugin = definePlugin({
   http: { maxTimeoutMs: maxTimeoutSeconds * 1000 },
   installs: {
     api_key: {
+      httpAuth: ({ values }) => ({ headers: headersOf(values) }),
       label: "ElevenLabs API key",
       description:
         "Turn text into speech, transcribe audio and make sound effects and music. Billed to your ElevenLabs credits.",

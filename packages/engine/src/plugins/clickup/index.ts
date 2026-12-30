@@ -4,6 +4,7 @@ import type { JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec, InstallValues, PluginHttp, WebhookParseResult } from "../contract.ts";
 import { savedSecretOf } from "../webhook-secret.ts";
+import { authorizationOf } from "./api.ts";
 import {
   apiHost,
   callClickup,
@@ -569,6 +570,7 @@ export const clickupPlugin = definePlugin({
   hosts: [apiHost],
   installs: {
     token: {
+      httpAuth: ({ values }) => ({ headers: authorizationOf(values) }),
       label: "ClickUp account",
       description:
         "Read and change tasks, comments, lists and custom fields, and react to changes.",

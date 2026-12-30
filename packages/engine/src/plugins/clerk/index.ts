@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec, WebhookParseResult } from "../contract.ts";
+import { secretKeyOf } from "./api.ts";
 import { apiBase, callClerk, isLiveKey, isRecord, listItems, maxListResults } from "./api.ts";
 import {
   accessChanges,
@@ -225,6 +226,7 @@ export const clerkPlugin = definePlugin({
   hosts: ["api.clerk.com"],
   installs: {
     api_key: {
+      httpAuth: ({ values }) => ({ headers: { Authorization: `Bearer ${secretKeyOf(values)}` } }),
       label: "Clerk instance",
       description: "Manage the users, organizations and invitations of one Clerk instance.",
       setupGuide: "/plugins/clerk/#set-up-an-instance",

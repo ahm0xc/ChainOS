@@ -1,4 +1,4 @@
-import { installOf, installs } from "@repo/engine/registry";
+import { installOf, installs, nodeDefinitions } from "@repo/engine/registry";
 import type { RegisteredPlugin } from "@repo/engine/registry";
 import type { SetupNode } from "@repo/engine/setup";
 import { ImportIcon } from "@solar-icons/react/outline/import";
@@ -96,7 +96,8 @@ export function InstallPluginDialog({
     ? installedPlugins.filter((item) => {
         const oauth = installOf(item.plugin, item.type)?.oauth;
         return (
-          oauth?.authorizeUrl === selected.oauth?.authorizeUrl &&
+          typeof oauth?.authorizeUrl === "string" &&
+          oauth.authorizeUrl === selected.oauth?.authorizeUrl &&
           oauth?.tokenUrl === selected.oauth?.tokenUrl
         );
       })
@@ -180,7 +181,9 @@ export function InstallPluginDialog({
         await router.invalidate();
         notifySuccess(
           `Added ${name}`,
-          `${plugin.name} nodes are now available in this project’s workflows.`,
+          selected.httpAuth && !nodeDefinitions.some((node) => node.plugin.id === plugin.id)
+            ? "Pick it under Authentication in any HTTP Request node of this project."
+            : `${plugin.name} nodes are now available in this project’s workflows.`,
         );
       } catch (error) {
         notifyError(`Couldn’t add ${plugin.name}`, error);

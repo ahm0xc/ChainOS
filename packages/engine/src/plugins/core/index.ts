@@ -74,6 +74,12 @@ function childOutcomeOf(payload: JsonValue) {
   };
 }
 
+function signedHeadersOf(headers: Record<string, string>, signed: Record<string, string>) {
+  const names = new Set(Object.keys(signed).map((name) => name.toLowerCase()));
+  const kept = Object.entries(headers).filter(([name]) => !names.has(name.toLowerCase()));
+  return { ...Object.fromEntries(kept), ...signed };
+}
+
 function reshaped(
   item: JsonValue,
   renames: { from: string[]; to: string[] }[],
@@ -344,6 +350,12 @@ export const corePlugin = definePlugin({
           placeholder: "https://api.example.com/users/{{ trigger.body.id }}",
         },
         {
+          kind: "credential",
+          name: "credential",
+          label: "Authentication",
+          help: "A saved credential signs the request. It is sent only to the domains it allows, and its value never appears in run data.",
+        },
+        {
           kind: "pairs",
           name: "headers",
           label: "Headers",
@@ -398,7 +410,7 @@ export const corePlugin = definePlugin({
           ],
         },
       ],
-      run: async ({ config, evaluate, http, setInput }) => {
+      run: async ({ config, evaluate, http, httpAuth, setInput }) => {
         const url = (await resolveText(config.url, evaluate)).trim();
         const headers = await resolvePairs(config.headers, evaluate);
         const query = await resolvePairs(config.query, evaluate);
@@ -431,11 +443,15 @@ export const corePlugin = definePlugin({
         }
         setInput({ method: config.method, url, headers, query, body });
         if (!url) throw new Error("Enter a URL for the request.");
+        const auth = config.credential ? await httpAuth(config.credential, url) : null;
+        if (auth) {
+          setInput({ method: config.method, url, credential: auth.name, headers, query, body });
+        }
         const response = await http.request({
           method: config.method,
           url,
-          headers,
-          query,
+          headers: auth ? signedHeadersOf(headers, auth.headers) : headers,
+          query: auth ? { ...query, ...auth.query } : query,
           body,
           timeoutMs: config.timeoutSeconds * 1000,
           retries: config.retries,

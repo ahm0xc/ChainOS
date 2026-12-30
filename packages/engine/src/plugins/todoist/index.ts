@@ -9,6 +9,7 @@ import type {
   PluginHttp,
   WebhookParseResult,
 } from "../contract.ts";
+import { tokenOf } from "./api.ts";
 import {
   apiHost,
   authorizeUrl,
@@ -415,6 +416,7 @@ export const todoistPlugin = definePlugin({
   hosts: [apiHost],
   installs: {
     token: {
+      httpAuth: ({ values }) => ({ headers: { Authorization: `Bearer ${tokenOf(values)}` } }),
       label: "Todoist account",
       description: "Read and change the tasks, projects and comments of one Todoist account.",
       setupGuide: "/plugins/todoist/#set-up-an-account",

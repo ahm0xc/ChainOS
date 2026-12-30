@@ -4,6 +4,7 @@ import type { JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec, WebhookParseResult } from "../contract.ts";
 import { newWebhookSecret, savedSecretOf } from "../webhook-secret.ts";
+import { authorizationOf } from "./api.ts";
 import {
   apiHost,
   callLinear,
@@ -230,6 +231,7 @@ export const linearPlugin = definePlugin({
   hosts: [apiHost],
   installs: {
     key: {
+      httpAuth: ({ values }) => ({ headers: authorizationOf(values) }),
       label: "Linear workspace",
       description: "Read and change issues, comments and projects, and react to changes.",
       setupGuide: "/plugins/linear/#set-up",
