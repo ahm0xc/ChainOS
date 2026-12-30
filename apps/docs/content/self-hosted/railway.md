@@ -18,7 +18,7 @@ If you left it empty, set it under the service's **Variables**, then redeploy. U
 Open the address and [create your account](/self-hosted/first-steps/).
 
 ::caution
-Anyone who can open the address can create an account. Sign up straight away, or see [The public address](/self-hosted/public-address/) to limit who can reach the sign-up page.
+Anyone who can open the address can create an account until you close registration. Sign up straight away, then set `SIGNUP_MODE`. See [Who can create an account](/self-hosted/configuration/#who-can-create-an-account).
 ::
 
 ## Volume and secrets

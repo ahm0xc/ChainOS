@@ -4,6 +4,7 @@ import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { dash, sentinel } from "@better-auth/infra";
 import { mcp } from "@better-auth/mcp";
 import { checkout, polar, portal, webhooks } from "@polar-sh/better-auth";
+import { createAuthMiddleware } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
 import { admin, emailOTP, jwt, lastLoginMethod, multiSession } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
@@ -18,12 +19,23 @@ import { identityScopes, mcpScopes } from "~/lib/mcp/scopes";
 import { ensureDefaultProject } from "~/lib/projects/default-project";
 
 import { emailOtpEnabled, otpExpiresInSeconds, sendAuthCode } from "./email";
+import {
+  assertSignUpAllowed,
+  isSignUpOpen,
+  methodSignUpDisabled,
+  refreshSignupState,
+  rejectExtraFirstUser,
+  shouldSendSignInCode,
+} from "./signup-mode";
 
 const github =
   env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET
     ? {
         clientId: env.GITHUB_CLIENT_ID,
         clientSecret: env.GITHUB_CLIENT_SECRET,
+        get disableSignUp() {
+          return methodSignUpDisabled();
+        },
       }
     : undefined;
 
@@ -32,12 +44,19 @@ const google =
     ? {
         clientId: env.GOOGLE_CLIENT_ID,
         clientSecret: env.GOOGLE_CLIENT_SECRET,
+        get disableSignUp() {
+          return methodSignUpDisabled();
+        },
       }
     : undefined;
 
 export const socialProviders = { github: Boolean(github), google: Boolean(google) };
 
 export const signInMethods = { ...socialProviders, emailOtp: emailOtpEnabled };
+
+export async function signUpState() {
+  return { signUpOpen: await isSignUpOpen() };
+}
 
 export const passwordSignInEnabled = !emailOtpEnabled;
 
@@ -102,17 +121,32 @@ export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
   secret: env.BETTER_AUTH_SECRET,
   database: drizzleAdapter(db, { provider: "sqlite", schema }),
-  emailAndPassword: { enabled: passwordSignInEnabled },
+  emailAndPassword: {
+    enabled: passwordSignInEnabled,
+    get disableSignUp() {
+      return methodSignUpDisabled();
+    },
+  },
   // Every server function checks the session, so a page that calls four of them
   // read it from the database four times. The signed cookie answers for a minute
   // instead. A session revoked elsewhere stays usable for up to that long.
   session: { cookieCache: { enabled: true, maxAge: 60 } },
   socialProviders: { ...(github && { github }), ...(google && { google }) },
   disabledPaths: ["/token"],
+  onAPIError: { errorURL: appUrl("/login") },
+  hooks: {
+    before: createAuthMiddleware(async () => {
+      await refreshSignupState();
+    }),
+  },
   databaseHooks: {
     user: {
       create: {
+        before: async () => {
+          await assertSignUpAllowed();
+        },
         after: async (user) => {
+          await rejectExtraFirstUser(user.id);
           await ensureDefaultProject(user.id);
         },
       },
@@ -125,8 +159,14 @@ export const auth = betterAuth({
           emailOTP({
             otpLength: 6,
             expiresIn: otpExpiresInSeconds,
-            sendVerificationOTP: sendAuthCode,
+            sendVerificationOTP: async (data) => {
+              if (data.type === "sign-in" && !(await shouldSendSignInCode(data.email))) return;
+              await sendAuthCode(data);
+            },
             changeEmail: { enabled: true },
+            get disableSignUp() {
+              return methodSignUpDisabled();
+            },
           }),
         ]
       : []),
