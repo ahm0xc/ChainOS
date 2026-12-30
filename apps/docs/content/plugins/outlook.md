@@ -80,6 +80,7 @@ This is a [polling trigger](/guides/workflows/triggers/#polling-triggers), so it
 
 - Emails that arrived before the workflow was turned on are skipped, and so are emails that arrive while it is off.
 - Only the folder you name is watched, not its subfolders. An email that a rule moves elsewhere on arrival is not seen.
+- An email moved into the folder later keeps the time it was first received, so an older one starts nothing.
 - An email that does not match the filters is passed over for good, even if it changes later, such as being marked as unread.
 - The attachments are listed, not downloaded.
 

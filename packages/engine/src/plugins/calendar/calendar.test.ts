@@ -881,58 +881,80 @@ describe("calendar event start trigger", () => {
     };
   }
 
-  test("the first check skips what is already within reach", async () => {
+  function keysOf(state: JsonValue) {
+    return Object.keys((state as { fired: Record<string, number> }).fired).map(
+      (key) => key.split("@")[0],
+    );
+  }
+
+  test("the first check remembers what is already within reach and starts no run", async () => {
     const before = Date.now();
-    const first = await runPoll(type, { minutesBefore: "10" }, null, () => ({ body: {} }));
+    const items = [starting("running", -90), starting("begun", -10), starting("soon", 5)];
+    const first = await runPoll(type, { minutesBefore: "10" }, null, () => ({ body: { items } }));
     expect(first.items).toEqual([]);
-    const since = Date.parse((first.state as { since: string }).since);
-    expect(since).toBeGreaterThanOrEqual(before + 10 * 60_000);
-    expect(since).toBeLessThan(before + 11 * 60_000);
+    expect(keysOf(first.state)).toEqual(["begun", "soon"]);
+    const query = queryOf(first.requests[0]);
+    expect(Date.parse(query.get("timeMin")!)).toBeGreaterThanOrEqual(before - 60 * 60_000);
+    expect(Date.parse(query.get("timeMin")!)).toBeLessThan(before - 59 * 60_000);
+    expect(Date.parse(query.get("timeMax")!)).toBeGreaterThanOrEqual(before + 10 * 60_000);
+    expect(query.get("singleEvents")).toBe("true");
+    expect(query.get("orderBy")).toBe("startTime");
   });
 
   test("events that come within reach start one run each, in start order", async () => {
-    const since = minutesFromNow(5);
     const items = [
-      starting("running", -60),
+      starting("running", -90),
       starting("soon", 8),
       starting("allday", 9, { start: { date: "2026-01-16" } }),
       starting("off", 10, { status: "cancelled" }),
       starting("later", 12),
     ];
-    const before = Date.now();
-    const second = await runPoll(type, { minutesBefore: "15" }, { since, ids: [] }, () => ({
-      body: { items },
-    }));
-    const query = queryOf(second.requests[0]);
-    expect(query.get("timeMin")).toBe(since);
-    expect(Date.parse(query.get("timeMax")!)).toBeGreaterThanOrEqual(before + 15 * 60_000);
-    expect(query.get("singleEvents")).toBe("true");
-    expect(query.get("orderBy")).toBe("startTime");
-    expect(idsOf(second.items)).toEqual(["soon", "later"]);
-    const third = await runPoll(type, { minutesBefore: "15" }, second.state, () => ({
-      body: { items },
-    }));
-    expect(third.items).toEqual([]);
-    expect(third.state).toEqual(second.state);
+    const route: Route = () => ({ body: { items } });
+    const second = await runPoll(type, { minutesBefore: "15" }, { fired: {} }, route, 1);
+    expect(idsOf(second.items)).toEqual(["soon"]);
+    const third = await runPoll(type, { minutesBefore: "15" }, second.state, route, 1);
+    expect(idsOf(third.items)).toEqual(["later"]);
+    const fourth = await runPoll(type, { minutesBefore: "15" }, third.state, route);
+    expect(fourth.items).toEqual([]);
+    expect(keysOf(fourth.state)).toEqual(["soon", "later"]);
   });
 
-  test("starts missed by more than an hour are dropped", async () => {
-    const before = Date.now();
-    const { items, state, requests } = await runPoll(
-      type,
-      { minutesBefore: "0" },
-      { since: minutesFromNow(-600), ids: ["x"] },
-      () => ({ body: { items: [starting("missed", -300), starting("late", -20)] } }),
-    );
-    expect(Date.parse(queryOf(requests[0]).get("timeMin")!)).toBeGreaterThanOrEqual(
-      before - 60 * 60_000,
-    );
+  test("an event booked to start before one that already ran still starts a run", async () => {
+    const standUp = starting("stand-up", 60);
+    const config = { minutesBefore: "60" };
+    const second = await runPoll(type, config, { fired: {} }, () => ({
+      body: { items: [standUp] },
+    }));
+    expect(idsOf(second.items)).toEqual(["stand-up"]);
+    const third = await runPoll(type, config, second.state, () => ({
+      body: { items: [starting("booked-late", 45), standUp] },
+    }));
+    expect(idsOf(third.items)).toEqual(["booked-late"]);
+    expect(keysOf(third.state)).toEqual(["stand-up", "booked-late"]);
+  });
+
+  test("an event moved to another time starts a run for its new start", async () => {
+    const config = { minutesBefore: "30" };
+    const second = await runPoll(type, config, { fired: {} }, () => ({
+      body: { items: [starting("review", 20)] },
+    }));
+    const third = await runPoll(type, config, second.state, () => ({
+      body: { items: [starting("review", 25)] },
+    }));
+    expect(idsOf(third.items)).toEqual(["review"]);
+  });
+
+  test("starts older than an hour are dropped from the state and never run", async () => {
+    const fired = { "old@1": Date.now() - 2 * 60 * 60_000, "kept@2": Date.now() - 60_000 };
+    const { items, state } = await runPoll(type, { minutesBefore: "0" }, { fired }, () => ({
+      body: { items: [starting("missed", -300), starting("late", -20)] },
+    }));
     expect(idsOf(items)).toEqual(["late"]);
-    expect((state as { ids: string[] }).ids).toEqual(["late"]);
+    expect(keysOf(state)).toEqual(["kept", "late"]);
   });
 
   test("minutes before must be a whole number in range", async () => {
-    const state = { since: minutesFromNow(0), ids: [] };
+    const state = { fired: {} };
     await expect(runPoll(type, { minutesBefore: "soon" }, state, () => ({}))).rejects.toThrow(
       "whole number from 0 to 1440",
     );

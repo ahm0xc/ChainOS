@@ -698,4 +698,34 @@ describe("drive triggers", () => {
     const again = await runPoll("drive.file_updated", { fileId: "f9" }, one.state, route);
     expect(again.items).toEqual([]);
   });
+
+  test("more files at one timestamp than a page holds do not stop the cursor", async () => {
+    const files = [
+      ...Array.from({ length: 130 }, (_, index) =>
+        listed(`same${String(index).padStart(3, "0")}`, since),
+      ),
+      listed("f9", "2026-01-15T09:05:00.000Z"),
+    ];
+    const route: Route = (request) => {
+      const query = urlOf(request).searchParams;
+      const start = Number(query.get("pageToken") ?? 0);
+      const end = start + Number(query.get("pageSize"));
+      return {
+        body: {
+          files: files.slice(start, end),
+          ...(end < files.length ? { nextPageToken: String(end) } : {}),
+        },
+      };
+    };
+    let state: JsonValue = { since, ids: [] };
+    const seen: string[] = [];
+    for (let check = 0; check < 8; check++) {
+      const result = await runPoll("drive.new_file", {}, state, route);
+      seen.push(...idsOf(result.items));
+      state = result.state;
+    }
+    expect(seen).toHaveLength(131);
+    expect(new Set(seen).size).toBe(131);
+    expect(seen.at(-1)).toBe("f9");
+  });
 });

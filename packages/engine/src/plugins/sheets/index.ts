@@ -207,22 +207,29 @@ function spreadsheetValidation(config: Record<string, JsonValue>) {
 async function watchedRowsOf(
   context: CallContext,
   config: { spreadsheetId: JsonValue; sheet: JsonValue; headerRow: JsonValue },
+  { withFormulas = false } = {},
 ) {
   const call = callOf(context, readScope);
   const { spreadsheet, sheet } = await openSheet(call, config);
-  const table = await readTable(
-    call,
-    spreadsheet.spreadsheetId,
-    sheet,
-    headerRowOf(config.headerRow),
-  );
+  const headerRow = headerRowOf(config.headerRow);
+  const [table, formulas] = await Promise.all([
+    readTable(call, spreadsheet.spreadsheetId, sheet, headerRow),
+    withFormulas
+      ? readTable(call, spreadsheet.spreadsheetId, sheet, headerRow, { render: "formula" })
+      : null,
+  ]);
   return {
     sheet,
     headers: table.headers,
-    entries: table.rows.map((row) => ({
+    entries: table.rows.map((row, index) => ({
       position: row.rowNumber,
       row: rowObjectOf(table.headers, row.cells, row.rowNumber),
       isBlank: row.cells.every((cell) => textIn(cell) === ""),
+      ...(formulas
+        ? {
+            compared: rowObjectOf(table.headers, formulas.rows[index]?.cells ?? [], row.rowNumber),
+          }
+        : {}),
     })),
   };
 }
@@ -335,7 +342,7 @@ export const sheetsPlugin = definePlugin({
       keyPrefix: "sheets_row_changed",
       install: "account",
       docs: {
-        result: `The row as it is now. ${rowDocs} It starts for a row added anywhere in the sheet and for a row whose values changed, and not for rows that only moved. Changes made while the workflow is off are skipped.`,
+        result: `The row as it is now. ${rowDocs} It starts for a row added anywhere in the sheet and for a row that was edited, and not for rows that only moved or whose formulas show a new result. Changes made while the workflow is off are skipped.`,
       },
       output: rowOutput,
       sample: sheetsSamples.new_or_updated_row,
@@ -361,7 +368,11 @@ export const sheetsPlugin = definePlugin({
       validate: spreadsheetValidation,
       everyMinutes: (config) => Number(config.interval),
       poll: async (context) => {
-        const { sheet, headers, entries } = await watchedRowsOf(context, context.config);
+        // Rows are compared by their formulas and not by what the formulas show, so a cell such
+        // as =NOW() or =TODAY()-A2 does not make its row look edited on its own.
+        const { sheet, headers, entries } = await watchedRowsOf(context, context.config, {
+          withFormulas: true,
+        });
         const columns = listOf(context.config.columns);
         const unknown = columns.find((column) => !headers.includes(column));
         if (unknown) {
@@ -369,7 +380,11 @@ export const sheetsPlugin = definePlugin({
             `${sheet.title} has no column called ${unknown}. The header row has: ${headers.filter(Boolean).join(", ") || "nothing"}.`,
           );
         }
-        return pollChangedRows(context.state, entries, columns, context.limit);
+        return pollChangedRows(context.state, entries, {
+          headers,
+          watch: columns,
+          limit: context.limit,
+        });
       },
     },
   },

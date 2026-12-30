@@ -4,7 +4,8 @@ import { isRecord } from "../google/api.ts";
 import type { JsonRecord } from "../google/api.ts";
 import { rowNumberKey, textIn, valueIn } from "./sheet.ts";
 
-export type Entry = { position: number; row: JsonRecord; isBlank: boolean };
+// compared is what New or Updated Row hashes in place of row, when the two differ.
+export type Entry = { position: number; row: JsonRecord; isBlank: boolean; compared?: JsonRecord };
 
 function seenOf(state: JsonValue) {
   return isRecord(state) && typeof state.lastRow === "number" ? state.lastRow : null;
@@ -47,14 +48,15 @@ function hashOf(text: string) {
 // column leaves every row as it was.
 function markOf(entry: Entry, watch: string[]): Mark | null {
   if (entry.isBlank) return null;
-  const cells = Object.entries(entry.row)
+  const compared = entry.compared ?? entry.row;
+  const cells = Object.entries(compared)
     .filter(([key, value]) => key !== rowNumberKey && textIn(value) !== "")
     .sort(([a], [b]) => (a < b ? -1 : 1));
   return {
     row: hashOf(JSON.stringify(cells)),
     watched:
       watch.length > 0
-        ? hashOf(JSON.stringify(watch.map((column) => textIn(valueIn(entry.row, column)))))
+        ? hashOf(JSON.stringify(watch.map((column) => textIn(valueIn(compared, column)))))
         : "",
   };
 }
@@ -96,12 +98,12 @@ function take(counts: Map<string, number>, hash: string) {
 // does not make the rows that only moved look changed. With columns to watch, a row that was edited
 // in place, meaning the row that used to be there is gone from the sheet, only counts when one of
 // those columns changed. Rows past the limit are stored as empty, which makes them new again on the
-// next check.
+// next check. Rows are hashed by column name, so when a name that was there is gone, after a rename
+// or a deleted column, every row would look changed. That check starts over and hands out nothing.
 export function pollChangedRows(
   state: JsonValue,
   entries: Entry[],
-  watch: string[],
-  limit: number,
+  { headers, watch, limit }: { headers: string[]; watch: string[]; limit: number },
 ): PollResult {
   if (entries.length > maxWatchedRows) {
     throw new Error(
@@ -109,13 +111,17 @@ export function pollChangedRows(
     );
   }
   const marks = entries.map((entry) => markOf(entry, watch));
+  const names = [...new Set(headers.filter(Boolean).map(hashOf))].sort();
   const stateOf = (list: (Mark | null)[]) => ({
+    headers: names,
     rows: list.map((mark) =>
       mark ? (watch.length > 0 ? `${mark.row}.${mark.watched}` : mark.row) : "",
     ),
   });
   const saved = marksOf(state);
-  if (!saved) return { items: [], state: stateOf(marks) };
+  const savedNames = isRecord(state) && Array.isArray(state.headers) ? state.headers : [];
+  const isRenamed = savedNames.some((name) => typeof name === "string" && !names.includes(name));
+  if (!saved || isRenamed) return { items: [], state: stateOf(marks) };
   const added = extraIn(countsOf(marks), countsOf(saved));
   const gone = extraIn(countsOf(saved), countsOf(marks));
   const changed: number[] = [];

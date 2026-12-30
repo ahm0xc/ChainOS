@@ -592,9 +592,36 @@ describe("gmail new email trigger", () => {
     const first = await runPoll({}, null, mailboxRoute(mailbox));
     expect(first.items).toEqual([]);
     expect(first.state).toEqual({ since: new Date(base + 5000).toISOString(), ids: ["m2"] });
-    expect(queryOf(first.requests[0]).get("maxResults")).toBe("1");
+    expect(queryOf(first.requests[0]).get("q")).toBeNull();
     expect(queryOf(first.requests[0]).getAll("labelIds")).toEqual(["INBOX"]);
     expect(queryOf(first.requests[1]).get("format")).toBe("minimal");
+  });
+
+  test("emails that share the newest timestamp on the first check never start a run", async () => {
+    const mailbox: Stored[] = [
+      { id: "m0", at: base - 1000 },
+      ...Array.from({ length: 7 }, (_, index) => ({ id: `same${index}`, at: base })),
+    ];
+    const first = await runPoll({}, null, mailboxRoute(mailbox));
+    expect((first.state as { ids: string[] }).ids.toSorted()).toEqual(
+      mailbox.slice(1).map((item) => item.id),
+    );
+    mailbox.push({ id: "m9", at: base + 1000 });
+    const second = await runPoll({}, first.state, mailboxRoute(mailbox));
+    expect(idsOf(second.items)).toEqual(["m9"]);
+  });
+
+  test("a backlog too long to list fails the check instead of skipping the oldest", async () => {
+    const mailbox: Stored[] = Array.from({ length: 5001 }, (_, index) => ({
+      id: `m${index}`,
+      at: base + index,
+    }));
+    const state = { since: new Date(base - 1000).toISOString(), ids: [] };
+    await expect(runPoll({}, state, mailboxRoute(mailbox))).rejects.toThrow(
+      "More than 5000 emails are waiting",
+    );
+    const { items } = await runPoll({}, state, mailboxRoute(mailbox.slice(0, 5000)), 2);
+    expect(idsOf(items)).toEqual(["m0", "m1"]);
   });
 
   test("an empty mailbox on the first check makes every later email new", async () => {

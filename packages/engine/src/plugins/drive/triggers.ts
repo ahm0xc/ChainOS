@@ -1,7 +1,7 @@
 import type { JsonValue } from "../../graph.ts";
 import type { PollResult } from "../contract.ts";
 import { isRecord } from "../google/api.ts";
-import { timeCursorOf, timedResultOf } from "../time-cursor.ts";
+import { isFresh, timeCursorOf, timedResultOf } from "../time-cursor.ts";
 import type { TimeCursor, Timed } from "../time-cursor.ts";
 import { callDrive } from "./api.ts";
 import type { DriveCall } from "./api.ts";
@@ -19,6 +19,7 @@ export type FileWatch = {
 };
 
 const maxPageSize = 100;
+const maxPages = 20;
 
 const kindConditions: Record<FileKind, string[]> = {
   files: [`mimeType != '${folderMimeType}'`],
@@ -26,6 +27,17 @@ const kindConditions: Record<FileKind, string[]> = {
   any: [],
 };
 
+function timedOf(files: JsonValue[], watch: FileWatch) {
+  return files.flatMap((file): Timed[] => {
+    const item = summaryOf(file);
+    const id = stringOf(item.id);
+    const time = Date.parse(stringOf(item[watch.field]) ?? "");
+    return id && !Number.isNaN(time) && item.trashed !== true ? [{ id, time, item }] : [];
+  });
+}
+
+// Many files can share one timestamp. A page that holds nothing the cursor has not seen is followed
+// by the next, or the cursor would stay on that timestamp for good.
 async function readFiles(call: Omit<DriveCall, "request">, watch: FileWatch, cursor: TimeCursor) {
   if (watch.fileId) {
     const file = await callDrive({
@@ -35,7 +47,7 @@ async function readFiles(call: Omit<DriveCall, "request">, watch: FileWatch, cur
         query: { supportsAllDrives: "true", fields: fileFields },
       },
     });
-    return [file];
+    return timedOf([file], watch);
   }
   const conditions = [
     ...kindConditions[watch.kind],
@@ -43,22 +55,32 @@ async function readFiles(call: Omit<DriveCall, "request">, watch: FileWatch, cur
     `${watch.field} >= '${cursor.since}'`,
     ...(watch.folder ? [`'${watch.folder}' in parents`] : []),
   ];
-  const listed = await callDrive({
-    ...call,
-    request: {
-      path: "/files",
-      query: {
-        q: conditions.join(" and "),
-        orderBy: watch.field,
-        pageSize: String(Math.min(maxPageSize, watch.limit + cursor.ids.length)),
-        corpora: "allDrives",
-        supportsAllDrives: "true",
-        includeItemsFromAllDrives: "true",
-        fields: `files(${fileFields})`,
+  const files: Timed[] = [];
+  let pageToken: string | null = null;
+  for (let page = 0; page < maxPages; page++) {
+    const listed = await callDrive({
+      ...call,
+      request: {
+        path: "/files",
+        query: {
+          q: conditions.join(" and "),
+          orderBy: watch.field,
+          pageSize: String(Math.min(maxPageSize, watch.limit + cursor.ids.length)),
+          corpora: "allDrives",
+          supportsAllDrives: "true",
+          includeItemsFromAllDrives: "true",
+          fields: `nextPageToken,files(${fileFields})`,
+          ...(pageToken ? { pageToken } : {}),
+        },
       },
-    },
-  });
-  return isRecord(listed) && Array.isArray(listed.files) ? listed.files : [];
+    });
+    const record = isRecord(listed) ? listed : {};
+    const timed = timedOf(Array.isArray(record.files) ? record.files : [], watch);
+    files.push(...timed);
+    pageToken = stringOf(record.nextPageToken);
+    if (!pageToken || timed.some(({ id, time }) => isFresh(cursor, id, time))) break;
+  }
+  return files;
 }
 
 export async function pollFiles(
@@ -69,11 +91,5 @@ export async function pollFiles(
   const cursor = saved ?? { since: new Date().toISOString(), ids: [] };
   const files = await readFiles(call, { ...watch, limit: saved ? watch.limit : 1 }, cursor);
   if (!saved) return { items: [], state: cursor };
-  const found = files.flatMap((file): Timed[] => {
-    const item = summaryOf(file);
-    const id = stringOf(item.id);
-    const time = Date.parse(stringOf(item[watch.field]) ?? "");
-    return id && !Number.isNaN(time) && item.trashed !== true ? [{ id, time, item }] : [];
-  });
-  return timedResultOf(cursor, found, watch.limit);
+  return timedResultOf(cursor, files, watch.limit);
 }

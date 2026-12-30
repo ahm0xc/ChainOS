@@ -706,12 +706,16 @@ async function runPoll(
   state: JsonValue,
   rows: JsonValue[][],
   limit = 20,
+  formulas: JsonValue[][] = rows,
 ) {
   const definition = nodeOf(type);
   const poll = definition?.trigger?.poll;
   if (!definition || !poll) throw new Error(`${type} is not a poll trigger.`);
   const requests: PluginHttpRequest[] = [];
-  const route = sheetRoute(rows);
+  const route: Route = (request, url) =>
+    isValuesRead(request, url) && url.searchParams.get("valueRenderOption") === "FORMULA"
+      ? { body: { values: formulas } }
+      : sheetRoute(rows)(request, url);
   const result = await poll.poll({
     config: definition.config.parse({ spreadsheetId: link, ...config }) as Record<string, unknown>,
     installed: installedValues(),
@@ -729,6 +733,10 @@ async function runPoll(
     limit,
   } as never);
   return { ...result, requests: requests.filter((item) => !item.url.includes("oauth2")) };
+}
+
+function queryOf(request: PluginHttpRequest) {
+  return new URL(request.url).searchParams;
 }
 
 function namesOf(items: JsonValue[]) {
@@ -872,5 +880,42 @@ describe("sheets new or updated row trigger", () => {
     expect(namesOf(third.items)).toEqual(["Linus"]);
     const fourth = await runPoll(type, {}, third.state, edited, 2);
     expect(fourth.items).toEqual([]);
+  });
+
+  test("a renamed or deleted column starts over instead of running for every row", async () => {
+    const state = await stateOf(table);
+    const renamed = [["Name", "Email", "State"], ...table.slice(1)];
+    const second = await runPoll(type, {}, state, renamed);
+    expect(second.items).toEqual([]);
+    const edited = renamed.map((row) => (row[0] === "Ada" ? ["Ada", row[1]!, "Trial"] : row));
+    const third = await runPoll(type, {}, second.state, edited);
+    expect(namesOf(third.items)).toEqual(["Ada"]);
+    const narrowed = edited.map((row) => row.slice(0, 2));
+    const fourth = await runPoll(type, {}, third.state, narrowed);
+    expect(fourth.items).toEqual([]);
+  });
+
+  test("a formula that shows a new result is not an edit, and a changed formula is", async () => {
+    const shown = (age: string) => [
+      ["Name", "Age"],
+      ["Ada", age],
+      ["Grace", "7"],
+    ];
+    const formulas = [
+      ["Name", "Age"],
+      ["Ada", "=TODAY()-C2"],
+      ["Grace", 7],
+    ];
+    const first = await runPoll(type, {}, null, shown("41"), 20, formulas);
+    expect(first.requests.map((request) => queryOf(request).get("valueRenderOption"))).toEqual([
+      null,
+      "FORMATTED_VALUE",
+      "FORMULA",
+    ]);
+    const second = await runPoll(type, {}, first.state, shown("42"), 20, formulas);
+    expect(second.items).toEqual([]);
+    const changed = [formulas[0]!, ["Ada", "=TODAY()-D2"], formulas[2]!];
+    const third = await runPoll(type, {}, second.state, shown("42"), 20, changed);
+    expect(third.items).toEqual([{ Name: "Ada", Age: "42", rowNumber: 2 }]);
   });
 });

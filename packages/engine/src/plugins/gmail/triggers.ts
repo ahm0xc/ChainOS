@@ -23,6 +23,7 @@ const scope = "gmail.readonly";
 const listPageSize = 500;
 const maxListPages = 10;
 const readBatchSize = 5;
+const firstCheckSize = 50;
 const hiddenLabels = ["SPAM", "TRASH"];
 
 async function listIds(
@@ -58,7 +59,31 @@ async function listIds(
     pageToken = typeof record.nextPageToken === "string" ? record.nextPageToken : null;
     if (!pageToken) break;
   }
-  return ids;
+  return { ids, isComplete: pageToken === null };
+}
+
+// The emails that share the newest timestamp all count as seen, or the ones not named here would
+// start a run on the second check although they were there before the first.
+async function newestOf(call: Call, watch: NewEmailWatch) {
+  const { ids } = await listIds(call, watch, watch.query, firstCheckSize, 1);
+  const read: { id: string; time: number }[] = [];
+  for (let start = 0; start < ids.length; start += readBatchSize) {
+    const batch = ids.slice(start, start + readBatchSize);
+    const messages = await Promise.all(batch.map((id) => readMessage(call, id, "minimal")));
+    batch.forEach((id, index) => {
+      const time = receivedAtOf(messages[index] ?? null);
+      if (time !== null) read.push({ id, time });
+    });
+    const newest = Math.max(...read.map(({ time }) => time));
+    if (read.some(({ time }) => time < newest)) break;
+  }
+  const newest = Math.max(...read.map(({ time }) => time));
+  return read.length > 0
+    ? {
+        since: new Date(newest).toISOString(),
+        ids: read.filter(({ time }) => time === newest).map(({ id }) => id),
+      }
+    : { since: new Date(0).toISOString(), ids: [] };
 }
 
 function readMessage(call: Call, id: string, format: Format) {
@@ -82,24 +107,21 @@ function itemOf(message: JsonValue, content: NewEmailWatch["content"]) {
 // reads it from the oldest end. The search can only be cut off at a whole second, so it starts a
 // little early and the cursor drops what was already handed out. The first check starts from the
 // newest matching email instead of the clock, which keeps a clock that differs from Google's out of it.
+// The oldest waiting emails are on the last page, so a list that is cut off before it would skip them
+// without a trace. That check fails instead.
 export async function pollNewEmail(call: Call, watch: NewEmailWatch): Promise<PollResult> {
   const cursor = timeCursorOf(watch.state);
-  if (!cursor) {
-    const [newest] = await listIds(call, watch, watch.query, 1, 1);
-    const time = newest ? receivedAtOf(await readMessage(call, newest, "minimal")) : null;
-    return {
-      items: [],
-      state:
-        newest && time !== null
-          ? { since: new Date(time).toISOString(), ids: [newest] }
-          : { since: new Date(0).toISOString(), ids: [] },
-    };
-  }
+  if (!cursor) return { items: [], state: await newestOf(call, watch) };
   const since = Date.parse(cursor.since);
   const after = since > 0 ? `after:${Math.floor(since / 1000) - 1}` : "";
   const query = [watch.query, after].filter(Boolean).join(" ");
   const listed = await listIds(call, watch, query, listPageSize, maxListPages);
-  const ids = listed.reverse().filter((id) => !cursor.ids.includes(id));
+  if (!listed.isComplete) {
+    throw new Error(
+      `More than ${listPageSize * maxListPages} emails are waiting for this trigger, which is more than it can go through. Narrow its Labels, From or Search and publish again. It then starts from that moment.`,
+    );
+  }
+  const ids = listed.ids.reverse().filter((id) => !cursor.ids.includes(id));
   const format = watch.content === "full" ? "full" : "metadata";
   const found: Timed[] = [];
   for (let start = 0; start < ids.length && found.length < watch.limit; start += readBatchSize) {

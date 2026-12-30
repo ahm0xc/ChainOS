@@ -65,7 +65,8 @@ Gmail can only push new mail through Google Cloud Pub/Sub, which you would have 
 
 - Emails that arrived before the workflow was turned on are skipped, and so are emails that arrive while it is off.
 - With **Labels** empty, every email counts, including the ones you send. Drafts never start a run.
-- An email starts a run when it arrives. An old email that gets a label later, or is marked unread again, does not.
+- An email starts a run when it arrives. An old email that gets a label later, or is marked unread again, does not. Neither does an email imported with its original date, such as mail copied over from another account.
+- If more than 5,000 matching emails are waiting, the check fails instead of skipping the oldest. Narrow the filters and publish again to start from that moment.
 - The attachments are listed, not downloaded. Pass an entry to **Download Attachment** to get the file.
 
 ## Actions

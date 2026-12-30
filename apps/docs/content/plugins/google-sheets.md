@@ -70,8 +70,8 @@ Each row starts one run, with the row as `trigger`:
 - A row counts when the sheet holds content it did not hold before. Sorting the sheet, inserting or deleting rows above, moving a column or adding an empty column does not make the other rows count.
 - **Columns to watch** takes column names, separated by commas. An existing row then starts a run only when one of those columns changes. A new row always starts one.
 - A row that changes several times between two checks starts one run, with its latest values.
-- A formula whose result keeps changing, such as `=NOW()`, makes its row count on every check. Name the columns you care about in **Columns to watch** to avoid that.
-- Renaming a column counts as a change to every row that has a value in it.
+- Rows are compared by what was typed into them, so a formula counts when the formula itself is edited, not when it shows a new result. A cell such as `=NOW()` or `=TODAY()-A2` never makes its row count on its own, and neither does a lookup whose source changed.
+- Renaming or deleting a column starts the comparison over. Other edits made since the last check are skipped that one time.
 - It watches sheets of up to 10,000 rows.
 
 For both triggers:

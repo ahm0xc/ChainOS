@@ -1,9 +1,9 @@
 import type { JsonValue } from "../../graph.ts";
 import type { PollResult } from "../contract.ts";
-import { statusOf } from "../google/api.ts";
+import { isRecord, statusOf } from "../google/api.ts";
 import type { JsonRecord } from "../google/api.ts";
 import { timeCursorOf, timedResultOf } from "../time-cursor.ts";
-import type { TimeCursor, Timed } from "../time-cursor.ts";
+import type { Timed } from "../time-cursor.ts";
 import { callCalendar } from "./api.ts";
 import type { CalendarCall } from "./api.ts";
 import { eventOf, itemsOf, recordOf, stringOf } from "./shape.ts";
@@ -55,7 +55,7 @@ async function readEvents(
   return events;
 }
 
-function timedOf(events: JsonRecord[], field: "created" | "updated" | "start"): Timed[] {
+function timedOf(events: JsonRecord[], field: "created" | "updated"): Timed[] {
   return events.flatMap((event) => {
     const id = stringOf(event.id);
     const time = Date.parse(stringOf(event[field]) ?? "");
@@ -110,39 +110,57 @@ export async function pollEventChanges(
   return result.items.length === 0 && Date.parse(saved.since) < floor ? restartedAt(floor) : result;
 }
 
-// The cursor is the start time of the last event handed out. Each check looks from there up to the
-// chosen number of minutes ahead of now, so an event starts one run when it comes within reach.
-// Events that should have started more than an hour ago, for instance after an outage, are dropped.
+function firedOf(state: JsonValue) {
+  const fired = recordOf(recordOf(state).fired);
+  return isRecord(state) && isRecord(state.fired)
+    ? Object.entries(fired).flatMap(([key, start]): [string, number][] =>
+        typeof start === "number" ? [[key, start]] : [],
+      )
+    : null;
+}
+
+// Every check reads the whole stretch from an hour ago up to the chosen number of minutes ahead, and
+// the state is the set of starts that already began a run, dropped once they are an hour old. A
+// cursor would not do, because an event can be created or moved in behind one. An event that moves
+// to another time has a new start, so it begins a run again.
 export async function pollStartingEvents(
   call: CalendarCall,
   watch: StartWatch,
 ): Promise<PollResult> {
-  const saved = timeCursorOf(watch.state);
+  const fired = firedOf(watch.state);
   const now = Date.now();
-  const horizon = now + watch.minutesBefore * 60_000;
-  if (!saved) {
-    await readEvents(call, watch, { maxResults: "1" }, () => true);
-    return restartedAt(horizon);
-  }
-  const from = Math.max(Date.parse(saved.since), now - lateStartMs);
-  const cursor: TimeCursor =
-    from > Date.parse(saved.since) ? { since: new Date(from).toISOString(), ids: [] } : saved;
-  if (horizon <= from) return { items: [], state: cursor };
-  const isUpcoming = (event: JsonRecord) =>
-    event.allDay !== true &&
-    event.status !== "cancelled" &&
-    Date.parse(stringOf(event.start) ?? "") >= from;
+  const from = now - lateStartMs;
   const events = await readEvents(
     call,
     watch,
     {
-      timeMin: cursor.since,
-      timeMax: new Date(horizon).toISOString(),
+      timeMin: new Date(from).toISOString(),
+      timeMax: new Date(now + watch.minutesBefore * 60_000).toISOString(),
       singleEvents: "true",
       orderBy: "startTime",
       maxResults: String(pageSize),
     },
-    (list) => list.filter(isUpcoming).length >= watch.limit + cursor.ids.length,
+    () => false,
   );
-  return timedResultOf(cursor, timedOf(events.filter(isUpcoming), "start"), watch.limit);
+  const due = events.flatMap((event) => {
+    const id = stringOf(event.id);
+    const start = Date.parse(stringOf(event.start) ?? "");
+    const isDue = id && event.allDay !== true && event.status !== "cancelled" && start >= from;
+    return isDue ? [{ key: `${id}@${start}`, start, event }] : [];
+  });
+  if (!fired) {
+    return {
+      items: [],
+      state: { fired: Object.fromEntries(due.map((item) => [item.key, item.start])) },
+    };
+  }
+  const kept = fired.filter(([, start]) => start >= from);
+  const known = new Set(kept.map(([key]) => key));
+  const taken = due.filter((item) => !known.has(item.key)).slice(0, watch.limit);
+  return {
+    items: taken.map((item) => item.event),
+    state: {
+      fired: Object.fromEntries([...kept, ...taken.map((item) => [item.key, item.start])]),
+    },
+  };
 }

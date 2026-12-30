@@ -542,11 +542,18 @@ function folderRoute(mailbox: Stored[]): Route {
     const url = new URL(request.url);
     const since = /receivedDateTime ge (\S+)/.exec(url.searchParams.get("$filter") ?? "")?.[1];
     const isNewestFirst = url.searchParams.get("$orderby") === "receivedDateTime desc";
-    const listed = mailbox
+    const top = Number(url.searchParams.get("$top"));
+    const skip = Number(url.searchParams.get("$skip") ?? 0);
+    const matching = mailbox
       .filter((item) => !since || Date.parse(item.at) >= Date.parse(since))
-      .sort((a, b) => (Date.parse(a.at) - Date.parse(b.at)) * (isNewestFirst ? -1 : 1))
-      .slice(0, Number(url.searchParams.get("$top")));
-    return { body: { value: listed.map(graphMessage) } };
+      .sort((a, b) => (Date.parse(a.at) - Date.parse(b.at)) * (isNewestFirst ? -1 : 1));
+    url.searchParams.set("$skip", String(skip + top));
+    return {
+      body: {
+        value: matching.slice(skip, skip + top).map(graphMessage),
+        ...(skip + top < matching.length ? { "@odata.nextLink": url.toString() } : {}),
+      },
+    };
   };
 }
 
@@ -660,5 +667,37 @@ describe("outlook new email trigger", () => {
         : { body: { value: [{ id: "folder-1", displayName: "Clients" }] } },
     );
     expect(new URL(requests.at(-1)!.url).pathname).toBe("/v1.0/me/mailFolders/folder-1/messages");
+  });
+
+  test("emails that share the newest second on the first check never start a run", async () => {
+    const mailbox: Stored[] = [
+      { id: "m0", at: "2026-01-15T08:00:00Z" },
+      ...Array.from({ length: 60 }, (_, index) => ({ id: `same${index}`, at: first })),
+    ];
+    const armed = await runPoll({}, null, folderRoute(mailbox));
+    expect((armed.state as { ids: string[] }).ids).toHaveLength(60);
+    mailbox.push({ id: "m9", at: "2026-01-15T09:01:00Z" });
+    const second = await runPoll({}, armed.state, folderRoute(mailbox));
+    expect(idsOf(second.items)).toEqual(["m9"]);
+  });
+
+  test("more emails in one second than a page holds do not stop the cursor", async () => {
+    const mailbox: Stored[] = [
+      ...Array.from({ length: 60 }, (_, index) => ({
+        id: `same${String(index).padStart(2, "0")}`,
+        at: first,
+      })),
+      { id: "m9", at: "2026-01-15T09:01:00Z" },
+    ];
+    let state: JsonValue = { since: cursor.since, ids: [] };
+    const seen: string[] = [];
+    for (let check = 0; check < 5; check++) {
+      const result = await runPoll({}, state, folderRoute(mailbox));
+      seen.push(...idsOf(result.items));
+      state = result.state;
+    }
+    expect(seen).toHaveLength(61);
+    expect(new Set(seen).size).toBe(61);
+    expect(seen.at(-1)).toBe("m9");
   });
 });

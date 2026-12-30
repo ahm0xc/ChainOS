@@ -65,6 +65,7 @@ Each run gets the event as `trigger`, in the same shape **Get Event** returns, s
 - **Search** keeps only events with that text in the title, description, location or guests.
 - **New Event**, **Event Updated** and **Event Cancelled** treat a repeating event as one event. They start one run for the series, not one for each time it repeats.
 - **Event Updated** also starts for an event that was just created, and when a guest answers the invitation.
+- **New Event** goes by when the event was created. An invitation to an event that already existed may only start **Event Updated**.
 - **Event Cancelled** gets what Google keeps of the event, with `status` set to `cancelled`. Some fields can be empty.
 - **Event Start** starts each time a repeating event repeats. **Minutes before** is 15 by default and 1440 at most. Because the calendar is checked on a timer, a run can start up to one check late, so pick a short **Check every** when the timing matters. All-day events start nothing.
 - Events added or changed while the workflow is off are skipped. **Event Start** skips events that began more than an hour ago.
