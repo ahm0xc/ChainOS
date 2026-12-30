@@ -61,7 +61,11 @@ function truncatedScope(scope: NodeTestScopeResult["scope"], limit: number) {
       Object.entries(scope.nodes).map(([key, value]) => [key, truncateJson(value, limit)]),
     ),
     loop: scope.loop
-      ? { item: truncateJson(scope.loop.item, limit), index: scope.loop.index }
+      ? {
+          item: truncateJson(scope.loop.item, limit),
+          index: scope.loop.index,
+          ...(scope.loop.items ? { items: truncateJson(scope.loop.items, limit) } : {}),
+        }
       : null,
   };
 }
@@ -402,10 +406,16 @@ export const runTools = [
         .optional()
         .describe("Outputs of earlier nodes by node key, each replacing the built value."),
       loop: z
-        .object({ item: jsonSchema, index: z.number().int().min(0) })
+        .object({
+          item: jsonSchema,
+          index: z.number().int().min(0),
+          items: z.array(jsonSchema).optional(),
+        })
         .nullable()
         .optional()
-        .describe("Replaces the current loop pass."),
+        .describe(
+          "Replaces the current loop pass. items is the batch of the pass; leave it out for a loop that takes one item per pass.",
+        ),
       config: z
         .record(z.string(), jsonSchema)
         .optional()

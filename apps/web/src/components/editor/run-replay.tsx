@@ -8,7 +8,7 @@ import { PenIcon } from "@solar-icons/react/outline/pen";
 import { RestartIcon } from "@solar-icons/react/outline/restart";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { ReactFlowProvider, useEdgesState } from "@xyflow/react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { Link } from "~/components/app/link";
 import { NodeGlyph } from "~/components/app/plugin-logo";
@@ -33,6 +33,8 @@ import { durationOf, formatDateTime, formatDuration } from "~/lib/format";
 import { discardPreloads } from "~/lib/router/preload";
 import type { getRun } from "~/lib/runs/functions";
 import { replayRun, resumeRun, stopRun } from "~/lib/runs/functions";
+import { loopSummaryOf, stepPassesOf } from "~/lib/runs/loop-passes";
+import type { StepPass } from "~/lib/runs/loop-passes";
 import { isFinished } from "~/lib/runs/types";
 import type { StepView } from "~/lib/runs/types";
 
@@ -59,9 +61,18 @@ const triggerLabels: Record<RunTrigger, string> = {
   error: "Started because another workflow failed",
 };
 
+function passLabelOf(passes: StepPass[]) {
+  return `pass ${passes.map((item) => item.pass + 1).join(" › ")}`;
+}
+
+function passNoteOf(passes: StepPass[]) {
+  return passes.map((item) => `Pass ${item.pass + 1} of ${item.loopKey}`).join(", ");
+}
+
 function StepRow({
   step,
   node,
+  passes,
   position,
   active,
   related,
@@ -69,6 +80,7 @@ function StepRow({
 }: {
   step: StepView;
   node: FlowNode | undefined;
+  passes: StepPass[] | undefined;
   position: number;
   active: boolean;
   related: boolean;
@@ -95,6 +107,14 @@ function StepRow({
             <span className="text-fg-muted ms-2 font-mono text-[11.5px]/4">{node.data.key}</span>
           ) : null}
         </span>
+        {passes ? (
+          <span
+            title={passNoteOf(passes)}
+            className="text-fg-muted shrink-0 text-[12px]/4 tabular-nums"
+          >
+            {passLabelOf(passes)}
+          </span>
+        ) : null}
         <span className="text-fg-muted shrink-0 text-[12px]/4 tabular-nums">
           {formatDuration(step.finishedAt - step.startedAt)}
         </span>
@@ -129,6 +149,14 @@ function Replay({ data }: { data: ReplayRun }) {
   const selectedNode = nodes.find((node) => node.selected);
   const nodeSteps = selectedNode ? stepsOfNode(steps, selectedNode.id) : [];
   const activeStep = nodeSteps.find((step) => step.id === pickedStepId) ?? nodeSteps[0];
+  const stepPasses = useMemo(() => stepPassesOf(data.graph, steps), [data.graph, steps]);
+  const activePasses = activeStep ? stepPasses.get(activeStep.id) : undefined;
+  const activeNote =
+    activeStep && selectedNode?.data.nodeType === "loop"
+      ? loopSummaryOf(activeStep)
+      : activePasses
+        ? passNoteOf(activePasses)
+        : null;
   const params = { projectSlug: data.projectSlug, workflowId: run.workflowId };
   const navigate = useNavigate();
   const router = useRouter();
@@ -348,6 +376,7 @@ function Replay({ data }: { data: ReplayRun }) {
                       step={step}
                       position={index + 1}
                       node={nodes.find((node) => node.id === step.nodeId)}
+                      passes={stepPasses.get(step.id)}
                       active={step.id === activeStep?.id}
                       related={step.nodeId === selectedNode?.id}
                       onSelect={() => selectStep(step)}
@@ -383,7 +412,7 @@ function Replay({ data }: { data: ReplayRun }) {
                     <RunWaitNotice wait={wait} runId={run.id} onDecided={refresh} />
                   ) : null}
                   {activeStep ? (
-                    <StepDetails step={activeStep} />
+                    <StepDetails step={activeStep} note={activeNote} />
                   ) : wait?.approval && isAwaited(selectedNode.id) ? null : (
                     <p className="text-fg-tertiary text-[12.5px]/[18px] tracking-[-0.005em]">
                       {statuses.get(selectedNode.id) === "running"

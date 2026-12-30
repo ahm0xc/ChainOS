@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./conditions": "./src/conditions.ts",
     "./expressions": "./src/expressions.ts",
     "./graph": "./src/graph.ts",
     "./plugins": "./src/plugins/index.ts",

@@ -126,11 +126,8 @@ export const coreOutputs = {
     );
   },
   if: out.object({ result: out.boolean("Whether the condition was true.") }),
-  switch: out.object({
-    value: out.unknown("The value that was matched against the cases."),
-    matched: out.string("The ID of the case that matched, or default.", "default"),
-  }),
-  loop: out.list(out.unknown(), "One result per item, after the loop has finished."),
+  loop: out.list(out.unknown(), "One result per pass, after the loop has finished."),
+  stop_loop: out.object({ stopped: out.boolean("Always true.") }),
   wait: out.object({
     resumedBy: out.string("What ended the wait: time, webhook, form, timeout or manual.", "time"),
     waitedSeconds: out.number("How many seconds the node waited.", 5),
