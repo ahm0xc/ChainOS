@@ -1,0 +1,12 @@
+{
+  "$schema": "https://t3.codes/schema/t3.json",
+  "scripts": [
+    {
+      "name": "Setup Worktree",
+      "command": "bun i && cp ~/projects/chainos/apps/web/.env.local ./apps/web/ && cd apps/web && bun run db:migrate && cd - && cp ~/projects/chainos/apps/landing/.env ./apps/landing/",
+      "icon": "configure",
+      "runOnWorktreeCreate": true,
+      "async": false
+    }
+  ]
+}
