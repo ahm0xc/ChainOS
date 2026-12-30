@@ -8,6 +8,7 @@ import type { FieldSpec, InstallValues, PluginHttp } from "../contract.ts";
 import { accountOf, googleAuthorizeUrl, googleTokenUrl, isRecord } from "../google/api.ts";
 import type { JsonRecord } from "../google/api.ts";
 import { googleSetup } from "../google/setup.ts";
+import { isEnclosedQuery } from "../search-query.ts";
 import { callGmail } from "./api.ts";
 import { emailOf, headerOf, replyHeaders, sentOf, summaryHeaders, summaryOf } from "./message.ts";
 import {
@@ -20,14 +21,17 @@ import {
 } from "./mime.ts";
 import type { Mailbox, MessageFormat } from "./mime.ts";
 import {
+  attachmentOutput,
   draftOutput,
   emailOutput,
+  emailSummaryOutput,
   labelsOutput,
   replyOutput,
   searchOutput,
   sentOutput,
 } from "./outputs.ts";
 import { gmailSamples } from "./samples.ts";
+import { pollNewEmail } from "./triggers.ts";
 
 type Call = {
   http: PluginHttp;
@@ -38,6 +42,22 @@ type Call = {
 const defaultScope = "https://www.googleapis.com/auth/gmail.modify";
 const maxSearchResults = 50;
 const metadataBatchSize = 5;
+
+const intervals = ["1", "5", "15", "30", "60"] as const;
+const systemLabels = [
+  "INBOX",
+  "SENT",
+  "UNREAD",
+  "STARRED",
+  "IMPORTANT",
+  "SPAM",
+  "TRASH",
+  "CATEGORY_PERSONAL",
+  "CATEGORY_SOCIAL",
+  "CATEGORY_PROMOTIONS",
+  "CATEGORY_UPDATES",
+  "CATEGORY_FORUMS",
+];
 
 const formats = ["text", "html"] as const;
 
@@ -206,9 +226,7 @@ async function labelsOf(call: Call) {
 }
 
 async function labelIdsOf(call: Call, value: JsonValue) {
-  const wanted = (Array.isArray(value) ? value.map(textOf) : textOf(value).split(/[,\n]/))
-    .map((item) => item.trim())
-    .filter(Boolean);
+  const wanted = namesIn(value);
   if (wanted.length === 0) throw new Error("Enter at least one label.");
   const labels = await labelsOf(call);
   const unknown: string[] = [];
@@ -234,6 +252,40 @@ async function ownAddressOf(call: Call) {
   return isRecord(body) && typeof body.emailAddress === "string"
     ? body.emailAddress.toLowerCase()
     : "";
+}
+
+function namesIn(value: JsonValue) {
+  return (Array.isArray(value) ? value.map(textOf) : textOf(value).split(/[,\n]/))
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+async function watchedLabelIdsOf(call: Call, value: JsonValue) {
+  const wanted = namesIn(value);
+  if (wanted.length === 0) return [];
+  const system = wanted.map((item) => item.toUpperCase());
+  return system.every((item) => systemLabels.includes(item)) ? system : labelIdsOf(call, wanted);
+}
+
+function newEmailQueryOf(config: {
+  labels: JsonValue;
+  from: JsonValue;
+  query: JsonValue;
+  status: "any" | "unread";
+}) {
+  const search = textOf(config.query).trim();
+  if (!isEnclosedQuery(search)) {
+    throw new Error("The search has a quote or parenthesis without its pair.");
+  }
+  const senders = namesIn(config.from);
+  const invalid = senders.find((sender) => /[\s(){}"]/.test(sender));
+  if (invalid) throw new Error(`${invalid} is not an email address or a domain.`);
+  return [
+    ...(search ? [`(${search})`] : []),
+    ...(senders.length > 0 ? [`from:(${senders.join(" OR ")})`] : []),
+    ...(config.status === "unread" ? ["is:unread"] : []),
+    ...(isBlank(config.labels) ? ["-in:draft"] : []),
+  ].join(" ");
 }
 
 function withoutRepeats(mailboxes: Mailbox[], excluded: Set<string>) {
@@ -283,6 +335,92 @@ export const gmailPlugin = definePlugin({
         account: async ({ values, http }) => accountOf(http, values),
       },
       test: async ({ values, http }) => `Connected as ${await accountOf(http, values)}.`,
+    },
+  },
+  triggers: {
+    new_email: {
+      kind: "poll",
+      label: "New Email",
+      description: "Start the workflow when an email arrives in the Gmail account.",
+      keyPrefix: "gmail_new_email",
+      install: "account",
+      docs: {
+        result:
+          "{ id, threadId, from, to, cc, subject, date, snippet, labelIds, messageId, text, html, attachments, receivedAt } of the new email. With Content set to Headers only it has no messageId, text, html or attachments. Gmail is checked on a timer while the workflow is published and on, and emails that arrive while it is off are skipped.",
+      },
+      output: (config) => (config.content === "headers" ? emailSummaryOutput : emailOutput),
+      sample: (config) =>
+        config.content === "headers" ? gmailSamples.summary : gmailSamples.email,
+      config: z.object({
+        labels: z.json().default("INBOX"),
+        from: z.json().default(""),
+        query: z.json().default(""),
+        status: z.enum(["any", "unread"]).default("any"),
+        content: z.enum(["full", "headers"]).default("full"),
+        interval: z.enum(intervals).default("5"),
+      }),
+      fields: [
+        {
+          kind: "text",
+          name: "labels",
+          label: "Labels",
+          placeholder: "INBOX",
+          help: "Label names or IDs, separated by commas. An email must have all of them. Leave empty for all mail, which includes the emails you send.",
+        },
+        {
+          kind: "text",
+          name: "from",
+          label: "From",
+          placeholder: "billing@example.com, example.org",
+          help: "Optional. Only start for emails from these addresses or domains, separated by commas.",
+        },
+        {
+          kind: "text",
+          name: "query",
+          label: "Search",
+          placeholder: "has:attachment subject:invoice",
+          help: "Optional. Any search you can type in Gmail. Only emails it finds start the workflow.",
+        },
+        {
+          kind: "select",
+          name: "status",
+          label: "Emails",
+          options: [
+            { value: "any", label: "All new emails" },
+            { value: "unread", label: "Only unread emails" },
+          ],
+        },
+        {
+          kind: "select",
+          name: "content",
+          label: "Content",
+          help: "Headers only is faster and skips the text, HTML and attachment list.",
+          options: [
+            { value: "full", label: "Full email" },
+            { value: "headers", label: "Headers only" },
+          ],
+        },
+        {
+          kind: "select",
+          name: "interval",
+          label: "Check every",
+          options: intervals.map((value) => ({
+            value,
+            label: value === "1" ? "1 minute" : `${value} minutes`,
+          })),
+        },
+      ],
+      everyMinutes: (config) => Number(config.interval),
+      poll: async ({ config, installed, http, signal, state, limit }) => {
+        const call = { http, installed, signal };
+        return pollNewEmail(call, {
+          query: newEmailQueryOf(config),
+          labelIds: await watchedLabelIdsOf(call, config.labels),
+          content: config.content,
+          state,
+          limit,
+        });
+      },
     },
   },
   actions: {
@@ -475,6 +613,79 @@ export const gmailPlugin = definePlugin({
           [],
         );
         return { output: emailOf(message) };
+      },
+    },
+    download_attachment: {
+      label: "Download Attachment",
+      description: "Download a file attached to an email.",
+      keyPrefix: "gmail_attachment",
+      install: "account",
+      docs: {
+        result:
+          "{ filename, mimeType, size, file }. file can be passed to any node that takes a file. Take the attachment ID, file name and content type from the attachments of Get Email or of the New Email trigger.",
+      },
+      output: attachmentOutput,
+      sample: gmailSamples.attachment,
+      config: z.object({
+        messageId: z.json().default(""),
+        attachmentId: z.json().default(""),
+        filename: z.json().default(""),
+        mimeType: z.json().default(""),
+      }),
+      fields: [
+        messageIdField,
+        {
+          kind: "text",
+          name: "attachmentId",
+          label: "Attachment ID",
+          placeholder: "{{ trigger.attachments[0].attachmentId }}",
+          help: "The attachmentId of one entry in the email's attachments.",
+        },
+        {
+          kind: "text",
+          name: "filename",
+          label: "File name",
+          placeholder: "{{ trigger.attachments[0].filename }}",
+          help: "Optional. The name to give the downloaded file.",
+        },
+        {
+          kind: "text",
+          name: "mimeType",
+          label: "Content type",
+          placeholder: "{{ trigger.attachments[0].mimeType }}",
+          help: "Optional. Gmail does not send it with the file, so pass the one from the attachment list.",
+        },
+      ],
+      validate: (config) =>
+        isBlank(config.messageId)
+          ? "Enter a message ID."
+          : isBlank(config.attachmentId)
+            ? "Enter an attachment ID."
+            : null,
+      run: async ({ config, installed, http, signal, files }) => {
+        const attachmentId = textOf(config.attachmentId).trim();
+        if (!/^[\w-]+$/.test(attachmentId)) {
+          throw new Error("That is not a Gmail attachment ID.");
+        }
+        const attachment = await callGmail({
+          http,
+          installed,
+          signal,
+          scope: "gmail.readonly",
+          request: {
+            path: `/messages/${messageIdOf(config.messageId)}/attachments/${attachmentId}`,
+          },
+        });
+        const data = isRecord(attachment) ? attachment.data : null;
+        if (typeof data !== "string") throw new Error("Gmail did not send the attachment.");
+        const file = await files.create({
+          name: textOf(config.filename).trim() || "attachment",
+          mimeType: textOf(config.mimeType).trim() || "application/octet-stream",
+          bytes: new Uint8Array(Buffer.from(data, "base64url")),
+        });
+        return {
+          output: { filename: file.name, mimeType: file.mimeType, size: file.size, file },
+        };
       },
     },
     search_emails: {

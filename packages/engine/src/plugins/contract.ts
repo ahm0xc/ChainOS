@@ -313,6 +313,7 @@ export type PollResult = { items: JsonValue[]; state: JsonValue };
 export type PollContext<TConfig> = PluginContext & {
   config: TConfig;
   installed: InstallValues | null;
+  saveInstalled?: (values: InstallValues) => Promise<void>;
   state: JsonValue;
   limit: number;
 };
