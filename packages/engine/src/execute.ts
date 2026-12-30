@@ -1,6 +1,14 @@
 import { defaultHandle, errorHandle } from "./graph.ts";
 import type { GraphEdge, GraphNode, JsonValue } from "./graph.ts";
-import { createNodeRunner, isCoreLoop, messageOf, todayOf } from "./node-runner.ts";
+import {
+  createNodeRunner,
+  isCoreLoop,
+  isLoopStop,
+  loopInputOf,
+  loopPassesOf,
+  messageOf,
+  todayOf,
+} from "./node-runner.ts";
 import type { NodePause, ToolArgs } from "./node-runner.ts";
 import type { NodeResult, NodeToolResult } from "./plugins/contract.ts";
 import { registry as builtInRegistry } from "./plugins/registry.ts";
@@ -9,6 +17,7 @@ import type {
   ExecuteOptions,
   ExecuteResult,
   JournalEntry,
+  LoopPlan,
   PendingWait,
   RunJournal,
   StepRecord,
@@ -229,6 +238,7 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
   let emitQueue = Promise.resolve();
   // A node that is retried after an approval gets the first result again, so one approval never runs a tool twice.
   const decided = new Map<string, NodeToolResult>();
+  const stoppedPasses = new Set<string>();
 
   function setNodeOutput(key: string, value: JsonValue) {
     runner.setNodeOutput(key, value);
@@ -268,19 +278,36 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     started: { seq: number; startedAt: number },
   ): Promise<NodeResult> {
     const saved = journal.loops[key];
-    const items = saved ? saved.items : await runner.loopItemsOf(node, loopValue, setInput);
-    if (saved) setInput({ items });
-    else if (journaling)
-      journal.loops[key] = { items, seq: started.seq, startedAt: started.startedAt };
+    const plan: LoopPlan = saved
+      ? (saved.plan ?? { mode: "items", items: saved.items, batchSize: 1 })
+      : await runner.loopPlanOf(node, loopValue, setInput);
+    if (saved) setInput(loopInputOf(plan));
+    else if (journaling) {
+      journal.loops[key] = {
+        items: plan.mode === "items" ? plan.items : [],
+        seq: started.seq,
+        startedAt: started.startedAt,
+        plan,
+      };
+    }
     const body = bodyOf(node.id);
     const entries = new Set(eachTargets(node.id));
+    const passes = loopPassesOf(plan);
+    const total = passes ? passes.length : plan.mode === "until" ? plan.maxPasses : 0;
     const results: JsonValue[] = [];
-    for (const [index, item] of items.entries()) {
+    for (let index = 0; index < total; index++) {
       if (options.signal?.aborted) throw canceled;
       if (failureAbort.signal.aborted) throw abortedByFailure;
-      results.push(
-        body.size > 0 ? await runRegion(body, entries, { item, index }, `${key}#${index}/`) : item,
-      );
+      const pass = passes?.[index] ?? { item: null, index, items: [] };
+      const path = `${key}#${index}/`;
+      const untouched = plan.mode === "items" && plan.batchSize === 1 ? pass.item : pass.items;
+      results.push(body.size > 0 ? await runRegion(body, entries, pass, path) : untouched);
+      if (stoppedPasses.delete(path)) break;
+      if (plan.mode !== "until") continue;
+      const loop = journal.loops[key];
+      if (index < (loop?.decided ?? 0)) continue;
+      if (await runner.loopIsDone(plan.until, pass)) break;
+      if (loop) loop.decided = index + 1;
     }
     return { output: results, handles: ["done"] };
   }
@@ -422,7 +449,10 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     throwIfAborted();
     const key = path + node.id;
     const entry = journal.entries[key];
-    if (entry) return replayNode(node, loopValue, key, entry);
+    if (entry) {
+      if (isLoopStop(node, runner.definitionOf(node))) stoppedPasses.add(path);
+      return replayNode(node, loopValue, key, entry);
+    }
     options.onNodeStart?.(node.id);
     const resumed = resume?.wait.key === key ? resume : null;
     const parked = journal.parked[key];
@@ -476,6 +506,7 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
             }),
           );
       const handles = result.handles ?? [defaultHandle];
+      if (isLoopStop(node, definition)) stoppedPasses.add(path);
       setNodeOutput(node.key, result.output);
       if (journaling) journal.entries[key] = { output: result.output, handles };
       await emit({

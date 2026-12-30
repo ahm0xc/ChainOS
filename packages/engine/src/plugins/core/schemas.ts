@@ -1,5 +1,12 @@
 import { z } from "zod";
 
+import {
+  ifConfigSchema,
+  loopConfigSchema,
+  stopLoopConfigSchema,
+  switchConfigSchema,
+} from "./logic-schemas.ts";
+
 export const pairSchema = z.object({ key: z.string(), value: z.string() });
 
 export const httpMethods = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
@@ -76,19 +83,10 @@ export const coreConfigSchemas = {
     fields: z.array(pairSchema).default([]),
     json: z.string().default("{}"),
   }),
-  if: z.object({
-    condition: z.string().default(""),
-  }),
-  switch: z.object({
-    value: z.string().default(""),
-    cases: z
-      .array(z.object({ id: z.string().min(1), value: z.string() }))
-      .max(20)
-      .default([]),
-  }),
-  loop: z.object({
-    items: z.string().default(""),
-  }),
+  if: ifConfigSchema,
+  switch: switchConfigSchema,
+  loop: loopConfigSchema,
+  stop_loop: stopLoopConfigSchema,
   wait: z.object({
     resume: z.enum(waitResumeModes).default("interval"),
     amount: z.string().default("5"),
