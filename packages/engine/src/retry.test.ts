@@ -8,14 +8,16 @@ import type { GraphNode, JsonValue, NodeRetry, WorkflowGraph } from "./graph.ts"
 import { sendHttpRequest } from "./http.ts";
 import { definePlugin } from "./plugins/contract.ts";
 import { corePlugin } from "./plugins/core/index.ts";
-import { createRegistry } from "./plugins/registry.ts";
+import { createRegistry, defaultRetryOnOf } from "./plugins/registry.ts";
 import {
   attachedFailureOf,
   backoffWaitOf,
   classifiedError,
+  createTryLog,
   failureOf,
   httpFailureOf,
   notRetriedReasonOf,
+  refusedPausePayload,
   retryAfterOf,
   retryPolicyOf,
 } from "./retry.ts";
@@ -61,8 +63,68 @@ const flaky = definePlugin({
         return { output: response.body };
       },
     },
+    sequence: {
+      label: "Sequence",
+      description: "Sends requests in turn, then reads the last answer if told to.",
+      keyPrefix: "sequence",
+      config: z.object({
+        url: z.string(),
+        requests: z.array(z.object({ method: z.enum(["GET", "POST"]), path: z.string() })),
+        parse: z.boolean().default(false),
+      }),
+      fields: [],
+      run: async ({ node, config, http }) => {
+        calls.push({ key: node.key, at: Date.now() });
+        let body: JsonValue = null;
+        for (const request of config.requests) {
+          const response = await http.request({
+            method: request.method,
+            url: `${config.url}${request.path}`,
+            failOnErrorStatus: false,
+          });
+          if (response.status >= 400 && !config.parse) {
+            throw new Error(`The service said no (${response.status}).`);
+          }
+          body = response.body;
+        }
+        return { output: config.parse ? (JSON.parse(String(body)) as JsonValue) : body };
+      },
+    },
+    resumable: {
+      label: "Resumable",
+      description: "Pauses the first time it runs and fails when resumed with fail.",
+      keyPrefix: "resumable",
+      config: z.object({}),
+      fields: [],
+      suspends: true,
+      run: async ({ node, resumed, suspend }) => {
+        calls.push({ key: node.key, at: Date.now() });
+        if (resumed) {
+          const payload = resumed.payload as { fail?: boolean } | null;
+          if (payload?.fail) throw new Error("The called workflow failed.");
+          return { output: "resumed" };
+        }
+        if (calls.length === 1) suspend({ kind: "time", until: Date.now() + 3_600_000 });
+        return { output: "ran again" };
+      },
+    },
   },
 });
+
+function testServer() {
+  const hits: string[] = [];
+  const server = Bun.serve({
+    port: 0,
+    fetch: (request) => {
+      const path = new URL(request.url).pathname;
+      hits.push(`${request.method} ${path}`);
+      if (path === "/busy") return new Response("slow down", { status: 429 });
+      if (path === "/unavailable") return new Response("<html>down</html>", { status: 503 });
+      return Response.json({ ok: true });
+    },
+  });
+  return { server, hits, url: `http://127.0.0.1:${server.port}` };
+}
 
 const registry = createRegistry([corePlugin, flaky]);
 
@@ -177,6 +239,17 @@ describe("wait between tries", () => {
     expect([1, 2, 3, 4, 5].map((tries) => backoffWaitOf(policy, tries))).toEqual([
       1000, 2000, 4000, 5000, 5000,
     ]);
+  });
+
+  test("a fixed wait is not cut short by a longest wait left over from another backoff", () => {
+    const policy = retryPolicyOf({
+      ...base,
+      backoff: "fixed",
+      waitMs: 10 * 60_000,
+      maxWaitMs: 60_000,
+    })!;
+    expect(backoffWaitOf(policy, 1)).toBe(600_000);
+    expect(backoffWaitOf(policy, 3)).toBe(600_000);
   });
 
   test("jitter keeps each wait between half and all of it", () => {
@@ -402,6 +475,134 @@ describe("what is retried", () => {
   });
 });
 
+describe("tries that may already have acted", () => {
+  const ok = { method: "POST", failure: null };
+  const busy = { method: "POST", failure: rateLimit };
+
+  test("a refusal after a request that went through is no longer safe to repeat", () => {
+    const sent = createTryLog();
+    sent.observe(ok);
+    sent.observe(busy);
+    expect(sent.failureOf(new Error("said no"))).toMatchObject({
+      kind: "transient",
+      reason: "an earlier request in the same try",
+    });
+
+    const read = createTryLog();
+    read.observe({ method: "GET", failure: null });
+    read.observe(busy);
+    expect(read.failureOf(new Error("said no")).kind).toBe("rejected");
+
+    const refusedTwice = createTryLog();
+    refusedTwice.observe(busy);
+    refusedTwice.observe(busy);
+    expect(refusedTwice.failureOf(new Error("said no")).kind).toBe("rejected");
+  });
+
+  test("a tool the node called counts as an action", () => {
+    const log = createTryLog();
+    log.noteAction();
+    log.observe(busy);
+    expect(log.failureOf(new Error("said no")).kind).toBe("transient");
+  });
+
+  test("an error from the code or the data is not blamed on the request before it", () => {
+    const log = createTryLog();
+    log.observe({ method: "GET", failure: { ...rateLimit, kind: "rejected" } });
+    expect(log.failureOf(new SyntaxError("Unexpected token <")).kind).toBe("permanent");
+    expect(log.failureOf(new TypeError("x is undefined")).kind).toBe("permanent");
+    expect(log.failureOf(new Error("said no")).kind).toBe("rejected");
+  });
+
+  test("refused requests only does not repeat a try whose first request went through", async () => {
+    const { server, hits, url } = testServer();
+    try {
+      const { result, call } = await run(
+        graphOf({
+          type: "flaky.sequence",
+          config: {
+            url,
+            requests: [
+              { method: "POST", path: "/send" },
+              { method: "POST", path: "/busy" },
+            ],
+          },
+          retry: { maxTries: 3, waitMs: 0, on: "rejected" },
+        }),
+        undefined,
+        [],
+        false,
+      );
+      expect(result.status).toBe("error");
+      expect(hits).toEqual(["POST /send", "POST /busy"]);
+      expect(call?.attempts?.[0]?.notRetried).toBe(
+        "Not retried, because after an earlier request in the same try the action may already have happened.",
+      );
+    } finally {
+      server.stop(true);
+    }
+  });
+
+  test("a try that only read before it was refused is still retried", async () => {
+    const { server, hits, url } = testServer();
+    try {
+      await run(
+        graphOf({
+          type: "flaky.sequence",
+          config: {
+            url,
+            requests: [
+              { method: "GET", path: "/read" },
+              { method: "POST", path: "/busy" },
+            ],
+          },
+          retry: { maxTries: 2, waitMs: 0, on: "rejected" },
+        }),
+        undefined,
+        [],
+        false,
+      );
+      expect(hits).toEqual(["GET /read", "POST /busy", "GET /read", "POST /busy"]);
+    } finally {
+      server.stop(true);
+    }
+  });
+
+  test("a parse error after a 503 the node returned is not retried", async () => {
+    const { server, hits, url } = testServer();
+    try {
+      const { result, call } = await run(
+        graphOf({
+          type: "flaky.sequence",
+          config: { url, requests: [{ method: "GET", path: "/unavailable" }], parse: true },
+          retry: { maxTries: 3, waitMs: 0, on: "transient" },
+        }),
+        undefined,
+        [],
+        false,
+      );
+      expect(result.status).toBe("error");
+      expect(hits).toHaveLength(1);
+      expect(call?.attempts?.[0]?.notRetried).toContain("only network errors");
+    } finally {
+      server.stop(true);
+    }
+  });
+
+  test("a settings error is not retried and says why", async () => {
+    const { call } = await run(
+      graphOf({
+        type: "flaky.sequence",
+        config: { url: "x", requests: "not a list" },
+        retry: { maxTries: 3, waitMs: 0, on: "transient" },
+      }),
+    );
+    expect(call?.attempts?.[0]?.notRetried).toBe(
+      "Not retried, because a settings error will not change on another try.",
+    );
+  });
+});
+
 describe("Retry-After", () => {
   test("the wait is read from Retry-After and rate limit headers", () => {
     const now = Date.parse("2027-01-01T00:00:00Z");
@@ -571,6 +772,48 @@ describe("long retry waits", () => {
   });
 });
 
+describe("resumed nodes and refused pauses", () => {
+  test("a retry after a resume starts the node afresh instead of reading the resume again", async () => {
+    const graph = graphOf({
+      type: "flaky.resumable",
+      retry: { maxTries: 2, waitMs: 0, on: "any" },
+    });
+    const first = await run(graph);
+    if (first.result.status !== "waiting") throw new Error("The run did not pause.");
+    const { journal, wait } = first.result;
+    const second = await run(graph, { journal, wait, payload: { fail: true } });
+    expect(second.result).toMatchObject({ status: "success", output: "ran again" });
+    expect(calls).toHaveLength(3);
+    expect(second.call?.attempts?.map((attempt) => attempt.error)).toEqual([
+      "The called workflow failed.",
+      null,
+    ]);
+  });
+
+  test("a retry that cannot pause fails the node, and On error still applies", async () => {
+    scripts.set("call", failTimes(3, serverError));
+    const graph = step(
+      { maxTries: 3, waitMs: 5 * 60_000, backoff: "fixed", on: "transient" },
+      { onError: "continue" },
+    );
+    const first = await run(graph);
+    if (first.result.status !== "waiting") throw new Error("The run did not pause.");
+    const { journal, wait } = first.result;
+    const reason = "This workflow already has 1000 waiting runs, which is the most allowed.";
+    const second = await run(graph, { journal, wait, payload: refusedPausePayload(reason) });
+    expect(second.result).toMatchObject({ status: "success", output: { error: "try 1" } });
+    expect(calls).toHaveLength(1);
+    expect(second.call?.status).toBe("error");
+    expect(second.call?.attempts).toEqual([
+      expect.objectContaining({
+        error: "try 1",
+        notRetried: `Not retried, because the run could not pause for the next try. ${reason}`,
+      }),
+    ]);
+    expect(second.call?.attempts?.[0]?.waitMs).toBeUndefined();
+  });
+});
+
 describe("requests are retried in one place", () => {
   test("the HTTP Request node sends each try once when the node retries", async () => {
     jest.useRealTimers();
@@ -598,5 +841,18 @@ describe("requests are retried in one place", () => {
     } finally {
       server.stop(true);
     }
+  });
+});
+
+describe("the default retry mode", () => {
+  test("nodes that may act start on refused requests only, the rest on temporary errors", () => {
+    expect(defaultRetryOnOf("http_request", { method: "POST" })).toBe("rejected");
+    expect(defaultRetryOnOf("http_request", { method: "DELETE" })).toBe("rejected");
+    expect(defaultRetryOnOf("slack.send_webhook_message", {})).toBe("rejected");
+    expect(defaultRetryOnOf("http_request", { method: "GET" })).toBe("transient");
+    expect(defaultRetryOnOf("http_request", {})).toBe("transient");
+    expect(defaultRetryOnOf("set", {})).toBe("transient");
+    expect(defaultRetryOnOf("code", {})).toBe("transient");
+    expect(defaultRetryOnOf("manual_trigger", {})).toBe("transient");
   });
 });

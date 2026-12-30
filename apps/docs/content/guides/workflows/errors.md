@@ -50,7 +50,7 @@ Turn on **Retry on fail** in a node's settings to try it again when it fails. Re
 
 The panel shows the waits these settings give, such as _Waits up to 1 second, then 2 seconds, then 4 seconds._
 
-New retries start as 3 tries on **Temporary errors**, doubling from 1 second up to 1 minute, with **Spread out waits** on.
+New retries start as 3 tries, doubling from 1 second up to 1 minute, with **Spread out waits** on. Plugin actions and HTTP Requests that are not `GET` start on **Refused requests only**, because they may send, create or change something; other nodes start on **Temporary errors**. Changing a node later does not change the mode of retries it already has.
 
 ### What is retried
 
@@ -66,7 +66,7 @@ ChainOS sorts a failure from what went wrong in the node's last request, so this
 
 ### Actions that must not happen twice
 
-A retry runs the node again. When a try times out after the service already acted, the next try does it again: a second email, a second payment, a second row. Use **Refused requests only** for nodes like these. It only retries when the service is known to have done nothing. The settings panel warns about this on plugin nodes and on HTTP Requests that are not `GET`.
+A retry runs the node again. When a try times out after the service already acted, the next try does it again: a second email, a second payment, a second row. **Refused requests only** is the default for nodes like these. It only retries when the service is known to have done nothing: a try in which an earlier request went through, or an AI Agent called a tool, is not repeated, even if its last request was refused. Requests that only read, such as `GET`, do not count. The settings panel warns about this on plugin nodes and on HTTP Requests that are not `GET`.
 
 ### Retry-After and rate limits
 
@@ -79,7 +79,7 @@ A wait of up to 60 seconds holds the run in place, and counts toward the run's t
 - The run shows as **Waiting**, with each try so far and when the next one starts. **Try again now** starts it at once, and **Stop** cancels the run.
 - The wait does not count toward the run time limit, and the run carries on after a restart.
 - Nodes that already ran do not run again.
-- A saved run counts toward the waiting runs a workflow may have, which is 1000 by default.
+- A saved run counts toward the waiting runs a workflow may have, which is 1000 by default. When the run cannot be saved, because that many runs already wait or the run holds more than 5 MB of step results, the node fails with its last error, the step says why, and **On error** applies.
 
 ### Time limit
 

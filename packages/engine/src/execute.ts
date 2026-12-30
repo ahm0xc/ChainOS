@@ -5,15 +5,16 @@ import type { NodePause, ToolArgs } from "./node-runner.ts";
 import type { NodeResult, NodeToolResult } from "./plugins/contract.ts";
 import { registry as builtInRegistry } from "./plugins/registry.ts";
 import {
+  createTryLog,
   durationTextOf,
-  failureOf,
   mayWaitLonger,
   nextWaitOf,
   notRetriedReasonOf,
+  refusedPauseOf,
   retryPolicyOf,
   withFailure,
 } from "./retry.ts";
-import type { Failure, FailureObserver } from "./retry.ts";
+import type { TryLog } from "./retry.ts";
 import { createNodeTools, toolNodeIdsOf } from "./tools.ts";
 import type {
   ExecuteOptions,
@@ -309,7 +310,7 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     return !signal.aborted;
   }
 
-  type Attempt = (nodeSignal: AbortSignal, observe: FailureObserver) => Promise<NodeResult>;
+  type Attempt = (nodeSignal: AbortSignal, log: TryLog) => Promise<NodeResult>;
 
   function lastTryError(error: unknown, tries: number) {
     return tries > 1 ? new Error(`${messageOf(error)} (failed after ${tries} tries)`) : error;
@@ -321,25 +322,29 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     node: GraphNode,
     attempts: StepAttempt[],
     canPause: boolean,
+    refusedPause: string | null,
     attempt: Attempt,
   ): Promise<NodeResult> {
     const policy = retryPolicyOf(node.retry);
-    if (!policy) return withTimeout(node, (nodeSignal) => attempt(nodeSignal, () => undefined));
+    if (!policy) return withTimeout(node, (nodeSignal) => attempt(nodeSignal, createTryLog()));
+    const waited = attempts.at(-1);
+    // The host could not save the run for the wait, so the node fails here and On error applies.
+    if (refusedPause !== null && waited) {
+      delete waited.waitMs;
+      waited.notRetried = `Not retried, because the run could not pause for the next try. ${refusedPause}`;
+      throw lastTryError(new Error(waited.error ?? refusedPause), attempts.length);
+    }
     for (;;) {
-      let lastRequest: Failure | null = null;
+      const log = createTryLog();
       const startedAt = Date.now();
       try {
-        const result = await withTimeout(node, (nodeSignal) =>
-          attempt(nodeSignal, (failure) => {
-            lastRequest = failure;
-          }),
-        );
+        const result = await withTimeout(node, (nodeSignal) => attempt(nodeSignal, log));
         if (attempts.length > 0) attempts.push({ startedAt, finishedAt: Date.now(), error: null });
         return result;
       } catch (error) {
         if (!isRetryable(error)) throw error;
         const tries = attempts.length + 1;
-        const failure = failureOf(error, lastRequest);
+        const failure = log.failureOf(error);
         const tried = { startedAt, finishedAt: Date.now(), error: redactor.text(messageOf(error)) };
         const notRetried = notRetriedReasonOf(policy, failure);
         if (notRetried) {
@@ -508,6 +513,9 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     };
     const approved = approval ? { approval } : {};
     const tried = () => (attempts.length > 0 ? { attempts } : {});
+    const refusedPause =
+      resumed?.wait.request.kind === "retry" ? refusedPauseOf(resumed.payload) : null;
+    let activeTry: TryLog | null = null;
     try {
       if (parked) throw suspensionOf(parked.request, parked.state);
       const definition = runner.definitionOf(node);
@@ -517,8 +525,10 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
         node,
         definition,
         registry,
-        call: (tool, args, decision) =>
-          callTool(tool, args, loopValue, `${key}/${toolCalls++}/`, decision ?? null),
+        call: (tool, args, decision) => {
+          activeTry?.noteAction();
+          return callTool(tool, args, loopValue, `${key}/${toolCalls++}/`, decision ?? null);
+        },
       });
       // The node kept the results of its earlier tool calls in what it saved, and it numbers the next ones from zero again.
       if (resumed && tools.length > 0) forgetToolCalls(key);
@@ -541,14 +551,23 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
       };
       const result = isCoreLoop(node, definition)
         ? await runLoop(node, loopValue, setInput, key, { seq: stepSeq, startedAt })
-        : await withRetries(node, attempts, journaling && !toolArgs, (nodeSignal, observe) =>
-            runner.runDefinition(node, definition, loopValue, setInput, {
-              pause,
-              tools,
-              toolArgs,
-              nodeSignal,
-              observe,
-            }),
+        : await withRetries(
+            node,
+            attempts,
+            journaling && !toolArgs,
+            refusedPause,
+            (nodeSignal, log) => {
+              const tryPause =
+                activeTry && !definition.resumesOnRetry ? { ...pause, resumed: null } : pause;
+              activeTry = log;
+              return runner.runDefinition(node, definition, loopValue, setInput, {
+                pause: tryPause,
+                tools,
+                toolArgs,
+                nodeSignal,
+                observe: log.observe,
+              });
+            },
           );
       const handles = result.handles ?? [defaultHandle];
       setNodeOutput(node.key, result.output);

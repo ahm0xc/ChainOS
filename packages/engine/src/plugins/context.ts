@@ -165,9 +165,10 @@ export function createPluginHttp(options: {
         `The request body is larger than ${Math.round(options.limits.maxHttpRequestBytes / 1024 / 1024)} MB and was not sent.`,
       );
     }
+    const method = input.method ?? "GET";
     try {
       const response = await sendHttpRequest({
-        method: input.method ?? "GET",
+        method,
         url: target.toString(),
         headers,
         body,
@@ -180,13 +181,14 @@ export function createPluginHttp(options: {
         allowHost: allow,
         signal: options.signal,
       });
-      options.observe?.(
-        response.status >= 400 ? httpFailureOf(response.status, response.headers) : null,
-      );
+      options.observe?.({
+        method,
+        failure: response.status >= 400 ? httpFailureOf(response.status, response.headers) : null,
+      });
       return response;
     } catch (error) {
       const failure = attachedFailureOf(error);
-      if (failure) options.observe?.(failure);
+      if (failure) options.observe?.({ method, failure });
       throw error;
     }
   }

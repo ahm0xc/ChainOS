@@ -106,6 +106,51 @@ describe("applyOperations", () => {
     expect(missingPluginIssues(graph, webhook)).toHaveLength(1);
     expect(missingPluginIssues(graph, bot)).toEqual([]);
   });
+
+  test("retries on nodes that may act start on refused requests only", () => {
+    const retry = { maxTries: 3, waitMs: 1000, backoff: "exponential", jitter: true } as const;
+    const { graph } = applyOperations(empty, [
+      { op: "add_node", type: "manual_trigger" },
+      { op: "add_node", type: "http_request", config: { method: "POST" }, retry },
+      { op: "add_node", type: "http_request", retry },
+      { op: "add_node", type: "slack.send_webhook_message", retry },
+      { op: "add_node", type: "set", retry },
+      { op: "add_node", type: "set", key: "chosen", retry: { ...retry, on: "any" } },
+    ]);
+    expect(graph.nodes.slice(1).map((node) => node.retry?.on)).toEqual([
+      "rejected",
+      "transient",
+      "rejected",
+      "transient",
+      "any",
+    ]);
+  });
+
+  test("changing retries keeps the mode a node already has", () => {
+    const retry = { maxTries: 3, waitMs: 1000, backoff: "exponential", jitter: true } as const;
+    const start = applyOperations(empty, [
+      { op: "add_node", type: "http_request", retry: { ...retry, on: "transient" } },
+      { op: "add_node", type: "http_request", key: "fresh" },
+    ]).graph;
+    const { graph } = applyOperations(start, [
+      {
+        op: "update_node",
+        node: "http_1",
+        config: { method: "POST" },
+        retry: { ...retry, maxTries: 5 },
+      },
+      {
+        op: "update_node",
+        node: "fresh",
+        config: { method: "POST" },
+        retry: { ...retry, maxTries: 5 },
+      },
+    ]);
+    expect(graph.nodes.map((node) => [node.retry?.maxTries, node.retry?.on])).toEqual([
+      [5, "transient"],
+      [5, "rejected"],
+    ]);
+  });
 });
 
 describe("notes and sections", () => {

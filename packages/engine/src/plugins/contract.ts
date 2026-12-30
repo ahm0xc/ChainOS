@@ -246,6 +246,9 @@ type NodeBase<TConfig extends ConfigSchema> = {
   install?: string;
   templates?: "resolve" | "raw";
   suspends?: boolean;
+  // A try that fails after the node was resumed is followed by one that starts from what the node
+  // saved when it paused, as an agent goes on with its conversation. Other nodes start afresh.
+  resumesOnRetry?: boolean;
   // Nodes connected to this output are not run in turn. They become tools the node calls while it runs.
   toolHandle?: string;
   docs?: NodeDocs;

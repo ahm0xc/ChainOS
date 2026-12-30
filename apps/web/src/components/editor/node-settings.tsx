@@ -9,7 +9,13 @@ import {
   retryOnModes,
 } from "@repo/engine/graph";
 import type { ErrorMode, JsonValue, NodeRetry, RetryBackoff, RetryOn } from "@repo/engine/graph";
-import { isTriggerType, nodeOf, shownConfigOf } from "@repo/engine/registry";
+import {
+  defaultRetryOnOf,
+  hasSideEffects,
+  isTriggerType,
+  nodeOf,
+  shownConfigOf,
+} from "@repo/engine/registry";
 import { backoffWaitOf, durationTextOf, retryPolicyOf } from "@repo/engine/retry";
 import { nodePermissionsOf, permissionLabelOf } from "@repo/engine/setup";
 import { DangerCircleIcon } from "@solar-icons/react/outline/danger-circle";
@@ -73,14 +79,16 @@ export type NodeSettingsActions = {
   onConnectPlugin: (nodeId: string, plugin: string, install: string, label: string) => void;
 };
 
-const defaultRetry: NodeRetry = {
-  maxTries: 3,
-  waitMs: 1000,
-  backoff: "exponential",
-  maxWaitMs: 60_000,
-  jitter: true,
-  on: "transient",
-};
+function defaultRetryOf(node: FlowNode): NodeRetry {
+  return {
+    maxTries: 3,
+    waitMs: 1000,
+    backoff: "exponential",
+    maxWaitMs: 60_000,
+    jitter: true,
+    on: defaultRetryOnOf(node.data.nodeType, node.data.config),
+  };
+}
 
 const legacyRetryOn = "legacy";
 
@@ -94,7 +102,7 @@ const retryOnHelp: Record<RetryOn | typeof legacyRetryOn, string> = {
   transient:
     "Network errors, timeouts, rate limits and 5xx responses. A 4xx such as 400, 401, 403 or 404 fails at once, because another try gets the same answer.",
   rejected:
-    "For actions that must not happen twice, such as sending an email or taking a payment. Retries only when the service turned the request away, such as a rate limit or a refused connection, and not after a timeout or a 500, when it may already have acted.",
+    "The default for nodes that send, create or change something, such as an email or a payment. Retries only when the service turned the request away, such as a rate limit or a refused connection, and not after a timeout or a 500, when it may already have acted.",
   any: "Every failure, including ones another try cannot fix.",
   legacy:
     "Every failure, after the same wait each time. This node keeps the settings it was saved with, so it does not wait for Retry-After. Pick an option to change that.",
@@ -147,15 +155,6 @@ function scheduleOf(retry: NodeRetry) {
   ]
     .filter(Boolean)
     .join(" ");
-}
-
-function isSideEffectNode(node: FlowNode) {
-  const definition = nodeOf(node.data.nodeType);
-  if (!definition || definition.isTrigger) return false;
-  if (node.data.nodeType === "http_request") {
-    return node.data.config.method !== "GET" && node.data.config.method !== undefined;
-  }
-  return !definition.plugin.isCore;
 }
 
 function hasOwnHttpRetries(node: FlowNode) {
@@ -285,7 +284,7 @@ function RetrySettings({
     on === legacyRetryOn
       ? [...retryOnOptions, { value: legacyRetryOn, label: "Any error, as saved before" }]
       : retryOnOptions;
-  const warnsOfRepeats = on !== "rejected" && isSideEffectNode(node);
+  const warnsOfRepeats = on !== "rejected" && hasSideEffects(node.data.nodeType, node.data.config);
 
   return (
     <>
@@ -398,7 +397,9 @@ function RunSettings({
           id={`${idPrefix}-retry`}
           checked={retry !== undefined}
           disabled={disabled}
-          onCheckedChange={(checked) => onChange({ retry: checked ? defaultRetry : undefined })}
+          onCheckedChange={(checked) =>
+            onChange({ retry: checked ? defaultRetryOf(node) : undefined })
+          }
         />
       </Field>
       {retry ? (

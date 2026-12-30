@@ -16,7 +16,7 @@ import { coreConfigSchemas } from "./plugins/core/schemas.ts";
 import { installedPluginField } from "./plugins/registry.ts";
 import type { RegisteredNode, Registry } from "./plugins/registry.ts";
 import { createRedactor, secretValuesOf, sensitiveValuesOf } from "./redact.ts";
-import { shouldReplaceHttpRetries } from "./retry.ts";
+import { classifiedError, shouldReplaceHttpRetries, withFailure } from "./retry.ts";
 import type { FailureObserver } from "./retry.ts";
 import { createSandbox } from "./sandbox.ts";
 import type { Sandbox } from "./sandbox.ts";
@@ -230,7 +230,11 @@ export function createNodeRunner(options: NodeRunnerOptions) {
     }
     const parsed = definition.config.safeParse(resolved);
     if (!parsed.success) {
-      throw new Error(`The settings are not valid. ${z.prettifyError(parsed.error)}`);
+      throw classifiedError(`The settings are not valid. ${z.prettifyError(parsed.error)}`, {
+        kind: "permanent",
+        reason: "a settings error",
+        retryAfterMs: null,
+      });
     }
     return { config: parsed.data, resolved };
   }
@@ -249,7 +253,14 @@ export function createNodeRunner(options: NodeRunnerOptions) {
       return { output: options.triggerPayload, ...(continues ? {} : { handles: [] }) };
     }
     if (!definition.run) throw new Error(`${definition.label} cannot run on its own.`);
-    const evalExpression = (expression: string) => evaluate(expression, loopValue, toolArgs);
+    const evalExpression = (expression: string) =>
+      evaluate(expression, loopValue, toolArgs).catch((error: unknown) => {
+        throw withFailure(error instanceof Error ? error : new Error(String(error)), {
+          kind: "permanent",
+          reason: "an expression error",
+          retryAfterMs: null,
+        });
+      });
     const runScript = (code: string) => runCode(code, loopValue, toolArgs);
     const found = installedOf(node, definition);
     const { config, resolved } = await configOf(node, definition, evalExpression);

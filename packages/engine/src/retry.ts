@@ -16,7 +16,9 @@ export type RetryPolicy = {
   on: RetryOn | "legacy";
 };
 
-export type FailureObserver = (failure: Failure | null) => void;
+export type RequestOutcome = { method: string; failure: Failure | null };
+
+export type FailureObserver = (outcome: RequestOutcome) => void;
 
 const unknownFailure: Failure = { kind: "permanent", reason: null, retryAfterMs: null };
 
@@ -107,6 +109,51 @@ export function failureOf(error: unknown, lastRequest: Failure | null = null): F
   return attachedFailureOf(error) ?? codeFailureOf(error) ?? lastRequest ?? unknownFailure;
 }
 
+const readMethods = new Set(["GET", "HEAD", "OPTIONS", "PROPFIND", "REPORT"]);
+
+function mayHaveActed(outcome: RequestOutcome) {
+  if (readMethods.has(outcome.method.toUpperCase())) return false;
+  return outcome.failure === null || outcome.failure.kind !== "rejected";
+}
+
+// Plugins turn a failed request into a plain Error. A SyntaxError or TypeError comes from the code
+// or the data, so the request before it does not explain it.
+function isPlainError(error: unknown) {
+  return error instanceof Error && error.constructor === Error;
+}
+
+// One try of a node. A request that went through, or a tool the node called, may already have
+// acted, so a later refusal in the same try no longer means that nothing happened.
+export function createTryLog() {
+  let last: RequestOutcome | null = null;
+  let acted = false;
+  return {
+    observe(outcome: RequestOutcome) {
+      if (last && mayHaveActed(last)) acted = true;
+      last = outcome;
+    },
+    noteAction() {
+      acted = true;
+    },
+    failureOf(error: unknown): Failure {
+      const failure = failureOf(error, isPlainError(error) ? (last?.failure ?? null) : null);
+      if (!acted || failure.kind !== "rejected") return failure;
+      return { ...failure, kind: "transient", reason: "an earlier request in the same try" };
+    },
+  };
+}
+
+export type TryLog = ReturnType<typeof createTryLog>;
+
+export function refusedPausePayload(reason: string) {
+  return { refusedPause: reason };
+}
+
+export function refusedPauseOf(payload: unknown) {
+  if (typeof payload !== "object" || payload === null || !("refusedPause" in payload)) return null;
+  return typeof payload.refusedPause === "string" ? payload.refusedPause : null;
+}
+
 function isRateLimited(status: number, headers: Record<string, string>) {
   return status === 429 || (status === 403 && headers["x-ratelimit-remaining"] === "0");
 }
@@ -179,6 +226,7 @@ function plainWaitOf(policy: RetryPolicy, failedTries: number) {
       : policy.backoff === "linear"
         ? failedTries
         : 1;
+  if (policy.backoff === "fixed") return policy.waitMs;
   return Math.min(policy.waitMs * steps, policy.maxWaitMs);
 }
 
