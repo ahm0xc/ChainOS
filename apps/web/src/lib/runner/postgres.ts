@@ -59,13 +59,16 @@ function serializeJson(value: unknown) {
 function describe(error: unknown, host: string, port: number) {
   if (!(error instanceof Error)) return new Error(String(error));
   const code = "code" in error ? String(error.code) : "";
-  if (code === "57014") return new Error("The query took too long and was stopped.");
+  if (code === "57014")
+    return new Error("The query took too long and was stopped.", { cause: error });
   const detail = "detail" in error && error.detail ? ` ${String(error.detail)}` : "";
   const hint = "hint" in error && error.hint ? ` ${String(error.hint)}` : "";
   if (/^[0-9A-Z]{5}$/.test(code)) {
-    return new Error(`PostgreSQL: ${error.message}.${detail}${hint}`);
+    return new Error(`PostgreSQL: ${error.message}.${detail}${hint}`, { cause: error });
   }
-  return new Error(`Could not query the database at ${host}:${port}: ${error.message || code}`);
+  return new Error(`Could not query the database at ${host}:${port}: ${error.message || code}`, {
+    cause: error,
+  });
 }
 
 function tooLarge(maxResultBytes: number) {

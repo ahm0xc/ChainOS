@@ -30,6 +30,16 @@ export type ToolApproval = {
   decidedAt: number;
 };
 
+// waitMs is the wait before the next try. notRetried says why a failed try was the last one.
+export type StepAttempt = {
+  startedAt: number;
+  finishedAt: number;
+  error: string | null;
+  waitMs?: number;
+  retryAfter?: boolean;
+  notRetried?: string;
+};
+
 export type StepRecord = {
   nodeId: string;
   seq: number;
@@ -40,6 +50,7 @@ export type StepRecord = {
   startedAt: number;
   finishedAt: number;
   approval?: ToolApproval;
+  attempts?: StepAttempt[];
 };
 
 export type WebhookResponse = {
@@ -63,7 +74,8 @@ export type WaitRequest =
   | { kind: "webhook"; until: number; method: string }
   | { kind: "form"; until: number; form: WaitForm }
   | { kind: "workflow"; until: null; runId: string }
-  | { kind: "approval"; until: number; approval: ToolApprovalRequest };
+  | { kind: "approval"; until: number; approval: ToolApprovalRequest }
+  | { kind: "retry"; until: number; maxTries: number; attempts: StepAttempt[] };
 
 export type WaitKind = WaitRequest["kind"];
 
@@ -76,6 +88,7 @@ export type PendingWait = {
   startedAt: number;
   request: WaitRequest;
   state: JsonValue;
+  attempts?: StepAttempt[];
 };
 
 export type LoopPass = { item: JsonValue; index: number; items: JsonValue[] };

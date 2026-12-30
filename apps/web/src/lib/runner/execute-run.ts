@@ -1,5 +1,5 @@
-import { executeWorkflow } from "@repo/engine";
-import type { JsonValue } from "@repo/engine";
+import { executeWorkflow, refusedPausePayload } from "@repo/engine";
+import type { JsonValue, ResumeInput } from "@repo/engine";
 import { installedPluginIdsOf } from "@repo/engine/registry";
 import { eq } from "drizzle-orm";
 
@@ -182,47 +182,59 @@ async function executeSegment(row: RunRow, parent?: RunContext): Promise<RunOutc
       installedPluginIdsOf(source.graph),
     );
 
-    const result = await executeWorkflow({
-      graph: source.graph,
-      triggerNodeId: row.triggerNodeId,
-      triggerPayload: row.input ?? null,
-      secrets,
-      installedPlugins,
-      run: runInfoOf(row.id, resume?.links.turn),
-      workflowId: row.workflowId,
-      deadline,
-      resume,
-      host: createHost(context, executeRun),
-      limits: engineLimits(),
-      signal: controller.signal,
-      onNodeStart: (nodeId) => setNodeRunning(row.id, nodeId, true),
-      onNodeEnd: (nodeId) => setNodeRunning(row.id, nodeId, false),
-      onStep: (step) => {
-        const input = limitedPayload(step.input, payloadLimit);
-        const output = limitedPayload(step.output, payloadLimit);
-        return recorder.record(
-          {
-            id: uuidv7(),
-            runId: row.id,
-            nodeId: step.nodeId,
-            seq: step.seq,
-            status: step.status,
-            input: input.value,
-            output: output.value,
-            error: step.error,
-            startedAt: new Date(step.startedAt),
-            finishedAt: new Date(step.finishedAt),
-            approval: step.approval ?? null,
-          },
-          input.bytes + output.bytes,
-        );
-      },
-    });
+    const runEngine = (from: ResumeInput | undefined) =>
+      executeWorkflow({
+        graph: source.graph,
+        triggerNodeId: row.triggerNodeId,
+        triggerPayload: row.input ?? null,
+        secrets,
+        installedPlugins,
+        run: runInfoOf(row.id, resume?.links.turn),
+        workflowId: row.workflowId,
+        deadline,
+        resume: from,
+        host: createHost(context, executeRun),
+        limits: engineLimits(),
+        signal: controller.signal,
+        onNodeStart: (nodeId) => setNodeRunning(row.id, nodeId, true),
+        onNodeEnd: (nodeId) => setNodeRunning(row.id, nodeId, false),
+        onStep: (step) => {
+          const input = limitedPayload(step.input, payloadLimit);
+          const output = limitedPayload(step.output, payloadLimit);
+          return recorder.record(
+            {
+              id: uuidv7(),
+              runId: row.id,
+              nodeId: step.nodeId,
+              seq: step.seq,
+              status: step.status,
+              input: input.value,
+              output: output.value,
+              error: step.error,
+              startedAt: new Date(step.startedAt),
+              finishedAt: new Date(step.finishedAt),
+              approval: step.approval ?? null,
+              attempts: step.attempts ?? null,
+            },
+            input.bytes + output.bytes,
+          );
+        },
+      });
 
-    if (result.status === "waiting") {
-      clearTimeout(timer);
+    let result = await runEngine(resume);
+    while (result.status === "waiting") {
       await recorder.save();
       const paused = await saveWait(row, result.journal, result.wait, resume?.links);
+      // A node that could not pause for its next try fails on its own, so its On error still applies.
+      if ("error" in paused && result.wait.request.kind === "retry") {
+        result = await runEngine({
+          journal: result.journal,
+          wait: result.wait,
+          payload: refusedPausePayload(paused.error),
+        });
+        continue;
+      }
+      clearTimeout(timer);
       if ("error" in paused) {
         await deleteCheckpoint(row.id);
         const outcome = { output: result.output, error: paused.error };

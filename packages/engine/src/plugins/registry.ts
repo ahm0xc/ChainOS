@@ -1,5 +1,5 @@
 import { defaultHandle, errorHandle } from "../graph.ts";
-import type { ErrorMode, JsonValue, WorkflowGraph } from "../graph.ts";
+import type { ErrorMode, JsonValue, RetryOn, WorkflowGraph } from "../graph.ts";
 import { aiAgentPlugin } from "./ai-agent/index.ts";
 import { airtablePlugin } from "./airtable/index.ts";
 import { calendarPlugin } from "./calendar/index.ts";
@@ -104,6 +104,7 @@ export type RegisteredNode = {
   credentialField: string | null;
   templates: "resolve" | "raw";
   suspends: boolean;
+  resumesOnRetry: boolean;
   toolHandle: string | null;
   docs: NodeDocs;
   isTrigger: boolean;
@@ -208,6 +209,7 @@ function registerNode(
     credentialField: fields.find((field) => field.kind === "credential")?.name ?? null,
     templates: definition.templates ?? "resolve",
     suspends: definition.suspends ?? false,
+    resumesOnRetry: definition.resumesOnRetry ?? false,
     toolHandle: definition.toolHandle ?? null,
     docs: definition.docs ?? {},
     isTrigger,
@@ -445,3 +447,15 @@ export const {
   installFieldOf,
   installedPluginIdsOf,
 } = registry;
+
+// Plugin actions and HTTP requests other than GET may send, create or change something.
+export function hasSideEffects(type: string, config: Record<string, JsonValue>) {
+  const definition = nodeOf(type);
+  if (!definition || definition.isTrigger) return false;
+  if (type === "http_request") return config.method !== undefined && config.method !== "GET";
+  return !definition.plugin.isCore;
+}
+
+export function defaultRetryOnOf(type: string, config: Record<string, JsonValue>): RetryOn {
+  return hasSideEffects(type, config) ? "rejected" : "transient";
+}

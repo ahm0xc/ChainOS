@@ -4,9 +4,13 @@ import {
   errorModes,
   graphNodeSchema,
   jsonSchema,
+  maxNodeTries,
+  maxRetryWaitMs,
   nodeKeyPattern,
   noteTextMax,
   renameKeyReferences,
+  retryBackoffs,
+  retryOnModes,
   sectionTitleMax,
 } from "@repo/engine/graph";
 import type {
@@ -15,10 +19,13 @@ import type {
   GraphNote,
   GraphSection,
   JsonValue,
+  NodeRetry,
+  RetryOn,
   WorkflowGraph,
 } from "@repo/engine/graph";
 import {
   defaultConfigOf,
+  defaultRetryOnOf,
   inputHandlesOf,
   isTriggerType,
   nodeDefinitions,
@@ -67,9 +74,49 @@ const inputRef = z
   );
 
 const positionInput = z.object({ x: z.number(), y: z.number() });
-const retryInput = graphNodeSchema.shape.retry
-  .unwrap()
-  .describe("Try the node again when it fails: maxTries 2-5, waitMs 0-5000 between tries.");
+const retryInput = z
+  .object({
+    maxTries: z
+      .number()
+      .int()
+      .min(2)
+      .max(maxNodeTries)
+      .default(3)
+      .describe(`Tries in all, counting the first: 2-${maxNodeTries}.`),
+    waitMs: z
+      .number()
+      .int()
+      .min(0)
+      .max(maxRetryWaitMs)
+      .default(1000)
+      .describe("The wait before the second try, in milliseconds, up to 24 hours."),
+    backoff: z
+      .enum(retryBackoffs)
+      .default("exponential")
+      .describe(
+        "fixed waits waitMs each time, linear waits waitMs times the number of failed tries, exponential doubles the wait each time.",
+      ),
+    maxWaitMs: z
+      .number()
+      .int()
+      .min(0)
+      .max(maxRetryWaitMs)
+      .optional()
+      .describe("The longest a single wait may grow to. Leave out for 24 hours."),
+    jitter: z
+      .boolean()
+      .default(true)
+      .describe("Wait a random time between half and all of each wait."),
+    on: z
+      .enum(retryOnModes)
+      .optional()
+      .describe(
+        "transient retries network errors, timeouts, 408, 425, 429 and 5xx, and fails at once on other 4xx and errors a retry cannot fix. rejected retries only failures where the service turned the request away (429, 503, 408, 425, refused connections), for actions that must not happen twice such as sending email or charging a card. any retries every error. Left out, a node keeps the mode it has; a node without one gets rejected when it sends, creates or changes something (plugin actions and HTTP requests other than GET) and transient otherwise.",
+      ),
+  })
+  .describe(
+    "Try the node again when it fails. A Retry-After or rate limit header longer than the wait is waited for instead. Waits over a minute pause the run, like a long Wait node.",
+  );
 const timeoutInput = graphNodeSchema.shape.timeoutMs
   .unwrap()
   .describe("Fail the node when it runs longer than this many milliseconds (1000-3600000).");
@@ -436,6 +483,15 @@ export type EditResult = {
   changes: string[];
 };
 
+function withRetryMode(
+  retry: Omit<NodeRetry, "on"> & { on?: RetryOn },
+  type: string,
+  config: Record<string, JsonValue>,
+  current?: RetryOn,
+): NodeRetry {
+  return { ...retry, on: retry.on ?? current ?? defaultRetryOnOf(type, config) };
+}
+
 function missingPluginMessage(nodeType: string, installed: readonly InstalledKind[]) {
   const missing = missingInstallOf(nodeType, installed);
   return missing
@@ -467,14 +523,17 @@ export function applyOperations(
         const key = operation.key ?? uniqueKey(nodeOf(operation.type)?.keyPrefix ?? "node", keys);
         if (keys.has(key)) throw new Error(`Another node already uses the key ${key}.`);
         const parent = operation.after ? findNode(graph, operation.after.node) : null;
+        const config = { ...defaultConfigOf(operation.type), ...operation.config };
         const node: GraphNode = {
           id: randomToken(8),
           type: operation.type,
           key,
           position: operation.position ?? freePosition(graph, parent),
-          config: { ...defaultConfigOf(operation.type), ...operation.config },
+          config,
           onError: operation.onError ?? "stop",
-          ...(operation.retry ? { retry: operation.retry } : {}),
+          ...(operation.retry
+            ? { retry: withRetryMode(operation.retry, operation.type, config) }
+            : {}),
           ...(operation.timeoutMs === undefined ? {} : { timeoutMs: operation.timeoutMs }),
           ...(operation.needsApproval ? { needsApproval: true } : {}),
         };
@@ -501,7 +560,9 @@ export function applyOperations(
         node.config = mergeConfig(node.config, operation.config, operation.replaceConfig ?? false);
         if (operation.onError) node.onError = operation.onError;
         if (operation.retry === null) delete node.retry;
-        else if (operation.retry) node.retry = operation.retry;
+        else if (operation.retry) {
+          node.retry = withRetryMode(operation.retry, node.type, node.config, node.retry?.on);
+        }
         if (operation.timeoutMs === null) delete node.timeoutMs;
         else if (operation.timeoutMs !== undefined) node.timeoutMs = operation.timeoutMs;
         if (operation.needsApproval === false) delete node.needsApproval;

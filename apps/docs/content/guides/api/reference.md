@@ -73,6 +73,8 @@ curl -X PATCH http://localhost:5690/api/v1/workflows/$WORKFLOW_ID \
 
 The revision goes up by one each time the graph is saved. If someone changed the workflow after you read it, the request gets a `409` and nothing is saved. Read the workflow again and reapply your change.
 
+A node's `retry` holds `maxTries` (2 to 10) and `waitMs` (up to 24 hours), and can hold `backoff` (`fixed`, `linear` or `exponential`), `maxWaitMs`, `jitter` and `on` (`transient`, `rejected` or `any`). See [Retries](/guides/workflows/errors/#retries). A `retry` without `on` keeps the behavior of nodes saved before these settings: every error is retried after the wait, and `Retry-After` is not read. Send `on` to get the new behavior.
+
 A changed graph is a draft. Triggers keep using the published version until you [publish](/guides/workflows/publishing/) again.
 
 To rename a workflow, send only `name`. To set the workflow that runs when this one fails, send `errorWorkflowId`, or `null` to clear it.
@@ -122,7 +124,7 @@ A published workflow can be run over the API whether it is on or off. Turning a 
 
 The answer holds `runs` and `nextCursor`. Send `nextCursor` back as `cursor` to get the next page. It is `null` on the last page.
 
-The list leaves out steps. Read one run to get its steps, each with its input and output. How much step data is kept is set by **Step data size** in [Settings](/guides/workflows/runs/#how-long-runs-are-kept).
+The list leaves out steps. Read one run to get its steps, each with its input and output. A step of a node that took more than one try, or whose failure was not retried, has `attempts`: each try with `startedAt`, `finishedAt`, `error`, `waitMs`, `retryAfter` and `notRetried`. A run waiting for a node's next try has `waitingFor.kind` set to `retry` and the tries so far in `waitingFor.retry`. How much step data is kept is set by **Step data size** in [Settings](/guides/workflows/runs/#how-long-runs-are-kept).
 
 ### Replay a run
 

@@ -12,7 +12,7 @@ import { db } from "~/lib/db";
 import { runStatuses, workflowSnapshot } from "~/lib/db/schema";
 import * as runs from "~/lib/runs/service";
 import { approvalReasonMax } from "~/lib/runs/types";
-import type { RunView } from "~/lib/runs/types";
+import type { RunView, StepAttempt } from "~/lib/runs/types";
 
 const runParams = z.object({ runId: z.string().describe("Run id.") });
 
@@ -44,6 +44,14 @@ function runView(
   };
 }
 
+function attemptOf(attempt: StepAttempt) {
+  return {
+    ...attempt,
+    startedAt: toTimestamp(attempt.startedAt),
+    finishedAt: toTimestamp(attempt.finishedAt),
+  };
+}
+
 async function runDetail(context: ApiContext, runId: string, waitFor = 0) {
   if (waitFor > 0) await runs.waitForRun(context.userId, runId, waitFor * 1000);
   const [found, waitingFor] = await Promise.all([
@@ -67,6 +75,12 @@ async function runDetail(context: ApiContext, runId: string, waitFor = 0) {
                   requestedAt: toTimestamp(waitingFor.approval.requestedAt),
                 }
               : null,
+            retry: waitingFor.retry
+              ? {
+                  maxTries: waitingFor.retry.maxTries,
+                  attempts: waitingFor.retry.attempts.map(attemptOf),
+                }
+              : null,
           }
         : null,
       steps: found.steps.map((step) => ({
@@ -87,6 +101,7 @@ async function runDetail(context: ApiContext, runId: string, waitFor = 0) {
               decidedAt: toTimestamp(step.approval.decidedAt),
             }
           : null,
+        attempts: step.attempts?.map(attemptOf) ?? null,
       })),
     },
   };

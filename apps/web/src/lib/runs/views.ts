@@ -1,7 +1,9 @@
+import type { StepAttempt as RecordedAttempt } from "@repo/engine";
+
 import { run } from "~/lib/db/schema";
 import type { runStep } from "~/lib/db/schema";
 
-import type { RunView, StepView } from "./types";
+import type { RunView, StepAttempt, StepView } from "./types";
 
 export const runViewColumns = {
   id: run.id,
@@ -54,5 +56,17 @@ export function toStepView(row: typeof runStep.$inferSelect): StepView {
           decidedAt: row.approval.decidedAt,
         }
       : null,
+    attempts: row.attempts?.map(toAttemptView) ?? null,
+  };
+}
+
+export function toAttemptView(attempt: RecordedAttempt): StepAttempt {
+  return {
+    startedAt: attempt.startedAt,
+    finishedAt: attempt.finishedAt,
+    error: attempt.error,
+    waitMs: attempt.waitMs ?? null,
+    retryAfter: attempt.retryAfter === true,
+    notRetried: attempt.notRetried ?? null,
   };
 }

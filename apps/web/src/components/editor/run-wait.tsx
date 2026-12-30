@@ -19,7 +19,7 @@ import { formatDateTime } from "~/lib/format";
 import { decideApproval } from "~/lib/runs/functions";
 import { approvalReasonMax } from "~/lib/runs/types";
 
-import { JsonBlock } from "./step-details";
+import { AttemptList, JsonBlock } from "./step-details";
 
 type Approval = NonNullable<RunWait["approval"]>;
 type Decision = "approve" | "reject";
@@ -36,11 +36,17 @@ function summaryOf(wait: RunWait) {
   if (wait.kind === "approval") {
     return `The agent wants to call ${wait.approval?.tool ?? "a tool"}. It runs only if you approve.`;
   }
+  if (wait.kind === "retry" && wait.retry) {
+    const failed = wait.retry.attempts.length;
+    const next =
+      wait.until === null ? "" : ` Try ${failed + 1} starts at ${formatDateTime(wait.until)}.`;
+    return `Try ${failed} of ${wait.retry.maxTries} failed.${next}`;
+  }
   return `Waiting for a workflow it called to finish, in run ${wait.childRunId?.slice(-8) ?? ""}.`;
 }
 
 function givesUpNoteOf(wait: RunWait) {
-  if (wait.kind === "time" || wait.until === null) return null;
+  if (wait.kind === "time" || wait.kind === "retry" || wait.until === null) return null;
   const time = formatDateTime(wait.until);
   return wait.kind === "approval"
     ? `If nobody answers by ${time}, the call is rejected.`
@@ -160,6 +166,7 @@ export function RunWaitNotice({
           onDecided={onDecided}
         />
       ) : null}
+      {wait.retry ? <AttemptList attempts={wait.retry.attempts} /> : null}
       {givesUp ? (
         <span className="text-fg-tertiary text-[12.5px]/[18px] tracking-[-0.005em]">{givesUp}</span>
       ) : null}

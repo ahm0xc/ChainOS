@@ -63,6 +63,7 @@ function stepOf(runId: string, seq: number) {
     startedAt: now,
     finishedAt: now,
     approval: null,
+    attempts: null,
   };
 }
 

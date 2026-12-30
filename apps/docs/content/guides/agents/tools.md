@@ -58,6 +58,8 @@ Where a tool takes a `project`, it accepts the project's id or its slug.
 
 A run can pause because an AI Agent node wants to call a tool that [asks for approval](/plugins/ai-agent/#ask-for-approval). Its `waitingFor.kind` is then `approval`, and `waitingFor.approval` holds the tool, the arguments and an `id`. `resume_run` with `decision` set to `approve` runs the call, and `reject` skips it and tells the agent, with an optional `reason`. The `id` must be passed as `approvalId`, so the decision only applies to that request. The run history records that the decision came through MCP. Without `decision`, `resume_run` leaves such a run waiting and says so.
 
+A node's `retry` settings take `maxTries`, `waitMs`, `backoff`, `maxWaitMs`, `jitter` and `on`, as described in [Retries](/guides/workflows/errors/#retries). Settings sent through MCP start from 3 tries with `exponential` backoff from 1 second and `jitter` on. When `on` is left out, a node keeps the mode it already has; a node without one starts on `rejected` if it is a plugin action or an HTTP Request other than `GET`, and on `transient` otherwise. A run waiting for a node's next try has `waitingFor.kind` set to `retry`, with the tries so far in `waitingFor.retry`. `resume_run` starts the next try at once. Each step lists its tries in `attempts`.
+
 `listen_for_test_request` returns when the request arrives or the wait ends, so you send the test request or fill in the test form while the agent is waiting.
 
 `test_node` runs the node for real, so its HTTP calls, messages and storage writes really happen. It does not create a run and does not count toward your usage.

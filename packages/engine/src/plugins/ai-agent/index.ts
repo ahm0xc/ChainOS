@@ -83,6 +83,7 @@ export const aiAgentPlugin = definePlugin({
       keyPrefix: "agent",
       install: "model",
       toolHandle: toolsHandle,
+      resumesOnRetry: true,
       docs: {
         result:
           "{ text, json, steps, turns, model, finishReason, usage, memory }. text is the final answer. json is the parsed answer when Output is JSON. steps lists each tool call as { tool, args, output, error }, with approval { decision, decidedBy, via, reason, decidedAt } when the tool asked for approval. memory is { key, messages } when Memory key is set.",

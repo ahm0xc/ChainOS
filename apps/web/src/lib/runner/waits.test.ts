@@ -143,6 +143,76 @@ describe("waiting runs", () => {
     expect(await checkpointOf(runId)).toBeNull();
   });
 
+  test("a long retry wait is saved, survives in the database and tries the node again", async () => {
+    const failing: GraphNode = {
+      ...node("flaky", "code", { code: 'throw new Error("boom")' }),
+      onError: "continue",
+      retry: { maxTries: 2, waitMs: 2 * 60 * 60_000, backoff: "fixed", on: "any" },
+    };
+    const target = await createWorkflow(
+      "retry",
+      chain([node("start", "manual_trigger"), failing, node("after", "set", { fields: [] })]),
+    );
+    const runId = await start(target);
+    const waiting = await settled(runId, "waiting");
+    expect(waiting.waitUntil!.getTime()).toBeGreaterThan(Date.now() + 7_000_000);
+    const checkpoint = await checkpointOf(runId);
+    expect(checkpoint?.nodeId).toBe("flaky");
+    expect(checkpoint?.wait).toMatchObject({
+      kind: "retry",
+      maxTries: 2,
+      attempts: [{ error: "boom", waitMs: 7_200_000 }],
+    });
+    expect((await stepsOf(runId)).map((step) => step.nodeId)).toEqual(["start"]);
+
+    await db
+      .update(schema.run)
+      .set({ waitUntil: new Date(Date.now() - 1000) })
+      .where(eq(schema.run.id, runId));
+    expect((await resumeDueWaits()).resumed).toBe(1);
+    await settled(runId, "success");
+
+    const steps = await stepsOf(runId);
+    expect(steps.map((step) => step.nodeId)).toEqual(["start", "flaky", "after"]);
+    expect(steps[1]).toMatchObject({ status: "error", error: "boom (failed after 2 tries)" });
+    expect(steps[1]?.attempts?.map((attempt) => attempt.error)).toEqual(["boom", "boom"]);
+    expect(await checkpointOf(runId)).toBeNull();
+  });
+
+  test("a retry that cannot pause fails only its node, so On error still applies", async () => {
+    const failing: GraphNode = {
+      ...node("flaky", "code", { code: 'throw new Error("boom")' }),
+      onError: "continue",
+      retry: { maxTries: 3, waitMs: 2 * 60 * 60_000, backoff: "fixed", on: "any" },
+    };
+    const target = await createWorkflow(
+      "retry-too-big",
+      chain([
+        node("start", "manual_trigger"),
+        node("big", "code", { code: 'return "x".repeat(6 * 1024 * 1024)' }),
+        failing,
+        node("after", "set", { fields: [{ key: "seen", value: "{{ nodes.flaky.error }}" }] }),
+      ]),
+    );
+    const runId = await start(target);
+    const finished = await settled(runId, "success");
+    expect(finished.error).toBeNull();
+    expect(await checkpointOf(runId)).toBeNull();
+
+    const steps = await stepsOf(runId);
+    expect(steps.map((step) => step.nodeId)).toEqual(["start", "big", "flaky", "after"]);
+    expect(steps[2]).toMatchObject({ status: "error", error: "boom" });
+    expect(steps[2]?.attempts).toEqual([
+      expect.objectContaining({
+        error: "boom",
+        notRetried: expect.stringContaining(
+          "Not retried, because the run could not pause for the next try. The run holds more than 5 MB",
+        ),
+      }),
+    ]);
+    expect(steps[3]?.output).toEqual({ seen: "boom" });
+  });
+
   test("a webhook call resumes the run with the request", async () => {
     const target = await createWorkflow(
       "webhook",

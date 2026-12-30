@@ -17,7 +17,7 @@ The HTTP Request node sends a request and returns the response. Use it for any s
 | **Body**                   | **None**          | **None**, **JSON**, **Text** or **Form**.          |
 | **Body content**           |                   | For **Form**, write one `key=value` per line.      |
 | **Timeout in seconds**     | `30`              | 1 to 120.                                          |
-| **Retries**                | `0`               | 0 to 3.                                            |
+| **Retries**                | `0`               | 0 to 3. Not used while **Retry on fail** is on.    |
 | **On a 4xx or 5xx status** | **Fail the node** | **Fail the node** or **Return the response**.      |
 
 Every field takes [expressions](/guides/workflows/expressions/).
@@ -92,6 +92,8 @@ The secret's value is hidden in run history, but nothing limits where the header
 ## Retries
 
 With **Retries** above 0, the node tries again after a network error, a `429` response or a `5xx` response. It waits 0.5 seconds, then 1 second, then 2 seconds.
+
+**Retry on fail** in the node's settings does more: it waits as long as the service asks with `Retry-After`, can wait minutes or hours without holding the run, can leave out failures a retry cannot fix, and shows each try in the run view. See [Retries](/guides/workflows/errors/#retries). While it is on, **Retries** is not used, so each try sends the request once.
 
 ## Values in a JSON body
 

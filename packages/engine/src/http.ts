@@ -1,6 +1,8 @@
 import type { JsonValue } from "./graph.ts";
 import { assertPublicUrl } from "./network-guard.ts";
 import { pinnedFetch } from "./pinned-fetch.ts";
+import { codeFailureOf, httpFailureOf, withFailure } from "./retry.ts";
+import type { Failure } from "./retry.ts";
 import { sleep } from "./sleep.ts";
 
 export type HttpRequestInput = {
@@ -120,8 +122,11 @@ function withIdleTimeout(
         let timer: ReturnType<typeof setTimeout> | undefined;
         const stalled = new Promise<never>((_, reject) => {
           timer = setTimeout(() => {
-            const error = new Error(
-              `The response stopped arriving for ${Math.round(timeoutMs / 1000)} seconds.`,
+            const error = withFailure(
+              new Error(
+                `The response stopped arriving for ${Math.round(timeoutMs / 1000)} seconds.`,
+              ),
+              { kind: "transient", reason: "a timeout", retryAfterMs: null },
             );
             reject(error);
             abort(error);
@@ -214,6 +219,22 @@ function describe(error: unknown, timeoutMs: number) {
   return String(error);
 }
 
+function networkFailureOf(
+  error: unknown,
+  retryable: boolean,
+  timedOut: boolean,
+  message: string,
+): Failure {
+  if (!retryable) return { kind: "permanent", reason: null, retryAfterMs: null };
+  if (timedOut) return { kind: "transient", reason: "a timeout", retryAfterMs: null };
+  if (message.startsWith("Could not find the address")) {
+    return { kind: "rejected", reason: "a failed address lookup", retryAfterMs: null };
+  }
+  return (
+    codeFailureOf(error) ?? { kind: "transient", reason: "a network error", retryAfterMs: null }
+  );
+}
+
 export async function sendHttpRequest(input: HttpRequestInput): Promise<HttpBytesResponse> {
   let attempt = 0;
   for (;;) {
@@ -226,6 +247,7 @@ export async function sendHttpRequest(input: HttpRequestInput): Promise<HttpByte
     const signal = input.signal ? AbortSignal.any([input.signal, timeout.signal]) : timeout.signal;
     let failure: string;
     let retryable = true;
+    let kind: Failure;
     try {
       const response = await sendOnce(input, signal, (reason) => timeout.abort(reason)).finally(
         () => clearTimeout(timer),
@@ -233,13 +255,16 @@ export async function sendHttpRequest(input: HttpRequestInput): Promise<HttpByte
       if (!input.failOnErrorStatus || response.status < 400) return response;
       failure = `The request failed with status ${response.status}.`;
       retryable = response.status >= 500 || response.status === 429;
+      kind = httpFailureOf(response.status, response.headers);
     } catch (error) {
       if (input.signal?.aborted) throw input.signal.reason;
-      failure = describe(timeout.signal.aborted ? timeout.signal.reason : error, input.timeoutMs);
+      const timedOut = timeout.signal.aborted;
+      failure = describe(timedOut ? timeout.signal.reason : error, input.timeoutMs);
       retryable =
         !isFinal(error) && !failure.includes("blocked because") && !failure.startsWith("Only http");
+      kind = networkFailureOf(error, retryable, timedOut, failure);
     }
-    if (!retryable || attempt >= input.retries) throw new Error(failure);
+    if (!retryable || attempt >= input.retries) throw withFailure(new Error(failure), kind);
     await sleep(500 * 2 ** attempt, input.signal);
     attempt++;
   }

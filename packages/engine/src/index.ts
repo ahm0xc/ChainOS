@@ -17,5 +17,7 @@ export {
   socketPorts,
 } from "./plugins/context.ts";
 export { createRedactor, secretValuesOf, sensitiveValuesOf } from "./redact.ts";
+export { classifiedError, refusedPausePayload } from "./retry.ts";
+export type { Failure, FailureKind } from "./retry.ts";
 export { warmSandbox } from "./sandbox.ts";
 export { validateGraph } from "./validate.ts";

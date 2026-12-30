@@ -19,6 +19,8 @@ import { coreConfigSchemas } from "./plugins/core/schemas.ts";
 import { installedPluginField } from "./plugins/registry.ts";
 import type { RegisteredNode, Registry } from "./plugins/registry.ts";
 import { createRedactor, secretValuesOf, sensitiveValuesOf } from "./redact.ts";
+import { classifiedError, shouldReplaceHttpRetries, withFailure } from "./retry.ts";
+import type { FailureObserver } from "./retry.ts";
 import { createSandbox } from "./sandbox.ts";
 import type { Sandbox } from "./sandbox.ts";
 import { dayIn, isTimeZone } from "./schedule.ts";
@@ -48,6 +50,7 @@ export type NodeExtras = {
   tools?: NodeTool[];
   toolArgs?: ToolArgs | null;
   nodeSignal?: AbortSignal;
+  observe?: FailureObserver;
   inputs?: NodeInput[];
 };
 
@@ -316,7 +319,11 @@ export function createNodeRunner(options: NodeRunnerOptions) {
     }
     const parsed = definition.config.safeParse(resolved);
     if (!parsed.success) {
-      throw new Error(`The settings are not valid. ${z.prettifyError(parsed.error)}`);
+      throw classifiedError(`The settings are not valid. ${z.prettifyError(parsed.error)}`, {
+        kind: "permanent",
+        reason: "a settings error",
+        retryAfterMs: null,
+      });
     }
     return { config: parsed.data, resolved };
   }
@@ -328,14 +335,21 @@ export function createNodeRunner(options: NodeRunnerOptions) {
     setInput: (input: JsonValue) => void,
     extras: NodeExtras = {},
   ): Promise<NodeResult> {
-    const { pause, tools = [], toolArgs = null, nodeSignal, inputs = [] } = extras;
+    const { pause, tools = [], toolArgs = null, nodeSignal, observe, inputs = [] } = extras;
     if (definition.isTrigger) {
       setInput(null);
       const continues = definition.trigger?.webhook?.continues?.(options.triggerPayload) ?? true;
       return { output: options.triggerPayload, ...(continues ? {} : { handles: [] }) };
     }
     if (!definition.run) throw new Error(`${definition.label} cannot run on its own.`);
-    const evalExpression = (expression: string) => evaluate(expression, loopValue, toolArgs);
+    const evalExpression = (expression: string) =>
+      evaluate(expression, loopValue, toolArgs).catch((error: unknown) => {
+        throw withFailure(error instanceof Error ? error : new Error(String(error)), {
+          kind: "permanent",
+          reason: "an expression error",
+          retryAfterMs: null,
+        });
+      });
     const runScript = (code: string) => runCode(code, loopValue, toolArgs);
     const found = installedOf(node, definition);
     const { config, resolved } = await configOf(node, definition, evalExpression);
@@ -346,6 +360,8 @@ export function createNodeRunner(options: NodeRunnerOptions) {
         host,
         limits,
         signal: nodeSignal ?? signal,
+        observe,
+        singleTry: shouldReplaceHttpRetries(node.retry),
       }),
       node,
       config,

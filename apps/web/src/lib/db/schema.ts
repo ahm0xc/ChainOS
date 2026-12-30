@@ -1,4 +1,4 @@
-import type { ToolApproval, WaitRequest } from "@repo/engine";
+import type { StepAttempt, ToolApproval, WaitRequest } from "@repo/engine";
 import type { JsonValue, WorkflowGraph } from "@repo/engine/graph";
 import { sql } from "drizzle-orm";
 import {
@@ -241,6 +241,7 @@ export const runStep = sqliteTable(
     startedAt: integer("started_at", { mode: "timestamp_ms" }).notNull(),
     finishedAt: integer("finished_at", { mode: "timestamp_ms" }).notNull(),
     approval: text("approval", { mode: "json" }).$type<ToolApproval>(),
+    attempts: text("attempts", { mode: "json" }).$type<StepAttempt[]>(),
   },
   (table) => [index("run_step_run_seq_idx").on(table.runId, table.seq)],
 );

@@ -2,6 +2,8 @@ import { isIP } from "node:net";
 
 import { sendHttpRequest } from "../http.ts";
 import { resolveAllowedAddress } from "../network-guard.ts";
+import { attachedFailureOf, httpFailureOf } from "../retry.ts";
+import type { FailureObserver } from "../retry.ts";
 import { openSocket } from "../socket.ts";
 import type { EngineHost, EngineLimits } from "../types.ts";
 import { corePluginId } from "./contract.ts";
@@ -109,6 +111,8 @@ export function createPluginHttp(options: {
   overrides?: PluginHttpLimits;
   signal?: AbortSignal;
   store?: FileStore;
+  observe?: FailureObserver;
+  singleTry?: boolean;
 }): PluginHttp {
   const { hosts, pluginName } = options;
   const timeoutCapMs = options.overrides?.maxTimeoutMs ?? maxTimeoutMs;
@@ -161,20 +165,32 @@ export function createPluginHttp(options: {
         `The request body is larger than ${Math.round(options.limits.maxHttpRequestBytes / 1024 / 1024)} MB and was not sent.`,
       );
     }
-    return sendHttpRequest({
-      method: input.method ?? "GET",
-      url: target.toString(),
-      headers,
-      body,
-      responseType,
-      timeoutMs: Math.min(input.timeoutMs ?? defaultTimeoutMs, timeoutCapMs),
-      retries: input.retries ?? 0,
-      failOnErrorStatus: input.failOnErrorStatus ?? true,
-      maxResponseBytes: options.limits.maxHttpResponseBytes,
-      allowPrivateNetwork: options.limits.allowPrivateNetwork,
-      allowHost: allow,
-      signal: options.signal,
-    });
+    const method = input.method ?? "GET";
+    try {
+      const response = await sendHttpRequest({
+        method,
+        url: target.toString(),
+        headers,
+        body,
+        responseType,
+        timeoutMs: Math.min(input.timeoutMs ?? defaultTimeoutMs, timeoutCapMs),
+        retries: options.singleTry ? 0 : (input.retries ?? 0),
+        failOnErrorStatus: input.failOnErrorStatus ?? true,
+        maxResponseBytes: options.limits.maxHttpResponseBytes,
+        allowPrivateNetwork: options.limits.allowPrivateNetwork,
+        allowHost: allow,
+        signal: options.signal,
+      });
+      options.observe?.({
+        method,
+        failure: response.status >= 400 ? httpFailureOf(response.status, response.headers) : null,
+      });
+      return response;
+    } catch (error) {
+      const failure = attachedFailureOf(error);
+      if (failure) options.observe?.({ method, failure });
+      throw error;
+    }
   }
 
   return {
@@ -375,6 +391,8 @@ export function createPluginContext(options: {
   host: Pick<EngineHost, "storage" | "files" | "postgres" | "mysql">;
   limits: EngineLimits;
   signal?: AbortSignal;
+  observe?: FailureObserver;
+  singleTry?: boolean;
 }): PluginContext {
   const isCore = options.plugin.id === corePluginId;
   const hosts = isCore ? null : options.plugin.hosts;
@@ -386,6 +404,8 @@ export function createPluginContext(options: {
       overrides: options.plugin.http,
       signal: options.signal,
       store: options.host.files,
+      observe: options.observe,
+      singleTry: options.singleTry,
     }),
     net: createPluginNet({
       pluginName: options.plugin.name,
