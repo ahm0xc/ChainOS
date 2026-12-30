@@ -1,6 +1,6 @@
 import type { JsonValue } from "@repo/engine/graph";
 import { formFieldTypes } from "@repo/engine/plugins";
-import type { FieldSpec, Pair } from "@repo/engine/plugins";
+import type { FieldSpec, Pair, RowColumn } from "@repo/engine/plugins";
 import { AddIcon } from "@solar-icons/react/outline/add";
 import { CloseIcon } from "@solar-icons/react/outline/close";
 import type { KeyboardEvent } from "react";
@@ -28,6 +28,7 @@ import { ExpressionField } from "./expression-field";
 
 export type InstalledPluginOption = { id: string; name: string; plugin: string; type: string };
 type Case = { id: string; value: string };
+type Row = Record<string, string>;
 type FormFieldItem = {
   id: string;
   label: string;
@@ -76,6 +77,24 @@ function casesOf(value: JsonValue | undefined): Case[] {
     item && typeof item === "object" && !Array.isArray(item)
       ? [{ id: textOf(item.id) || randomToken(6), value: textOf(item.value) }]
       : [],
+  );
+}
+
+function rowsOf(value: JsonValue | undefined, columns: RowColumn[]): Row[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) =>
+    item && typeof item === "object" && !Array.isArray(item)
+      ? [Object.fromEntries(columns.map((column) => [column.name, textOf(item[column.name])]))]
+      : [],
+  );
+}
+
+function emptyRowOf(columns: RowColumn[]): Row {
+  return Object.fromEntries(
+    columns.map((column) => [
+      column.name,
+      column.kind === "select" ? (column.options[0]?.value ?? "") : "",
+    ]),
   );
 }
 
@@ -370,6 +389,116 @@ function PairsField({
   );
 }
 
+function RowsField({
+  rows,
+  columns,
+  label,
+  addLabel,
+  disabled,
+  scope,
+  onChange,
+}: {
+  rows: Row[];
+  columns: RowColumn[];
+  label: string;
+  addLabel: string;
+  disabled: boolean;
+  scope: ScopeSource | null;
+  onChange: (rows: Row[]) => void;
+}) {
+  function update(index: number, name: string, value: string) {
+    onChange(rows.map((row, at) => (at === index ? { ...row, [name]: value } : row)));
+  }
+
+  function control(row: Row, index: number, column: RowColumn) {
+    const ariaLabel = `${label} ${index + 1} ${column.label.toLowerCase()}`;
+    const value = row[column.name] ?? "";
+    if (column.kind === "select") {
+      return (
+        <div key={column.name} className="min-w-0 flex-1">
+          <OptionSelect
+            ariaLabel={ariaLabel}
+            value={value}
+            options={column.options}
+            disabled={disabled}
+            onChange={(next) => update(index, column.name, next)}
+          />
+        </div>
+      );
+    }
+    if (scope && column.expression) {
+      return (
+        <ExpressionField
+          key={column.name}
+          ariaLabel={ariaLabel}
+          value={value}
+          placeholder={column.placeholder}
+          disabled={disabled}
+          scope={scope}
+          className="min-w-0 flex-1"
+          onChange={(next) => update(index, column.name, next)}
+        />
+      );
+    }
+    return (
+      <Input
+        key={column.name}
+        aria-label={ariaLabel}
+        value={value}
+        placeholder={column.placeholder}
+        disabled={disabled}
+        spellCheck={false}
+        className={`min-w-0 flex-1 ${monoText}`}
+        onChange={(event) => update(index, column.name, event.target.value)}
+      />
+    );
+  }
+
+  const isStacked = columns.length > 2;
+  return (
+    <div className="flex flex-col gap-1.5">
+      {rows.map((row, index) => (
+        <div
+          key={index}
+          className={
+            isStacked
+              ? "border-edge-row flex flex-col gap-1.5 rounded-[7px] border-[0.5px] p-2"
+              : "flex flex-col gap-1.5"
+          }
+        >
+          <div className="flex items-center gap-1.5">
+            {columns.slice(0, 2).map((column) => control(row, index, column))}
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Remove ${label.toLowerCase()} ${index + 1}`}
+              disabled={disabled}
+              onClick={() => onChange(rows.filter((_, at) => at !== index))}
+            >
+              <CloseIcon />
+            </Button>
+          </div>
+          {columns.slice(2).map((column) => (
+            <div key={column.name} className="flex">
+              {control(row, index, column)}
+            </div>
+          ))}
+        </div>
+      ))}
+      <Button
+        variant="secondary"
+        size="sm"
+        className="self-start"
+        disabled={disabled || rows.length >= 20}
+        onClick={() => onChange([...rows, emptyRowOf(columns)])}
+      >
+        <AddIcon data-icon="inline-start" />
+        {addLabel}
+      </Button>
+    </div>
+  );
+}
+
 function CasesField({
   cases,
   disabled,
@@ -571,6 +700,18 @@ export function ConfigField({
   } else if (spec.kind === "cases") {
     control = (
       <CasesField cases={casesOf(value)} disabled={disabled} scope={scope} onChange={set} />
+    );
+  } else if (spec.kind === "rows") {
+    control = (
+      <RowsField
+        rows={rowsOf(value, spec.columns)}
+        columns={spec.columns}
+        label={spec.label}
+        addLabel={spec.addLabel}
+        disabled={disabled}
+        scope={scope}
+        onChange={set}
+      />
     );
   } else if (spec.kind === "formFields") {
     control = <FormFieldsField fields={formFieldsOf(value)} disabled={disabled} onChange={set} />;

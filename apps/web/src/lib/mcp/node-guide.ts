@@ -18,6 +18,7 @@ export const expressionGuide = [
   "The Code node body is plain JavaScript with the same names available; return the value the node outputs.",
   "Every workflow needs one trigger. Nodes run in connection order; an If, Switch or Loop picks which outputs continue.",
   'onError "continue" lets the run go on when a node fails; its result is then { error }. onError "errorOutput" adds an error output: a failure follows it with { error } and the normal outputs are skipped.',
+  "List nodes (Filter, Sort, Limit, Aggregate, Summarize, Split Out, Remove Duplicates) read a list from their items field, for example {{ nodes.http_1.body.items }}, and output the new list, so the next one reads {{ nodes.filter_1 }}. Merge and Compare Datasets read two lists from inputA and inputB. A node has no item stream: fields that name a field of an item take a plain name such as status or customer.email, not an expression.",
   "Stop and Error fails the run on purpose with its message.",
   "A workflow with an Error Trigger can be set as another workflow's error workflow (set_error_workflow). It runs when that workflow fails, except for runs started by hand.",
   "A node may set retry { maxTries 2-5, waitMs 0-5000 } to try again after failing, and timeoutMs (1000-3600000) to fail when it runs too long.",
@@ -68,6 +69,16 @@ export function nodeTypeGuide(installedPlugins: InstalledPluginRef[]) {
       example: field.placeholder,
       onlyWhen: field.showWhen,
       options: field.kind === "select" ? field.options.map((option) => option.value) : undefined,
+      columns:
+        field.kind === "rows"
+          ? field.columns.map((column) => ({
+              name: column.name,
+              label: column.label,
+              example: column.kind === "text" ? column.placeholder : undefined,
+              options:
+                column.kind === "select" ? column.options.map((option) => option.value) : undefined,
+            }))
+          : undefined,
     })),
     configSchema: z.toJSONSchema(definition.config, { io: "input" }),
   }));

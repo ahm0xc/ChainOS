@@ -4,6 +4,7 @@ import { hasExpression } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
 import { out, shapeOfValue } from "../output.ts";
 import type { OutputShape } from "../output.ts";
+import { aggregateKeyOf, lastOf, pathOf, pathsOf, summaryKeyOf } from "./lists.ts";
 import type { coreConfigSchemas } from "./schemas.ts";
 
 type ConfigOf<TName extends keyof typeof coreConfigSchemas> = z.output<
@@ -116,6 +117,9 @@ export const coreOutputs = {
   stop_and_error: out.unknown("Nothing. The run stops here with an error."),
   set: (config: ConfigOf<"set">) => {
     if (config.mode === "json") return jsonTextShape(config.json, "The JSON value that was built.");
+    if (config.source.trim() !== "") {
+      return out.unknown("The object or list from Start from, with the changes applied.");
+    }
     return out.object(
       Object.fromEntries(
         config.fields
@@ -142,4 +146,93 @@ export const coreOutputs = {
     if (config.operation === "increment") return out.number("The value after adding the amount.");
     return out.unknown("The stored value.");
   },
+  merge: out.list(out.unknown(), "The merged list."),
+  filter: out.list(out.unknown(), "The items that matched the conditions."),
+  sort: out.list(out.unknown(), "The items in their new order."),
+  limit: out.list(out.unknown(), "The items that were kept."),
+  aggregate: (config: ConfigOf<"aggregate">) => {
+    if (config.mode === "items") {
+      return out.object(
+        { [config.destination.trim() || "data"]: out.list(out.unknown(), "The gathered items.") },
+        "One object holding the list of items.",
+      );
+    }
+    return out.object(
+      Object.fromEntries(
+        config.fields
+          .filter((row) => pathOf(row.field).length > 0)
+          .map((row) => [
+            aggregateKeyOf(row),
+            out.list(out.unknown(), `The ${row.field.trim()} of every item.`),
+          ]),
+      ),
+      "One object with a list per gathered field.",
+    );
+  },
+  summarize: (config: ConfigOf<"summarize">) => {
+    const groups = pathsOf(config.groupBy);
+    const row = out.object({
+      ...Object.fromEntries(
+        groups.map((path) => [lastOf(path), out.unknown(`The ${path.join(".")} of the group.`)]),
+      ),
+      ...Object.fromEntries(
+        config.summaries
+          .filter((summary) => summary.operation === "count" || pathOf(summary.field).length > 0)
+          .map((summary) => {
+            const key = summaryKeyOf(summary);
+            if (summary.operation === "concatenate") return [key, out.string()];
+            if (summary.operation === "list") return [key, out.list(out.unknown())];
+            if (summary.operation === "min" || summary.operation === "max") {
+              return [key, out.unknown()];
+            }
+            return summary.operation === "average"
+              ? [key, out.nullable(out.number())]
+              : [key, out.number()];
+          }),
+      ),
+    });
+    return groups.length > 0
+      ? out.list(row, "One summary per group.")
+      : { ...row, description: "The summary of the whole list." };
+  },
+  split_out: out.list(out.unknown(), "One entry per entry of the list that was split."),
+  remove_duplicates: out.list(out.unknown(), "The items without repeats."),
+  compare_datasets: out.object(
+    {
+      onlyInA: out.list(out.unknown(), "Items of A with no partner in B."),
+      onlyInB: out.list(out.unknown(), "Items of B with no partner in A."),
+      same: out.list(out.unknown(), "Items that are equal in A and B."),
+      different: out.list(
+        out.object({
+          a: out.unknown("The item from A."),
+          b: out.unknown("The item from B."),
+          changed: out.list(out.string(), "The fields that differ."),
+        }),
+        "Pairs that match but are not equal.",
+      ),
+    },
+    "The items of both lists, sorted into four groups.",
+  ),
+  date_time: (config: ConfigOf<"date_time">) => {
+    if (config.operation === "difference") {
+      return out.number(`The whole ${config.unit} from the date to the end date.`);
+    }
+    if (config.operation === "extract") return out.number("The part of the date.");
+    return config.format === "unix" || config.format === "unixMs"
+      ? out.number("The date as a Unix time.")
+      : out.string("The date as text.");
+  },
+  convert: (config: ConfigOf<"convert">) => {
+    if (config.operation === "csvToItems") {
+      return out.list(
+        config.header === "yes"
+          ? out.record("One row, keyed by column name.")
+          : out.list(out.unknown()),
+        "One entry per row of the CSV.",
+      );
+    }
+    if (config.operation === "parseJson") return out.unknown("The parsed JSON value.");
+    return out.string(config.operation === "toJson" ? "The JSON text." : "The CSV text.");
+  },
+  crypto: out.string("The digest or the random value."),
 };
