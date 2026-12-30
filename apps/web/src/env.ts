@@ -11,6 +11,7 @@ export const env = createEnv({
     ALLOW_NEWER_DATABASE: z.enum(["true", "false"]).default("false"),
     BETTER_AUTH_SECRET: z.string().min(32),
     BETTER_AUTH_URL: z.url(),
+    SIGNUP_MODE: z.enum(["open", "first-user", "closed"]).default("open"),
     BETTER_AUTH_API_KEY: z.string().optional(),
     GITHUB_CLIENT_ID: z.string().optional(),
     GITHUB_CLIENT_SECRET: z.string().optional(),

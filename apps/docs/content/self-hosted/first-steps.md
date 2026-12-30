@@ -11,9 +11,7 @@ Open `http://localhost:5690` and choose **Create account**. Enter a name, an ema
 
 You land in a project called **Personal**, which every new account gets.
 
-::caution
-Anyone who can reach the address can create an account. Keep ChainOS on a private network, or behind a proxy that controls who gets in, until you have set it up the way you want.
-::
+By default anyone who can reach the address can create an account. After you have signed up, set `SIGNUP_MODE` to `first-user` or `closed` so strangers cannot register. See [Configuration](/self-hosted/configuration/#who-can-create-an-account).
 
 ## Use it from another device
 

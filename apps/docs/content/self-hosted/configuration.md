@@ -43,6 +43,16 @@ With both set, the sign-in page shows **Continue with GitHub**. In the GitHub OA
 
 Without email codes, email and password sign-in also works.
 
+## Who can create an account
+
+| Variable      | Default | What it does                                                  |
+| ------------- | ------- | ------------------------------------------------------------- |
+| `SIGNUP_MODE` | `open`  | Who can create an account: `open`, `first-user`, or `closed`. |
+
+`open` is today's behaviour: anyone who can reach the instance can register. `first-user` lets the first account be created, then closes registration. `closed` refuses every new account. Existing accounts can still sign in with every method that is turned on, including GitHub, Google, and email codes.
+
+On a public address, create your account and then set `SIGNUP_MODE=first-user` or `SIGNUP_MODE=closed`. Restart ChainOS after you change it. ChainOS Cloud stays on `open`.
+
 ## Sign in with Google
 
 | Variable               | What it does                            |
