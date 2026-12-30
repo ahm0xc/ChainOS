@@ -48,6 +48,38 @@ While your Google app is in **Testing**, Google ends the connection after 7 days
 
 ::
 
+## Triggers
+
+Both triggers are [polling triggers](/guides/workflows/triggers/#polling-triggers). ChainOS reads the sheet every 5 minutes, or as often as **Check every** says.
+
+| Trigger                | Starts a workflow when                                |
+| ---------------------- | ----------------------------------------------------- |
+| **New Row**            | A row is added below the rows of a sheet.             |
+| **New or Updated Row** | A row is added anywhere in a sheet, or a row changes. |
+
+Each row starts one run, with the row as `trigger`:
+
+```json
+{ "Name": "Ada", "Email": "ada@example.com", "Status": "Paid", "rowNumber": 14 }
+```
+
+**New Row** only notices rows added at the end. After rows are deleted, it counts from the new last row.
+
+**New or Updated Row** compares the sheet with how it looked on the last check:
+
+- A row counts when the sheet holds content it did not hold before. Sorting the sheet, inserting or deleting rows above, moving a column or adding an empty column does not make the other rows count.
+- **Columns to watch** takes column names, separated by commas. An existing row then starts a run only when one of those columns changes. A new row always starts one.
+- A row that changes several times between two checks starts one run, with its latest values.
+- Rows are compared by what was typed into them, so a formula counts when the formula itself is edited, not when it shows a new result. A cell such as `=NOW()` or `=TODAY()-A2` never makes its row count on its own, and neither does a lookup whose source changed.
+- Renaming or deleting a column starts the comparison over. Other edits made since the last check are skipped that one time.
+- It watches sheets of up to 10,000 rows.
+
+For both triggers:
+
+- A row is picked up as soon as one of its cells has a value, so a row that someone is still typing can arrive half filled. Let people fill rows in through a form, or add a [Wait](/guides/nodes/logic/#wait) node before reading the row again with **Get Rows**.
+- Values arrive as they are shown in the sheet, such as `$1,200.00`.
+- Rows added or changed while the workflow is off are skipped.
+
 ## Actions
 
 | Node                       | What it does                                                                        |
@@ -122,4 +154,3 @@ Empty rows are left out.
 - **Clear** only removes values. Formatting stays.
 - **Delete Rows or Columns** removes them for good. Use the spreadsheet's version history in Google Sheets to get them back. The plugin cannot delete a tab or a spreadsheet.
 - To search for spreadsheets by name, use the [Google Drive](/plugins/google-drive/) plugin's **Search Files** with `mimeType = 'application/vnd.google-apps.spreadsheet'`.
-- There is no trigger for new rows yet.

@@ -24,6 +24,7 @@ import { Textarea } from "~/components/ui/textarea";
 import type { ScopeSource } from "~/lib/expressions/scope";
 import { randomToken } from "~/lib/id";
 
+import { ConditionsField, RulesField } from "./condition-fields";
 import { ExpressionField } from "./expression-field";
 
 export type InstalledPluginOption = { id: string; name: string; plugin: string; type: string };
@@ -716,6 +717,18 @@ export function ConfigField({
         onChange={set}
       />
     );
+  } else if (spec.kind === "conditions") {
+    control = (
+      <ConditionsField
+        label="Condition"
+        value={value}
+        disabled={disabled}
+        scope={scope}
+        onChange={set}
+      />
+    );
+  } else if (spec.kind === "rules") {
+    control = <RulesField value={value} disabled={disabled} scope={scope} onChange={set} />;
   } else if (spec.kind === "formFields") {
     control = <FormFieldsField fields={formFieldsOf(value)} disabled={disabled} onChange={set} />;
   } else if (spec.kind === "timezone") {

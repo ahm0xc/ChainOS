@@ -87,6 +87,19 @@ function hostsIn(text: string, into: Set<string>) {
   }
 }
 
+const callerDetails = ["authUsername", "ipAllowlist", "allowedOrigins"];
+
+// Who may call a webhook says where its owner's servers are, so a shared copy starts without it.
+// The credentials themselves are only ever names of secrets, which the template lists as needed.
+function withoutCallerDetails(config: Record<string, JsonValue>) {
+  const filled = callerDetails.filter((name) => {
+    const value = config[name];
+    return typeof value === "string" && value.trim() !== "" && !value.includes("secrets.");
+  });
+  if (filled.length === 0) return config;
+  return { ...config, ...Object.fromEntries(filled.map((name) => [name, ""])) };
+}
+
 export function toTemplateGraph(graph: WorkflowGraph, installs: TemplateInstall[]) {
   const byId = new Map(installs.map((item) => [item.id, item]));
   const slotByInstall = new Map<string, string>();
@@ -148,6 +161,7 @@ export function toTemplateGraph(graph: WorkflowGraph, installs: TemplateInstall[
       needsWorkflowChoice += 1;
       config = { ...config, workflowId: "" };
     }
+    if (node.type === "webhook_trigger") config = withoutCallerDetails(config);
     return config === node.config ? node : { ...node, config };
   });
 

@@ -12,6 +12,7 @@ import type {
   NodeResult,
   NodeTool,
 } from "./plugins/contract.ts";
+import { truthy } from "./plugins/core/resolve.ts";
 import { coreConfigSchemas } from "./plugins/core/schemas.ts";
 import { installedPluginField } from "./plugins/registry.ts";
 import type { RegisteredNode, Registry } from "./plugins/registry.ts";
@@ -19,7 +20,7 @@ import { createRedactor, secretValuesOf, sensitiveValuesOf } from "./redact.ts";
 import { createSandbox } from "./sandbox.ts";
 import type { Sandbox } from "./sandbox.ts";
 import { dayIn, isTimeZone } from "./schedule.ts";
-import type { EngineHost, EngineLimits, RunInfo } from "./types.ts";
+import type { EngineHost, EngineLimits, LoopPass, LoopPlan, RunInfo } from "./types.ts";
 
 export type NodeRunnerOptions = {
   registry: Registry;
@@ -65,6 +66,27 @@ export function todayOf(triggerType: string, payload: JsonValue) {
 
 export function isCoreLoop(node: GraphNode, definition: RegisteredNode) {
   return node.type === "loop" && definition.plugin.isCore;
+}
+
+export function isLoopStop(node: GraphNode, definition: RegisteredNode) {
+  return node.type === "stop_loop" && definition.plugin.isCore;
+}
+
+export function loopInputOf(plan: LoopPlan): JsonValue {
+  if (plan.mode === "until") return { until: plan.until, maxPasses: plan.maxPasses };
+  return plan.batchSize > 1
+    ? { items: plan.items, batchSize: plan.batchSize }
+    : { items: plan.items };
+}
+
+export function loopPassesOf(plan: LoopPlan): LoopPass[] | null {
+  if (plan.mode === "until") return null;
+  const passes: LoopPass[] = [];
+  for (let start = 0; start < plan.items.length; start += plan.batchSize) {
+    const items = plan.items.slice(start, start + plan.batchSize);
+    passes.push({ item: items[0] ?? null, index: passes.length, items });
+  }
+  return passes;
 }
 
 export function createNodeRunner(options: NodeRunnerOptions) {
@@ -283,25 +305,57 @@ export function createNodeRunner(options: NodeRunnerOptions) {
     });
   }
 
-  async function loopItemsOf(
+  async function loopCountOf(
+    source: string,
+    label: string,
+    evalExpression: (expression: string) => Promise<JsonValue>,
+  ) {
+    const value = await resolveTemplate(source.trim() || "1", evalExpression);
+    const count = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
+    if (typeof count !== "number" || !Number.isInteger(count) || count < 1) {
+      throw new Error(`${label} must be a whole number of 1 or more.`);
+    }
+    return count;
+  }
+
+  async function loopPlanOf(
     node: GraphNode,
     loopValue: JsonValue,
     setInput: (input: JsonValue) => void,
-  ) {
+  ): Promise<LoopPlan> {
     const config = coreConfigSchemas.loop.parse(node.config);
-    const items = await resolveTemplate(config.items, (expression) =>
-      evaluate(expression, loopValue, null),
-    );
+    const evalExpression = (expression: string) => evaluate(expression, loopValue, null);
+    if (config.mode === "until") {
+      const maxPasses = await loopCountOf(config.maxPasses, "Maximum passes", evalExpression);
+      setInput({ until: config.until, maxPasses });
+      if (maxPasses > limits.maxLoopIterations) {
+        throw new Error(
+          `Maximum passes is ${maxPasses}. A loop can run at most ${limits.maxLoopIterations} times.`,
+        );
+      }
+      return { mode: "until", until: config.until, maxPasses };
+    }
+    const items = await resolveTemplate(config.items, evalExpression);
     setInput({ items });
     if (!Array.isArray(items)) {
       throw new Error("Items must be a list, for example {{ nodes.http_1.body.items }}.");
     }
-    if (items.length > limits.maxLoopIterations) {
+    const batchSize = await loopCountOf(config.batchSize, "Batch size", evalExpression);
+    const plan: LoopPlan = { mode: "items", items, batchSize };
+    setInput(loopInputOf(plan));
+    const passes = Math.ceil(items.length / batchSize);
+    if (passes > limits.maxLoopIterations) {
+      const size = batchSize > 1 ? `, which is ${passes} batches of ${batchSize}` : "";
       throw new Error(
-        `The list has ${items.length} items. A loop can run at most ${limits.maxLoopIterations} times.`,
+        `The list has ${items.length} items${size}. A loop can run at most ${limits.maxLoopIterations} times.`,
       );
     }
-    return items;
+    return plan;
+  }
+
+  async function loopIsDone(until: string, pass: LoopPass) {
+    if (until.trim() === "") return false;
+    return truthy(await resolveTemplate(until, (expression) => evaluate(expression, pass, null)));
   }
 
   async function dispose() {
@@ -311,5 +365,5 @@ export function createNodeRunner(options: NodeRunnerOptions) {
     );
   }
 
-  return { redactor, setNodeOutput, definitionOf, runDefinition, loopItemsOf, dispose };
+  return { redactor, setNodeOutput, definitionOf, runDefinition, loopPlanOf, loopIsDone, dispose };
 }

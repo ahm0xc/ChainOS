@@ -43,7 +43,13 @@ export const nodeSamplesInput = z.object({ workflowId: z.string() });
 export const nodeTestScopeSchema = z.object({
   trigger: jsonSchema,
   nodes: z.record(z.string(), jsonSchema),
-  loop: z.object({ item: jsonSchema, index: z.number().int().min(0) }).nullable(),
+  loop: z
+    .object({
+      item: jsonSchema,
+      index: z.number().int().min(0),
+      items: z.array(jsonSchema).optional(),
+    })
+    .nullable(),
 });
 
 export const nodeTestScopeInput = z.object({

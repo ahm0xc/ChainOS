@@ -699,3 +699,223 @@ describe("sheets hardening", () => {
     expect(written.output.rows).toEqual([{ rowNumber_column: "A-7", Name: "Grace", rowNumber: 2 }]);
   });
 });
+
+async function runPoll(
+  type: string,
+  config: Record<string, JsonValue>,
+  state: JsonValue,
+  rows: JsonValue[][],
+  limit = 20,
+  formulas: JsonValue[][] = rows,
+) {
+  const definition = nodeOf(type);
+  const poll = definition?.trigger?.poll;
+  if (!definition || !poll) throw new Error(`${type} is not a poll trigger.`);
+  const requests: PluginHttpRequest[] = [];
+  const route: Route = (request, url) =>
+    isValuesRead(request, url) && url.searchParams.get("valueRenderOption") === "FORMULA"
+      ? { body: { values: formulas } }
+      : sheetRoute(rows)(request, url);
+  const result = await poll.poll({
+    config: definition.config.parse({ spreadsheetId: link, ...config }) as Record<string, unknown>,
+    installed: installedValues(),
+    http: {
+      request: async (input: PluginHttpRequest): Promise<HttpResponseOutput> => {
+        requests.push(input);
+        const reply: Reply =
+          input.url === "https://oauth2.googleapis.com/token"
+            ? { body: { access_token: "access-token", expires_in: 3600 } }
+            : (route(input, new URL(input.url)) ?? {});
+        return { status: reply.status ?? 200, headers: {}, body: reply.body ?? {} };
+      },
+    },
+    state,
+    limit,
+  } as never);
+  return { ...result, requests: requests.filter((item) => !item.url.includes("oauth2")) };
+}
+
+function queryOf(request: PluginHttpRequest) {
+  return new URL(request.url).searchParams;
+}
+
+function namesOf(items: JsonValue[]) {
+  return items.map((item) => (item as { Name: string }).Name);
+}
+
+describe("sheets new row trigger", () => {
+  test("is a poll trigger that reads the tab in the link", async () => {
+    const definition = nodeOf("sheets.new_row");
+    expect(definition?.trigger?.kind).toBe("poll");
+    expect(definition?.pollMinutes({})).toBe(5);
+    expect(definition?.validate({})).toBe("Enter a spreadsheet.");
+    const { requests } = await runPoll("sheets.new_row", {}, null, table);
+    expect(rangeOf(requests[1]!)).toBe("'Orders'!1:50");
+  });
+
+  test("the first check remembers the last row and starts no run", async () => {
+    const first = await runPoll("sheets.new_row", {}, null, table);
+    expect(first).toMatchObject({ items: [], state: { lastRow: 5 } });
+  });
+
+  test("rows added at the end start runs once, without the empty rows between them", async () => {
+    const grown = [...table, [], ["Alan", "alan@example.com", "Trial"], ["Joan"]];
+    const second = await runPoll("sheets.new_row", {}, { lastRow: 5 }, grown);
+    expect(second.items).toEqual([
+      { Name: "Alan", Email: "alan@example.com", Status: "Trial", rowNumber: 7 },
+      { Name: "Joan", Email: "", Status: "", rowNumber: 8 },
+    ]);
+    expect(second.state).toEqual({ lastRow: 8 });
+    const third = await runPoll("sheets.new_row", {}, second.state, grown);
+    expect(third).toMatchObject({ items: [], state: { lastRow: 8 } });
+  });
+
+  test("a check hands out at most the limit and the next one continues after it", async () => {
+    const grown = [...table, ["Alan"], ["Joan"], ["Mary"]];
+    const second = await runPoll("sheets.new_row", {}, { lastRow: 5 }, grown, 2);
+    expect(namesOf(second.items)).toEqual(["Alan", "Joan"]);
+    const third = await runPoll("sheets.new_row", {}, second.state, grown, 2);
+    expect(namesOf(third.items)).toEqual(["Mary"]);
+  });
+
+  test("after rows are deleted it counts from the new last row", async () => {
+    const shrunk = table.slice(0, 2);
+    const second = await runPoll("sheets.new_row", {}, { lastRow: 5 }, shrunk);
+    expect(second).toMatchObject({ items: [], state: { lastRow: 2 } });
+    const third = await runPoll("sheets.new_row", {}, second.state, [...shrunk, ["Alan"]]);
+    expect(namesOf(third.items)).toEqual(["Alan"]);
+  });
+});
+
+describe("sheets new or updated row trigger", () => {
+  const type = "sheets.new_or_updated_row";
+
+  async function stateOf(rows: JsonValue[][], config: Record<string, JsonValue> = {}) {
+    const first = await runPoll(type, config, null, rows);
+    expect(first.items).toEqual([]);
+    return first.state;
+  }
+
+  test("an unchanged sheet starts nothing", async () => {
+    const state = await stateOf(table);
+    const second = await runPoll(type, {}, state, table);
+    expect(second.items).toEqual([]);
+    expect(second.state).toEqual(state);
+  });
+
+  test("a changed row and an added row each start one run", async () => {
+    const state = await stateOf(table);
+    const edited = [
+      table[0]!,
+      table[1]!,
+      [],
+      ["Grace", "grace@example.com", "Paid"],
+      table[4]!,
+      ["Alan", "alan@example.com", "Trial"],
+    ];
+    const second = await runPoll(type, {}, state, edited);
+    expect(second.items).toEqual([
+      { Name: "Grace", Email: "grace@example.com", Status: "Paid", rowNumber: 4 },
+      { Name: "Alan", Email: "alan@example.com", Status: "Trial", rowNumber: 6 },
+    ]);
+    const third = await runPoll(type, {}, second.state, edited);
+    expect(third.items).toEqual([]);
+  });
+
+  test("rows that only moved are not updates", async () => {
+    const state = await stateOf(table);
+    const [header, ada, , grace, linus] = table;
+    const inserted = [header!, ["Alan", "alan@example.com", "Trial"], ada!, grace!, linus!];
+    const second = await runPoll(type, {}, state, inserted);
+    expect(second.items).toEqual([
+      { Name: "Alan", Email: "alan@example.com", Status: "Trial", rowNumber: 2 },
+    ]);
+    const sorted = [header!, linus!, grace!, ada!, inserted[1]!];
+    const third = await runPoll(type, {}, second.state, sorted);
+    expect(third.items).toEqual([]);
+    const fourth = await runPoll(type, {}, third.state, [header!, linus!, grace!]);
+    expect(fourth.items).toEqual([]);
+  });
+
+  test("a new column without values and a moved column change no row", async () => {
+    const state = await stateOf(table);
+    const widened = table.map((row, index) =>
+      row.length === 0 ? row : [row[1]!, index === 0 ? "Notes" : "", row[0]!, row[2]!],
+    );
+    const second = await runPoll(type, {}, state, widened);
+    expect(second.items).toEqual([]);
+  });
+
+  test("a second copy of a row is new", async () => {
+    const state = await stateOf(table);
+    const second = await runPoll(type, {}, state, [...table, table[1]!]);
+    expect(second.items).toEqual([
+      { Name: "Ada", Email: "ada@example.com", Status: "Paid", rowNumber: 6 },
+    ]);
+  });
+
+  test("with columns to watch, only a change in them counts for an existing row", async () => {
+    const config = { columns: "Status" };
+    const state = await stateOf(table, config);
+    const renamed = table.map((row) => (row[0] === "Ada" ? ["Ada L.", row[1]!, row[2]!] : row));
+    const second = await runPoll(type, config, state, renamed);
+    expect(second.items).toEqual([]);
+    const changed = renamed.map((row) => (row[0] === "Linus" ? [row[0], row[1]!, "Trial"] : row));
+    const third = await runPoll(type, config, second.state, [...changed, ["Alan", "", "Paid"]]);
+    expect(namesOf(third.items)).toEqual(["Linus", "Alan"]);
+    await expect(runPoll(type, { columns: "Plan" }, null, table)).rejects.toThrow(
+      "no column called Plan",
+    );
+  });
+
+  test("changes past the limit are kept for the next check", async () => {
+    const state = await stateOf(table);
+    const edited = table.map((row) =>
+      row.length === 3 && row[0] !== "Name" ? [...row, "x"] : row,
+    );
+    edited[0] = [...table[0]!, "Note"];
+    const second = await runPoll(type, {}, state, edited, 2);
+    expect(namesOf(second.items)).toEqual(["Ada", "Grace"]);
+    const third = await runPoll(type, {}, second.state, edited, 2);
+    expect(namesOf(third.items)).toEqual(["Linus"]);
+    const fourth = await runPoll(type, {}, third.state, edited, 2);
+    expect(fourth.items).toEqual([]);
+  });
+
+  test("a renamed or deleted column starts over instead of running for every row", async () => {
+    const state = await stateOf(table);
+    const renamed = [["Name", "Email", "State"], ...table.slice(1)];
+    const second = await runPoll(type, {}, state, renamed);
+    expect(second.items).toEqual([]);
+    const edited = renamed.map((row) => (row[0] === "Ada" ? ["Ada", row[1]!, "Trial"] : row));
+    const third = await runPoll(type, {}, second.state, edited);
+    expect(namesOf(third.items)).toEqual(["Ada"]);
+    const narrowed = edited.map((row) => row.slice(0, 2));
+    const fourth = await runPoll(type, {}, third.state, narrowed);
+    expect(fourth.items).toEqual([]);
+  });
+
+  test("a formula that shows a new result is not an edit, and a changed formula is", async () => {
+    const shown = (age: string) => [
+      ["Name", "Age"],
+      ["Ada", age],
+      ["Grace", "7"],
+    ];
+    const formulas = [
+      ["Name", "Age"],
+      ["Ada", "=TODAY()-C2"],
+      ["Grace", 7],
+    ];
+    const first = await runPoll(type, {}, null, shown("41"), 20, formulas);
+    expect(first.requests.map((request) => queryOf(request).get("valueRenderOption"))).toEqual([
+      null,
+      "FORMATTED_VALUE",
+      "FORMULA",
+    ]);
+    const second = await runPoll(type, {}, first.state, shown("42"), 20, formulas);
+    expect(second.items).toEqual([]);
+    const changed = [formulas[0]!, ["Ada", "=TODAY()-D2"], formulas[2]!];
+    const third = await runPoll(type, {}, second.state, shown("42"), 20, changed);
+    expect(third.items).toEqual([{ Name: "Ada", Age: "42", rowNumber: 2 }]);
+  });
+});

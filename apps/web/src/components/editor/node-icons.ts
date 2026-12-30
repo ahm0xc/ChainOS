@@ -31,6 +31,7 @@ import { ScissorsIcon as ScissorsBoldIcon } from "@solar-icons/react/bold/scisso
 import { SendSquareIcon as SendSquareBoldIcon } from "@solar-icons/react/bold/send-square";
 import { SortVerticalIcon as SortVerticalBoldIcon } from "@solar-icons/react/bold/sort-vertical";
 import { StarsIcon as StarsBoldIcon } from "@solar-icons/react/bold/stars";
+import { StopCircleIcon as StopCircleBoldIcon } from "@solar-icons/react/bold/stop-circle";
 import { StructureIcon as StructureBoldIcon } from "@solar-icons/react/bold/structure";
 import { UserCircleIcon as UserCircleBoldIcon } from "@solar-icons/react/bold/user-circle";
 import type { ComponentType } from "react";
@@ -89,6 +90,7 @@ const icons: Record<string, NodeIcon> = {
   SortAscending: SortVerticalBoldIcon,
   Sparkle: StarsBoldIcon,
   Stack: LayersBoldIcon,
+  StopCircle: StopCircleBoldIcon,
   TreeStructure: StructureBoldIcon,
   UserCircle: UserCircleBoldIcon,
   VercelLogo: VercelIcon,

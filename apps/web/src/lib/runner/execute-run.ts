@@ -1,4 +1,4 @@
-import { executeWorkflow, isFileValue, isInlineFile } from "@repo/engine";
+import { executeWorkflow } from "@repo/engine";
 import type { JsonValue } from "@repo/engine";
 import { installedPluginIdsOf } from "@repo/engine/registry";
 import { eq } from "drizzle-orm";
@@ -16,6 +16,7 @@ import { defaultSettings } from "~/lib/settings/limits";
 
 import { startErrorWorkflow } from "./error-workflow";
 import { clearRunningNodes, publishRunEvent, setNodeRunning } from "./events";
+import { hasInlineFile, withExpiredFiles, withoutFileData } from "./file-data";
 import { finishHeldRequest } from "./held-requests";
 import { createHost } from "./host";
 import type { RunContext } from "./host";
@@ -43,19 +44,6 @@ const timeoutReason = "timeout";
 
 function isStopped(signal: AbortSignal) {
   return signal.aborted && signal.reason !== timeoutReason;
-}
-
-function withoutFileData(value: JsonValue): JsonValue {
-  if (Array.isArray(value)) return value.map(withoutFileData);
-  if (typeof value !== "object" || value === null) return value;
-  if (isFileValue(value)) {
-    return isInlineFile(value)
-      ? { ...value, base64: `[${value.size} bytes of file data are not recorded]` }
-      : value;
-  }
-  return Object.fromEntries(
-    Object.entries(value).map(([key, inner]) => [key, withoutFileData(inner)]),
-  );
 }
 
 function limitedPayload(input: JsonValue, limitBytes: number): { value: JsonValue; bytes: number } {
@@ -95,7 +83,9 @@ async function finish(
   error: RunError | null,
   outcome?: ChildOutcome,
   recorder?: StepRecorder,
+  output: JsonValue = null,
 ) {
+  const input = row.input ?? null;
   const ending = db
     .update(run)
     .set({
@@ -103,6 +93,7 @@ async function finish(
       error,
       finishedAt: new Date(),
       ...(outcome ? { outcomeEncrypted: encryptOutcome(outcome) } : {}),
+      ...(hasInlineFile(input) ? { input: withExpiredFiles(input) } : {}),
     })
     .where(eq(run.id, row.id))
     .returning();
@@ -114,7 +105,7 @@ async function finish(
       )
     : await ending;
   if (saved) publishRunEvent(row.id, { type: "finished", run: toRunView(saved) });
-  finishHeldRequest(row.id, status);
+  finishHeldRequest(row.id, status, output);
   if (status === "error" && saved) {
     await startErrorWorkflow(saved, error).catch((failure: unknown) => {
       console.error(`Could not start the error workflow for run ${row.id}`, failure);
@@ -264,7 +255,7 @@ async function executeSegment(row: RunRow, parent?: RunContext): Promise<RunOutc
       error:
         result.status === "success" ? null : (result.error?.message ?? "The run was canceled."),
     };
-    await finish(row, result.status, result.error, kept(outcome), recorder);
+    await finish(row, result.status, result.error, kept(outcome), recorder, result.output);
     return outcome;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

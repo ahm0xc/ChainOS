@@ -58,6 +58,25 @@ export const draftOutput = out.object(
   "The draft that was saved.",
 );
 
+const receivedAt = out.nullable(
+  out.number("When Gmail received the email, in milliseconds since 1970.", 1768469400000),
+);
+
+export const emailSummaryOutput = out.object(
+  { ...summaryFields, receivedAt },
+  "The email without its text, HTML and attachment list.",
+);
+
+export const attachmentOutput = out.object(
+  {
+    filename: out.string("The name of the file.", "invoice.pdf"),
+    mimeType: out.string("The media type of the file.", "application/pdf"),
+    size: out.number("The size in bytes.", 48213),
+    file: out.file("The attached file, ready to pass to other nodes."),
+  },
+  "The downloaded attachment.",
+);
+
 export const emailOutput = out.object(
   {
     ...summaryFields,
@@ -78,9 +97,7 @@ export const emailOutput = out.object(
       ),
       "The files attached to the email.",
     ),
-    receivedAt: out.nullable(
-      out.number("When Gmail received the email, in milliseconds since 1970.", 1768469400000),
-    ),
+    receivedAt,
   },
   "The email with its full content.",
 );

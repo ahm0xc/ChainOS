@@ -31,6 +31,8 @@ const newRow = {
 const updatedRow = { ...janeRow, Plan: "Enterprise", Amount: "$4,800.00" };
 
 export const sheetsSamples = {
+  new_row: newRow,
+  new_or_updated_row: updatedRow,
   get_rows: { rows: [janeRow, johnRow], count: 2 },
   append_row: { rows: [newRow], count: 1 },
   update_row: { rows: [updatedRow], count: 1, unmatched: 0 },

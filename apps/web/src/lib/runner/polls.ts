@@ -10,7 +10,7 @@ import { run, workflowSchedule, workflowSnapshot } from "~/lib/db/schema";
 import type { PollCursor } from "~/lib/db/schema";
 import { uuidv7 } from "~/lib/id";
 import { installedPluginIdOf } from "~/lib/plugins/availability";
-import { installedValuesOf } from "~/lib/plugins/service";
+import { installedValuesOf, saveRefreshedValues } from "~/lib/plugins/service";
 
 import { createProjectStorage } from "./host";
 import { engineLimits } from "./limits";
@@ -129,6 +129,17 @@ export async function firePoll(target: PollTarget, registry: Registry = builtInR
           }),
           config: definition.config.parse(node.config),
           installed,
+          saveInstalled: async (values) => {
+            const installedPluginId = installedPluginIdOf(node);
+            if (!installedPluginId || !installed) return;
+            const replaced: Record<string, string> = {};
+            for (const name of Object.keys(values)) {
+              const current = installed[name];
+              if (current !== undefined) replaced[name] = current;
+            }
+            Object.assign(installed, values);
+            await saveRefreshedValues(projectId, installedPluginId, values, replaced);
+          },
           state: schedule.poll.state,
           limit,
         }),

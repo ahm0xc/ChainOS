@@ -43,6 +43,8 @@ export type FieldSpec =
   | (FieldBase & { kind: "pairs"; keyPlaceholder: string; valuePlaceholder: string })
   | (FieldBase & { kind: "cases" })
   | (FieldBase & { kind: "rows"; columns: RowColumn[]; addLabel: string; max: number })
+  | (FieldBase & { kind: "conditions" })
+  | (FieldBase & { kind: "rules" })
   | (FieldBase & { kind: "formFields" })
   | (FieldBase & { kind: "workflow" })
   | (FieldBase & { kind: "timezone" })
@@ -272,6 +274,34 @@ export type WebhookRequest = {
   query: Record<string, string>;
   body: JsonValue;
   text: string;
+  files?: Record<string, FileValue>;
+  claims?: JsonValue;
+};
+
+// password, value, key and secret each hold a reference to a project secret, never the secret itself.
+export type WebhookAuth =
+  | { type: "none" }
+  | { type: "basic"; username: string; password: string }
+  | { type: "header"; name: string; value: string }
+  | { type: "jwt"; algorithm: string; key: string; issuer: string; audience: string }
+  | {
+      type: "hmac";
+      secret: string;
+      header: string;
+      algorithm: "sha1" | "sha256" | "sha512";
+      encoding: "hex" | "base64";
+      prefix: string;
+    };
+
+// What the host checks before a request may start a run, and how it answers.
+export type WebhookAccess = {
+  auth: WebhookAuth;
+  allowedIps: string[];
+  allowedOrigins: string[];
+  ignoreBots: boolean;
+  acceptFiles: boolean;
+  respond: "immediately" | "finished" | "node";
+  response: { status: number | null; headers: Record<string, string>; body: string };
 };
 
 // A delivery whose dedupeKey the trigger has already seen is answered without starting a run.
@@ -298,6 +328,7 @@ export type WebhookTriggerSpec<TConfig> = {
   kind: "webhook";
   method?: (config: TConfig) => HttpMethod | "ANY";
   respondsLater?: (config: TConfig) => boolean;
+  access?: (config: TConfig) => WebhookAccess;
   continues?: (payload: JsonValue) => boolean;
   parse: (
     context: WebhookParseContext<TConfig>,
@@ -316,6 +347,7 @@ export type PollResult = { items: JsonValue[]; state: JsonValue };
 export type PollContext<TConfig> = PluginContext & {
   config: TConfig;
   installed: InstallValues | null;
+  saveInstalled?: (values: InstallValues) => Promise<void>;
   state: JsonValue;
   limit: number;
 };

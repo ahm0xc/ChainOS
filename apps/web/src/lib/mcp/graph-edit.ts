@@ -120,7 +120,7 @@ export const graphOperation = z.discriminatedUnion("op", [
           .string()
           .optional()
           .describe(
-            "Output to connect from: out for most nodes, true/false for If, each/done for Loop, a case id or default for Switch.",
+            "Output to connect from: out for most nodes, true/false for If, each/done for Loop. For Switch: a case id (mode value), a rule id (mode rules) or a number from 0 (mode expression), or default.",
           ),
       })
       .optional()
