@@ -7,9 +7,12 @@ const spreadsheetId = out.string(
 
 const sheetTitle = out.string("The name of the tab.", "Sheet1");
 
-const rowOutput = out.record("One row, with a value for each column name in the header row.", {
-  rowNumber: out.number("The row it is on in the sheet.", 2),
-});
+export const rowOutput = out.record(
+  "One row, with a value for each column name in the header row.",
+  {
+    rowNumber: out.number("The row it is on in the sheet.", 2),
+  },
+);
 
 function rowsOf(description: string) {
   return out.list(rowOutput, description);

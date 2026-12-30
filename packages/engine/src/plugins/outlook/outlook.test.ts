@@ -522,3 +522,143 @@ describe("outlook plugin", () => {
     ).rejects.toThrow("not connected to Microsoft");
   });
 });
+
+type Stored = { id: string; at: string; from?: string; subject?: string; isRead?: boolean };
+
+function graphMessage(stored: Stored): JsonValue {
+  return {
+    id: stored.id,
+    subject: stored.subject ?? `Subject ${stored.id}`,
+    from: { emailAddress: { address: stored.from ?? "ada@example.com" } },
+    receivedDateTime: stored.at,
+    isRead: stored.isRead ?? false,
+    isDraft: false,
+    body: { contentType: "text", content: `Body ${stored.id}` },
+  };
+}
+
+function folderRoute(mailbox: Stored[]): Route {
+  return (request) => {
+    const url = new URL(request.url);
+    const since = /receivedDateTime ge (\S+)/.exec(url.searchParams.get("$filter") ?? "")?.[1];
+    const isNewestFirst = url.searchParams.get("$orderby") === "receivedDateTime desc";
+    const listed = mailbox
+      .filter((item) => !since || Date.parse(item.at) >= Date.parse(since))
+      .sort((a, b) => (Date.parse(a.at) - Date.parse(b.at)) * (isNewestFirst ? -1 : 1))
+      .slice(0, Number(url.searchParams.get("$top")));
+    return { body: { value: listed.map(graphMessage) } };
+  };
+}
+
+async function runPoll(
+  config: Record<string, JsonValue>,
+  state: JsonValue,
+  route: Route,
+  limit = 20,
+) {
+  const definition = nodeOf("outlook.new_email");
+  const poll = definition?.trigger?.poll;
+  if (!definition || !poll) throw new Error("outlook.new_email is not a poll trigger.");
+  const { http, requests } = fakeHttp(route);
+  const result = await poll.poll({
+    config: definition.config.parse(config) as Record<string, unknown>,
+    installed: installedValues(),
+    http,
+    state,
+    limit,
+  } as never);
+  return {
+    ...result,
+    requests: requests.filter((item) => !item.url.includes("login.microsoftonline.com")),
+  };
+}
+
+function idsOf(items: JsonValue[]) {
+  return items.map((item) => (item as { id: string }).id);
+}
+
+describe("outlook new email trigger", () => {
+  const first = "2026-01-15T09:00:00Z";
+  const cursor = { since: "2026-01-15T09:00:00.000Z", ids: ["m1"] };
+
+  test("is a poll trigger that checks every 5 minutes by default", () => {
+    const definition = nodeOf("outlook.new_email");
+    expect(definition?.trigger?.kind).toBe("poll");
+    expect(definition?.pollMinutes({})).toBe(5);
+    expect(definition?.sampleOutput({ content: "headers" })).not.toHaveProperty("body");
+    expect(definition?.sampleOutput({})).toHaveProperty("body");
+  });
+
+  test("the first check starts from the newest email in the folder and starts no run", async () => {
+    const mailbox = [
+      { id: "m0", at: "2026-01-15T08:00:00Z" },
+      { id: "m1", at: first },
+    ];
+    const { items, state, requests } = await runPoll({}, null, folderRoute(mailbox));
+    expect(items).toEqual([]);
+    expect(state).toEqual(cursor);
+    const url = new URL(requests[0]!.url);
+    expect(url.pathname).toBe("/v1.0/me/mailFolders/inbox/messages");
+    expect(url.searchParams.get("$top")).toBe("1");
+    const empty = await runPoll({}, null, folderRoute([]));
+    expect(empty.state).toEqual({ since: "1970-01-01T00:00:00.000Z", ids: [] });
+  });
+
+  test("new emails start runs oldest first and are not handed out twice", async () => {
+    const mailbox = [
+      { id: "m1", at: first },
+      { id: "m3", at: "2026-01-15T09:02:00Z" },
+      { id: "m2", at: "2026-01-15T09:01:00Z" },
+    ];
+    const second = await runPoll({}, cursor, folderRoute(mailbox));
+    const url = new URL(second.requests[0]!.url);
+    expect(url.searchParams.get("$filter")).toBe(`receivedDateTime ge ${cursor.since}`);
+    expect(url.searchParams.get("$orderby")).toBe("receivedDateTime asc");
+    expect(url.searchParams.get("$expand")).toContain("attachments");
+    expect(second.requests[0]?.headers?.Prefer).toBe('outlook.body-content-type="text"');
+    expect(idsOf(second.items)).toEqual(["m2", "m3"]);
+    expect(second.items[0]).toMatchObject({ from: "ada@example.com", body: "Body m2" });
+    expect(second.state).toEqual({ since: "2026-01-15T09:02:00.000Z", ids: ["m3"] });
+    const third = await runPoll({}, second.state, folderRoute(mailbox));
+    expect(third.items).toEqual([]);
+    expect(third.state).toEqual(second.state);
+  });
+
+  test("emails received in the same second are neither repeated nor skipped", async () => {
+    const mailbox = [
+      { id: "m1", at: first },
+      { id: "m2", at: "2026-01-15T09:01:00Z" },
+      { id: "m3", at: "2026-01-15T09:01:00Z" },
+    ];
+    const second = await runPoll({}, cursor, folderRoute(mailbox), 1);
+    expect(idsOf(second.items)).toEqual(["m2"]);
+    const third = await runPoll({}, second.state, folderRoute(mailbox), 1);
+    expect(idsOf(third.items)).toEqual(["m3"]);
+    const fourth = await runPoll({}, third.state, folderRoute(mailbox), 1);
+    expect(fourth.items).toEqual([]);
+  });
+
+  test("emails the filters leave out move the cursor without starting a run", async () => {
+    const mailbox = [
+      { id: "m2", at: "2026-01-15T09:01:00Z", from: "noreply@shop.example" },
+      { id: "m3", at: "2026-01-15T09:02:00Z", from: "Billing@Example.com", subject: "Invoice 7" },
+      { id: "m4", at: "2026-01-15T09:03:00Z", from: "billing@example.com", subject: "Hello" },
+      { id: "m5", at: "2026-01-15T09:04:00Z", from: "billing@example.com", isRead: true },
+    ];
+    const config = { from: "billing@", subject: "invoice", status: "unread", content: "headers" };
+    const second = await runPoll(config, cursor, folderRoute(mailbox));
+    expect(new URL(second.requests[0]!.url).searchParams.get("$expand")).toBeNull();
+    expect(idsOf(second.items)).toEqual(["m3"]);
+    expect(second.items[0]).not.toHaveProperty("body");
+    expect(second.state).toEqual({ since: "2026-01-15T09:04:00.000Z", ids: ["m5"] });
+  });
+
+  test("a named folder is looked up before it is read", async () => {
+    const { requests } = await runPoll({ folder: "Clients" }, cursor, (request) =>
+      request.url.includes("/messages")
+        ? { body: { value: [] } }
+        : { body: { value: [{ id: "folder-1", displayName: "Clients" }] } },
+    );
+    expect(new URL(requests.at(-1)!.url).pathname).toBe("/v1.0/me/mailFolders/folder-1/messages");
+  });
+});

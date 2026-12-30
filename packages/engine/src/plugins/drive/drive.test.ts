@@ -588,3 +588,114 @@ describe("drive hardening", () => {
     ).rejects.toThrow("without its pair");
   });
 });
+
+async function runPoll(
+  type: string,
+  config: Record<string, JsonValue>,
+  state: JsonValue,
+  route: Route,
+  limit = 20,
+) {
+  const definition = nodeOf(type);
+  const poll = definition?.trigger?.poll;
+  if (!definition || !poll) throw new Error(`${type} is not a poll trigger.`);
+  const { http, requests } = fakeHttp(route);
+  const result = await poll.poll({
+    config: definition.config.parse(config) as Record<string, unknown>,
+    installed: installedValues(),
+    http,
+    state,
+    limit,
+  } as never);
+  return { ...result, requests: requests.filter((item) => !item.url.includes("oauth2")) };
+}
+
+function listed(id: string, time: string, field = "createdTime"): JsonValue {
+  return {
+    ...fileReply,
+    id,
+    createdTime: "2026-01-01T00:00:00.000Z",
+    modifiedTime: "2026-01-01T00:00:00.000Z",
+    [field]: time,
+  };
+}
+
+function idsOf(items: JsonValue[]) {
+  return items.map((item) => (item as { id: string }).id);
+}
+
+describe("drive triggers", () => {
+  const since = "2026-01-15T09:00:00.000Z";
+
+  test("both are poll triggers that check every 5 minutes by default", () => {
+    for (const type of ["drive.new_file", "drive.file_updated"]) {
+      expect(nodeOf(type)?.trigger?.kind).toBe("poll");
+      expect(nodeOf(type)?.pollMinutes({})).toBe(5);
+    }
+  });
+
+  test("the first check starts from now and starts no run", async () => {
+    const before = Date.now();
+    const first = await runPoll("drive.new_file", {}, null, () => ({
+      body: { files: [listed("f1", "2026-01-01T00:00:00.000Z")] },
+    }));
+    expect(first.items).toEqual([]);
+    const state = first.state as { since: string; ids: string[] };
+    expect(Date.parse(state.since)).toBeGreaterThanOrEqual(before);
+    expect(state.ids).toEqual([]);
+  });
+
+  test("new file searches by creation time and hands files out once, oldest first", async () => {
+    const files = [
+      listed("f2", "2026-01-15T09:00:00.000Z"),
+      listed("f3", "2026-01-15T09:05:00.000Z"),
+      listed("f4", "2026-01-15T09:05:00.000Z"),
+    ];
+    const second = await runPoll(
+      "drive.new_file",
+      { folderId: "https://drive.google.com/drive/folders/folder-1" },
+      { since, ids: ["f2"] },
+      () => ({ body: { files } }),
+      2,
+    );
+    const query = urlOf(second.requests[0]!).searchParams;
+    expect(query.get("q")).toBe(
+      `mimeType != 'application/vnd.google-apps.folder' and trashed = false and createdTime >= '${since}' and 'folder-1' in parents`,
+    );
+    expect(query.get("orderBy")).toBe("createdTime");
+    expect(query.get("pageSize")).toBe("3");
+    expect(idsOf(second.items)).toEqual(["f3", "f4"]);
+    expect(second.items[0]).toMatchObject({ name: "report.csv", isFolder: false, size: 12 });
+    expect(second.state).toEqual({ since: "2026-01-15T09:05:00.000Z", ids: ["f3", "f4"] });
+    const third = await runPoll("drive.new_file", {}, second.state, () => ({ body: { files } }));
+    expect(third.items).toEqual([]);
+    expect(third.state).toEqual(second.state);
+  });
+
+  test("new file can watch folders, or files and folders", async () => {
+    const queryFor = async (kind: string) => {
+      const { requests } = await runPoll("drive.new_file", { kind }, { since, ids: [] }, () => ({
+        body: { files: [] },
+      }));
+      return urlOf(requests[0]!).searchParams.get("q");
+    };
+    expect(await queryFor("folders")).toStartWith(
+      "mimeType = 'application/vnd.google-apps.folder' and ",
+    );
+    expect(await queryFor("any")).toBe(`trashed = false and createdTime >= '${since}'`);
+  });
+
+  test("file updated follows the change time, for every file or for one", async () => {
+    const all = await runPoll("drive.file_updated", {}, { since, ids: [] }, () => ({
+      body: { files: [listed("f1", "2026-01-15T10:00:00.000Z", "modifiedTime")] },
+    }));
+    expect(urlOf(all.requests[0]!).searchParams.get("orderBy")).toBe("modifiedTime");
+    expect(idsOf(all.items)).toEqual(["f1"]);
+    const route: Route = () => ({ body: listed("f9", "2026-01-15T10:00:00.000Z", "modifiedTime") });
+    const one = await runPoll("drive.file_updated", { fileId: "f9" }, { since, ids: [] }, route);
+    expect(urlOf(one.requests[0]!).pathname).toEndWith("/files/f9");
+    expect(idsOf(one.items)).toEqual(["f9"]);
+    const again = await runPoll("drive.file_updated", { fileId: "f9" }, one.state, route);
+    expect(again.items).toEqual([]);
+  });
+});

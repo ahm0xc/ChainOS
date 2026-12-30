@@ -62,6 +62,27 @@ A work or school tenant can require an administrator to approve the app first. I
 
 The default scopes are `Mail.ReadWrite` and `Mail.Send`, which cover every node. `offline_access` and `User.Read` are always added. Turn on **Use custom scopes** to ask for fewer, for example `Mail.Read` for a read-only install. A node whose scope you left out fails with a message when it runs.
 
+## Trigger
+
+**New Email** starts a run for each email that arrives in a folder. The email is the trigger output, in the same shape **Get Email** returns, so later nodes can use `{{ trigger.subject }}`, `{{ trigger.body }}` or pass `{{ trigger.id }}` to **Reply to Email** and **Update Email**.
+
+| Field                | Notes                                                                        |
+| -------------------- | ---------------------------------------------------------------------------- |
+| **Folder**           | `Inbox` by default. A folder name, a path such as `Inbox/Clients`, or an id. |
+| **From contains**    | Optional. Only emails whose sender contains this text start a run.           |
+| **Subject contains** | Optional. Only emails whose subject contains this text start a run.          |
+| **Emails**           | **All new emails** or **Only unread emails**.                                |
+| **Content**          | **Full email**, or **Headers only**, which is faster and has no body.        |
+| **Body format**      | **Plain text** or **HTML**, for a full email.                                |
+| **Check every**      | 1, 5, 15, 30 or 60 minutes. 5 by default.                                    |
+
+This is a [polling trigger](/guides/workflows/triggers/#polling-triggers), so it works without a public address. ChainOS checks the folder on a timer while the workflow is published and on.
+
+- Emails that arrived before the workflow was turned on are skipped, and so are emails that arrive while it is off.
+- Only the folder you name is watched, not its subfolders. An email that a rule moves elsewhere on arrival is not seen.
+- An email that does not match the filters is passed over for good, even if it changes later, such as being marked as unread.
+- The attachments are listed, not downloaded.
+
 ## Actions
 
 | Node               | What it does                                                 |
@@ -129,8 +150,7 @@ Moving an email gives it a new ID. The result carries the new one, so use that f
 
 ## Good to know
 
-- There is no trigger for new email yet. To act on new mail, run **Search Emails** on a [schedule](/guides/workflows/triggers/#schedule-trigger) and keep track of what you have handled with [Storage](/guides/nodes/data/#storage).
-- Email attachments cannot be sent. **Get Email** lists an email's attachments but does not download them.
+- Email attachments cannot be sent. **Get Email** and **New Email** list an email's attachments but do not download them.
 - Each recipient field takes up to 100 addresses.
 - **Move to Deleted Items** is not a permanent delete. Outlook empties that folder on its own schedule.
 - Microsoft ends a connection that goes unused for 90 days, or after the account's password changes. Choose **Reconnect** on the installed plugin to sign in again.

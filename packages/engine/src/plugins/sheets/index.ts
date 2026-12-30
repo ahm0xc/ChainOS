@@ -14,6 +14,7 @@ import {
   clearOutput,
   deleteOutput,
   getRowsOutput,
+  rowOutput,
   sheetOutput,
   spreadsheetOutput,
   updateOutput,
@@ -39,6 +40,7 @@ import {
   wholeNumberOf,
 } from "./sheet.ts";
 import type { SheetInfo, Spreadsheet } from "./sheet.ts";
+import { pollChangedRows, pollRows } from "./triggers.ts";
 import { appendTo, updateIn } from "./write.ts";
 import type { Target } from "./write.ts";
 
@@ -46,6 +48,8 @@ const defaultScope = "https://www.googleapis.com/auth/spreadsheets";
 const readScope = "spreadsheets.readonly";
 const writeScope = "spreadsheets";
 const maxSheets = 50;
+
+const intervals = ["1", "5", "15", "30", "60"] as const;
 
 const pairSchema = z.object({ key: z.json(), value: z.json() });
 
@@ -163,6 +167,16 @@ const matchColumnField: FieldSpec = {
   showWhen: { field: "matchBy", equals: ["column"] },
 };
 
+const intervalField: FieldSpec = {
+  kind: "select",
+  name: "interval",
+  label: "Check every",
+  options: intervals.map((value) => ({
+    value,
+    label: value === "1" ? "1 minute" : `${value} minutes`,
+  })),
+};
+
 const rowDocs =
   "Each row is an object keyed by the column names of the header row, plus rowNumber, the row it is on in the sheet. A column of your own called rowNumber is returned as rowNumber_column.";
 
@@ -183,6 +197,33 @@ function sheetSummaryOf(spreadsheet: Spreadsheet, sheet: SheetInfo) {
     title: sheet.title,
     index: sheet.index,
     url: `https://docs.google.com/spreadsheets/d/${spreadsheet.spreadsheetId}/edit#gid=${sheet.sheetId}`,
+  };
+}
+
+function spreadsheetValidation(config: Record<string, JsonValue>) {
+  return isBlank(config.spreadsheetId) ? "Enter a spreadsheet." : null;
+}
+
+async function watchedRowsOf(
+  context: CallContext,
+  config: { spreadsheetId: JsonValue; sheet: JsonValue; headerRow: JsonValue },
+) {
+  const call = callOf(context, readScope);
+  const { spreadsheet, sheet } = await openSheet(call, config);
+  const table = await readTable(
+    call,
+    spreadsheet.spreadsheetId,
+    sheet,
+    headerRowOf(config.headerRow),
+  );
+  return {
+    sheet,
+    headers: table.headers,
+    entries: table.rows.map((row) => ({
+      position: row.rowNumber,
+      row: rowObjectOf(table.headers, row.cells, row.rowNumber),
+      isBlank: row.cells.every((cell) => textIn(cell) === ""),
+    })),
   };
 }
 
@@ -259,6 +300,77 @@ export const sheetsPlugin = definePlugin({
         account: async ({ values, http }) => accountOf(http, values),
       },
       test: async ({ values, http }) => `Connected as ${await accountOf(http, values)}.`,
+    },
+  },
+  triggers: {
+    new_row: {
+      kind: "poll",
+      label: "New Row",
+      description: "Start the workflow when a row is added to the end of a sheet.",
+      keyPrefix: "sheets_new_row",
+      install: "account",
+      docs: {
+        result: `The new row. ${rowDocs} Only rows added below the last row are noticed, and rows added while the workflow is off are skipped.`,
+      },
+      output: rowOutput,
+      sample: sheetsSamples.new_row,
+      config: z.object({
+        ...spreadsheetFields,
+        ...headerRowSchema,
+        interval: z.enum(intervals).default("5"),
+      }),
+      fields: [spreadsheetField, sheetField, headerRowField, intervalField],
+      validate: spreadsheetValidation,
+      everyMinutes: (config) => Number(config.interval),
+      poll: async (context) => {
+        const { entries } = await watchedRowsOf(context, context.config);
+        return pollRows(context.state, entries, context.limit);
+      },
+    },
+    new_or_updated_row: {
+      kind: "poll",
+      label: "New or Updated Row",
+      description:
+        "Start the workflow when a row is added to a sheet or one of its values changes.",
+      keyPrefix: "sheets_row_changed",
+      install: "account",
+      docs: {
+        result: `The row as it is now. ${rowDocs} It starts for a row added anywhere in the sheet and for a row whose values changed, and not for rows that only moved. Changes made while the workflow is off are skipped.`,
+      },
+      output: rowOutput,
+      sample: sheetsSamples.new_or_updated_row,
+      config: z.object({
+        ...spreadsheetFields,
+        ...headerRowSchema,
+        columns: z.json().default(""),
+        interval: z.enum(intervals).default("5"),
+      }),
+      fields: [
+        spreadsheetField,
+        sheetField,
+        {
+          kind: "text",
+          name: "columns",
+          label: "Columns to watch",
+          placeholder: "Status, Amount",
+          help: "Optional. Column names, separated by commas. An existing row then only starts the workflow when one of these columns changes. Leave empty to watch every column.",
+        },
+        headerRowField,
+        intervalField,
+      ],
+      validate: spreadsheetValidation,
+      everyMinutes: (config) => Number(config.interval),
+      poll: async (context) => {
+        const { sheet, headers, entries } = await watchedRowsOf(context, context.config);
+        const columns = listOf(context.config.columns);
+        const unknown = columns.find((column) => !headers.includes(column));
+        if (unknown) {
+          throw new Error(
+            `${sheet.title} has no column called ${unknown}. The header row has: ${headers.filter(Boolean).join(", ") || "nothing"}.`,
+          );
+        }
+        return pollChangedRows(context.state, entries, columns, context.limit);
+      },
     },
   },
   actions: {

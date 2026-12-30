@@ -48,6 +48,25 @@ While your Google app is in **Testing**, Google ends the connection after 7 days
 
 ::
 
+## Triggers
+
+| Node             | Starts the workflow when                            |
+| ---------------- | --------------------------------------------------- |
+| **New File**     | A file or folder is added to Drive.                 |
+| **File Updated** | A file is created or its content or details change. |
+
+Both are [polling triggers](/guides/workflows/triggers/#polling-triggers). **Check every** sets how often ChainOS looks, from 1 to 60 minutes.
+
+Each run gets the file as `trigger`, in the same shape **Get File** returns. The content is not downloaded. Add a **Download File** node with `{{ trigger.id }}` to read it.
+
+- **Folder ID** limits either trigger to files directly inside one folder. Files in its subfolders are not included.
+- **New File** watches files by default. **Watch for** switches it to folders, or to both.
+- **File Updated** can watch one **File ID** instead of all files.
+- **File Updated** also starts for a file that was just created, and it starts again on every check while someone keeps editing. A longer **Check every** gives fewer runs for one editing session.
+- Without a folder, the triggers see every file the account can open, including files in shared drives.
+- A file moved into a folder is not new, because Drive keeps the date it was first created.
+- Files added or changed while the workflow is off are skipped.
+
 ## Actions
 
 | Node                    | What it does                                                     |

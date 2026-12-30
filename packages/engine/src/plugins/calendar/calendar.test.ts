@@ -710,3 +710,234 @@ describe("calendar concurrent attendee changes", () => {
     expect(writes).toBe(2);
   });
 });
+
+async function runPoll(
+  type: string,
+  config: Record<string, JsonValue>,
+  state: JsonValue,
+  route: Route,
+  limit = 20,
+) {
+  const definition = nodeOf(type);
+  const poll = definition?.trigger?.poll;
+  if (!definition || !poll) throw new Error(`${type} is not a poll trigger.`);
+  const { http, requests } = fakeHttp(route);
+  const result = await poll.poll({
+    config: definition.config.parse(config) as Record<string, unknown>,
+    installed: installedValues(),
+    http,
+    state,
+    limit,
+  } as never);
+  return { ...result, requests: requests.filter((item) => !item.url.includes("oauth2")) };
+}
+
+function changed(id: string, created: string, updated: string, status = "confirmed"): JsonValue {
+  return { id, status, summary: `Event ${id}`, created, updated };
+}
+
+function idsOf(items: JsonValue[]) {
+  return items.map((item) => (item as { id: string }).id);
+}
+
+function queryOf(request: PluginHttpRequest | undefined) {
+  return new URL(request!.url).searchParams;
+}
+
+function minutesFromNow(minutes: number) {
+  return new Date(Date.now() + minutes * 60_000).toISOString();
+}
+
+describe("calendar change triggers", () => {
+  const types = ["calendar.new_event", "calendar.event_updated", "calendar.event_cancelled"];
+  const recent = () => minutesFromNow(-30);
+  const at = (minutes: number) => minutesFromNow(-20 + minutes);
+
+  test("all are poll triggers and the first check starts from now with no run", async () => {
+    for (const type of [...types, "calendar.event_start"]) {
+      expect(nodeOf(type)?.trigger?.kind).toBe("poll");
+      expect(nodeOf(type)?.pollMinutes({ interval: "15" })).toBe(15);
+    }
+    const before = Date.now();
+    const first = await runPoll("calendar.new_event", {}, null, () => ({
+      body: { items: [changed("e1", at(0), at(0))] },
+    }));
+    expect(first.items).toEqual([]);
+    expect(Date.parse((first.state as { since: string }).since)).toBeGreaterThanOrEqual(before);
+    expect(queryOf(first.requests[0]).get("maxResults")).toBe("1");
+  });
+
+  test("each trigger picks its own events out of the changes since the cursor", async () => {
+    const since = recent();
+    const items = [
+      changed("old", minutesFromNow(-9000), at(1)),
+      changed("new", at(2), at(3)),
+      changed("gone", minutesFromNow(-9000), at(4), "cancelled"),
+    ];
+    const run = (type: string) =>
+      runPoll(type, { calendarId: "team@example.com", query: "sync" }, { since, ids: [] }, () => ({
+        body: { items },
+      }));
+    const added = await run("calendar.new_event");
+    const query = queryOf(added.requests[0]);
+    expect(new URL(added.requests[0]!.url).pathname).toEndWith(
+      "/calendars/team%40example.com/events",
+    );
+    expect(query.get("updatedMin")).toBe(since);
+    expect(query.get("orderBy")).toBe("updated");
+    expect(query.get("showDeleted")).toBe("true");
+    expect(query.get("q")).toBe("sync");
+    expect(idsOf(added.items)).toEqual(["new"]);
+    expect(added.state).toEqual({ since: (items[1] as { created: string }).created, ids: ["new"] });
+    const updated = await run("calendar.event_updated");
+    expect(idsOf(updated.items)).toEqual(["old", "new"]);
+    expect(updated.state).toEqual({
+      since: (items[1] as { updated: string }).updated,
+      ids: ["new"],
+    });
+    const cancelled = await run("calendar.event_cancelled");
+    expect(idsOf(cancelled.items)).toEqual(["gone"]);
+    expect(cancelled.items[0]).toMatchObject({ status: "cancelled" });
+  });
+
+  test("an event is handed out once, and again only after it changes", async () => {
+    const since = recent();
+    const items = [changed("e1", at(0), at(1))];
+    const route: Route = () => ({ body: { items } });
+    const second = await runPoll("calendar.event_updated", {}, { since, ids: [] }, route);
+    expect(idsOf(second.items)).toEqual(["e1"]);
+    const third = await runPoll("calendar.event_updated", {}, second.state, route);
+    expect(third.items).toEqual([]);
+    expect(third.state).toEqual(second.state);
+    items[0] = changed("e1", at(0), at(5));
+    const fourth = await runPoll("calendar.event_updated", {}, third.state, route);
+    expect(idsOf(fourth.items)).toEqual(["e1"]);
+    const created = await runPoll("calendar.new_event", {}, { since, ids: [] }, route);
+    expect(idsOf(created.items)).toEqual(["e1"]);
+    const edited = await runPoll("calendar.new_event", {}, created.state, route);
+    expect(edited.items).toEqual([]);
+  });
+
+  test("new events past the limit are handed out on the next check, oldest first", async () => {
+    const since = recent();
+    const items = [
+      changed("b", at(2), at(2)),
+      changed("a", at(1), at(6)),
+      changed("c", at(3), at(3)),
+    ];
+    const route: Route = () => ({ body: { items } });
+    const second = await runPoll("calendar.new_event", {}, { since, ids: [] }, route, 2);
+    expect(idsOf(second.items)).toEqual(["a", "b"]);
+    const third = await runPoll("calendar.new_event", {}, second.state, route, 2);
+    expect(idsOf(third.items)).toEqual(["c"]);
+  });
+
+  test("further pages are read while more changes are wanted", async () => {
+    const since = recent();
+    const { items, requests } = await runPoll(
+      "calendar.event_updated",
+      {},
+      { since, ids: [] },
+      (request): Reply =>
+        queryOf(request).get("pageToken") === "next"
+          ? { body: { items: [changed("e2", at(2), at(2))] } }
+          : { body: { items: [changed("e1", at(1), at(1))], nextPageToken: "next" } },
+    );
+    expect(requests).toHaveLength(2);
+    expect(idsOf(items)).toEqual(["e1", "e2"]);
+  });
+
+  test("a cursor that falls far behind is moved up, and one Google refuses starts over", async () => {
+    const stale = { since: "2026-01-01T00:00:00.000Z", ids: ["e1"] };
+    const before = Date.now();
+    const idle = await runPoll("calendar.event_updated", {}, stale, () => ({
+      body: { items: [] },
+    }));
+    const moved = Date.parse((idle.state as { since: string }).since);
+    expect(moved).toBeGreaterThanOrEqual(before - 24 * 60 * 60_000);
+    expect(moved).toBeLessThan(before);
+    expect((idle.state as { ids: string[] }).ids).toEqual([]);
+    const refused = await runPoll("calendar.event_updated", {}, stale, () => ({
+      status: 410,
+      body: {
+        error: { message: "The requested minimum modification time lies too far in the past." },
+      },
+    }));
+    expect(refused.items).toEqual([]);
+    expect(Date.parse((refused.state as { since: string }).since)).toBeGreaterThanOrEqual(before);
+  });
+});
+
+describe("calendar event start trigger", () => {
+  const type = "calendar.event_start";
+
+  function starting(id: string, minutes: number, extra: Record<string, JsonValue> = {}): JsonValue {
+    return {
+      id,
+      status: "confirmed",
+      start: { dateTime: minutesFromNow(minutes) },
+      end: { dateTime: minutesFromNow(minutes + 30) },
+      ...extra,
+    };
+  }
+
+  test("the first check skips what is already within reach", async () => {
+    const before = Date.now();
+    const first = await runPoll(type, { minutesBefore: "10" }, null, () => ({ body: {} }));
+    expect(first.items).toEqual([]);
+    const since = Date.parse((first.state as { since: string }).since);
+    expect(since).toBeGreaterThanOrEqual(before + 10 * 60_000);
+    expect(since).toBeLessThan(before + 11 * 60_000);
+  });
+
+  test("events that come within reach start one run each, in start order", async () => {
+    const since = minutesFromNow(5);
+    const items = [
+      starting("running", -60),
+      starting("soon", 8),
+      starting("allday", 9, { start: { date: "2026-01-16" } }),
+      starting("off", 10, { status: "cancelled" }),
+      starting("later", 12),
+    ];
+    const before = Date.now();
+    const second = await runPoll(type, { minutesBefore: "15" }, { since, ids: [] }, () => ({
+      body: { items },
+    }));
+    const query = queryOf(second.requests[0]);
+    expect(query.get("timeMin")).toBe(since);
+    expect(Date.parse(query.get("timeMax")!)).toBeGreaterThanOrEqual(before + 15 * 60_000);
+    expect(query.get("singleEvents")).toBe("true");
+    expect(query.get("orderBy")).toBe("startTime");
+    expect(idsOf(second.items)).toEqual(["soon", "later"]);
+    const third = await runPoll(type, { minutesBefore: "15" }, second.state, () => ({
+      body: { items },
+    }));
+    expect(third.items).toEqual([]);
+    expect(third.state).toEqual(second.state);
+  });
+
+  test("starts missed by more than an hour are dropped", async () => {
+    const before = Date.now();
+    const { items, state, requests } = await runPoll(
+      type,
+      { minutesBefore: "0" },
+      { since: minutesFromNow(-600), ids: ["x"] },
+      () => ({ body: { items: [starting("missed", -300), starting("late", -20)] } }),
+    );
+    expect(Date.parse(queryOf(requests[0]).get("timeMin")!)).toBeGreaterThanOrEqual(
+      before - 60 * 60_000,
+    );
+    expect(idsOf(items)).toEqual(["late"]);
+    expect((state as { ids: string[] }).ids).toEqual(["late"]);
+  });
+
+  test("minutes before must be a whole number in range", async () => {
+    const state = { since: minutesFromNow(0), ids: [] };
+    await expect(runPoll(type, { minutesBefore: "soon" }, state, () => ({}))).rejects.toThrow(
+      "whole number from 0 to 1440",
+    );
+    await expect(runPoll(type, { minutesBefore: "2000" }, state, () => ({}))).rejects.toThrow(
+      "whole number from 0 to 1440",
+    );
+  });
+});

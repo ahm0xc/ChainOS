@@ -48,6 +48,27 @@ While your Google app is in **Testing**, Google ends the connection after 7 days
 
 ::
 
+## Triggers
+
+| Node                | Starts the workflow when                              |
+| ------------------- | ----------------------------------------------------- |
+| **New Event**       | An event is added to a calendar.                      |
+| **Event Updated**   | An event is created or changed.                       |
+| **Event Cancelled** | An event is cancelled or deleted.                     |
+| **Event Start**     | An event is a chosen number of minutes from starting. |
+
+All four are [polling triggers](/guides/workflows/triggers/#polling-triggers). **Check every** sets how often ChainOS looks, from 1 to 60 minutes.
+
+Each run gets the event as `trigger`, in the same shape **Get Event** returns, so later nodes can use `{{ trigger.summary }}`, `{{ trigger.start }}` or pass `{{ trigger.id }}` to **Update Event**.
+
+- **Calendar** is your primary calendar unless you give another calendar's id.
+- **Search** keeps only events with that text in the title, description, location or guests.
+- **New Event**, **Event Updated** and **Event Cancelled** treat a repeating event as one event. They start one run for the series, not one for each time it repeats.
+- **Event Updated** also starts for an event that was just created, and when a guest answers the invitation.
+- **Event Cancelled** gets what Google keeps of the event, with `status` set to `cancelled`. Some fields can be empty.
+- **Event Start** starts each time a repeating event repeats. **Minutes before** is 15 by default and 1440 at most. Because the calendar is checked on a timer, a run can start up to one check late, so pick a short **Check every** when the timing matters. All-day events start nothing.
+- Events added or changed while the workflow is off are skipped. **Event Start** skips events that began more than an hour ago.
+
 ## Actions
 
 | Node                   | What it does                                               |
@@ -80,7 +101,6 @@ Set **Google Meet** to **Add a Google Meet link** to generate a Meet link on the
 
 ## Good to know
 
-- There is no trigger for calendar changes yet. To act on new or upcoming events, run **List Events** on a [schedule](/guides/workflows/triggers/#schedule-trigger) and track handled events in [Storage](/guides/nodes/data/#storage).
 - **List Events** returns up to 250 events per call. When `hasMore` is `true`, pass `nextPageToken` into **Page token** on the next call.
 - Sorting **List Events** by start time requires expanding recurring events.
 - **Check Availability** checks up to 50 calendars per request.

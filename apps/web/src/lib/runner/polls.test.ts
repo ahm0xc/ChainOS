@@ -59,7 +59,39 @@ const inboxPlugin = definePlugin({
   },
 });
 
-const registry = createRegistry([corePlugin, inboxPlugin]);
+const vaultPlugin = definePlugin({
+  id: "vault",
+  name: "Vault",
+  description: "A plugin used only by these tests.",
+  icon: "Flask",
+  hosts: [],
+  installs: {
+    account: {
+      label: "Vault account",
+      setupGuide: "/plugins/vault/",
+      setup: { steps: [] },
+      fields: [{ kind: "secret", name: "refreshToken", label: "Refresh token" }],
+    },
+  },
+  triggers: {
+    rotated: {
+      kind: "poll",
+      label: "Rotated",
+      description: "Replaces its refresh token on every check.",
+      keyPrefix: "rotated",
+      install: "account",
+      config: z.object({}),
+      fields: [],
+      poll: async ({ installed, saveInstalled }) => {
+        const token = installed?.refreshToken ?? "";
+        await saveInstalled?.({ refreshToken: `${token}+` });
+        return { items: [], state: token };
+      },
+    },
+  },
+});
+
+const registry = createRegistry([corePlugin, inboxPlugin, vaultPlugin]);
 const projectId = uuidv7();
 
 function node(id: string, type: string, config: Record<string, JsonValue> = {}): GraphNode {
@@ -236,5 +268,28 @@ describe("poll triggers", () => {
       .where(eq(schema.workflow.id, workflowId));
     await syncSchedules(workflowId, registry);
     expect(await rowOf(workflowId)).toBeNull();
+  });
+
+  test("a check can save a credential the service replaced", async () => {
+    const { installedValuesOf, saveConnectedPlugin } = await import("~/lib/plugins/service");
+    const install = registry.nodeOf("vault.rotated")!.install;
+    const { id } = await saveConnectedPlugin({
+      projectId,
+      installedPluginId: null,
+      plugin: "vault",
+      type: "account",
+      name: "Vault",
+      values: { refreshToken: "first" },
+    });
+    const workflowId = await createWorkflow({
+      nodes: [node("vault", "vault.rotated", { plugin: id })],
+      edges: [],
+    });
+    await runDueSchedules(new Date(), registry);
+    expect((await rowOf(workflowId))?.poll).toMatchObject({ state: "first", error: null });
+    expect(await installedValuesOf(projectId, install, id)).toEqual({ refreshToken: "first+" });
+    await tick();
+    expect((await rowOf(workflowId))?.poll?.state).toBe("first+");
+    expect(await installedValuesOf(projectId, install, id)).toEqual({ refreshToken: "first++" });
   });
 });
