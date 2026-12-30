@@ -29,10 +29,27 @@ export const coreSamples = {
         host: "chainos.example.com",
         "user-agent": "curl/8.7.1",
         accept: "*/*",
-        ...(method === "GET" ? {} : { "content-type": "application/json", "content-length": "51" }),
+        ...(method === "GET" || method === "HEAD"
+          ? {}
+          : { "content-type": "application/json", "content-length": "51" }),
       },
       query: { source: "website" },
-      body: method === "GET" ? null : { email: "jane@example.com", plan: "pro", seats: 3 },
+      body:
+        method === "GET" || method === "HEAD"
+          ? null
+          : { email: "jane@example.com", plan: "pro", seats: 3 },
+      ...(config.rawBody === "yes"
+        ? {
+            rawBody:
+              method === "GET" || method === "HEAD"
+                ? ""
+                : '{"email":"jane@example.com","plan":"pro","seats":3}',
+          }
+        : {}),
+      ...(config.files === "yes" ? { files: {} } : {}),
+      ...(config.auth === "jwt"
+        ? { jwt: { sub: "user_123", iss: "example", exp: 1768467600 } }
+        : {}),
     };
   },
   schedule_trigger: (config: ConfigOf<"schedule_trigger">): JsonValue => {

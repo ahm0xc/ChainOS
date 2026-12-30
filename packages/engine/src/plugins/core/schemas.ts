@@ -4,6 +4,41 @@ export const pairSchema = z.object({ key: z.string(), value: z.string() });
 
 export const httpMethods = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 
+export const webhookMethods = ["ANY", ...httpMethods, "HEAD"] as const;
+export const webhookAuthTypes = ["none", "basic", "header", "jwt", "hmac"] as const;
+export const webhookRespondModes = ["immediately", "finished", "node"] as const;
+export const jwtAlgorithms = [
+  "HS256",
+  "HS384",
+  "HS512",
+  "RS256",
+  "RS384",
+  "RS512",
+  "PS256",
+  "PS384",
+  "PS512",
+  "ES256",
+  "ES384",
+  "ES512",
+] as const;
+export const hmacAlgorithms = ["sha256", "sha1", "sha512"] as const;
+export const hmacEncodings = ["hex", "base64"] as const;
+
+const secretReferencePattern = /^\{\{\s*secrets\.([A-Z_][A-Z0-9_]*)\s*\}\}$/;
+
+export function secretNameOf(value: string) {
+  return secretReferencePattern.exec(value.trim())?.[1] ?? null;
+}
+
+// A credential is never written into the workflow. The field holds the name of a project secret.
+const secretReference = z
+  .string()
+  .refine(
+    (value) => value.trim() === "" || secretNameOf(value) !== null,
+    "Use a project secret here, like {{ secrets.WEBHOOK_SECRET }}.",
+  )
+  .default("");
+
 export const formFieldTypes = [
   "text",
   "email",
@@ -36,8 +71,30 @@ export const coreConfigSchemas = {
   }),
   error_trigger: z.object({}),
   webhook_trigger: z.object({
-    method: z.enum(["ANY", ...httpMethods]).default("ANY"),
-    respond: z.enum(["immediately", "node"]).default("immediately"),
+    method: z.enum(webhookMethods).default("ANY"),
+    respond: z.enum(webhookRespondModes).default("immediately"),
+    responseCode: z.string().default(""),
+    responseHeaders: z.array(pairSchema).max(20).default([]),
+    responseBody: z.string().max(100_000).default(""),
+    auth: z.enum(webhookAuthTypes).default("none"),
+    authUsername: z.string().max(256).default(""),
+    authPassword: secretReference,
+    authHeaderName: z.string().max(256).default(""),
+    authHeaderValue: secretReference,
+    jwtAlgorithm: z.enum(jwtAlgorithms).default("HS256"),
+    jwtKey: secretReference,
+    jwtIssuer: z.string().max(512).default(""),
+    jwtAudience: z.string().max(512).default(""),
+    hmacSecret: secretReference,
+    hmacHeader: z.string().max(256).default(""),
+    hmacAlgorithm: z.enum(hmacAlgorithms).default("sha256"),
+    hmacEncoding: z.enum(hmacEncodings).default("hex"),
+    hmacPrefix: z.string().max(64).default(""),
+    ipAllowlist: z.string().max(4000).default(""),
+    allowedOrigins: z.string().max(4000).default(""),
+    ignoreBots: z.enum(["no", "yes"]).default("no"),
+    files: z.enum(["no", "yes"]).default("no"),
+    rawBody: z.enum(["no", "yes"]).default("no"),
   }),
   form_trigger: z.object({
     title: z.string().default("Submit a response"),

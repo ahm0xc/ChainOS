@@ -1,23 +1,48 @@
 import { createPluginContext } from "@repo/engine";
 import type { JsonValue, WorkflowGraph } from "@repo/engine/graph";
-import type { WebhookParseResult } from "@repo/engine/plugins";
+import type { WebhookAccess, WebhookParseResult } from "@repo/engine/plugins";
 import { installedPluginField, nodeOf } from "@repo/engine/registry";
-import { eq } from "drizzle-orm";
+import { getRequestIP } from "@tanstack/react-start/server";
+import { and, eq, inArray } from "drizzle-orm";
 
 import { env } from "~/env";
 import { isRunLimitError } from "~/lib/billing/limits";
+import { binaryDataConfig } from "~/lib/binary-data/config";
+import { createRunFiles, deleteRunFiles } from "~/lib/binary-data/run-files";
+import { decryptSecret } from "~/lib/crypto";
 import { db } from "~/lib/db";
-import { project, workflow, workflowSnapshot, workflowTrigger } from "~/lib/db/schema";
+import { project, secret, workflow, workflowSnapshot, workflowTrigger } from "~/lib/db/schema";
 import { uuidv7 } from "~/lib/id";
 import { installedValuesOf } from "~/lib/plugins/service";
 
 import { claimDelivery, releaseDelivery } from "./deliveries";
+import { withoutFileData } from "./file-data";
 import { finishHeldRequest, hasTestListener, holdRequest, takeTestListener } from "./held-requests";
 import { createProjectStorage } from "./host";
 import { engineLimits } from "./limits";
+import { isUploadError } from "./multipart";
 import { activationStateOf } from "./plugin-webhooks";
 import { enqueueIfRoom, hasQueueRoom } from "./queue";
 import { upsertSnapshot } from "./snapshots";
+import {
+  callerIpOf,
+  checkCaller,
+  corsHeadersOf,
+  isAllowedIp,
+  isBot,
+  isSignedBy,
+  preflightHeadersOf,
+  secretNamesOf,
+  signedStream,
+  signerOf,
+} from "./webhook-access";
+import { carriesFiles, readWebhookBody } from "./webhook-body";
+
+export { parseBody } from "./webhook-body";
+
+export type WebhookOptions = { trustedProxies?: number; remoteAddress?: string };
+
+const anyMethods = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 
 const holdTimeoutMs = 30_000;
 
@@ -35,12 +60,51 @@ function queueFull() {
 
 // These addresses are on the app's own origin, so a browser sends the session cookie of whoever
 // opens one. Only a trigger with an installed plugin, which checks the caller, reads Authorization.
-export function inboundHeadersOf(request: Request, keepAuthorization = false) {
+export function inboundHeadersOf(
+  request: Request,
+  keepAuthorization = false,
+  alsoRemove: string[] = [],
+) {
   const headers = new Headers(request.headers);
   headers.delete("cookie");
   headers.delete("proxy-authorization");
   if (!keepAuthorization) headers.delete("authorization");
+  for (const name of alsoRemove) headers.delete(name);
   return Object.fromEntries(headers.entries());
+}
+
+// One answer for every failed check, so a caller cannot tell a wrong password from a missing one.
+function unauthorized() {
+  return reply(401, { error: "Unauthorized." });
+}
+
+function forbidden() {
+  return reply(403, { error: "Forbidden." });
+}
+
+function socketAddress() {
+  try {
+    return getRequestIP();
+  } catch {
+    return undefined;
+  }
+}
+
+async function secretsFor(projectId: string, names: string[]) {
+  const secrets: Record<string, string> = {};
+  if (names.length === 0) return secrets;
+  const rows = await db
+    .select({ name: secret.name, valueEncrypted: secret.valueEncrypted })
+    .from(secret)
+    .where(and(eq(secret.projectId, projectId), inArray(secret.name, names)));
+  for (const row of rows) {
+    try {
+      secrets[row.name] = decryptSecret(row.valueEncrypted);
+    } catch {
+      continue;
+    }
+  }
+  return secrets;
 }
 
 function notFound() {
@@ -64,18 +128,6 @@ export async function readLimited(request: Request, limitBytes: number) {
     chunks.push(value);
   }
   return new TextDecoder().decode(Buffer.concat(chunks));
-}
-
-export function parseBody(text: string, contentType: string): JsonValue {
-  if (!text) return null;
-  if (contentType.toLowerCase().includes("application/x-www-form-urlencoded")) {
-    return Object.fromEntries(new URLSearchParams(text));
-  }
-  try {
-    return JSON.parse(text) as JsonValue;
-  } catch {
-    return text;
-  }
 }
 
 const blockedHeaders = [
@@ -112,7 +164,17 @@ export function responseOf(status: number, authored: Record<string, string>, bod
   return Response.json(body, { status, headers });
 }
 
-export async function handleWebhook(request: Request, token: string, mode: "live" | "test") {
+function hasAuthoredReply(access: WebhookAccess) {
+  const { status, headers, body } = access.response;
+  return status !== null || body !== "" || Object.keys(headers).length > 0;
+}
+
+export async function handleWebhook(
+  request: Request,
+  token: string,
+  mode: "live" | "test",
+  options: WebhookOptions = {},
+) {
   if (mode === "test" && !hasTestListener(token)) return notFound();
 
   const [found] = await db
@@ -142,76 +204,202 @@ export async function handleWebhook(request: Request, token: string, mode: "live
   const definition = node ? nodeOf(node.type) : null;
   const webhook = definition?.trigger?.webhook;
   if (!node || !definition || !webhook) return notFound();
-  const config = definition.config.parse(node.config);
+  const parsedConfig = definition.config.safeParse(node.config);
+  if (!parsedConfig.success) {
+    return reply(503, {
+      error: "The settings of this webhook are not valid. Fix them in the workflow.",
+    });
+  }
+  const config = parsedConfig.data;
   const method = webhook.method?.(config) ?? "ANY";
+  const access = webhook.access?.(config) ?? null;
+  const accepted = method === "ANY" ? anyMethods : [method];
 
-  if (method !== "ANY" && method !== request.method) {
+  if (access && access.allowedIps.length > 0) {
+    const address = callerIpOf(
+      request,
+      options.trustedProxies ?? env.TRUSTED_PROXY_COUNT,
+      options.remoteAddress ?? socketAddress(),
+    );
+    if (!isAllowedIp(address, access.allowedIps)) return forbidden();
+  }
+
+  const cors = access ? corsHeadersOf(request, access.allowedOrigins) : {};
+  if (request.method === "OPTIONS") {
+    const isAllowedOrigin = "Access-Control-Allow-Origin" in cors;
+    return new Response(null, {
+      status: 204,
+      headers: {
+        Allow: [...accepted, "OPTIONS"].join(", "),
+        ...cors,
+        ...(isAllowedOrigin ? preflightHeadersOf(request, accepted) : {}),
+      },
+    });
+  }
+
+  const response = await admit(request, token, mode, {
+    found: { ...found, graph },
+    node,
+    definition,
+    webhook,
+    config,
+    access,
+    accepted,
+  });
+  for (const [name, value] of Object.entries(cors)) response.headers.set(name, value);
+  if (request.method !== "HEAD") return response;
+  return new Response(null, { status: response.status, headers: response.headers });
+}
+
+type Admission = {
+  found: {
+    triggerId: string;
+    activation: (typeof workflowTrigger.$inferSelect)["activation"];
+    workflowId: string;
+    projectId: string;
+    publishedSnapshotId: string | null;
+    graph: WorkflowGraph;
+  };
+  node: WorkflowGraph["nodes"][number];
+  definition: NonNullable<ReturnType<typeof nodeOf>>;
+  webhook: NonNullable<NonNullable<ReturnType<typeof nodeOf>>["trigger"]>["webhook"] & {};
+  config: Record<string, unknown>;
+  access: WebhookAccess | null;
+  accepted: string[];
+};
+
+async function admit(
+  request: Request,
+  token: string,
+  mode: "live" | "test",
+  { found, node, definition, webhook, config, access, accepted }: Admission,
+) {
+  if (access?.ignoreBots && isBot(request)) return forbidden();
+
+  if (!accepted.includes(request.method)) {
+    const only = accepted.length === 1 ? accepted[0] : null;
     return reply(
       405,
-      { error: `This webhook only accepts ${method} requests.` },
-      { Allow: method },
+      {
+        error: only
+          ? `This webhook only accepts ${only} requests.`
+          : `This webhook does not accept ${request.method} requests.`,
+      },
+      { Allow: accepted.join(", ") },
     );
   }
 
-  const text = await readLimited(request, env.WEBHOOK_BODY_LIMIT_KB * 1024);
-  if (text === null) {
-    return reply(413, {
-      error: `The request body is larger than ${env.WEBHOOK_BODY_LIMIT_KB} KB.`,
-    });
+  const auth = access?.auth ?? { type: "none" };
+  const secrets =
+    auth.type === "none" ? {} : await secretsFor(found.projectId, secretNamesOf(auth));
+  const caller = checkCaller(request, auth, secrets);
+  if (!caller.ok) return unauthorized();
+  const signer = auth.type === "hmac" ? signerOf(auth, secrets) : null;
+  if (auth.type === "hmac" && !signer) return unauthorized();
+
+  const acceptFiles = access?.acceptFiles ?? false;
+  // A request with files is turned away before they are stored when there is no room to run it.
+  if (carriesFiles(request, acceptFiles) && !(await hasQueueRoom(found.workflowId))) {
+    return queueFull();
   }
 
-  const url = new URL(request.url);
-  let installed: Record<string, string> | null = null;
-  if (definition.install) {
-    const installedPluginId = String(node.config[installedPluginField] ?? "");
-    installed = await installedValuesOf(found.projectId, definition.install, installedPluginId);
-    if (!installed) {
-      return reply(503, { error: "This webhook has no plugin. Choose one in the workflow." });
-    }
-  }
-  let parsed: WebhookParseResult;
-  try {
-    parsed = await webhook.parse({
-      request: {
-        method: request.method,
-        url: new URL(`${url.pathname}${url.search}`, env.BETTER_AUTH_URL).toString(),
-        headers: inboundHeadersOf(request, Boolean(definition.install)),
-        query: Object.fromEntries(url.searchParams.entries()),
-        body: parseBody(text, request.headers.get("content-type") ?? ""),
-        text,
-      },
-      config,
-      installed,
-      state: activationStateOf(found.activation),
-    });
-  } catch (error) {
-    return reply(400, {
-      error: error instanceof Error ? error.message : "The request was rejected.",
-    });
-  }
-  if (!("payload" in parsed)) {
-    if (parsed.store) {
-      const { storage } = createPluginContext({
-        plugin: definition.plugin,
-        host: { storage: createProjectStorage(found.projectId) },
-        limits: engineLimits(),
-      });
-      await storage.set(parsed.store.key, parsed.store.value);
-    }
-    return responseOf(parsed.response.status, parsed.response.headers, parsed.response.body);
-  }
-  const payload: JsonValue = parsed.payload;
-  const answer = parsed.response;
-
-  const dedupeKey = mode === "live" ? parsed.dedupeKey : undefined;
-  if (dedupeKey && !(await claimDelivery(found.projectId, found.triggerId, dedupeKey))) {
-    return answer
-      ? responseOf(answer.status, answer.headers, answer.body)
-      : reply(200, { duplicate: true });
-  }
-
+  const runId = uuidv7();
+  const owner = { projectId: found.projectId, runId };
+  let hasStoredFiles = false;
   let started = false;
+  let dedupeKey: string | undefined;
+
   try {
+    let received;
+    try {
+      received = await readWebhookBody(
+        request,
+        request.body && signer ? signedStream(request.body, signer) : request.body,
+        {
+          acceptFiles,
+          limits: {
+            textBytes: env.WEBHOOK_BODY_LIMIT_KB * 1024,
+            fileBytes: binaryDataConfig().maxFileBytes,
+          },
+          store: createRunFiles(owner),
+          onStored: () => {
+            hasStoredFiles = true;
+          },
+        },
+      );
+    } catch (error) {
+      if (isUploadError(error) && error.status < 500) {
+        return reply(error.status, { error: error.message });
+      }
+      console.error(`Could not keep the files sent to webhook trigger ${found.triggerId}`, error);
+      return reply(500, { error: "The files in the request could not be kept." });
+    }
+    if (received === null) {
+      return reply(413, {
+        error: `The request body is larger than ${env.WEBHOOK_BODY_LIMIT_KB} KB.`,
+      });
+    }
+    if (auth.type === "hmac" && signer && !isSignedBy(request, auth, signer)) {
+      return unauthorized();
+    }
+
+    const url = new URL(request.url);
+    let installed: Record<string, string> | null = null;
+    if (definition.install) {
+      const installedPluginId = String(node.config[installedPluginField] ?? "");
+      installed = await installedValuesOf(found.projectId, definition.install, installedPluginId);
+      if (!installed) {
+        return reply(503, { error: "This webhook has no plugin. Choose one in the workflow." });
+      }
+    }
+    let parsed: WebhookParseResult;
+    try {
+      parsed = await webhook.parse({
+        request: {
+          method: request.method,
+          url: new URL(`${url.pathname}${url.search}`, env.BETTER_AUTH_URL).toString(),
+          headers: inboundHeadersOf(
+            request,
+            Boolean(definition.install),
+            auth.type === "header" ? [auth.name] : [],
+          ),
+          query: Object.fromEntries(url.searchParams.entries()),
+          body: received.body,
+          text: received.text,
+          ...(received.files ? { files: received.files } : {}),
+          ...(caller.claims === undefined ? {} : { claims: caller.claims }),
+        },
+        config,
+        installed,
+        state: activationStateOf(found.activation),
+      });
+    } catch (error) {
+      return reply(400, {
+        error: error instanceof Error ? error.message : "The request was rejected.",
+      });
+    }
+    if (!("payload" in parsed)) {
+      if (parsed.store) {
+        const { storage } = createPluginContext({
+          plugin: definition.plugin,
+          host: { storage: createProjectStorage(found.projectId) },
+          limits: engineLimits(),
+        });
+        await storage.set(parsed.store.key, parsed.store.value);
+      }
+      return responseOf(parsed.response.status, parsed.response.headers, parsed.response.body);
+    }
+    const payload: JsonValue = parsed.payload;
+    const answer = parsed.response;
+
+    dedupeKey = mode === "live" ? parsed.dedupeKey : undefined;
+    if (dedupeKey && !(await claimDelivery(found.projectId, found.triggerId, dedupeKey))) {
+      dedupeKey = undefined;
+      return answer
+        ? responseOf(answer.status, answer.headers, answer.body)
+        : reply(200, { duplicate: true });
+    }
+
     // A live request is admitted by enqueueIfRoom alone. A test request is checked here first,
     // so that a full queue does not use up the listener.
     if (mode === "test" && !(await hasQueueRoom(found.workflowId))) return queueFull();
@@ -221,10 +409,9 @@ export async function handleWebhook(request: Request, token: string, mode: "live
 
     const snapshotId =
       mode === "test"
-        ? (await upsertSnapshot(found.workflowId, graph)).id
+        ? (await upsertSnapshot(found.workflowId, found.graph)).id
         : (found.publishedSnapshotId as string);
 
-    const runId = uuidv7();
     const held = webhook.respondsLater?.(config) ? holdRequest(runId, holdTimeoutMs) : null;
     try {
       started = await enqueueIfRoom(runId, {
@@ -251,9 +438,15 @@ export async function handleWebhook(request: Request, token: string, mode: "live
     testListener?.(runId);
 
     if (!held) {
-      return answer
-        ? responseOf(answer.status, answer.headers, answer.body)
-        : reply(202, { runId });
+      if (answer) return responseOf(answer.status, answer.headers, answer.body);
+      if (access && hasAuthoredReply(access)) {
+        return responseOf(
+          access.response.status ?? 202,
+          access.response.headers,
+          access.response.body || { runId },
+        );
+      }
+      return reply(202, { runId });
     }
 
     const outcome = await held;
@@ -263,11 +456,24 @@ export async function handleWebhook(request: Request, token: string, mode: "live
     if (outcome.kind === "timeout") {
       return reply(504, { error: "The workflow did not reply within 30 seconds.", runId });
     }
-    return reply(200, { runId, status: outcome.status });
+    if (access?.respond !== "finished") return reply(200, { runId, status: outcome.status });
+    if (outcome.status === "success") {
+      return responseOf(
+        access.response.status ?? 200,
+        access.response.headers,
+        withoutFileData(outcome.output),
+      );
+    }
+    return reply(outcome.status === "waiting" ? 202 : 500, { runId, status: outcome.status });
   } finally {
     // A delivery that started no run is forgotten, so that the sender's retry is not skipped.
     if (dedupeKey && !started) {
       await releaseDelivery(found.projectId, found.triggerId, dedupeKey);
+    }
+    if (hasStoredFiles && !started) {
+      await deleteRunFiles(owner).catch((error: unknown) => {
+        console.error(`Could not delete the files of the refused request ${runId}`, error);
+      });
     }
   }
 }
