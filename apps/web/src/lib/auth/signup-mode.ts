@@ -1,5 +1,5 @@
 import { APIError } from "better-auth/api";
-import { asc, count, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 import { env } from "~/env";
 import { db } from "~/lib/db";
@@ -12,6 +12,8 @@ export { signupClosedMessage };
 export type SignupMode = "open" | "first-user" | "closed";
 
 let hasAccountCache: boolean | undefined;
+let firstUserCreate = Promise.resolve();
+let releaseActiveFirstUserCreate = () => {};
 
 export function signupMode(): SignupMode {
   const raw = process.env.SIGNUP_MODE;
@@ -19,9 +21,9 @@ export function signupMode(): SignupMode {
   return env.SIGNUP_MODE;
 }
 
-export async function refreshSignupState() {
-  const [row] = await db.select({ total: count() }).from(user);
-  hasAccountCache = (row?.total ?? 0) > 0;
+async function userTableHasAccount() {
+  const [row] = await db.select({ id: user.id }).from(user).limit(1);
+  hasAccountCache = Boolean(row);
   return hasAccountCache;
 }
 
@@ -29,7 +31,7 @@ export async function isSignUpOpen() {
   const mode = signupMode();
   if (mode === "open") return true;
   if (mode === "closed") return false;
-  return !(await refreshSignupState());
+  return !(await userTableHasAccount());
 }
 
 export function methodSignUpDisabled() {
@@ -47,22 +49,30 @@ export function signupClosedError() {
 }
 
 export async function assertSignUpAllowed() {
-  if (!(await isSignUpOpen())) throw signupClosedError();
+  const mode = signupMode();
+  if (mode === "open") return;
+  if (mode === "closed") throw signupClosedError();
+  if (await userTableHasAccount()) throw signupClosedError();
 }
 
-export async function rejectExtraFirstUser(userId: string) {
+export async function holdFirstUserCreate() {
   if (signupMode() !== "first-user") return;
-  const rows = await db
-    .select({ id: user.id })
-    .from(user)
-    .orderBy(asc(user.createdAt), asc(user.id));
-  if (rows.length <= 1 || rows[0]?.id === userId) {
-    hasAccountCache = rows.length > 0;
-    return;
-  }
-  await db.delete(user).where(eq(user.id, userId));
+  let release = () => {};
+  const previous = firstUserCreate;
+  firstUserCreate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await previous;
+  releaseActiveFirstUserCreate = release;
+}
+
+export function releaseFirstUserCreate() {
+  releaseActiveFirstUserCreate();
+  releaseActiveFirstUserCreate = () => {};
+}
+
+export function markAccountCreated() {
   hasAccountCache = true;
-  throw signupClosedError();
 }
 
 export async function shouldSendSignInCode(email: string) {

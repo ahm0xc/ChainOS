@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { join } from "node:path";
 
 import "~/lib/runner/test-database";
 
@@ -8,8 +9,9 @@ const { db } = await import("~/lib/db");
 const { applyMigrations } = await import("~/lib/db/migrate");
 const schema = await import("~/lib/db/schema");
 const { uuidv7 } = await import("~/lib/id");
-const { signupClosedMessage } = await import("./signup-closed-message");
-const { isSignUpOpen, rejectExtraFirstUser } = await import("./signup-mode");
+const { loginErrorMessage, signInFailedMessage, signupClosedMessage } =
+  await import("./signup-closed-message");
+const { isSignUpOpen } = await import("./signup-mode");
 
 const password = "password1";
 const createdEmails: string[] = [];
@@ -157,31 +159,64 @@ describe("SIGNUP_MODE=first-user", () => {
     );
   });
 
-  test("opens registration only while the instance has no account", async () => {
-    process.env.SIGNUP_MODE = "first-user";
-    if ((await userCount()) === 0) {
-      expect(await isSignUpOpen()).toBe(true);
-      const email = emailFor("first-open");
-      await signUp(email);
-      expect(await userByEmail(email)).toBeDefined();
-    }
-    expect(await isSignUpOpen()).toBe(false);
+  test("allows the first account and survives a race on an empty database", async () => {
+    const proc = Bun.spawn(["bun", "test", "./src/lib/auth/first-user-empty.isolated.ts"], {
+      cwd: join(import.meta.dir, "../../.."),
+      env: { ...process.env, SIGNUP_MODE: "first-user" },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr, code] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+      proc.exited,
+    ]);
+    if (code !== 0) throw new Error(`${stdout}\n${stderr}`);
+  });
+});
+
+describe("login errors", () => {
+  test("shows the closed-registration message and ignores attacker-written descriptions", () => {
+    expect(loginErrorMessage("SIGNUP_CLOSED")).toBe(signupClosedMessage);
+    expect(loginErrorMessage("signup_disabled")).toBe(signupClosedMessage);
   });
 
-  test("keeps the earliest account when two first-user sign-ups race", async () => {
+  test("shows a generic error for any other auth callback code", () => {
+    expect(loginErrorMessage("unable_to_create_user")).toBe(signInFailedMessage);
+  });
+});
+
+describe("session checks", () => {
+  test("does not count users when reading a session in open mode", async () => {
     process.env.SIGNUP_MODE = "open";
-    if ((await userCount()) === 0) await signUp(emailFor("race-seed"));
-    process.env.SIGNUP_MODE = "first-user";
-    const extraId = uuidv7();
-    await db.insert(schema.user).values({
-      id: extraId,
-      name: "Extra",
-      email: `${extraId}@example.com`,
+    const email = emailFor("session-open");
+    await signUp(email);
+    const signedIn = await auth.api.signInEmail({
+      body: { email, password },
+      returnHeaders: true,
     });
-    await expect(rejectExtraFirstUser(extraId)).rejects.toMatchObject({
-      message: signupClosedMessage,
-    });
-    expect(await db.select().from(schema.user).where(eq(schema.user.id, extraId))).toHaveLength(0);
+    const cookie = signedIn.headers.get("set-cookie");
+    expect(cookie).toBeTruthy();
+
+    const client = db.$client;
+    const { execute } = client;
+    const statements: string[] = [];
+    client.execute = ((statement: unknown, ...rest: unknown[]) => {
+      const text = typeof statement === "string" ? statement : (statement as { sql: string }).sql;
+      statements.push(text);
+      return execute(statement as never, ...(rest as []));
+    }) as typeof execute;
+
+    try {
+      const session = await auth.api.getSession({
+        headers: new Headers({ cookie: cookie ?? "" }),
+      });
+      expect(session?.user.email).toBe(email);
+    } finally {
+      client.execute = execute;
+    }
+
+    expect(statements.some((sql) => /count\(\*\)/i.test(sql) && /user/i.test(sql))).toBe(false);
   });
 });
 

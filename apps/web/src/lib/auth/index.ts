@@ -4,7 +4,6 @@ import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { dash, sentinel } from "@better-auth/infra";
 import { mcp } from "@better-auth/mcp";
 import { checkout, polar, portal, webhooks } from "@polar-sh/better-auth";
-import { createAuthMiddleware } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
 import { admin, emailOTP, jwt, lastLoginMethod, multiSession } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
@@ -21,10 +20,11 @@ import { ensureDefaultProject } from "~/lib/projects/default-project";
 import { emailOtpEnabled, otpExpiresInSeconds, sendAuthCode } from "./email";
 import {
   assertSignUpAllowed,
+  holdFirstUserCreate,
   isSignUpOpen,
+  markAccountCreated,
   methodSignUpDisabled,
-  refreshSignupState,
-  rejectExtraFirstUser,
+  releaseFirstUserCreate,
   shouldSendSignInCode,
 } from "./signup-mode";
 
@@ -134,19 +134,21 @@ export const auth = betterAuth({
   socialProviders: { ...(github && { github }), ...(google && { google }) },
   disabledPaths: ["/token"],
   onAPIError: { errorURL: appUrl("/login") },
-  hooks: {
-    before: createAuthMiddleware(async () => {
-      await refreshSignupState();
-    }),
-  },
   databaseHooks: {
     user: {
       create: {
         before: async () => {
-          await assertSignUpAllowed();
+          await holdFirstUserCreate();
+          try {
+            await assertSignUpAllowed();
+          } catch (error) {
+            releaseFirstUserCreate();
+            throw error;
+          }
         },
         after: async (user) => {
-          await rejectExtraFirstUser(user.id);
+          releaseFirstUserCreate();
+          markAccountCreated();
           await ensureDefaultProject(user.id);
         },
       },
@@ -164,9 +166,6 @@ export const auth = betterAuth({
               await sendAuthCode(data);
             },
             changeEmail: { enabled: true },
-            get disableSignUp() {
-              return methodSignUpDisabled();
-            },
           }),
         ]
       : []),

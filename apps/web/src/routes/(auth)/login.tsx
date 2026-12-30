@@ -13,22 +13,18 @@ import { toast } from "~/components/ui/toast";
 import { useLastLoginMethod } from "~/hooks/use-last-login-method";
 import { authClient, followOAuthRedirect } from "~/lib/auth/client";
 import { getSignInMethods } from "~/lib/auth/functions";
-import { signupClosedMessage } from "~/lib/auth/signup-closed-message";
+import { loginErrorMessage } from "~/lib/auth/signup-closed-message";
 
 export const Route = createFileRoute("/(auth)/login")({
   loader: () => getSignInMethods(),
   component: Login,
 });
 
-function signupClosedError(error: string | undefined) {
-  return error === "SIGNUP_CLOSED" || error === "signup_disabled";
-}
-
 function Login() {
   const { emailOtp, github, google, signUpOpen } = Route.useLoaderData();
-  const { addAccount, error, error_description: errorDescription } = Route.useSearch();
+  const { addAccount, error } = Route.useSearch();
   const lastMethod = useLastLoginMethod();
-  const closed = signupClosedError(error);
+  const authError = loginErrorMessage(error);
 
   return (
     <AuthShell
@@ -36,11 +32,7 @@ function Login() {
       lastMethod={lastMethod}
       title={addAccount ? "Add another account" : "Sign in to Chainos"}
       description={
-        closed
-          ? (errorDescription ?? signupClosedMessage)
-          : addAccount
-            ? "The account you have open stays signed in."
-            : "Welcome back."
+        authError ?? (addAccount ? "The account you have open stays signed in." : "Welcome back.")
       }
       footer={
         <>
