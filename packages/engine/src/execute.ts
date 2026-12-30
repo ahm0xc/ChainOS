@@ -15,7 +15,7 @@ import type {
   ToolApproval,
   WaitRequest,
 } from "./types.ts";
-import { hasCycle } from "./validate.ts";
+import { hasCycle, loopInputIssuesOf } from "./validate.ts";
 
 const canceled = Symbol("canceled");
 const abortedByFailure = Symbol("abortedByFailure");
@@ -128,6 +128,8 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
   if (hasCycle(graph)) {
     return failed("The workflow has a cycle. Use a Loop node to repeat steps.", null);
   }
+  const [loopIssue] = loopInputIssuesOf(graph, registry);
+  if (loopIssue) return failed(loopIssue.message, loopIssue.nodeId);
   const nodeById = new Map(graph.nodes.map((node) => [node.id, node]));
   const trigger = nodeById.get(options.triggerNodeId);
   if (!trigger || !registry.isTriggerType(trigger.type)) {

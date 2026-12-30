@@ -284,6 +284,11 @@ function inputFor(
   const incoming = graph.edges.filter((edge) => edge.target === target.id);
   const holderOf = (id: string) => incoming.find((edge) => edge.targetHandle === id);
   if (ref === undefined) {
+    const wired = incoming.find(
+      (edge) => edge.source === source.id && edge.sourceHandle === handle,
+    );
+    const held = inputs.find((item) => item.id === wired?.targetHandle);
+    if (held) return held;
     const free = inputs.find((item) => !holderOf(item.id));
     if (free) return free;
     throw new Error(

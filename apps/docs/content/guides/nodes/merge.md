@@ -136,11 +136,11 @@ An input does not arrive when:
 
 Connect an **Error** output to an input when you want the error itself in the merge. It then arrives as `{ "error": "..." }`.
 
-| When an input does not arrive       | Result                                                                  |
-| ----------------------------------- | ----------------------------------------------------------------------- |
-| **Merge the inputs that arrived**   | The default. The other inputs are merged as if this one were not there. |
-| **Skip this node and what follows** | The node returns `null` and the nodes connected after it do not run.    |
-| **Fail this node**                  | The node fails and names the inputs that did not arrive.                |
+| When an input does not arrive       | Result                                                               |
+| ----------------------------------- | -------------------------------------------------------------------- |
+| **Merge the inputs that arrived**   | The default. The input counts as one with no items.                  |
+| **Skip this node and what follows** | The node returns `null` and the nodes connected after it do not run. |
+| **Fail this node**                  | The node fails and names the inputs that did not arrive.             |
 
 The node always waits until every connected branch has finished or been skipped before it decides. It never starts early with part of the data.
 
@@ -151,5 +151,6 @@ Selecting a Merge in a [run](/guides/workflows/runs/) lists its inputs, the node
 ## Limits
 
 - A Merge takes 2 to 10 inputs, with one connection each.
+- A Merge inside a [Loop](/guides/nodes/logic/#loop) can take inputs from nodes inside the loop and from nodes that run before the loop. A node on a branch beside the loop may not have finished when the loop reads it, so that connection is rejected. Connect that node so it runs before the loop.
 - A merge that would return more than 100,000 items fails. Narrow the inputs, or use the first match only.
 - There is no SQL mode. For a combination these modes do not cover, use a [Code](/guides/nodes/code/) node, which can read every input as `nodes.<key>`.

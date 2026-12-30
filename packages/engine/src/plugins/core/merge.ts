@@ -75,17 +75,17 @@ function matchKeyOf(item: JsonValue, paths: string[]) {
 }
 
 function groupsOf(
-  arrived: InputState[],
+  states: InputState[],
   keyOf: (item: JsonValue, input: MergeInput, index: number) => string | null,
 ) {
   const byKey = new Map<string, JsonValue[][]>();
   const groups: JsonValue[][][] = [];
-  arrived.forEach((state, at) => {
+  states.forEach((state, at) => {
     itemsOf(state.value).forEach((item, index) => {
       const key = keyOf(item, state.input, index);
       let group = key === null ? undefined : byKey.get(key);
       if (!group) {
-        group = arrived.map(() => []);
+        group = states.map(() => []);
         groups.push(group);
         if (key !== null) byKey.set(key, group);
       }
@@ -145,28 +145,29 @@ function pushCombinations(
   for (const part of lists[chosen.length]!) pushCombinations(into, lists, clash, [...chosen, part]);
 }
 
-function joined(config: MergeConfig, arrived: InputState[]) {
+// An input that did not arrive joins as an empty list, so each choice of what to keep means the
+// same thing whichever inputs arrived.
+function joined(config: MergeConfig, states: InputState[]) {
   const output: JsonValue[] = [];
-  if (arrived.length === 0) return output;
   const partsOf = (state: InputState, items: JsonValue[]) =>
     items.map((item) => ({ name: state.input.name, item }));
   if (config.mode === "combinations") {
     pushCombinations(
       output,
-      arrived.map((state) => partsOf(state, itemsOf(state.value))),
+      states.map((state) => partsOf(state, itemsOf(state.value))),
       config.clash,
     );
     return output;
   }
   const groups =
     config.mode === "position"
-      ? groupsOf(arrived, (_item, _input, index) => String(index))
-      : groupsOf(arrived, (item, input) => matchKeyOf(item, matchPathsOf(config, input)));
+      ? groupsOf(states, (_item, _input, index) => String(index))
+      : groupsOf(states, (item, input) => matchKeyOf(item, matchPathsOf(config, input)));
   for (const group of groups) {
     if (!isKept(group, config.keep)) continue;
     const lists = group
       .map((items, at) =>
-        partsOf(arrived[at]!, config.multiple === "first" ? items.slice(0, 1) : items),
+        partsOf(states[at]!, config.multiple === "first" ? items.slice(0, 1) : items),
       )
       .filter((parts) => parts.length > 0);
     pushCombinations(output, lists, config.clash);
@@ -271,7 +272,7 @@ export async function runMerge({
     const picked = wanted ? arrived.find((state) => state.input.id === wanted.id) : arrived[0];
     return done(picked?.value ?? null);
   }
-  return done(joined(config, arrived));
+  return done(joined(config, states));
 }
 
 function itemShapeOf(shape: OutputShape): OutputShape | null {
@@ -511,7 +512,7 @@ export const mergeFields: FieldSpec[] = [
       {
         value: "ignore",
         label: "Merge the inputs that arrived",
-        help: "An input does not arrive when its branch was not taken, or when the node before it failed and passed its error on.",
+        help: "An input does not arrive when its branch was not taken, or when the node before it failed and passed its error on. When items are matched or combined it counts as an input with no items.",
       },
       {
         value: "skip",

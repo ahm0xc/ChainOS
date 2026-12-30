@@ -346,6 +346,39 @@ describe("merge inputs that do not arrive", () => {
     expect(result.output).toEqual({ got: { a: null, b: { size: "small" } } });
   });
 
+  test("a join treats an input that did not arrive as empty, whichever input it is", async () => {
+    const joinAfterIf = (config: Record<string, JsonValue>): WorkflowGraph => ({
+      nodes: [
+        node("start", "manual_trigger"),
+        node("check", "if", { condition: "false" }),
+        json("one", [{ id: 1, a: true }]),
+        json("two", [{ id: 1, b: true }]),
+        json("three", [{ id: 1, c: true }]),
+        node("merge", "merge", {
+          mode: "match",
+          matchOn: "id",
+          inputs: inputsOf("a", "b", "c"),
+          ...config,
+        }),
+      ],
+      edges: [
+        edge("start", "check"),
+        edge("check", "one", "true"),
+        edge("start", "two"),
+        edge("start", "three"),
+        into("one", "a"),
+        into("two", "b"),
+        into("three", "c"),
+      ],
+    });
+    expect((await run(joinAfterIf({ keep: "first" }))).result.output).toEqual([]);
+    expect((await run(joinAfterIf({ keep: "matches" }))).result.output).toEqual([]);
+    expect((await run(joinAfterIf({ mode: "combinations" }))).result.output).toEqual([]);
+    const everything = [{ id: 1, b: true, c: true }];
+    expect((await run(joinAfterIf({ keep: "all" }))).result.output).toEqual(everything);
+    expect((await run(joinAfterIf({ keep: "unmatched" }))).result.output).toEqual(everything);
+  });
+
   test("it can skip itself and what follows", async () => {
     const { result, steps, byNode } = await run(afterIf({ missing: "skip" }));
     expect(result.status).toBe("success");
@@ -446,6 +479,51 @@ describe("merge inside a loop", () => {
     expect(result.output).toEqual({
       all: [[{ id: 1, currency: "EUR" }], [{ id: 2, currency: "EUR" }]],
     });
+  });
+});
+
+describe("merge inside a loop beside another branch", () => {
+  const beside: WorkflowGraph = {
+    nodes: [
+      node("start", "manual_trigger"),
+      node("side", "code", {
+        code: "await new Promise((resolve) => resolve(1)); return { ready: true }",
+      }),
+      node("each", "loop", { items: "{{ [1, 2, 3] }}" }),
+      merge({ mode: "object" }),
+    ],
+    edges: [
+      edge("start", "side"),
+      edge("start", "each"),
+      into("each", "a", "each"),
+      into("side", "b"),
+    ],
+  };
+  const message =
+    "merge: side runs beside the loop each, not before it, so its result may not be ready inside the loop. Connect side so it runs before each, or move merge after the loop.";
+
+  test("an input from a node that does not run before the loop is rejected", () => {
+    expect(validateGraph(beside).map((issue) => issue.message)).toEqual([message]);
+  });
+
+  test("a run fails instead of reading the input as skipped", async () => {
+    const { result, byNode } = await run(beside);
+    expect(result.status).toBe("error");
+    expect(result.error).toEqual({ message, nodeId: "merge" });
+    expect(byNode("merge")).toHaveLength(0);
+  });
+
+  test("the same input is fine once its node runs before the loop", async () => {
+    const before = {
+      ...beside,
+      edges: [edge("start", "side"), edge("side", "each"), ...beside.edges.slice(2)],
+    };
+    expect(validateGraph(before)).toEqual([]);
+    const { result, byNode } = await run(before);
+    expect(result.status).toBe("success");
+    expect(byNode("merge").map((step) => step.output)).toEqual(
+      [1, 2, 3].map((item) => ({ a: item, b: { ready: true } })),
+    );
   });
 });
 

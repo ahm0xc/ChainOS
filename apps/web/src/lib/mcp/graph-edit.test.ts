@@ -69,6 +69,12 @@ describe("applyOperations", () => {
       ]),
     ).toThrow(/no named inputs/);
 
+    const repeated = applyOperations(start.graph, [
+      { op: "connect", from: "orders", to: "merge_1" },
+      { op: "connect", from: "customers", to: "merge_1" },
+    ]).graph;
+    expect(repeated.edges).toEqual(start.graph.edges);
+
     const rewired = applyOperations(start.graph, [
       { op: "disconnect", from: "customers", to: "merge_1", toInput: "b" },
       { op: "connect", from: "customers", to: "merge_1" },
