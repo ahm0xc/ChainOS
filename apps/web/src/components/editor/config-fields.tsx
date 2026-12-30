@@ -1,6 +1,7 @@
 import type { JsonValue } from "@repo/engine/graph";
-import { formFieldTypes, maxMergeInputs } from "@repo/engine/plugins";
-import type { FieldSpec, Pair } from "@repo/engine/plugins";
+import { formFieldTypes, httpCredentialsPluginId, maxMergeInputs } from "@repo/engine/plugins";
+import type { FieldSpec, Pair, RowColumn } from "@repo/engine/plugins";
+import { installOf } from "@repo/engine/registry";
 import { AddIcon } from "@solar-icons/react/outline/add";
 import { CloseIcon } from "@solar-icons/react/outline/close";
 import type { KeyboardEvent } from "react";
@@ -24,11 +25,13 @@ import { Textarea } from "~/components/ui/textarea";
 import type { ScopeSource } from "~/lib/expressions/scope";
 import { randomToken } from "~/lib/id";
 
+import { ConditionsField, RulesField } from "./condition-fields";
 import { ExpressionField } from "./expression-field";
 
 export type InstalledPluginOption = { id: string; name: string; plugin: string; type: string };
 type Case = { id: string; value: string };
 type InputItem = { id: string; name: string; value: string; matchOn: string };
+type Row = Record<string, string>;
 type FormFieldItem = {
   id: string;
   label: string;
@@ -97,6 +100,15 @@ function inputItemsOf(value: JsonValue | undefined): InputItem[] {
   );
 }
 
+function rowsOf(value: JsonValue | undefined, columns: RowColumn[]): Row[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) =>
+    item && typeof item === "object" && !Array.isArray(item)
+      ? [Object.fromEntries(columns.map((column) => [column.name, textOf(item[column.name])]))]
+      : [],
+  );
+}
+
 function inputNameIssueOf(index: number, inputs: InputItem[]) {
   const name = inputs[index]!.name;
   if (!name.trim()) return "Enter a name.";
@@ -115,6 +127,15 @@ function nextInputName(inputs: InputItem[]) {
   let index = inputs.length + 1;
   while (taken.has(`input_${index}`)) index++;
   return `input_${index}`;
+}
+
+function emptyRowOf(columns: RowColumn[]): Row {
+  return Object.fromEntries(
+    columns.map((column) => [
+      column.name,
+      column.kind === "select" ? (column.options[0]?.value ?? "") : "",
+    ]),
+  );
 }
 
 function formFieldsOf(value: JsonValue | undefined): FormFieldItem[] {
@@ -408,6 +429,118 @@ function PairsField({
   );
 }
 
+function RowsField({
+  rows,
+  columns,
+  label,
+  addLabel,
+  max,
+  disabled,
+  scope,
+  onChange,
+}: {
+  rows: Row[];
+  columns: RowColumn[];
+  label: string;
+  addLabel: string;
+  max: number;
+  disabled: boolean;
+  scope: ScopeSource | null;
+  onChange: (rows: Row[]) => void;
+}) {
+  function update(index: number, name: string, value: string) {
+    onChange(rows.map((row, at) => (at === index ? { ...row, [name]: value } : row)));
+  }
+
+  function control(row: Row, index: number, column: RowColumn) {
+    const ariaLabel = `${label} ${index + 1} ${column.label.toLowerCase()}`;
+    const value = row[column.name] ?? "";
+    if (column.kind === "select") {
+      return (
+        <div key={column.name} className="min-w-0 flex-1">
+          <OptionSelect
+            ariaLabel={ariaLabel}
+            value={value}
+            options={column.options}
+            disabled={disabled}
+            onChange={(next) => update(index, column.name, next)}
+          />
+        </div>
+      );
+    }
+    if (scope && column.expression) {
+      return (
+        <ExpressionField
+          key={column.name}
+          ariaLabel={ariaLabel}
+          value={value}
+          placeholder={column.placeholder}
+          disabled={disabled}
+          scope={scope}
+          className="min-w-0 flex-1"
+          onChange={(next) => update(index, column.name, next)}
+        />
+      );
+    }
+    return (
+      <Input
+        key={column.name}
+        aria-label={ariaLabel}
+        value={value}
+        placeholder={column.placeholder}
+        disabled={disabled}
+        spellCheck={false}
+        className={`min-w-0 flex-1 ${monoText}`}
+        onChange={(event) => update(index, column.name, event.target.value)}
+      />
+    );
+  }
+
+  const isStacked = columns.length > 2;
+  return (
+    <div className="flex flex-col gap-1.5">
+      {rows.map((row, index) => (
+        <div
+          key={index}
+          className={
+            isStacked
+              ? "border-edge-row flex flex-col gap-1.5 rounded-[7px] border-[0.5px] p-2"
+              : "flex flex-col gap-1.5"
+          }
+        >
+          <div className="flex items-center gap-1.5">
+            {columns.slice(0, 2).map((column) => control(row, index, column))}
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Remove ${label.toLowerCase()} ${index + 1}`}
+              disabled={disabled}
+              onClick={() => onChange(rows.filter((_, at) => at !== index))}
+            >
+              <CloseIcon />
+            </Button>
+          </div>
+          {columns.slice(2).map((column) => (
+            <div key={column.name} className="flex">
+              {control(row, index, column)}
+            </div>
+          ))}
+        </div>
+      ))}
+      <Button
+        variant="secondary"
+        size="sm"
+        className="self-start"
+        disabled={disabled || rows.length >= max}
+        onClick={() => onChange([...rows, emptyRowOf(columns)])}
+      >
+        <AddIcon data-icon="inline-start" />
+        {addLabel}
+      </Button>
+    </div>
+  );
+}
+
 function CasesField({
   cases,
   disabled,
@@ -615,6 +748,8 @@ function TimeZoneField({
   );
 }
 
+const noCredential = "$none";
+
 export function ConfigField({
   spec,
   nodeId,
@@ -741,6 +876,31 @@ export function ConfigField({
     control = (
       <CasesField cases={casesOf(value)} disabled={disabled} scope={scope} onChange={set} />
     );
+  } else if (spec.kind === "rows") {
+    control = (
+      <RowsField
+        rows={rowsOf(value, spec.columns)}
+        columns={spec.columns}
+        label={spec.label}
+        addLabel={spec.addLabel}
+        max={spec.max}
+        disabled={disabled}
+        scope={scope}
+        onChange={set}
+      />
+    );
+  } else if (spec.kind === "conditions") {
+    control = (
+      <ConditionsField
+        label="Condition"
+        value={value}
+        disabled={disabled}
+        scope={scope}
+        onChange={set}
+      />
+    );
+  } else if (spec.kind === "rules") {
+    control = <RulesField value={value} disabled={disabled} scope={scope} onChange={set} />;
   } else if (spec.kind === "formFields") {
     control = <FormFieldsField fields={formFieldsOf(value)} disabled={disabled} onChange={set} />;
   } else if (spec.kind === "timezone") {
@@ -777,6 +937,41 @@ export function ConfigField({
         />
       );
     }
+  } else if (spec.kind === "credential") {
+    const usable = installedPlugins.flatMap((item) => {
+      const install = installOf(item.plugin, item.type);
+      if (!install?.httpAuth) return [];
+      const isGeneric = install.plugin.id === httpCredentialsPluginId;
+      return [
+        { value: item.id, label: isGeneric ? item.name : `${item.name} (${install.plugin.name})` },
+      ];
+    });
+    const current = textOf(value);
+    if (current && !usable.some((item) => item.value === current)) {
+      help = "The credential this node used is not in this project. Choose another one or None.";
+    }
+    control = (
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 grow">
+          <OptionSelect
+            id={id}
+            value={current || noCredential}
+            placeholder="Choose a credential"
+            options={[{ value: noCredential, label: "None" }, ...usable]}
+            disabled={disabled}
+            onChange={(next) => set(next === noCredential ? "" : next)}
+          />
+        </div>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={disabled}
+          onClick={() => onConnectPlugin?.(httpCredentialsPluginId, "bearer", spec.label)}
+        >
+          New
+        </Button>
+      </div>
+    );
   } else {
     control = (
       <OptionSelect

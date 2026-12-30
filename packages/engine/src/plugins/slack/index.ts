@@ -336,6 +336,7 @@ export const slackPlugin = definePlugin({
   hosts: slackHosts,
   installs: {
     bot: {
+      httpAuth: ({ values }) => ({ headers: { Authorization: `Bearer ${botTokenOf(values)}` } }),
       label: "Slack app",
       setupGuide: "/plugins/slack/#install",
       setup: slackSetup,

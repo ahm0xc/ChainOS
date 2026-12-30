@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec, InstallValues, NodeResult, PluginHttp } from "../contract.ts";
+import { accessTokenOf } from "./api.ts";
 import {
   accountOf,
   apiHost,
@@ -567,6 +568,9 @@ export const hubspotPlugin = definePlugin({
   hosts: [apiHost],
   installs: {
     account: {
+      httpAuth: async ({ values, http }) => ({
+        headers: { Authorization: `Bearer ${await accessTokenOf(http, values)}` },
+      }),
       label: "HubSpot account",
       description: "Read and change the CRM records of one HubSpot account.",
       setupGuide: "/plugins/hubspot/#set-up",

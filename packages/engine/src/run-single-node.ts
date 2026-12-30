@@ -1,13 +1,18 @@
 import { defaultHandle } from "./graph.ts";
 import type { JsonValue, WorkflowGraph } from "./graph.ts";
-import { createNodeRunner, isCoreLoop, messageOf, todayOf } from "./node-runner.ts";
+import { createNodeRunner, isCoreLoop, loopPassesOf, messageOf, todayOf } from "./node-runner.ts";
 import type { NodeInput, NodeResult } from "./plugins/contract.ts";
 import { registry as builtInRegistry } from "./plugins/registry.ts";
 import { createNodeTools } from "./tools.ts";
-import type { NodeTestOptions, NodeTestResult } from "./types.ts";
+import type { LoopPlan, NodeTestOptions, NodeTestResult } from "./types.ts";
 
 const loopItemsWarning =
-  "The output is the list of items the loop goes through. The nodes inside the loop did not run. In a real run the loop's output is the list of what each pass returned.";
+  "The output is what the loop goes through: its items, its batches when the batch size is above 1, or nothing for a loop that repeats until a condition is true. The nodes inside the loop did not run. In a real run the loop's output is the list of what each pass returned.";
+
+function loopPreviewOf(plan: LoopPlan): JsonValue {
+  if (plan.mode === "until") return [];
+  return plan.batchSize > 1 ? (loopPassesOf(plan) ?? []).map((pass) => pass.items) : plan.items;
+}
 
 // A node test has no run behind it, so an input counts as arrived when the scope holds a value for the node it comes from.
 function testInputsOf(
@@ -84,6 +89,9 @@ export async function runSingleNode(options: NodeTestOptions): Promise<NodeTestR
     deadline: options.deadline,
   });
   const { redactor } = runner;
+  const loopValue = scope.loop
+    ? { ...scope.loop, items: scope.loop.items ?? [scope.loop.item] }
+    : null;
   let input: JsonValue = null;
   const setInput = (value: JsonValue) => {
     input = value;
@@ -112,7 +120,7 @@ export async function runSingleNode(options: NodeTestOptions): Promise<NodeTestR
           const { output } = await runner.runDefinition(
             tool,
             toolDefinition,
-            scope.loop,
+            loopValue,
             () => undefined,
             { toolArgs: args },
           );
@@ -127,9 +135,9 @@ export async function runSingleNode(options: NodeTestOptions): Promise<NodeTestR
     const result: NodeResult = await untilAborted(
       loop
         ? runner
-            .loopItemsOf(node, scope.loop, setInput)
-            .then((items) => ({ output: items, handles: ["done"] }))
-        : runner.runDefinition(node, definition, scope.loop, setInput, {
+            .loopPlanOf(node, loopValue, setInput)
+            .then((plan) => ({ output: loopPreviewOf(plan), handles: ["done"] }))
+        : runner.runDefinition(node, definition, loopValue, setInput, {
             tools,
             inputs: definition.inputs
               ? testInputsOf(graph, node.id, scope.nodes, scope.trigger, registry.isTriggerType)

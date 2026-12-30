@@ -527,6 +527,133 @@ describe("merge inside a loop beside another branch", () => {
   });
 });
 
+describe("merge inside batch and until loops", () => {
+  test("an input from a batched loop's each output is the batch", async () => {
+    const graph: WorkflowGraph = {
+      nodes: [
+        node("start", "manual_trigger"),
+        json("base", { currency: "EUR" }),
+        node("each", "loop", { items: "{{ [1, 2, 3, 4, 5] }}", batchSize: "2" }),
+        merge({ mode: "object" }),
+      ],
+      edges: [
+        edge("start", "base"),
+        edge("base", "each"),
+        into("each", "a", "each"),
+        into("base", "b"),
+      ],
+    };
+    expect(validateGraph(graph)).toEqual([]);
+    const { result, byNode } = await run(graph);
+    expect(result.status).toBe("success");
+    expect(byNode("merge").map((step) => step.output)).toEqual(
+      [[1, 2], [3, 4], [5]].map((batch) => ({ a: batch, b: { currency: "EUR" } })),
+    );
+  });
+
+  test("a Stop Loop node after a merge ends the loop and keeps the merged passes", async () => {
+    const { result, byNode } = await run({
+      nodes: [
+        node("start", "manual_trigger"),
+        json("base", { currency: "EUR" }),
+        node("each", "loop", { items: "{{ [1, 2, 3, 4] }}" }),
+        merge({ mode: "object" }),
+        node("found", "if", { condition: "{{ nodes.merge.a === 2 }}" }),
+        node("stop", "stop_loop"),
+        node("end", "set", { fields: [{ key: "all", value: "{{ nodes.each }}" }] }),
+      ],
+      edges: [
+        edge("start", "base"),
+        edge("base", "each"),
+        into("each", "a", "each"),
+        into("base", "b"),
+        edge("merge", "found"),
+        edge("found", "stop", "true"),
+        edge("each", "end", "done"),
+      ],
+    });
+    expect(result.status).toBe("success");
+    expect(byNode("merge").map((step) => step.output)).toEqual(
+      [1, 2].map((item) => ({ a: item, b: { currency: "EUR" } })),
+    );
+    expect(byNode("stop")).toHaveLength(1);
+  });
+
+  test("a merge in an until loop waits for a branch that paused, across the resume", async () => {
+    const graph: WorkflowGraph = {
+      nodes: [
+        node("start", "manual_trigger"),
+        node("poll", "loop", { mode: "until", until: "{{ nodes.count.n >= 3 }}", maxPasses: "5" }),
+        node("count", "set", { fields: [{ key: "n", value: "{{ loop.index + 1 }}" }] }),
+        node("gate", "if", { condition: "{{ loop.index === 1 }}" }),
+        node("pause", "wait", { resume: "webhook" }),
+        merge({ mode: "object" }),
+        node("end", "set", { fields: [{ key: "passes", value: "{{ nodes.poll.length }}" }] }),
+      ],
+      edges: [
+        edge("start", "poll"),
+        edge("poll", "count", "each"),
+        edge("poll", "gate", "each"),
+        edge("gate", "pause", "true"),
+        into("count", "a"),
+        into("pause", "b"),
+        edge("poll", "end", "done"),
+      ],
+    };
+    expect(validateGraph(graph)).toEqual([]);
+    const first = await run(graph);
+    if (first.result.status !== "waiting") throw new Error("The run did not pause.");
+    expect(first.byNode("merge").map((step) => step.output)).toEqual([{ a: { n: 1 }, b: null }]);
+    const saved = JSON.parse(
+      JSON.stringify({ journal: first.result.journal, wait: first.result.wait }),
+    ) as Pick<ResumeInput, "journal" | "wait">;
+    const second = await run(graph, { resume: { ...saved, payload: { resumedBy: "manual" } } });
+    expect(second.result.status).toBe("success");
+    expect(second.result.output).toEqual({ passes: 3 });
+    const outputs = second.byNode("merge").map((step) => step.output);
+    expect(outputs).toHaveLength(2);
+    expect(outputs[0]).toMatchObject({ a: { n: 2 }, b: { resumedBy: "manual" } });
+    expect(outputs[1]).toEqual({ a: { n: 3 }, b: null });
+  });
+
+  test("an input beside a batched or until loop is still rejected", () => {
+    const configs: Record<string, JsonValue>[] = [
+      { items: "{{ [1, 2, 3] }}", batchSize: "2" },
+      { mode: "until", until: "{{ false }}", maxPasses: "3" },
+    ];
+    for (const config of configs) {
+      const graph: WorkflowGraph = {
+        nodes: [
+          node("start", "manual_trigger"),
+          json("side", { ready: true }),
+          node("each", "loop", config),
+          merge({ mode: "object" }),
+        ],
+        edges: [
+          edge("start", "side"),
+          edge("start", "each"),
+          into("each", "a", "each"),
+          into("side", "b"),
+        ],
+      };
+      expect(validateGraph(graph).map((issue) => issue.message)).toEqual([
+        "merge: side runs beside the loop each, not before it, so its result may not be ready inside the loop. Connect side so it runs before each, or move merge after the loop.",
+      ]);
+    }
+  });
+
+  test("a connection from a merge's output is not taken for a missing output", () => {
+    const graph = twoInputs([1], [2]);
+    graph.nodes.push(json("after", { done: true }));
+    graph.edges.push(edge("merge", "after"));
+    expect(validateGraph(graph)).toEqual([]);
+    graph.edges.push(edge("merge", "after", "gone"));
+    expect(validateGraph(graph).map((issue) => issue.message)).toContain(
+      "merge: A connection leaves the output gone, which this node no longer has. Remove the connection or draw it from another output.",
+    );
+  });
+});
+
 describe("merge and the rest of the graph", () => {
   test("a node without inputs still joins branches the way it always has", async () => {
     const { result, steps } = await run({

@@ -282,6 +282,7 @@ export const discordPlugin = definePlugin({
       },
     },
     bot: {
+      httpAuth: ({ values }) => ({ headers: botHeaders(values.token) }),
       label: "Discord bot",
       description: "Posts to any channel the bot can see, and messages members directly.",
       setupGuide: "/plugins/discord/#set-up-a-bot",

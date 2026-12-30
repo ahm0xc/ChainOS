@@ -162,7 +162,7 @@ export const workflowTools = [
     name: "list_node_types",
     title: "List node types",
     description:
-      "Every node type a workflow in this project can use: its fields, outputs, result shape and config JSON Schema, plus how {{ expressions }} work. triggerKind is manual, schedule, form, webhook or poll; a poll trigger checks a service for new items on a timer and starts one run per new item, with that item as trigger. A plugin node is listed only when the plugin setup it needs is installed in the project; list_plugins shows the plugins that can be installed. Read this before building or editing a workflow.",
+      "Every node type a workflow in this project can use: its fields, outputs, result shape and config JSON Schema, plus how {{ expressions }} work. triggerKind is manual, schedule, form, webhook or poll; a poll trigger checks a service for new items on a timer and starts one run per new item, with that item as trigger. A plugin node is listed only when the plugin setup it needs is installed in the project; list_plugins shows the plugins that can be installed. A node type with acceptsCredential, such as http_request, lists the installed plugins whose id can go in its credential field to sign the request; their values are never returned. Read this before building or editing a workflow.",
     scope: "chainos:read",
     input: z.object({ project: projectRef }),
     annotations: readOnly,

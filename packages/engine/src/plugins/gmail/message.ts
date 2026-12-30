@@ -116,6 +116,12 @@ export function summaryOf(message: JsonValue): JsonRecord {
   };
 }
 
+export function receivedAtOf(message: JsonValue) {
+  const value = isRecord(message) ? message.internalDate : null;
+  const time = typeof value === "string" ? Number(value) : Number.NaN;
+  return Number.isFinite(time) ? time : null;
+}
+
 export function emailOf(message: JsonValue): JsonRecord {
   const record = isRecord(message) ? message : {};
   const found = { text: [] as string[], html: [] as string[], attachments: [] as JsonRecord[] };
@@ -126,7 +132,7 @@ export function emailOf(message: JsonValue): JsonRecord {
     text: found.text.join("\n"),
     html: found.html.join("\n"),
     attachments: found.attachments,
-    receivedAt: typeof record.internalDate === "string" ? Number(record.internalDate) : null,
+    receivedAt: receivedAtOf(message),
   };
 }
 

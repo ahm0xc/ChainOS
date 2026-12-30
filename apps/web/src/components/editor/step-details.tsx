@@ -163,7 +163,7 @@ function statusLabelOf(step: StepView) {
   return step.status === "success" ? "Succeeded" : "Failed";
 }
 
-export function StepDetails({ step }: { step: StepView }) {
+export function StepDetails({ step, note }: { step: StepView; note?: string | null }) {
   const arrivals = arrivalsOf(step.input);
   return (
     <div className="flex flex-col gap-3">
@@ -173,6 +173,7 @@ export function StepDetails({ step }: { step: StepView }) {
         </Badge>
         <span className="tabular-nums">{formatDuration(step.finishedAt - step.startedAt)}</span>
         <span className="tabular-nums">{formatDateTime(step.startedAt)}</span>
+        {note ? <span>{note}</span> : null}
       </div>
       {step.approval ? <ApprovalNote approval={step.approval} /> : null}
       {step.error ? <ErrorBlock message={step.error} /> : null}

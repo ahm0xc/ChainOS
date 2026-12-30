@@ -98,7 +98,7 @@ function tokenFailureOf(response: HttpResponseOutput) {
   return `Dropbox did not give the plugin an access token (status ${response.status}). ${reconnectHint}`;
 }
 
-async function accessTokenOf(http: PluginHttp, installed: InstallValues | null | undefined) {
+export async function accessTokenOf(http: PluginHttp, installed: InstallValues | null | undefined) {
   const credentials = credentialsOf(installed);
   const key = cacheKeyOf(credentials);
   const cached = tokenCache.get(key);

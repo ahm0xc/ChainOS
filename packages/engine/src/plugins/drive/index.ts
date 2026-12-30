@@ -5,6 +5,7 @@ import type { JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec, NodeResult } from "../contract.ts";
 import { isTextMimeType, textOfBytes } from "../files.ts";
+import { googleHttpAuth } from "../google/api.ts";
 import { accountOf, googleAuthorizeUrl, googleTokenUrl, isRecord } from "../google/api.ts";
 import { googleSetup } from "../google/setup.ts";
 import { isEnclosedQuery } from "../search-query.ts";
@@ -36,6 +37,7 @@ import {
 } from "./files.ts";
 import { downloadOutput, fileOutput, searchOutput, shareOutput } from "./outputs.ts";
 import { driveSamples } from "./samples.ts";
+import { pollFiles } from "./triggers.ts";
 import { uploadInChunks } from "./upload.ts";
 
 const defaultScope = "https://www.googleapis.com/auth/drive";
@@ -43,6 +45,8 @@ const maxSearchResults = 100;
 const readScope = "drive.readonly";
 const writeScope = "drive";
 
+const intervals = ["1", "5", "15", "30", "60"] as const;
+const fileKinds = ["files", "folders", "any"] as const;
 const updateActions = ["rename", "move", "star", "unstar", "trash", "untrash"] as const;
 const shareActions = ["add_user", "add_link", "list", "remove"] as const;
 const roles = ["reader", "commenter", "writer"] as const;
@@ -60,6 +64,16 @@ const folderIdField: FieldSpec = {
   name: "folderId",
   label: "Folder ID",
   help: "Optional. The ID or link of a folder. Leave empty for My Drive.",
+};
+
+const intervalField: FieldSpec = {
+  kind: "select",
+  name: "interval",
+  label: "Check every",
+  options: intervals.map((value) => ({
+    value,
+    label: value === "1" ? "1 minute" : `${value} minutes`,
+  })),
 };
 
 const contentField: FieldSpec = {
@@ -116,6 +130,7 @@ export const drivePlugin = definePlugin({
   hosts: ["www.googleapis.com", "oauth2.googleapis.com", "openidconnect.googleapis.com"],
   installs: {
     account: {
+      httpAuth: googleHttpAuth,
       label: "Google Drive account",
       description: "Search, read, upload and share files in one Google Drive.",
       setupGuide: "/plugins/google-drive/#set-up",
@@ -139,6 +154,97 @@ export const drivePlugin = definePlugin({
         account: async ({ values, http }) => accountOf(http, values),
       },
       test: async ({ values, http }) => `Connected as ${await accountOf(http, values)}.`,
+    },
+  },
+  triggers: {
+    new_file: {
+      kind: "poll",
+      label: "New File",
+      description: "Start the workflow when a file or folder is added to Google Drive.",
+      keyPrefix: "drive_new_file",
+      install: "account",
+      docs: {
+        result: `${driveFileDocs} The content is not downloaded, so add a Download File node to read it. It starts for files you create or upload and for files in shared drives you can open. Files added while the workflow is off are skipped.`,
+      },
+      output: fileOutput,
+      sample: driveSamples.get_file,
+      config: z.object({
+        folderId: z.json().default(""),
+        kind: z.enum(fileKinds).default("files"),
+        interval: z.enum(intervals).default("5"),
+      }),
+      fields: [
+        {
+          ...folderIdField,
+          help: "Optional. Only files added directly to this folder start the workflow. Leave empty for the whole Drive.",
+        },
+        {
+          kind: "select",
+          name: "kind",
+          label: "Watch for",
+          options: [
+            { value: "files", label: "Files" },
+            { value: "folders", label: "Folders" },
+            { value: "any", label: "Files and folders" },
+          ],
+        },
+        intervalField,
+      ],
+      everyMinutes: (config) => Number(config.interval),
+      poll: async ({ config, installed, http, signal, state, limit }) =>
+        pollFiles(
+          { http, installed, signal, scope: readScope },
+          {
+            field: "createdTime",
+            kind: config.kind,
+            folder: optionalIdOf(config.folderId, "a folder ID"),
+            fileId: null,
+            state,
+            limit,
+          },
+        ),
+    },
+    file_updated: {
+      kind: "poll",
+      label: "File Updated",
+      description: "Start the workflow when a file in Google Drive is created or changed.",
+      keyPrefix: "drive_file_updated",
+      install: "account",
+      docs: {
+        result: `${driveFileDocs} The content is not downloaded, so add a Download File node to read it. It also starts for files that were just created, and once per check while a file keeps changing. Changes made while the workflow is off are skipped.`,
+      },
+      output: fileOutput,
+      sample: driveSamples.update_file_content,
+      config: z.object({
+        fileId: z.json().default(""),
+        folderId: z.json().default(""),
+        interval: z.enum(intervals).default("5"),
+      }),
+      fields: [
+        {
+          ...fileIdField,
+          placeholder: "https://drive.google.com/file/d/…/view",
+          help: "Optional. The ID or the link of one file to watch. Leave empty to watch every file.",
+        },
+        {
+          ...folderIdField,
+          help: "Optional. Only files directly in this folder start the workflow. Not used when a file is given.",
+        },
+        intervalField,
+      ],
+      everyMinutes: (config) => Number(config.interval),
+      poll: async ({ config, installed, http, signal, state, limit }) =>
+        pollFiles(
+          { http, installed, signal, scope: readScope },
+          {
+            field: "modifiedTime",
+            kind: "files",
+            folder: optionalIdOf(config.folderId, "a folder ID"),
+            fileId: optionalIdOf(config.fileId, "a file ID"),
+            state,
+            limit,
+          },
+        ),
     },
   },
   actions: {

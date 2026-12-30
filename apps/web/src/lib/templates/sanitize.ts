@@ -1,5 +1,6 @@
 import type { JsonValue, WorkflowGraph } from "@repo/engine/graph";
-import { installedPluginField, nodeOf } from "@repo/engine/registry";
+import { httpCredentialsPluginId } from "@repo/engine/plugins";
+import { installOf, installedPluginField, nodeOf } from "@repo/engine/registry";
 
 export type TemplateInstall = { id: string; plugin: string; type: string };
 
@@ -56,6 +57,22 @@ export function isValidSlotPlaceholder(value: unknown) {
   return key !== null && parseSlotName(key) !== null;
 }
 
+export function slotKindOf(value: unknown) {
+  const key = slotKeyOf(value);
+  return key ? parseSlotName(key) : null;
+}
+
+export function slotOfKind(plugin: string, type: string) {
+  return slotValueOf(slotNameOf(plugin, type, 1));
+}
+
+// A credential whose kind is not known still has to stop the node, because an empty field means no authentication.
+export const unknownCredentialSlot = slotOfKind(httpCredentialsPluginId, "bearer");
+
+function credentialLabelOf(plugin: string, type: string) {
+  return installOf(plugin, type)?.label ?? "Credential";
+}
+
 function collectStrings(value: JsonValue, into: string[]) {
   if (typeof value === "string") {
     into.push(value);
@@ -85,6 +102,19 @@ function hostsIn(text: string, into: Set<string>) {
       continue;
     }
   }
+}
+
+const callerDetails = ["authUsername", "ipAllowlist", "allowedOrigins"];
+
+// Who may call a webhook says where its owner's servers are, so a shared copy starts without it.
+// The credentials themselves are only ever names of secrets, which the template lists as needed.
+function withoutCallerDetails(config: Record<string, JsonValue>) {
+  const filled = callerDetails.filter((name) => {
+    const value = config[name];
+    return typeof value === "string" && value.trim() !== "" && !value.includes("secrets.");
+  });
+  if (filled.length === 0) return config;
+  return { ...config, ...Object.fromEntries(filled.map((name) => [name, ""])) };
 }
 
 export function toTemplateGraph(graph: WorkflowGraph, installs: TemplateInstall[]) {
@@ -144,10 +174,24 @@ export function toTemplateGraph(graph: WorkflowGraph, installs: TemplateInstall[
       const slot = slotFor(plugin, type, definition.install.label, installId);
       config = { ...config, [installedPluginField]: slotValueOf(slot) };
     }
+    const credentialField = definition?.credentialField;
+    const credentialId = credentialField ? node.config[credentialField] : null;
+    if (credentialField && typeof credentialId === "string" && credentialId) {
+      const found =
+        byId.get(credentialId) ?? slotKindOf(credentialId) ?? slotKindOf(unknownCredentialSlot)!;
+      const slot = slotFor(
+        found.plugin,
+        found.type,
+        credentialLabelOf(found.plugin, found.type),
+        "id" in found ? found.id : credentialId,
+      );
+      config = { ...config, [credentialField]: slotValueOf(slot) };
+    }
     if (node.type === "run_workflow") {
       needsWorkflowChoice += 1;
       config = { ...config, workflowId: "" };
     }
+    if (node.type === "webhook_trigger") config = withoutCallerDetails(config);
     return config === node.config ? node : { ...node, config };
   });
 
@@ -173,6 +217,12 @@ export function sanitiseImportedGraph(graph: WorkflowGraph): WorkflowGraph {
       if (!isValidSlotPlaceholder(raw)) {
         config = { ...config, [installedPluginField]: "" };
       }
+    }
+    const credentialField = definition?.credentialField;
+    const credential = credentialField ? config[credentialField] : "";
+    const names = typeof credential === "string" && credential !== "";
+    if (credentialField && names && !isValidSlotPlaceholder(credential)) {
+      config = { ...config, [credentialField]: unknownCredentialSlot };
     }
     if (node.type === "run_workflow" && config.workflowId !== "") {
       config = { ...config, workflowId: "" };
@@ -207,8 +257,9 @@ export function requirementsOfTemplateGraph(graph: WorkflowGraph): TemplateRequi
     }
 
     const definition = nodeOf(node.type);
-    if (!definition?.install) continue;
-    const slot = slotKeyOf(node.config[installedPluginField]);
+    const field = definition?.install ? installedPluginField : definition?.credentialField;
+    if (!field) continue;
+    const slot = slotKeyOf(node.config[field]);
     const parsed = slot ? parseSlotName(slot) : null;
     if (!parsed) continue;
     if (plugins.some((item) => item.slot === slot)) continue;
@@ -216,7 +267,7 @@ export function requirementsOfTemplateGraph(graph: WorkflowGraph): TemplateRequi
       slot: slot!,
       plugin: parsed.plugin,
       type: parsed.type,
-      label: definition.install.label,
+      label: definition?.install?.label ?? credentialLabelOf(parsed.plugin, parsed.type),
     });
   }
 
@@ -259,6 +310,14 @@ export function fromTemplateGraph(graph: WorkflowGraph, targetInstalls: Template
 
   const nodes = graph.nodes.map((node) => {
     const definition = nodeOf(node.type);
+    const credentialField = definition?.credentialField;
+    if (credentialField) {
+      const raw = node.config[credentialField];
+      if (typeof raw !== "string" || !raw.startsWith(slotPrefix)) return node;
+      // An unmatched credential keeps its placeholder, so the node fails instead of sending the request unsigned.
+      const resolved = resolve(raw) || (isValidSlotPlaceholder(raw) ? raw : "");
+      return { ...node, config: { ...node.config, [credentialField]: resolved } };
+    }
     if (!definition?.install) return node;
     const raw = node.config[installedPluginField];
     if (typeof raw !== "string" || !raw.startsWith(slotPrefix)) return node;

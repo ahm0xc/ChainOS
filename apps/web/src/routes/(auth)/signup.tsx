@@ -1,4 +1,4 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import type { FormEvent } from "react";
 
 import { Link } from "~/components/app/link";
@@ -13,6 +13,10 @@ import { authClient, followOAuthRedirect } from "~/lib/auth/client";
 import { getSignInMethods } from "~/lib/auth/functions";
 
 export const Route = createFileRoute("/(auth)/signup")({
+  beforeLoad: async ({ search }) => {
+    const { signUpOpen } = await getSignInMethods();
+    if (!signUpOpen) throw redirect({ to: "/login", search });
+  },
   loader: () => getSignInMethods(),
   component: Signup,
 });

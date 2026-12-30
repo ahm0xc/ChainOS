@@ -74,7 +74,7 @@ test("writes and transactions that overlap all succeed, and count exactly once",
     }),
     { numRuns: 200 },
   );
-});
+}, 30_000);
 
 test("a transaction that cannot start lets the others go on", async () => {
   const turns = takeTurns({

@@ -11,13 +11,13 @@ Hello {{ trigger.body.name }}
 
 ## What you can read
 
-| Name                                    | What it holds                                                                                               |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `trigger`                               | The output of the trigger that started the run.                                                             |
-| `nodes.<key>`                           | The output of an earlier node, by its key. For example `nodes.http_1`.                                      |
-| `secrets.NAME`                          | A [secret](/guides/projects/secrets/) of the project.                                                       |
-| `loop.item` and `loop.index`            | The current item and its position, inside a [Loop](/guides/nodes/logic/#loop).                              |
-| `run.resumeUrl` and `run.resumeFormUrl` | The addresses that resume this run at its next [Wait](/guides/nodes/logic/#wait). `run.id` is the run's id. |
+| Name                                    | What it holds                                                                                                   |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `trigger`                               | The output of the trigger that started the run.                                                                 |
+| `nodes.<key>`                           | The output of an earlier node, by its key. For example `nodes.http_1`.                                          |
+| `secrets.NAME`                          | A [secret](/guides/projects/secrets/) of the project.                                                           |
+| `loop.item`, `loop.index`, `loop.items` | The current item, the number of the pass and the batch of the pass, inside a [Loop](/guides/nodes/logic/#loop). |
+| `run.resumeUrl` and `run.resumeFormUrl` | The addresses that resume this run at its next [Wait](/guides/nodes/logic/#wait). `run.id` is the run's id.     |
 
 A node has output only after it has run. If a node was skipped, for example on the other side of an If, its entry in `nodes` is `undefined`.
 

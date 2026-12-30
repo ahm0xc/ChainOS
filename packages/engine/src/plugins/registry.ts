@@ -36,6 +36,7 @@ import { firecrawlPlugin } from "./firecrawl/index.ts";
 import { formsPlugin } from "./forms/index.ts";
 import { githubPlugin } from "./github/index.ts";
 import { gmailPlugin } from "./gmail/index.ts";
+import { httpCredentialsPlugin } from "./http-credentials/index.ts";
 import { hubspotPlugin } from "./hubspot/index.ts";
 import { icloudMailPlugin } from "./icloud-mail/index.ts";
 import { icloudPlugin } from "./icloud/index.ts";
@@ -100,6 +101,7 @@ export type RegisteredNode = {
   config: ConfigSchema;
   fields: FieldSpec[];
   install: RegisteredInstall | null;
+  credentialField: string | null;
   templates: "resolve" | "raw";
   suspends: boolean;
   toolHandle: string | null;
@@ -203,6 +205,7 @@ function registerNode(
     config: definition.config,
     fields,
     install,
+    credentialField: fields.find((field) => field.kind === "credential")?.name ?? null,
     templates: definition.templates ?? "resolve",
     suspends: definition.suspends ?? false,
     toolHandle: definition.toolHandle ?? null,
@@ -327,11 +330,18 @@ export function createRegistry(plugins: readonly AnyPlugin[]) {
     return graph.nodes.filter((node) => nodeOf(node.type)?.trigger?.kind === "poll");
   }
 
+  function installFieldOf(type: string) {
+    const definition = nodeOf(type);
+    if (definition?.install) return installedPluginField;
+    return definition?.credentialField ?? null;
+  }
+
   function installedPluginIdsOf(graph: WorkflowGraph) {
     const ids = new Set<string>();
     for (const node of graph.nodes) {
-      const id = node.config[installedPluginField];
-      if (nodeOf(node.type)?.install && typeof id === "string" && id) ids.add(id);
+      const field = installFieldOf(node.type);
+      const id = field ? node.config[field] : null;
+      if (typeof id === "string" && id) ids.add(id);
     }
     return [...ids];
   }
@@ -353,6 +363,7 @@ export function createRegistry(plugins: readonly AnyPlugin[]) {
     webhookNodesOf,
     formNodesOf,
     pollNodesOf,
+    installFieldOf,
     installedPluginIdsOf,
   };
 }
@@ -361,6 +372,7 @@ export type Registry = ReturnType<typeof createRegistry>;
 
 export const builtInPlugins: readonly AnyPlugin[] = [
   corePlugin,
+  httpCredentialsPlugin,
   discordPlugin,
   gmailPlugin,
   outlookPlugin,
@@ -430,5 +442,6 @@ export const {
   webhookNodesOf,
   formNodesOf,
   pollNodesOf,
+  installFieldOf,
   installedPluginIdsOf,
 } = registry;

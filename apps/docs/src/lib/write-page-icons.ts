@@ -20,6 +20,7 @@ import { GitMergeIcon } from "@solar-icons/react/outline/git-merge";
 import { GlobalIcon } from "@solar-icons/react/outline/global";
 import { HistoryIcon } from "@solar-icons/react/outline/history";
 import { KeyIcon } from "@solar-icons/react/outline/key";
+import { LayersIcon } from "@solar-icons/react/outline/layers";
 import { LightbulbIcon } from "@solar-icons/react/outline/lightbulb";
 import { PenIcon } from "@solar-icons/react/outline/pen";
 import { PlayIcon } from "@solar-icons/react/outline/play";
@@ -58,6 +59,7 @@ const pageIcons: Record<string, ComponentType> = {
   "guides/nodes/code": CodeIcon,
   "guides/nodes/logic": BranchingPathsUpIcon,
   "guides/nodes/merge": GitMergeIcon,
+  "guides/nodes/lists": LayersIcon,
   "guides/nodes/data": DatabaseIcon,
   "guides/nodes/webhook-replies": ReplyIcon,
   "guides/nodes/run-workflow": PlayIcon,

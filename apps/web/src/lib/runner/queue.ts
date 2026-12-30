@@ -13,6 +13,7 @@ import { isUnfinished } from "~/lib/runs/unfinished";
 import { toRunView } from "~/lib/runs/views";
 
 import { publishRunEvent } from "./events";
+import { hasInlineFile, withExpiredFiles } from "./file-data";
 import { armTestListener, finishHeldRequest } from "./held-requests";
 import { runnerState } from "./state";
 import { deleteCheckpoint, wakeParent } from "./waits";
@@ -103,6 +104,13 @@ export async function cancelRun(runId: string): Promise<void> {
     return;
   }
   runnerState.stopping.delete(runId);
+  const input = canceled.input ?? null;
+  if (hasInlineFile(input)) {
+    await db
+      .update(run)
+      .set({ input: withExpiredFiles(input) })
+      .where(eq(run.id, runId));
+  }
   publishRunEvent(runId, { type: "finished", run: toRunView(canceled) });
   finishHeldRequest(runId, "canceled");
   await deleteCheckpoint(runId);

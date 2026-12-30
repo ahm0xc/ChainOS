@@ -288,7 +288,9 @@ function availablePathsOf(
     ...before
       .filter((other) => !isTriggerType(other.data.nodeType))
       .map((other) => `nodes.${other.data.key}`),
-    ...(before.some((other) => other.data.nodeType === "loop") ? ["loop.item", "loop.index"] : []),
+    ...(before.some((other) => other.data.nodeType === "loop")
+      ? ["loop.item", "loop.index", "loop.items"]
+      : []),
     ...secretNames.map((name) => `secrets.${name}`),
     "run.resumeUrl",
     "run.resumeFormUrl",

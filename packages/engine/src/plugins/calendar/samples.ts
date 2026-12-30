@@ -155,6 +155,7 @@ export const calendarSamples = {
     hasMore: false,
   },
   create_calendar: teamCalendar,
+  cancelled_event: { ...event, status: "cancelled", updated: "2026-01-14T16:40:09.115Z" },
   list_events: {
     events: [event, allDayEvent],
     count: 2,

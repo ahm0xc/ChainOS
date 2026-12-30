@@ -10,6 +10,7 @@ import type {
   PluginHttp,
   WebhookParseResult,
 } from "../contract.ts";
+import { keyOf } from "./api.ts";
 import {
   callSendgrid,
   euHost,
@@ -507,6 +508,7 @@ export const sendgridPlugin = definePlugin({
   hosts: [globalHost, euHost],
   installs: {
     key: {
+      httpAuth: ({ values }) => ({ headers: { Authorization: `Bearer ${keyOf(values)}` } }),
       label: "SendGrid account",
       description: "Send email and manage the contacts, lists and suppressions of one account.",
       setupGuide: "/plugins/sendgrid/#set-up",

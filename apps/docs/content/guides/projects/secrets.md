@@ -3,7 +3,11 @@ title: Secrets
 description: Store API keys and tokens once, and use them in any workflow of a project.
 ---
 
-A secret is an encrypted value that the workflows of a project can read. Use secrets for API keys, tokens and anything else you would not paste into a node.
+A secret is an encrypted value that the workflows of a project can read. Use secrets for keys, tokens and anything else you would not paste into a node.
+
+::note
+To sign an [HTTP Request](/guides/nodes/http-request/#authentication) node, save an [HTTP credential](/plugins/http-credentials/) instead of a secret. A credential is sent only to the domains you allow, it can sign in with OAuth2, and an expression cannot read its value.
+::
 
 ## Add a secret
 
@@ -21,8 +25,10 @@ A value is never shown again after saving. To change one, save the same name aga
 In any field, read a secret with an [expression](/guides/workflows/expressions/):
 
 ```text
-Bearer {{ secrets.STRIPE_KEY }}
+{{ secrets.WEBHOOK_SIGNING_KEY }}
 ```
+
+A secret is put wherever the expression is, and any node of the project can read it. For a key that signs requests to one API, an HTTP credential is the safer choice.
 
 In a [Code](/guides/nodes/code/) node, read it from `secrets`:
 

@@ -44,6 +44,7 @@ Publish shows the first problem it finds.
 - The workflow has no trigger.
 - The workflow has more than one Manual Trigger.
 - A trigger has an incoming connection.
+- A connection leaves an output its node no longer has, such as a removed Switch case.
 - The workflow has a cycle. Use a Loop node to repeat steps.
 - A plugin node has no plugin chosen.
 - A Schedule Trigger has a cron expression or time zone that is not valid.

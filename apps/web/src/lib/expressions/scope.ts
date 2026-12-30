@@ -136,15 +136,32 @@ export function createScopeBuilder(input: Omit<ScopeInput, "nodeId">) {
           ? shapeOfExpression(expression, scopeOf(inner.id))
           : unknownShape;
     const item = list.type === "list" ? (list.items ?? unknownShape) : unknownShape;
+    const index: OutputShape = {
+      type: "number",
+      description: "The number of the pass, starting at 0.",
+      example: 0,
+    };
+    if (inner.config.mode === "until") {
+      return {
+        type: "object",
+        description: `The current pass of the loop ${inner.key}.`,
+        fields: { index },
+      };
+    }
     return {
       type: "object",
       description: `The current pass of the loop ${inner.key}.`,
       fields: {
-        item: withDescription(item, "The item this pass of the loop is working on."),
-        index: {
-          type: "number",
-          description: "The position of the item, starting at 0.",
-          example: 0,
+        item: withDescription(
+          item,
+          "The item this pass of the loop is working on. With a batch size above 1, the first item of the batch.",
+        ),
+        index,
+        items: {
+          type: "list",
+          items: item,
+          description:
+            "Every item of this pass. More than one when the loop has a batch size above 1.",
         },
       },
     };

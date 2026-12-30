@@ -198,6 +198,7 @@ export const whatsappPlugin = definePlugin({
   hosts: [graphHost, mediaHost],
   installs: {
     account: {
+      httpAuth: ({ values }) => ({ headers: { Authorization: `Bearer ${tokenOf(values)}` } }),
       label: "WhatsApp Business account",
       description: "A phone number on the WhatsApp Business Cloud API.",
       setupGuide: "/plugins/whatsapp/#set-up",

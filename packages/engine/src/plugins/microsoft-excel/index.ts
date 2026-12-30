@@ -6,6 +6,7 @@ import { definePlugin } from "../contract.ts";
 import type { FieldSpec } from "../contract.ts";
 import { isRecord } from "../google/api.ts";
 import type { JsonRecord } from "../google/api.ts";
+import { microsoftHttpAuth } from "../outlook/api.ts";
 import { accountOf, graphRoot, microsoftAuthorizeUrl, microsoftTokenUrl } from "../outlook/api.ts";
 import { microsoftSetup } from "../outlook/setup.ts";
 import {
@@ -21,6 +22,7 @@ import {
   wholeNumberOf,
 } from "../sheets/sheet.ts";
 import type { OwnFormulas } from "../sheets/sheet.ts";
+import { pollRows } from "../sheets/triggers.ts";
 import { callExcel, filesScope, listIn } from "./api.ts";
 import type { ExcelCall } from "./api.ts";
 import {
@@ -43,7 +45,6 @@ import {
   worksheetsOutput,
 } from "./outputs.ts";
 import { excelSamples } from "./samples.ts";
-import { pollRows } from "./triggers.ts";
 import {
   blockAddressOf,
   cellFields,
@@ -475,6 +476,7 @@ export const microsoftExcelPlugin = definePlugin({
   hosts: ["graph.microsoft.com", "login.microsoftonline.com"],
   installs: {
     account: {
+      httpAuth: microsoftHttpAuth,
       label: "Microsoft Excel account",
       description:
         "Read and change the Excel workbooks in the OneDrive of one Microsoft work or school account.",
@@ -525,8 +527,8 @@ export const microsoftExcelPlugin = definePlugin({
       fields: [workbookField, sheetField, headerRowField, intervalField],
       validate: workbookValidation,
       everyMinutes: (config) => Number(config.interval),
-      poll: async ({ config, http, installed, signal, state, limit }) => {
-        const call = { http, installed, signal };
+      poll: async ({ config, http, installed, saveInstalled, signal, state, limit }) => {
+        const call = { http, installed, saveInstalled, signal };
         const { url } = await openWorksheet(call, config);
         const table = tableOf(
           await readUsed(call, url, ["text"]),
@@ -563,8 +565,8 @@ export const microsoftExcelPlugin = definePlugin({
       fields: [workbookField, tableField, intervalField],
       validate: tableValidation,
       everyMinutes: (config) => Number(config.interval),
-      poll: async ({ config, http, installed, signal, state, limit }) => {
-        const call = { http, installed, signal };
+      poll: async ({ config, http, installed, saveInstalled, signal, state, limit }) => {
+        const call = { http, installed, saveInstalled, signal };
         const workbook = await workbookUrlOf(call, config.workbook);
         const table = await readExcelTable(call, tableUrlOf(workbook, config.table), "text");
         return pollRows(

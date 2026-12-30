@@ -52,6 +52,7 @@ const sidebar: { label: string; groups: Group[] }[] = [
           "guides/nodes/code",
           "guides/nodes/logic",
           "guides/nodes/merge",
+          "guides/nodes/lists",
           "guides/nodes/data",
           "guides/nodes/webhook-replies",
           "guides/nodes/run-workflow",
@@ -93,7 +94,11 @@ const sidebar: { label: string; groups: Group[] }[] = [
     groups: [
       {
         label: "Getting started",
-        items: [{ label: "Overview", slug: "plugins/overview" }, "plugins/google-cloud"],
+        items: [
+          { label: "Overview", slug: "plugins/overview" },
+          "plugins/google-cloud",
+          "plugins/http-credentials",
+        ],
       },
       {
         label: "AI",

@@ -1,7 +1,7 @@
 import type { JsonValue } from "../../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
 import { sleep } from "../../sleep.ts";
-import type { HttpMethod, InstallValues, PluginHttp } from "../contract.ts";
+import type { HttpAuthContext, HttpMethod, InstallValues, PluginHttp } from "../contract.ts";
 import type { FileValue } from "../files.ts";
 import { cacheToken } from "../token-cache.ts";
 import type { CachedToken } from "../token-cache.ts";
@@ -260,4 +260,8 @@ export async function accountOf(http: PluginHttp, installed: InstallValues | nul
   if (!email)
     throw new Error("Google did not say which account this is. Connect the plugin again.");
   return email;
+}
+
+export async function googleHttpAuth({ values, http }: HttpAuthContext) {
+  return { headers: { Authorization: `Bearer ${await accessTokenOf(http, values)}` } };
 }

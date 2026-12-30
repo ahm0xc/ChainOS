@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec, InstallValues, PluginHttp } from "../contract.ts";
+import { tokenOf } from "./api.ts";
 import {
   accountOf,
   apiBase,
@@ -202,6 +203,7 @@ export const calendlyPlugin = definePlugin({
   hosts: ["api.calendly.com"],
   installs: {
     token: {
+      httpAuth: ({ values }) => ({ headers: { Authorization: `Bearer ${tokenOf(values)}` } }),
       label: "Calendly account",
       description: "Use your meetings, event types and availability with a personal access token.",
       setupGuide: "/plugins/calendly/#set-up",

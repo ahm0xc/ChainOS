@@ -4,6 +4,7 @@ import type { JsonValue } from "../../graph.ts";
 import { blankAsUnset } from "../blank-as-unset.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec, InstallValues, PluginHttp } from "../contract.ts";
+import { headersOf } from "./api.ts";
 import {
   apiBase,
   callFirecrawl,
@@ -340,6 +341,7 @@ export const firecrawlPlugin = definePlugin({
   http: { maxTimeoutMs: httpTimeoutOf(maxTimeoutSeconds) },
   installs: {
     api_key: {
+      httpAuth: ({ values }) => ({ headers: headersOf(values) }),
       label: "Firecrawl API key",
       description:
         "Scrape pages, search the web and crawl whole sites. Billed to your Firecrawl credits.",
