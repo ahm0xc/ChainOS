@@ -211,7 +211,7 @@ describe("a saved credential on an HTTP Request node", () => {
     expect(sanitised.nodes.map((item) => item.config.credential)).toEqual([
       "$slot:http-credentials:bearer:1",
       "$slot:slack:bot:1",
-      "",
+      "$slot:http-credentials:bearer:2",
       "",
     ]);
     expect(JSON.stringify(sanitised)).not.toContain("cred_");
@@ -223,6 +223,12 @@ describe("a saved credential on an HTTP Request node", () => {
         label: "Bearer token",
       },
       { slot: "slack:bot:1", plugin: "slack", type: "bot", label: "Slack app" },
+      {
+        slot: "http-credentials:bearer:2",
+        plugin: "http-credentials",
+        type: "bearer",
+        label: "Bearer token",
+      },
     ]);
   });
 
@@ -236,10 +242,13 @@ describe("a saved credential on an HTTP Request node", () => {
     };
     const prepared = prepareImportedTemplate(imported);
     expect(prepared.graph.nodes.map((item) => item.config.credential)).toEqual([
-      "",
+      "$slot:http-credentials:bearer:1",
       "$slot:slack:bot:1",
     ]);
-    expect(prepared.requirements.plugins.map((item) => item.slot)).toEqual(["slack:bot:1"]);
+    expect(prepared.requirements.plugins.map((item) => item.slot)).toEqual([
+      "http-credentials:bearer:1",
+      "slack:bot:1",
+    ]);
   });
 
   test("the only matching credential is filled in, and a missing one stays a setup task", () => {
@@ -250,7 +259,7 @@ describe("a saved credential on an HTTP Request node", () => {
     expect(filled.nodes.map((item) => item.config.credential)).toEqual([
       "mine",
       "$slot:slack:bot:1",
-      "",
+      "$slot:http-credentials:bearer:2",
       "",
     ]);
     const tasks = setupTasksOf({
@@ -260,6 +269,7 @@ describe("a saved credential on an HTTP Request node", () => {
     });
     expect(tasks.connections.map((item) => [item.id, item.nodes.map((used) => used.id)])).toEqual([
       ["slack:bot", ["2"]],
+      ["http-credentials:bearer", ["3"]],
     ]);
   });
 });

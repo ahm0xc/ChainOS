@@ -93,16 +93,28 @@ function keyOf(values: InstallValues, secret: string) {
   return [values.tokenUrl ?? "", values.clientId ?? "", secret].join("\n");
 }
 
+// Follows the refreshes other runs already made from this refresh token, to the newest tokens known here.
 function knownRefreshOf(values: InstallValues, refreshToken: string) {
   let current = refreshToken;
+  let known: Refreshed | null = null;
   for (let hop = 0; hop < maxRotations; hop++) {
-    const known = refreshedTokens.get(keyOf(values, current));
-    if (!known) break;
-    if (isFresh(known.expiresAt)) return { token: known.token, refreshToken: current };
-    if (!known.refreshToken || known.refreshToken === current) break;
-    current = known.refreshToken;
+    const next = refreshedTokens.get(keyOf(values, current));
+    if (!next) break;
+    known = { ...next, refreshToken: next.refreshToken ?? current };
+    if (isFresh(next.expiresAt) || !next.refreshToken || next.refreshToken === current) break;
+    current = next.refreshToken;
   }
-  return { token: null, refreshToken: current };
+  return known;
+}
+
+function savedValuesOf(refreshed: Refreshed, savedRefresh: string): InstallValues {
+  return {
+    accessToken: refreshed.token,
+    expiresAt: new Date(refreshed.expiresAt).toISOString(),
+    ...(refreshed.refreshToken && refreshed.refreshToken !== savedRefresh
+      ? { refreshToken: refreshed.refreshToken }
+      : {}),
+  };
 }
 
 // Two runs can hold the same refresh token. A service that swaps it on every use accepts it once,
@@ -141,22 +153,23 @@ export async function signedInTokenOf({ values, http, save }: HttpAuthContext) {
         : `This credential is not signed in. ${reconnectHint}`,
     );
   }
+  // A run that started before another run's refresh still holds the old tokens. Taking over the
+  // newer ones keeps its own later refresh in step with what is stored.
   const known = knownRefreshOf(values, savedRefresh);
-  if (known.token) return known.token;
+  if (known && known.token !== saved) {
+    await save(savedValuesOf(known, savedRefresh)).catch(() => undefined);
+  }
+  if (known && isFresh(known.expiresAt)) return known.token;
+  const latestRefresh = known?.refreshToken ?? savedRefresh;
   let refreshed: Refreshed;
   try {
-    refreshed = await refreshOnce(http, values, known.refreshToken);
+    refreshed = await refreshOnce(http, values, latestRefresh);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(`${message} ${reconnectHint}`);
   }
-  await save({
-    accessToken: refreshed.token,
-    expiresAt: new Date(refreshed.expiresAt).toISOString(),
-    ...(refreshed.refreshToken && refreshed.refreshToken !== savedRefresh
-      ? { refreshToken: refreshed.refreshToken }
-      : {}),
-  });
+  // The token is already in use by now, so a failed save must not fail the request with it.
+  await save(savedValuesOf(refreshed, latestRefresh)).catch(() => undefined);
   return refreshed.token;
 }
 

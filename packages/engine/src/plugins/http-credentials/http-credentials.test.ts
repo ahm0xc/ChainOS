@@ -108,8 +108,12 @@ const widePlugin = definePlugin({
 const registry = createRegistry([corePlugin, httpCredentialsPlugin, fixturePlugin, widePlugin]);
 const limits = { ...defaultLimits, allowPrivateNetwork: true };
 
-function credential(type: string, values: InstallValues, plugin = "http-credentials") {
-  return { id: "cred_1", plugin, type, name: "Acme API", values } satisfies InstalledPlugin;
+function credential(
+  type: string,
+  values: InstallValues,
+  plugin = "http-credentials",
+): InstalledPlugin {
+  return { id: "cred_1", plugin, type, name: "Acme API", values };
 }
 
 function httpNode(config: Record<string, JsonValue>): GraphNode {
@@ -470,6 +474,57 @@ describe("OAuth2 credentials", () => {
     await send({ url: `${base}/echo`, credential: "cred_1" }, credential("oauth2", { ...values }));
     expect(requests.map((request) => request.path)).toEqual(["/echo"]);
     expect(requests[0]?.headers.authorization).toBe(sent);
+  });
+
+  test("a run that started before another run's refresh takes over the newer tokens", async () => {
+    const stale = () => ({
+      tokenUrl: `${base}/token`,
+      clientId: "client-f",
+      accessToken: "expired-access-token",
+      expiresAt: new Date(Date.now() - 1000).toISOString(),
+      refreshToken: "shared-refresh-token",
+      allowedDomains: "127.0.0.1",
+    });
+    const first = credential("oauth2", stale());
+    const second = credential("oauth2", stale());
+    await send({ url: `${base}/echo`, credential: "cred_1" }, first);
+    expect(first.values.refreshToken).toStartWith("refresh-token-");
+
+    requests = [];
+    const saved: InstallValues[] = [];
+    const result = await send({ url: `${base}/echo`, credential: "cred_1" }, second, {
+      host: createHost(saved),
+    });
+    expect(result.status).toBe("success");
+    expect(requests.map((request) => request.path)).toEqual(["/echo"]);
+    expect(second.values).toEqual(first.values);
+    expect(saved).toHaveLength(1);
+    expect(saved[0]?.accessToken).toBe(first.values.accessToken!);
+    expect(saved[0]?.refreshToken).toBe(first.values.refreshToken!);
+
+    await send({ url: `${base}/echo`, credential: "cred_1" }, second, { host: createHost(saved) });
+    expect(saved).toHaveLength(1);
+  });
+
+  test("a renewed token is still used when saving it fails", async () => {
+    const host = createHost();
+    host.saveInstalledPlugin = async () => {
+      throw new Error("The database is locked.");
+    };
+    const result = await send(
+      { url: `${base}/echo`, credential: "cred_1" },
+      credential("oauth2", {
+        tokenUrl: `${base}/token`,
+        clientId: "client-g",
+        accessToken: "expired-access-token",
+        expiresAt: new Date(Date.now() - 1000).toISOString(),
+        refreshToken: "refresh-token-g",
+        allowedDomains: "127.0.0.1",
+      }),
+      { host },
+    );
+    expect(result.status).toBe("success");
+    expect(requests.at(-1)?.headers.authorization).toStartWith("Bearer access-token-");
   });
 
   test("an expired token with no refresh token asks for a reconnect", async () => {

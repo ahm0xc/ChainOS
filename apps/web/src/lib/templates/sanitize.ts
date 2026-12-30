@@ -1,4 +1,5 @@
 import type { JsonValue, WorkflowGraph } from "@repo/engine/graph";
+import { httpCredentialsPluginId } from "@repo/engine/plugins";
 import { installOf, installedPluginField, nodeOf } from "@repo/engine/registry";
 
 export type TemplateInstall = { id: string; plugin: string; type: string };
@@ -60,6 +61,13 @@ export function slotKindOf(value: unknown) {
   const key = slotKeyOf(value);
   return key ? parseSlotName(key) : null;
 }
+
+export function slotOfKind(plugin: string, type: string) {
+  return slotValueOf(slotNameOf(plugin, type, 1));
+}
+
+// A credential whose kind is not known still has to stop the node, because an empty field means no authentication.
+export const unknownCredentialSlot = slotOfKind(httpCredentialsPluginId, "bearer");
 
 function credentialLabelOf(plugin: string, type: string) {
   return installOf(plugin, type)?.label ?? "Credential";
@@ -156,16 +164,15 @@ export function toTemplateGraph(graph: WorkflowGraph, installs: TemplateInstall[
     const credentialField = definition?.credentialField;
     const credentialId = credentialField ? node.config[credentialField] : null;
     if (credentialField && typeof credentialId === "string" && credentialId) {
-      const found = byId.get(credentialId) ?? slotKindOf(credentialId);
-      const slot = found
-        ? slotFor(
-            found.plugin,
-            found.type,
-            credentialLabelOf(found.plugin, found.type),
-            "id" in found ? found.id : credentialId,
-          )
-        : null;
-      config = { ...config, [credentialField]: slot ? slotValueOf(slot) : "" };
+      const found =
+        byId.get(credentialId) ?? slotKindOf(credentialId) ?? slotKindOf(unknownCredentialSlot)!;
+      const slot = slotFor(
+        found.plugin,
+        found.type,
+        credentialLabelOf(found.plugin, found.type),
+        "id" in found ? found.id : credentialId,
+      );
+      config = { ...config, [credentialField]: slotValueOf(slot) };
     }
     if (node.type === "run_workflow") {
       needsWorkflowChoice += 1;
@@ -199,8 +206,9 @@ export function sanitiseImportedGraph(graph: WorkflowGraph): WorkflowGraph {
     }
     const credentialField = definition?.credentialField;
     const credential = credentialField ? config[credentialField] : "";
-    if (credentialField && credential !== "" && !isValidSlotPlaceholder(credential)) {
-      config = { ...config, [credentialField]: "" };
+    const names = typeof credential === "string" && credential !== "";
+    if (credentialField && names && !isValidSlotPlaceholder(credential)) {
+      config = { ...config, [credentialField]: unknownCredentialSlot };
     }
     if (node.type === "run_workflow" && config.workflowId !== "") {
       config = { ...config, workflowId: "" };

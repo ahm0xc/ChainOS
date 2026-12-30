@@ -1,6 +1,6 @@
 import { annotationSizeMax, annotationsMax, defaultHandle, errorHandle } from "@repo/engine/graph";
 import type { JsonValue, NodeType, WorkflowGraph } from "@repo/engine/graph";
-import { installOf, installedPluginField, isTriggerType, nodeOf } from "@repo/engine/registry";
+import { isTriggerType, nodeOf } from "@repo/engine/registry";
 import { ChecklistIcon } from "@solar-icons/react/bold/checklist";
 import { AddIcon } from "@solar-icons/react/outline/add";
 import { NotesIcon } from "@solar-icons/react/outline/notes";
@@ -27,7 +27,6 @@ import { discardPreloads } from "~/lib/router/preload";
 import { getNodeSamples, listenForTestWebhook, startRun, stopRun } from "~/lib/runs/functions";
 import { isFinished } from "~/lib/runs/types";
 import { templateStateOf, updateTemplateVersion } from "~/lib/templates/functions";
-import { slotKindOf } from "~/lib/templates/sanitize";
 import { isEnclosed, isInside, sectionRectAround, sectionSize } from "~/lib/workflows/annotations";
 import type { Rect } from "~/lib/workflows/annotations";
 import {
@@ -43,8 +42,8 @@ import type { ExampleValue } from "~/lib/workflows/setup-tasks";
 import { tidyLayout } from "~/lib/workflows/tidy-layout";
 
 import { AddNodePanel } from "./add-node-panel";
+import { assignMissingPlugins } from "./assign-plugins";
 import type { AddNodeSource, AnnotationPatch } from "./canvas-context";
-import type { InstalledPluginOption } from "./config-fields";
 import { ConnectPluginDialog } from "./connect-plugin-dialog";
 import { EditorTopBar } from "./editor-top-bar";
 import type { TriggerOption } from "./editor-top-bar";
@@ -102,43 +101,6 @@ type ConnectPluginTarget = {
   install: string;
   nodeId?: string;
 };
-
-function assignMissingPlugins(
-  nodes: FlowNode[],
-  installed: InstalledPluginOption[],
-  { plugin, type, id }: { plugin: string; type: string; id: string },
-  askedByNodeId?: string,
-) {
-  const installedIds = new Set(installed.map((item) => item.id));
-  return nodes.map((node) => {
-    const definition = nodeOf(node.data.nodeType);
-    const credentialField = definition?.credentialField;
-    if (credentialField) {
-      const current = node.data.config[credentialField];
-      if (typeof current === "string" && installedIds.has(current)) return node;
-      const wanted = slotKindOf(current);
-      const isWanted = wanted
-        ? wanted.plugin === plugin && wanted.type === type
-        : node.id === askedByNodeId && Boolean(installOf(plugin, type)?.httpAuth);
-      if (!isWanted) return node;
-      return {
-        ...node,
-        data: { ...node.data, config: { ...node.data.config, [credentialField]: id } },
-      };
-    }
-    if (!definition?.install) return node;
-    if (definition.plugin.id !== plugin || definition.install.name !== type) return node;
-    const current = node.data.config[installedPluginField];
-    if (typeof current === "string" && installedIds.has(current)) return node;
-    return {
-      ...node,
-      data: {
-        ...node.data,
-        config: { ...node.data.config, [installedPluginField]: id },
-      },
-    };
-  });
-}
 
 function Editor({
   workflow,

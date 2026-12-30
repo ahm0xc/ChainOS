@@ -1,5 +1,4 @@
 import type { WorkflowGraph } from "@repo/engine/graph";
-import { installFieldOf } from "@repo/engine/registry";
 import { validateGraph } from "@repo/engine/validate";
 import { and, desc, eq, isNull, max, ne, sql } from "drizzle-orm";
 
@@ -15,6 +14,7 @@ import { syncSchedules } from "~/lib/runner/schedules";
 import { graphHash, upsertSnapshot } from "~/lib/runner/snapshots";
 import { isUnfinished } from "~/lib/runs/unfinished";
 
+import { graphWithInstallsOf } from "./project-installs";
 import type { CreateWorkflowInput, SaveDraftInput } from "./schemas";
 import { ensureTriggers, listTriggers, pruneTriggers } from "./triggers";
 
@@ -329,31 +329,7 @@ async function graphForProject(graph: WorkflowGraph, from: string, to: string) {
     .select()
     .from(installedPlugin)
     .where(eq(installedPlugin.projectId, to));
-  let changed = false;
-  const nodes = graph.nodes.map((node) => {
-    const field = installFieldOf(node.type);
-    const installId = field ? node.config[field] : null;
-    if (field && typeof installId === "string" && installId) {
-      const source = sourceInstalls.find((item) => item.id === installId);
-      const match = source
-        ? targetInstalls.find(
-            (item) =>
-              item.plugin === source.plugin &&
-              item.type === source.type &&
-              item.name === source.name,
-          )
-        : undefined;
-      if (match?.id === installId) return node;
-      changed = true;
-      return { ...node, config: { ...node.config, [field]: match?.id ?? "" } };
-    }
-    if (node.type === "run_workflow" && node.config.workflowId) {
-      changed = true;
-      return { ...node, config: { ...node.config, workflowId: "" } };
-    }
-    return node;
-  });
-  return { graph: { ...graph, nodes }, changed };
+  return graphWithInstallsOf(graph, sourceInstalls, targetInstalls);
 }
 
 export async function moveWorkflow(userId: string, workflowId: string, projectId: string) {
