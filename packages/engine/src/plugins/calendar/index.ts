@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
-import type { FieldSpec } from "../contract.ts";
+import type { FieldSpec, PollContext } from "../contract.ts";
 import { googleHttpAuth } from "../google/api.ts";
 import {
   accountOf,
@@ -50,6 +50,7 @@ import {
   recordOf,
   stringOf,
 } from "./shape.ts";
+import { pollEventChanges, pollStartingEvents } from "./triggers.ts";
 
 const defaultScope = "https://www.googleapis.com/auth/calendar";
 const readScope = "calendar.readonly";
@@ -63,6 +64,8 @@ const eventStatuses = ["confirmed", "tentative"] as const;
 const responseStatuses = ["accepted", "tentative", "declined"] as const;
 const accessRoles = ["any", "freeBusyReader", "reader", "writer", "owner"] as const;
 const choices = ["no", "yes"] as const;
+const intervals = ["1", "5", "15", "30", "60"] as const;
+const maxMinutesBefore = 1440;
 
 const calendarIdField: FieldSpec = {
   kind: "text",
@@ -98,12 +101,74 @@ const sendUpdatesField: FieldSpec = {
   ],
 };
 
+const intervalField: FieldSpec = {
+  kind: "select",
+  name: "interval",
+  label: "Check every",
+  options: intervals.map((value) => ({
+    value,
+    label: value === "1" ? "1 minute" : `${value} minutes`,
+  })),
+};
+
+const searchField: FieldSpec = {
+  kind: "text",
+  name: "query",
+  label: "Search",
+  placeholder: "Design review",
+  help: "Optional. Only events with this text in the title, description, location or guests start the workflow.",
+};
+
+const watchConfig = {
+  calendarId: z.json().default("primary"),
+  query: z.json().default(""),
+  interval: z.enum(intervals).default("5"),
+};
+
 const eventDocs =
   "{ id, status, summary, description, location, htmlLink, hangoutLink, meetLink, allDay, start, end, timeZone, created, updated, creator, organizer, attendees, recurrence, recurringEventId, visibility, transparency, iCalUID }.";
 
 function eventPath(calendarId: string, eventId?: string) {
   const base = `/calendars/${encodeURIComponent(calendarId)}/events`;
   return eventId ? `${base}/${encodeURIComponent(eventId)}` : base;
+}
+
+function minutesBeforeOf(value: JsonValue) {
+  const text = optionalTextOf(value) ?? "15";
+  const minutes = Number(text);
+  if (!/^\d+$/.test(text) || minutes > maxMinutesBefore) {
+    throw new Error(`Minutes before must be a whole number from 0 to ${maxMinutesBefore}.`);
+  }
+  return minutes;
+}
+
+function changeTrigger(mode: "new" | "updated" | "cancelled") {
+  return {
+    kind: "poll" as const,
+    install: "account" as const,
+    output: eventOutput,
+    config: z.object(watchConfig),
+    fields: [calendarIdField, searchField, intervalField],
+    everyMinutes: (config: { interval: string }) => Number(config.interval),
+    poll: async ({
+      config,
+      installed,
+      http,
+      signal,
+      state,
+      limit,
+    }: PollContext<{ calendarId: JsonValue; query: JsonValue }>) =>
+      pollEventChanges(
+        { http, installed, signal, scope: readScope },
+        {
+          mode,
+          calendarId: calendarIdOf(config.calendarId),
+          query: optionalTextOf(config.query),
+          state,
+          limit,
+        },
+      ),
+  };
 }
 
 function endpointJsonOf(endpoint: EventEndpoint): JsonRecord {
@@ -220,6 +285,75 @@ export const calendarPlugin = definePlugin({
         account: async ({ values, http }) => accountOf(http, values),
       },
       test: async ({ values, http }) => `Connected as ${await accountOf(http, values)}.`,
+    },
+  },
+  triggers: {
+    new_event: {
+      ...changeTrigger("new"),
+      label: "New Event",
+      description: "Start the workflow when an event is added to a calendar.",
+      keyPrefix: "calendar_new_event",
+      docs: {
+        result: `The new event, ${eventDocs} A repeating event starts one run for the series, not one for each time it repeats. Events added while the workflow is off are skipped.`,
+      },
+      sample: calendarSamples.event,
+    },
+    event_updated: {
+      ...changeTrigger("updated"),
+      label: "Event Updated",
+      description: "Start the workflow when an event in a calendar is created or changed.",
+      keyPrefix: "calendar_event_updated",
+      docs: {
+        result: `The event as it is now, ${eventDocs} It also starts for events that were just created and when a guest answers the invitation. Changes made while the workflow is off are skipped.`,
+      },
+      sample: calendarSamples.event,
+    },
+    event_cancelled: {
+      ...changeTrigger("cancelled"),
+      label: "Event Cancelled",
+      description: "Start the workflow when an event in a calendar is cancelled or deleted.",
+      keyPrefix: "calendar_event_cancelled",
+      docs: {
+        result: `The cancelled event, ${eventDocs} status is cancelled. Google keeps only part of a deleted event, so fields other than id can be empty. Events cancelled while the workflow is off are skipped.`,
+      },
+      sample: calendarSamples.cancelled_event,
+    },
+    event_start: {
+      kind: "poll",
+      label: "Event Start",
+      description: "Start the workflow a number of minutes before an event begins.",
+      keyPrefix: "calendar_event_start",
+      install: "account",
+      docs: {
+        result: `The event that is about to start, ${eventDocs} Each time a repeating event repeats starts its own run. All-day events and cancelled events start nothing. The calendar is checked on a timer, so a run can start up to one check later than the minutes you chose, and an event created closer to its start than that begins a run on the next check.`,
+      },
+      output: eventOutput,
+      sample: calendarSamples.event,
+      config: z.object({ ...watchConfig, minutesBefore: z.json().default("15") }),
+      fields: [
+        calendarIdField,
+        {
+          kind: "text",
+          name: "minutesBefore",
+          label: "Minutes before",
+          placeholder: "15",
+          help: `How long before the event begins the workflow starts, from 0 to ${maxMinutesBefore}.`,
+        },
+        searchField,
+        intervalField,
+      ],
+      everyMinutes: (config) => Number(config.interval),
+      poll: async ({ config, installed, http, signal, state, limit }) =>
+        pollStartingEvents(
+          { http, installed, signal, scope: readScope },
+          {
+            calendarId: calendarIdOf(config.calendarId),
+            query: optionalTextOf(config.query),
+            minutesBefore: minutesBeforeOf(config.minutesBefore),
+            state,
+            limit,
+          },
+        ),
     },
   },
   actions: {

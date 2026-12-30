@@ -23,6 +23,7 @@ const summary = {
 };
 
 export const outlookSamples = {
+  summary,
   sent: {
     sent: true,
     subject: "Your order has shipped",

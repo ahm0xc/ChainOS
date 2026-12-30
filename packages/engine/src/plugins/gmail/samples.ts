@@ -44,6 +44,18 @@ export const gmailSamples = {
     ],
     receivedAt: 1768487400000,
   },
+  summary: { ...summary, receivedAt: 1768487400000 },
+  attachment: {
+    filename: "INV-1042.pdf",
+    mimeType: "application/pdf",
+    size: 17,
+    file: {
+      name: "INV-1042.pdf",
+      mimeType: "application/pdf",
+      size: 17,
+      base64: btoa("%PDF-1.7 INV-1042"),
+    },
+  },
   search: {
     emails: [
       summary,

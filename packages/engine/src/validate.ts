@@ -57,6 +57,18 @@ export function validateGraph(
       });
       continue;
     }
+    const source = graph.nodes.find((node) => node.id === edge.source);
+    const handles = source && registry.nodeOf(source.type) ? registry.nodeHandlesOf(source) : [];
+    if (
+      source &&
+      handles.length > 0 &&
+      !handles.some((handle) => handle.id === edge.sourceHandle)
+    ) {
+      issues.push({
+        nodeId: source.id,
+        message: `${source.key}: A connection leaves the output ${edge.sourceHandle}, which this node no longer has. Remove the connection or draw it from another output.`,
+      });
+    }
     const target = graph.nodes.find((node) => node.id === edge.target);
     if (target && registry.isTriggerType(target.type)) {
       issues.push({ nodeId: target.id, message: "A trigger cannot have an incoming connection." });
@@ -64,6 +76,7 @@ export function validateGraph(
   }
 
   issues.push(...toolIssuesOf(graph, registry));
+  issues.push(...loopStopIssuesOf(graph, registry));
 
   if (hasCycle(graph)) {
     issues.push({
@@ -73,6 +86,31 @@ export function validateGraph(
   }
 
   return issues;
+}
+
+function loopStopIssuesOf(graph: WorkflowGraph, registry: Registry): GraphIssue[] {
+  const isCore = (type: string) => registry.nodeOf(type)?.plugin.isCore === true;
+  const stops = graph.nodes.filter((node) => node.type === "stop_loop" && isCore(node.type));
+  if (stops.length === 0) return [];
+  const inLoop = new Set<string>();
+  const pending = graph.edges
+    .filter((edge) => {
+      const source = graph.nodes.find((node) => node.id === edge.source);
+      return source?.type === "loop" && isCore(source.type) && edge.sourceHandle === "each";
+    })
+    .map((edge) => edge.target);
+  while (pending.length > 0) {
+    const id = pending.pop()!;
+    if (inLoop.has(id)) continue;
+    inLoop.add(id);
+    for (const edge of graph.edges) if (edge.source === id) pending.push(edge.target);
+  }
+  return stops
+    .filter((node) => !inLoop.has(node.id))
+    .map((node) => ({
+      nodeId: node.id,
+      message: `${node.key}: Stop Loop only works after the Each output of a Loop.`,
+    }));
 }
 
 function toolIssuesOf(graph: WorkflowGraph, registry: Registry): GraphIssue[] {
@@ -91,6 +129,8 @@ function toolIssuesOf(graph: WorkflowGraph, registry: Registry): GraphIssue[] {
       issues.push({ nodeId: id, message: `${tool.key}: ${message}` });
     if (tool.type === "loop" && definition.plugin.isCore) {
       issue("A Loop cannot be an agent's tool.");
+    } else if (tool.type === "stop_loop" && definition.plugin.isCore) {
+      issue("Stop Loop cannot be an agent's tool.");
     } else if (definition.suspends) {
       issue(`${definition.label} pauses the run, so it cannot be an agent's tool.`);
     }

@@ -78,9 +78,25 @@ export type PendingWait = {
   state: JsonValue;
 };
 
+export type LoopPass = { item: JsonValue; index: number; items: JsonValue[] };
+
+export type LoopPlan =
+  | { mode: "items"; items: JsonValue[]; batchSize: number }
+  | { mode: "until"; until: string; maxPasses: number };
+
+// plan, decided and ended are missing on a loop saved before batches and until loops existed, which went through items one at a time.
+export type JournalLoop = {
+  items: JsonValue[];
+  startedAt: number;
+  seq: number;
+  plan?: LoopPlan;
+  decided?: number;
+  ended?: number;
+};
+
 export type RunJournal = {
   entries: Record<string, JournalEntry>;
-  loops: Record<string, { items: JsonValue[]; startedAt: number; seq: number }>;
+  loops: Record<string, JournalLoop>;
   parked: Record<string, PendingWait>;
   recorded: number;
   seq: number;
@@ -187,7 +203,7 @@ export type ExecuteOptions = {
 export type NodeTestScope = {
   trigger: JsonValue;
   nodes: Record<string, JsonValue>;
-  loop: { item: JsonValue; index: number } | null;
+  loop: { item: JsonValue; index: number; items?: JsonValue[] } | null;
 };
 
 export type NodeTestOptions = {

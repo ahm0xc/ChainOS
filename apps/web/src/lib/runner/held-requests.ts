@@ -1,4 +1,5 @@
 import type { WebhookResponse } from "@repo/engine";
+import type { JsonValue } from "@repo/engine/graph";
 
 import type { RunStatus } from "~/lib/db/schema";
 
@@ -21,8 +22,8 @@ export function respondToHeldRequest(runId: string, response: WebhookResponse) {
   runnerState.held.get(runId)?.({ kind: "response", response });
 }
 
-export function finishHeldRequest(runId: string, status: RunStatus) {
-  runnerState.held.get(runId)?.({ kind: "finished", status });
+export function finishHeldRequest(runId: string, status: RunStatus, output: JsonValue = null) {
+  runnerState.held.get(runId)?.({ kind: "finished", status, output });
 }
 
 export function armTestListener(token: string, timeoutMs: number) {

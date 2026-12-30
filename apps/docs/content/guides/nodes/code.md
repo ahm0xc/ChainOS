@@ -34,7 +34,7 @@ Later nodes read the result by the node's key:
 | `trigger`                                    | The output of the trigger that started the run.                  |
 | `nodes`                                      | The output of each earlier node, by key.                         |
 | `secrets`                                    | The project's secrets, by name.                                  |
-| `loop`                                       | `{ item, index }` inside a Loop, otherwise `null`.               |
+| `loop`                                       | `{ item, index, items }` inside a Loop, otherwise `null`.        |
 | `today`, `daysAgo`, `monthStart`, `monthEnd` | The [date helpers](/guides/workflows/expressions/#date-helpers). |
 
 ## The sandbox

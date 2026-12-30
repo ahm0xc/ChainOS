@@ -3,6 +3,8 @@ import { describe, expect, test } from "bun:test";
 import type { JsonValue } from "../../graph.ts";
 import type { HttpBytesResponse, HttpResponseOutput } from "../../http.ts";
 import { noNet } from "../../test-net.ts";
+import { defaultLimits } from "../../types.ts";
+import { createPluginFiles } from "../context.ts";
 import type { InstallValues, PluginHttpRequest } from "../contract.ts";
 import { installOf, nodeOf } from "../registry.ts";
 import { emailOf } from "./message.ts";
@@ -494,5 +496,272 @@ describe("gmail hardening", () => {
       }),
     ).rejects.toThrow("rate limiting");
     expect(posts).toBe(1);
+  });
+});
+
+type Stored = { id: string; at: number; from?: string; labels?: string[] };
+
+const base = Date.parse("2026-01-15T09:00:00.000Z");
+
+function messageOf(stored: Stored): JsonValue {
+  return {
+    id: stored.id,
+    threadId: `t-${stored.id}`,
+    internalDate: String(stored.at),
+    labelIds: stored.labels ?? ["INBOX"],
+    snippet: `Snippet ${stored.id}`,
+    payload: {
+      mimeType: "text/plain",
+      headers: [
+        { name: "From", value: stored.from ?? "ada@example.com" },
+        { name: "Subject", value: `Subject ${stored.id}` },
+      ],
+      body: { data: encode(`Body ${stored.id}`) },
+    },
+  };
+}
+
+function mailboxRoute(mailbox: Stored[]): Route {
+  return (request) => {
+    const url = new URL(request.url);
+    const id = /\/messages\/([\w-]+)$/.exec(url.pathname)?.[1];
+    if (id) {
+      const stored = mailbox.find((item) => item.id === id);
+      return stored ? body(messageOf(stored)) : { status: 404 };
+    }
+    if (!url.pathname.endsWith("/messages")) return undefined;
+    const after = /after:(-?\d+)/.exec(url.searchParams.get("q") ?? "")?.[1];
+    const labels = url.searchParams.getAll("labelIds");
+    const matching = mailbox
+      .filter((item) => after === undefined || item.at > Number(after) * 1000)
+      .filter((item) => labels.every((label) => (item.labels ?? ["INBOX"]).includes(label)))
+      .sort((a, b) => b.at - a.at);
+    const size = Number(url.searchParams.get("maxResults"));
+    const start = Number(url.searchParams.get("pageToken") ?? 0);
+    const page = matching.slice(start, start + size);
+    return body({
+      messages: page.map((item) => ({ id: item.id, threadId: `t-${item.id}` })),
+      ...(start + size < matching.length ? { nextPageToken: String(start + size) } : {}),
+    });
+  };
+}
+
+async function runPoll(
+  config: Record<string, JsonValue>,
+  state: JsonValue,
+  route: Route,
+  limit = 20,
+) {
+  const definition = nodeOf("gmail.new_email");
+  const poll = definition?.trigger?.poll;
+  if (!definition || !poll) throw new Error("gmail.new_email is not a poll trigger.");
+  const { http, requests } = fakeHttp(route);
+  const result = await poll.poll({
+    config: definition.config.parse(config) as Record<string, unknown>,
+    installed: installedValues(),
+    http,
+    state,
+    limit,
+  } as never);
+  return { ...result, requests: requests.filter((item) => !item.url.includes("oauth2")) };
+}
+
+function idsOf(items: JsonValue[]) {
+  return items.map((item) => (item as { id: string }).id);
+}
+
+function queryOf(request: PluginHttpRequest | undefined) {
+  return new URL(request!.url).searchParams;
+}
+
+describe("gmail new email trigger", () => {
+  test("is a poll trigger that checks every 5 minutes by default", () => {
+    const definition = nodeOf("gmail.new_email");
+    expect(definition?.trigger?.kind).toBe("poll");
+    expect(definition?.pollMinutes({})).toBe(5);
+    expect(definition?.pollMinutes({ interval: "15" })).toBe(15);
+    expect(definition?.sampleOutput({ content: "headers" })).not.toHaveProperty("text");
+    expect(definition?.sampleOutput({})).toHaveProperty("text");
+  });
+
+  test("the first check starts from the newest email and starts no run", async () => {
+    const mailbox = [
+      { id: "m1", at: base },
+      { id: "m2", at: base + 5000 },
+    ];
+    const first = await runPoll({}, null, mailboxRoute(mailbox));
+    expect(first.items).toEqual([]);
+    expect(first.state).toEqual({ since: new Date(base + 5000).toISOString(), ids: ["m2"] });
+    expect(queryOf(first.requests[0]).get("q")).toBeNull();
+    expect(queryOf(first.requests[0]).getAll("labelIds")).toEqual(["INBOX"]);
+    expect(queryOf(first.requests[1]).get("format")).toBe("minimal");
+  });
+
+  test("emails that share the newest timestamp on the first check never start a run", async () => {
+    const mailbox: Stored[] = [
+      { id: "m0", at: base - 1000 },
+      ...Array.from({ length: 7 }, (_, index) => ({ id: `same${index}`, at: base })),
+    ];
+    const first = await runPoll({}, null, mailboxRoute(mailbox));
+    expect((first.state as { ids: string[] }).ids.toSorted()).toEqual(
+      mailbox.slice(1).map((item) => item.id),
+    );
+    mailbox.push({ id: "m9", at: base + 1000 });
+    const second = await runPoll({}, first.state, mailboxRoute(mailbox));
+    expect(idsOf(second.items)).toEqual(["m9"]);
+  });
+
+  test("a backlog too long to list fails the check instead of skipping the oldest", async () => {
+    const mailbox: Stored[] = Array.from({ length: 5001 }, (_, index) => ({
+      id: `m${index}`,
+      at: base + index,
+    }));
+    const state = { since: new Date(base - 1000).toISOString(), ids: [] };
+    await expect(runPoll({}, state, mailboxRoute(mailbox))).rejects.toThrow(
+      "More than 5000 emails are waiting",
+    );
+    const { items } = await runPoll({}, state, mailboxRoute(mailbox.slice(0, 5000)), 2);
+    expect(idsOf(items)).toEqual(["m0", "m1"]);
+  });
+
+  test("an empty mailbox on the first check makes every later email new", async () => {
+    const first = await runPoll({}, null, mailboxRoute([]));
+    expect(first.state).toEqual({ since: new Date(0).toISOString(), ids: [] });
+    const second = await runPoll({}, first.state, mailboxRoute([{ id: "m1", at: base }]));
+    expect(queryOf(second.requests[0]).get("q")).toBeNull();
+    expect(idsOf(second.items)).toEqual(["m1"]);
+  });
+
+  test("new emails start runs oldest first and are not handed out twice", async () => {
+    const mailbox: Stored[] = [{ id: "m1", at: base }];
+    const first = await runPoll({}, null, mailboxRoute(mailbox));
+    mailbox.push({ id: "m3", at: base + 2000 }, { id: "m2", at: base + 1000 });
+    const second = await runPoll({}, first.state, mailboxRoute(mailbox));
+    expect(idsOf(second.items)).toEqual(["m2", "m3"]);
+    expect(second.items[0]).toMatchObject({
+      from: "ada@example.com",
+      subject: "Subject m2",
+      text: "Body m2",
+      receivedAt: base + 1000,
+    });
+    expect(second.state).toEqual({ since: new Date(base + 2000).toISOString(), ids: ["m3"] });
+    expect(queryOf(second.requests[0]).get("q")).toBe(`after:${base / 1000 - 1}`);
+    const third = await runPoll({}, second.state, mailboxRoute(mailbox));
+    expect(third.items).toEqual([]);
+    expect(third.state).toEqual(second.state);
+  });
+
+  test("emails that share a timestamp are neither repeated nor skipped", async () => {
+    const mailbox: Stored[] = [{ id: "m1", at: base }];
+    const first = await runPoll({}, null, mailboxRoute(mailbox));
+    mailbox.push({ id: "m2", at: base + 1000 }, { id: "m3", at: base + 1000 });
+    const second = await runPoll({}, first.state, mailboxRoute(mailbox), 1);
+    expect(idsOf(second.items)).toEqual(["m2"]);
+    const third = await runPoll({}, second.state, mailboxRoute(mailbox), 1);
+    expect(idsOf(third.items)).toEqual(["m3"]);
+    expect(third.state).toEqual({
+      since: new Date(base + 1000).toISOString(),
+      ids: ["m2", "m3"],
+    });
+    const fourth = await runPoll({}, third.state, mailboxRoute(mailbox));
+    expect(fourth.items).toEqual([]);
+  });
+
+  test("a backlog is handed out in order over several checks", async () => {
+    const mailbox: Stored[] = Array.from({ length: 30 }, (_, index) => ({
+      id: `m${String(index).padStart(2, "0")}`,
+      at: base + index * 1000,
+    }));
+    let state: JsonValue = { since: new Date(base - 1000).toISOString(), ids: [] };
+    const seen: string[] = [];
+    for (let check = 0; check < 3; check++) {
+      const result = await runPoll({}, state, mailboxRoute(mailbox), 12);
+      expect(result.items.length).toBeLessThanOrEqual(12);
+      seen.push(...idsOf(result.items));
+      state = result.state;
+    }
+    expect(seen).toEqual(mailbox.map((item) => item.id));
+  });
+
+  test("the filters become one Gmail search", async () => {
+    const mailbox = [{ id: "m1", at: base }];
+    const { requests } = await runPoll(
+      {
+        labels: "",
+        from: "billing@example.com, example.org",
+        query: "has:attachment",
+        status: "unread",
+      },
+      { since: new Date(base).toISOString(), ids: ["m1"] },
+      mailboxRoute(mailbox),
+    );
+    const query = queryOf(requests[0]);
+    expect(query.get("q")).toBe(
+      `(has:attachment) from:(billing@example.com OR example.org) is:unread -in:draft after:${base / 1000 - 1}`,
+    );
+    expect(query.getAll("labelIds")).toEqual([]);
+  });
+
+  test("label names are looked up and system labels are not", async () => {
+    const mailbox = [{ id: "m1", at: base, labels: ["INBOX", "Label_12"] }];
+    const route: Route = (request) =>
+      request.url.endsWith("/labels")
+        ? body({
+            labels: [
+              { id: "INBOX", name: "INBOX", type: "system" },
+              { id: "Label_12", name: "Receipts", type: "user" },
+            ],
+          })
+        : mailboxRoute(mailbox)(request);
+    const named = await runPoll({ labels: "inbox, Receipts" }, null, route);
+    expect(named.requests[0]?.url).toEndWith("/labels");
+    expect(queryOf(named.requests[1]).getAll("labelIds")).toEqual(["INBOX", "Label_12"]);
+    const system = await runPoll({ labels: "inbox, unread" }, null, route);
+    expect(queryOf(system.requests[0]).getAll("labelIds")).toEqual(["INBOX", "UNREAD"]);
+    await expect(runPoll({ labels: "Missing" }, null, route)).rejects.toThrow("no label called");
+  });
+
+  test("headers only reads the metadata and leaves the body out", async () => {
+    const mailbox = [{ id: "m1", at: base }];
+    const { items, requests } = await runPoll(
+      { content: "headers" },
+      { since: new Date(base - 1000).toISOString(), ids: [] },
+      mailboxRoute(mailbox),
+    );
+    expect(queryOf(requests[1]).get("format")).toBe("metadata");
+    expect(items[0]).toMatchObject({ id: "m1", subject: "Subject m1", receivedAt: base });
+    expect(items[0]).not.toHaveProperty("text");
+  });
+
+  test("a search that could cancel the other filters is refused", async () => {
+    await expect(runPoll({ query: "subject:(a" }, null, mailboxRoute([]))).rejects.toThrow(
+      "without its pair",
+    );
+    await expect(runPoll({ from: "a@x.com) OR (b" }, null, mailboxRoute([]))).rejects.toThrow(
+      "not an email address",
+    );
+  });
+
+  test("download attachment turns the base64url data into a file", async () => {
+    const definition = nodeOf("gmail.download_attachment");
+    const { http, requests } = fakeHttp(() => body({ size: 5, data: encode("hello") }));
+    const result = await definition!.run!({
+      config: definition!.config.parse({
+        messageId: "m1",
+        attachmentId: "att-1",
+        filename: "note.txt",
+        mimeType: "text/plain",
+      }),
+      installed: installedValues(),
+      http,
+      files: createPluginFiles({ limits: defaultLimits }),
+    } as never);
+    expect(requests.at(-1)?.url).toEndWith("/messages/m1/attachments/att-1");
+    expect(result.output).toEqual({
+      filename: "note.txt",
+      mimeType: "text/plain",
+      size: 5,
+      file: { name: "note.txt", mimeType: "text/plain", size: 5, base64: btoa("hello") },
+    });
   });
 });

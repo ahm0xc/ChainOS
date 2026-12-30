@@ -51,6 +51,7 @@ const sidebar: { label: string; groups: Group[] }[] = [
           "guides/nodes/http-request",
           "guides/nodes/code",
           "guides/nodes/logic",
+          "guides/nodes/lists",
           "guides/nodes/data",
           "guides/nodes/webhook-replies",
           "guides/nodes/run-workflow",

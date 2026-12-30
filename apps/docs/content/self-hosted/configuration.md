@@ -43,6 +43,16 @@ With both set, the sign-in page shows **Continue with GitHub**. In the GitHub OA
 
 Without email codes, email and password sign-in also works.
 
+## Who can create an account
+
+| Variable      | Default | What it does                                                  |
+| ------------- | ------- | ------------------------------------------------------------- |
+| `SIGNUP_MODE` | `open`  | Who can create an account: `open`, `first-user`, or `closed`. |
+
+`open` is today's behaviour: anyone who can reach the instance can register. `first-user` lets the first account be created, then closes registration. `closed` refuses every new account. Existing accounts can still sign in with every method that is turned on, including GitHub, Google, and email codes.
+
+On a public address, create your account and then set `SIGNUP_MODE=first-user` or `SIGNUP_MODE=closed`. Restart ChainOS after you change it. ChainOS Cloud stays on `open`.
+
 ## Sign in with Google
 
 | Variable               | What it does                            |
@@ -135,13 +145,13 @@ Every limit, including the fixed ones you cannot change, is listed on the [Limit
 | `CODE_TIMEOUT_SECONDS`          | `10`    | 1 to 120    | How long one Code node or expression may take.        |
 | `SANDBOX_MEMORY_MB`             | `32`    | 16 to 512   | Memory for the code sandbox of one run.               |
 | `MAX_LOOP_ITERATIONS`           | `1000`  | 1 to 100000 | Passes of one Loop node.                              |
-| `WEBHOOK_BODY_LIMIT_KB`         | `1024`  | 1 to 10240  | The size of a webhook request body.                   |
+| `WEBHOOK_BODY_LIMIT_KB`         | `1024`  | 1 to 10240  | The size of a webhook request body, without files.    |
 
 Memory use grows with `MAX_CONCURRENT_RUNS` times `SANDBOX_MEMORY_MB`. Lower the first to 1 on a board with 512 MB of memory.
 
 ## Files
 
-Some nodes hand files to each other, such as Google Drive's **Download File** and **Create File**. `BINARY_DATA_MODE` sets where a file is kept while a run uses it, and that decides how large a file can be.
+Some nodes hand files to each other, such as Google Drive's **Download File** and **Create File**, and a [Webhook Trigger](/guides/workflows/triggers/#files) can take files from a request. `BINARY_DATA_MODE` sets where a file is kept while a run uses it, and that decides how large a file can be.
 
 | Mode         | Where files are kept                  | Largest file | Suits                                                |
 | ------------ | ------------------------------------- | ------------ | ---------------------------------------------------- |
@@ -237,6 +247,8 @@ Set it to `true` when your workflows need to call services on your own network, 
 The public template API allows 60 requests a minute for each visitor, and tells visitors apart by the `X-Forwarded-For` header. A visitor can send that header too, so ChainOS has to know how many of its last entries come from your own proxies. Set `1` for a single proxy, `2` for a CDN in front of one, and `0` when nothing stands in front.
 
 Left empty, the header is trusted as it is sent, and a visitor who makes up addresses is not limited. A number that is too low counts all visitors behind the same proxy as one, so they share the limit.
+
+The **IP allowlist** of a [Webhook Trigger](/guides/workflows/triggers/#ip-allowlist) reads the same setting, but more strictly. Left empty or set to `0`, it ignores `X-Forwarded-For` and uses the address the connection came from, so that a caller cannot name an allowed address for itself. Behind a proxy that address is the proxy's, and an allowlist refuses every request until `TRUSTED_PROXY_COUNT` is set.
 
 ## Scheduler
 

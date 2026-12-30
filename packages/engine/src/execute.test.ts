@@ -1548,3 +1548,430 @@ describe("error output and stop and error", () => {
     expect(result.error).toEqual({ message: "No customer for 7", nodeId: "stop" });
   });
 });
+
+describe("if conditions", () => {
+  const build = (config: Record<string, JsonValue>): WorkflowGraph => ({
+    nodes: [
+      node("start", "manual_trigger"),
+      node("check", "if", config),
+      node("yes", "set", { fields: [{ key: "hit", value: "yes" }] }),
+      node("no", "set", { fields: [{ key: "hit", value: "no" }] }),
+    ],
+    edges: [edge("start", "check"), edge("check", "yes", "true"), edge("check", "no", "false")],
+  });
+  const conditions = [
+    { id: "a", left: "{{ trigger.amount }}", type: "number", operator: "gt", right: "10" },
+    { id: "b", left: "{{ trigger.plan }}", type: "string", operator: "equals", right: "PRO" },
+  ];
+
+  test("a saved If with only a condition still runs as an expression", async () => {
+    const { result, byNode } = await run(build({ condition: "{{ trigger.amount > 10 }}" }), {
+      payload: { amount: 20 },
+    });
+    expect(result.output).toEqual({ hit: "yes" });
+    expect(byNode("check")[0]).toMatchObject({
+      input: { condition: true },
+      output: { result: true },
+    });
+  });
+
+  test("joins typed conditions with AND or OR", async () => {
+    const payload = { amount: 20, plan: "free" };
+    const all = await run(build({ mode: "conditions", conditions }), { payload });
+    expect(all.result.output).toEqual({ hit: "no" });
+    expect(all.byNode("check")[0]?.input).toEqual({
+      combinator: "and",
+      conditions: [
+        { left: 20, operator: "number.gt", right: "10", result: true },
+        { left: "free", operator: "string.equals", right: "PRO", result: false },
+      ],
+    });
+    const any = await run(build({ mode: "conditions", combinator: "or", conditions }), { payload });
+    expect(any.result.output).toEqual({ hit: "yes" });
+  });
+
+  test("ignores case and converts types only when asked to", async () => {
+    const payload = { amount: "20", plan: "pro" };
+    const strict = await run(build({ mode: "conditions", conditions }), { payload });
+    expect(strict.result.error?.message).toContain("Condition 1 needs a number");
+    const loose = await run(
+      build({ mode: "conditions", conditions, looseTypes: "yes", caseSensitive: "no" }),
+      { payload },
+    );
+    expect(loose.result.output).toEqual({ hit: "yes" });
+  });
+
+  test("runs a regex condition", async () => {
+    const regex = [
+      { id: "a", left: "{{ trigger.plan }}", type: "string", operator: "regex", right: "^pr[o0]$" },
+    ];
+    const { result } = await run(build({ mode: "conditions", conditions: regex }), {
+      payload: { plan: "pro" },
+    });
+    expect(result.output).toEqual({ hit: "yes" });
+  });
+});
+
+describe("switch modes", () => {
+  const targets = ["a", "b", "other"].map((id) =>
+    node(id, "storage", { operation: "increment", key: id }),
+  );
+  const build = (config: Record<string, JsonValue>, handles: string[]): WorkflowGraph => ({
+    nodes: [node("start", "manual_trigger"), node("route", "switch", config), ...targets],
+    edges: [
+      edge("start", "route"),
+      edge("route", "a", handles[0]),
+      edge("route", "b", handles[1]),
+      edge("route", "other", "default"),
+    ],
+  });
+  const rules: JsonValue = [
+    {
+      id: "big",
+      name: "Big order",
+      conditions: [
+        { id: "1", left: "{{ trigger.amount }}", type: "number", operator: "gte", right: "100" },
+      ],
+    },
+    {
+      id: "paid",
+      conditions: [
+        {
+          id: "1",
+          left: "{{ trigger.status }}",
+          type: "string",
+          operator: "equals",
+          right: "paid",
+        },
+      ],
+    },
+  ];
+  const ran = (outcome: Awaited<ReturnType<typeof run>>) =>
+    ["a", "b", "other"].filter((id) => outcome.byNode(id).length > 0);
+
+  test("a saved Switch without a mode keeps its output shape", async () => {
+    const config = { value: "{{ trigger.type }}", cases: [{ id: "c1", value: "order" }] };
+    const hit = await run(build(config, ["c1", "c2"]), { payload: { type: "order" } });
+    expect(hit.byNode("route")[0]?.output).toEqual({ value: "order", matched: "c1" });
+    const miss = await run(build(config, ["c1", "c2"]), { payload: { type: "x" } });
+    expect(miss.byNode("route")[0]?.output).toEqual({ value: "x", matched: "default" });
+    expect(ran(miss)).toEqual(["other"]);
+  });
+
+  test("rules send to the first rule that matches", async () => {
+    const config = { mode: "rules", rules };
+    const both = await run(build(config, ["big", "paid"]), {
+      payload: { amount: 150, status: "paid" },
+    });
+    expect(ran(both)).toEqual(["a"]);
+    expect(both.byNode("route")[0]?.output).toEqual({ matched: "big" });
+    const second = await run(build(config, ["big", "paid"]), {
+      payload: { amount: 5, status: "paid" },
+    });
+    expect(ran(second)).toEqual(["b"]);
+    const none = await run(build(config, ["big", "paid"]), {
+      payload: { amount: 5, status: "open" },
+    });
+    expect(ran(none)).toEqual(["other"]);
+    expect(none.byNode("route")[0]?.input).toMatchObject({
+      rules: [
+        { name: "Big order", result: false },
+        { name: "Rule 2", result: false },
+      ],
+    });
+  });
+
+  test("rules can send to every output that matches", async () => {
+    const config = { mode: "rules", rules, matching: "all" };
+    const both = await run(build(config, ["big", "paid"]), {
+      payload: { amount: 150, status: "paid" },
+    });
+    expect(ran(both)).toEqual(["a", "b"]);
+    expect(both.byNode("route")[0]?.output).toEqual({ matched: "big", outputs: ["big", "paid"] });
+  });
+
+  test("value mode can send to every case that matches", async () => {
+    const config = {
+      value: "{{ trigger.type }}",
+      matching: "all",
+      cases: [
+        { id: "c1", value: "order" },
+        { id: "c2", value: "{{ 'ord' + 'er' }}" },
+      ],
+    };
+    const both = await run(build(config, ["c1", "c2"]), { payload: { type: "order" } });
+    expect(ran(both)).toEqual(["a", "b"]);
+  });
+
+  test("without a fallback nothing runs when nothing matches", async () => {
+    const config = { mode: "rules", rules, fallback: "none" };
+    const none = await run(build(config, ["big", "paid"]), {
+      payload: { amount: 5, status: "open" },
+    });
+    expect(none.result.status).toBe("success");
+    expect(ran(none)).toEqual([]);
+    expect(none.byNode("route")[0]?.output).toEqual({ matched: null });
+  });
+
+  test("an expression picks the output by number", async () => {
+    const config = { mode: "expression", output: "{{ trigger.amount > 100 ? 1 : 0 }}" };
+    const second = await run(build(config, ["0", "1"]), { payload: { amount: 150 } });
+    expect(ran(second)).toEqual(["b"]);
+    expect(second.byNode("route")[0]?.output).toEqual({ value: 1, matched: "1" });
+    const outside = await run(build({ ...config, output: "{{ 7 }}" }, ["0", "1"]));
+    expect(ran(outside)).toEqual(["other"]);
+  });
+});
+
+describe("loop batches, until and stop", () => {
+  test("a batch size sends several items to each pass", async () => {
+    const { result, byNode } = await run(
+      {
+        nodes: [
+          node("start", "manual_trigger"),
+          node("each", "loop", { items: "{{ [1, 2, 3, 4, 5] }}", batchSize: "2" }),
+          node("sum", "set", {
+            fields: [
+              { key: "total", value: "{{ loop.items.reduce((sum, item) => sum + item, 0) }}" },
+              { key: "first", value: "{{ loop.item }}" },
+              { key: "pass", value: "{{ loop.index }}" },
+            ],
+          }),
+        ],
+        edges: [edge("start", "each"), edge("each", "sum", "each")],
+      },
+      { limits: { maxLoopIterations: 3 } },
+    );
+    expect(result.status).toBe("success");
+    expect(byNode("each")[0]?.input).toEqual({ items: [1, 2, 3, 4, 5], batchSize: 2 });
+    expect(byNode("each")[0]?.output).toEqual([
+      { total: 3, first: 1, pass: 0 },
+      { total: 7, first: 3, pass: 1 },
+      { total: 5, first: 5, pass: 2 },
+    ]);
+  });
+
+  test("a loop without a batch size also has loop.items and keeps its input", async () => {
+    const { byNode } = await run({
+      nodes: [
+        node("start", "manual_trigger"),
+        node("each", "loop", { items: "{{ [7, 8] }}" }),
+        node("row", "set", { fields: [{ key: "items", value: "{{ loop.items }}" }] }),
+      ],
+      edges: [edge("start", "each"), edge("each", "row", "each")],
+    });
+    expect(byNode("each")[0]?.input).toEqual({ items: [7, 8] });
+    expect(byNode("each")[0]?.output).toEqual([{ items: [7] }, { items: [8] }]);
+  });
+
+  test("rejects a batch size that is not a whole number", async () => {
+    const { result } = await run({
+      nodes: [
+        node("start", "manual_trigger"),
+        node("each", "loop", { items: "{{ [1] }}", batchSize: "0" }),
+      ],
+      edges: [edge("start", "each")],
+    });
+    expect(result.error?.message).toContain("Batch size must be a whole number");
+  });
+
+  test("repeats until the condition is true", async () => {
+    const { result, byNode } = await run({
+      nodes: [
+        node("start", "manual_trigger"),
+        node("poll", "loop", { mode: "until", until: "{{ nodes.count >= 3 }}", maxPasses: "10" }),
+        node("count", "storage", { operation: "increment", key: "tries" }),
+        node("after", "set", { fields: [{ key: "passes", value: "{{ nodes.poll.length }}" }] }),
+      ],
+      edges: [edge("start", "poll"), edge("poll", "count", "each"), edge("poll", "after", "done")],
+    });
+    expect(result.output).toEqual({ passes: 3 });
+    expect(byNode("poll")[0]?.output).toEqual([1, 2, 3]);
+  });
+
+  test("stops at the maximum passes and repeats a set number of times without a condition", async () => {
+    const graph = (config: Record<string, JsonValue>): WorkflowGraph => ({
+      nodes: [
+        node("start", "manual_trigger"),
+        node("poll", "loop", { mode: "until", ...config }),
+        node("count", "set", { fields: [{ key: "pass", value: "{{ loop.index }}" }] }),
+      ],
+      edges: [edge("start", "poll"), edge("poll", "count", "each")],
+    });
+    const never = await run(graph({ until: "{{ false }}", maxPasses: "4" }));
+    expect(never.byNode("count")).toHaveLength(4);
+    const fixed = await run(graph({ maxPasses: "{{ 1 + 1 }}" }));
+    expect(fixed.byNode("poll")[0]?.output).toEqual([{ pass: 0 }, { pass: 1 }]);
+    const tooMany = await run(graph({ maxPasses: "5000" }));
+    expect(tooMany.result.error?.message).toContain("at most 1000");
+  });
+
+  test("a Stop Loop node ends the loop after the current pass", async () => {
+    const { result, byNode } = await run({
+      nodes: [
+        node("start", "manual_trigger"),
+        node("each", "loop", { items: "{{ [1, 2, 3, 4] }}" }),
+        node("found", "if", { condition: "{{ loop.item === 2 }}" }),
+        node("stop", "stop_loop"),
+        node("seen", "storage", { operation: "increment", key: "seen" }),
+        node("after", "set", { fields: [{ key: "passes", value: "{{ nodes.each.length }}" }] }),
+      ],
+      edges: [
+        edge("start", "each"),
+        edge("each", "found", "each"),
+        edge("each", "seen", "each"),
+        edge("found", "stop", "true"),
+        edge("each", "after", "done"),
+      ],
+    });
+    expect(result.output).toEqual({ passes: 2 });
+    expect(byNode("seen")).toHaveLength(2);
+    expect(byNode("stop")).toHaveLength(1);
+  });
+
+  test("a Stop Loop node in a nested loop ends only the inner loop", async () => {
+    const { byNode } = await run({
+      nodes: [
+        node("start", "manual_trigger"),
+        node("outer", "loop", { items: "{{ [1, 2] }}" }),
+        node("inner", "loop", { items: "{{ [1, 2, 3] }}" }),
+        node("cell", "set", { fields: [{ key: "v", value: "{{ loop.item }}" }] }),
+        node("stop", "stop_loop"),
+      ],
+      edges: [
+        edge("start", "outer"),
+        edge("outer", "inner", "each"),
+        edge("inner", "cell", "each"),
+        edge("cell", "stop"),
+      ],
+    });
+    expect(byNode("cell")).toHaveLength(2);
+    expect(byNode("inner")).toHaveLength(2);
+  });
+
+  test("a wait inside a batched until loop resumes in the same pass", async () => {
+    const mock = createHost();
+    const graph: WorkflowGraph = {
+      nodes: [
+        node("start", "manual_trigger"),
+        node("poll", "loop", { mode: "until", until: "{{ nodes.count >= 3 }}", maxPasses: "5" }),
+        node("count", "storage", { operation: "increment", key: "tries" }),
+        node("gate", "if", { condition: "{{ loop.index === 1 }}" }),
+        node("pause", "wait", { resume: "webhook" }),
+        node("stop", "stop_loop"),
+        node("end", "set", { fields: [{ key: "passes", value: "{{ nodes.poll.length }}" }] }),
+      ],
+      edges: [
+        edge("start", "poll"),
+        edge("poll", "count", "each"),
+        edge("count", "gate"),
+        edge("gate", "pause", "true"),
+        edge("poll", "end", "done"),
+      ],
+    };
+    const first = await run(graph, { mock });
+    if (first.result.status !== "waiting") throw new Error("The run did not pause.");
+    const saved = JSON.parse(
+      JSON.stringify({ journal: first.result.journal, wait: first.result.wait }),
+    ) as Pick<ResumeInput, "journal" | "wait">;
+    expect(saved.journal.loops.poll).toMatchObject({ decided: 1, plan: { mode: "until" } });
+    const second = await run(graph, {
+      mock,
+      steps: first.steps,
+      resume: { ...saved, payload: { resumedBy: "webhook", data: { method: "POST" } } },
+    });
+    expect(second.result.output).toEqual({ passes: 3 });
+    expect(mock.store.get("tries")).toBe(3);
+  });
+
+  test("a regex that fails does not put the tested text in the step error", async () => {
+    const { result } = await run(
+      {
+        nodes: [
+          node("start", "manual_trigger"),
+          node("check", "if", {
+            mode: "conditions",
+            conditions: [
+              {
+                id: "a",
+                left: "{{ trigger.body }}",
+                type: "string",
+                operator: "regex",
+                right: "(",
+              },
+            ],
+          }),
+        ],
+        edges: [edge("start", "check")],
+      },
+      { payload: { body: "secret-text ".repeat(2000) } },
+    );
+    expect(result.error?.message).toContain("Condition 1 has a regex that could not run");
+    expect(result.error?.message).not.toContain("secret-text");
+    expect(result.error?.message.length).toBeLessThan(500);
+  });
+
+  test("an until loop that ended is not checked again after a later wait", async () => {
+    const mock = createHost();
+    const graph: WorkflowGraph = {
+      nodes: [
+        node("start", "manual_trigger"),
+        node("poll", "loop", {
+          mode: "until",
+          until: "{{ nodes.count >= 2 }}",
+          maxPasses: "5",
+        }),
+        node("count", "storage", { operation: "increment", key: "tries" }),
+        node("gate", "wait", { resume: "webhook" }),
+        node("end", "set", { fields: [{ key: "passes", value: "{{ nodes.poll.length }}" }] }),
+      ],
+      edges: [
+        edge("start", "poll"),
+        edge("poll", "count", "each"),
+        edge("poll", "gate", "done"),
+        edge("gate", "end"),
+      ],
+    };
+    const first = await run(graph, { mock });
+    if (first.result.status !== "waiting") throw new Error("The run did not pause.");
+    const saved = JSON.parse(
+      JSON.stringify({ journal: first.result.journal, wait: first.result.wait }),
+    ) as Pick<ResumeInput, "journal" | "wait">;
+    expect(saved.journal.loops.poll).toMatchObject({ decided: 1, ended: 1 });
+    const plan = saved.journal.loops.poll!.plan;
+    if (plan?.mode !== "until") throw new Error("The loop did not save its plan.");
+    plan.until = "{{ false }}";
+    const second = await run(graph, {
+      mock,
+      steps: first.steps,
+      resume: { ...saved, payload: { resumedBy: "webhook", data: { method: "POST" } } },
+    });
+    expect(second.result.output).toEqual({ passes: 2 });
+    expect(mock.store.get("tries")).toBe(2);
+  });
+
+  test("a loop saved before batches existed resumes one item at a time", async () => {
+    const graph: WorkflowGraph = {
+      nodes: [
+        node("start", "manual_trigger"),
+        node("each", "loop", { items: "{{ [1, 2, 3] }}" }),
+        node("gate", "if", { condition: "{{ loop.item === 2 }}" }),
+        node("pause", "wait", { resume: "webhook" }),
+      ],
+      edges: [edge("start", "each"), edge("each", "gate", "each"), edge("gate", "pause", "true")],
+    };
+    const first = await run(graph);
+    if (first.result.status !== "waiting") throw new Error("The run did not pause.");
+    const saved = JSON.parse(
+      JSON.stringify({ journal: first.result.journal, wait: first.result.wait }),
+    ) as Pick<ResumeInput, "journal" | "wait">;
+    delete saved.journal.loops.each!.plan;
+    const second = await run(graph, {
+      mock: first,
+      steps: first.steps,
+      resume: { ...saved, payload: { resumedBy: "webhook", data: { method: "POST" } } },
+    });
+    expect(second.result.status).toBe("success");
+    expect(second.byNode("gate")).toHaveLength(3);
+  });
+});

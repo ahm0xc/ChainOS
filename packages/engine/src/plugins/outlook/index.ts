@@ -31,6 +31,7 @@ import {
 } from "./outputs.ts";
 import { outlookSamples } from "./samples.ts";
 import { microsoftSetup } from "./setup.ts";
+import { pollNewEmail } from "./triggers.ts";
 
 type Call = {
   http: PluginHttp;
@@ -54,6 +55,7 @@ const graphOrigin = "https://graph.microsoft.com/";
 const folderSelect = "id,displayName,childFolderCount,unreadItemCount,totalItemCount";
 
 const formats = ["text", "html"] as const;
+const intervals = ["1", "5", "15", "30", "60"] as const;
 
 type Format = (typeof formats)[number];
 
@@ -382,6 +384,101 @@ export const outlookPlugin = definePlugin({
         account: async ({ values, http }) => accountOf(http, values),
       },
       test: async ({ values, http }) => `Connected as ${await accountOf(http, values)}.`,
+    },
+  },
+  triggers: {
+    new_email: {
+      kind: "poll",
+      label: "New Email",
+      description: "Start the workflow when an email arrives in an Outlook folder.",
+      keyPrefix: "outlook_new_email",
+      install: "account",
+      docs: {
+        result:
+          "{ id, conversationId, subject, from, to, cc, receivedAt, isRead, hasAttachments, flagged, categories, preview, webLink, bcc, replyTo, messageId, sentAt, body, bodyFormat, attachments } of the new email. With Content set to Headers only it stops at webLink. Outlook is checked on a timer while the workflow is published and on, and emails that arrive while it is off are skipped.",
+      },
+      output: (config) => (config.content === "headers" ? emailSummaryOutput : emailOutput),
+      sample: (config) =>
+        config.content === "headers" ? outlookSamples.summary : outlookSamples.email,
+      config: z.object({
+        folder: z.json().default("Inbox"),
+        from: z.json().default(""),
+        subject: z.json().default(""),
+        status: z.enum(["any", "unread"]).default("any"),
+        content: z.enum(["full", "headers"]).default("full"),
+        format: z.enum(formats).default("text"),
+        interval: z.enum(intervals).default("5"),
+      }),
+      fields: [
+        folderField,
+        {
+          kind: "text",
+          name: "from",
+          label: "From contains",
+          placeholder: "billing@example.com",
+          help: "Optional. Only start for emails whose sender contains this text.",
+        },
+        {
+          kind: "text",
+          name: "subject",
+          label: "Subject contains",
+          placeholder: "Invoice",
+          help: "Optional. Only start for emails whose subject contains this text.",
+        },
+        {
+          kind: "select",
+          name: "status",
+          label: "Emails",
+          options: [
+            { value: "any", label: "All new emails" },
+            { value: "unread", label: "Only unread emails" },
+          ],
+        },
+        {
+          kind: "select",
+          name: "content",
+          label: "Content",
+          help: "Headers only is faster and skips the body and attachment list.",
+          options: [
+            { value: "full", label: "Full email" },
+            { value: "headers", label: "Headers only" },
+          ],
+        },
+        {
+          kind: "select",
+          name: "format",
+          label: "Body format",
+          options: [
+            { value: "text", label: "Plain text" },
+            { value: "html", label: "HTML" },
+          ],
+          showWhen: { field: "content", equals: ["full"] },
+        },
+        {
+          kind: "select",
+          name: "interval",
+          label: "Check every",
+          options: intervals.map((value) => ({
+            value,
+            label: value === "1" ? "1 minute" : `${value} minutes`,
+          })),
+        },
+      ],
+      validate: (config) => (isBlank(config.folder) ? "Enter a folder." : null),
+      everyMinutes: (config) => Number(config.interval),
+      poll: async ({ config, installed, saveInstalled, http, signal, state, limit }) => {
+        const call = { http, installed, saveInstalled, signal };
+        return pollNewEmail(call, {
+          folderId: await folderIdOf(call, config.folder),
+          from: textOf(config.from).trim(),
+          subject: textOf(config.subject).trim(),
+          status: config.status,
+          content: config.content,
+          format: config.format,
+          state,
+          limit,
+        });
+      },
     },
   },
   actions: {

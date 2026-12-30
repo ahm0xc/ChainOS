@@ -106,6 +106,79 @@ describe("runNodeTestScope", () => {
     expect(warnings.some((text) => text.includes("last item"))).toBe(true);
   });
 
+  test("uses the last batch of a loop with a batch size", () => {
+    const batched: WorkflowGraph = {
+      ...graph,
+      nodes: graph.nodes.map((item) =>
+        item.id === "loop_1" ? { ...item, config: { ...item.config, batchSize: "2" } } : item,
+      ),
+    };
+    const { scope } = runNodeTestScope(batched, "set_1", {
+      input: {},
+      steps: [
+        step("http_1", 1, { body: { items: ["a", "b", "c"] } }),
+        step("loop_1", 2, [], { input: { items: ["a", "b", "c"], batchSize: 2 } }),
+      ],
+    });
+    expect(scope.loop).toEqual({ item: "c", index: 1, items: ["c"] });
+    expect(mockNodeTestScope(batched, "set_1").scope.loop?.items).toBeInstanceOf(Array);
+  });
+
+  test("uses the pass a Stop Loop node ended the loop on", () => {
+    const { scope, warnings } = runNodeTestScope(graph, "set_1", {
+      input: {},
+      steps: [
+        step("http_1", 1, { body: { items: ["a", "b", "c", "d"] } }),
+        step("loop_1", 2, [1, 2], { input: { items: ["a", "b", "c", "d"] } }),
+        step("set_1", 3, 1),
+        step("set_1", 4, 2),
+      ],
+    });
+    expect(scope.loop).toEqual({ item: "b", index: 1 });
+    expect(warnings.some((text) => text.includes("stopped after pass 2 of 4"))).toBe(true);
+  });
+
+  test("reads a batch size written as an expression", () => {
+    const templated: WorkflowGraph = {
+      ...graph,
+      nodes: graph.nodes.map((item) =>
+        item.id === "loop_1"
+          ? { ...item, config: { ...item.config, batchSize: "{{ nodes.http_1.body.size }}" } }
+          : item,
+      ),
+    };
+    const steps = [step("http_1", 1, { body: { items: ["a", "b", "c"], size: 2 } })];
+    const stopped = runNodeTestScope(templated, "set_1", {
+      input: {},
+      steps: [...steps, step("set_1", 3, 1), step("set_1", 4, 2)],
+    });
+    expect(stopped.scope.loop).toEqual({ item: "c", index: 1, items: ["c"] });
+    const finished = runNodeTestScope(templated, "set_1", {
+      input: {},
+      steps: [...steps, step("loop_1", 2, [], { input: { items: ["a", "b", "c"], batchSize: 2 } })],
+    });
+    expect(finished.scope.loop).toEqual({ item: "c", index: 1, items: ["c"] });
+  });
+
+  test("uses the last pass of a loop that repeats until a condition", () => {
+    const until: WorkflowGraph = {
+      ...graph,
+      nodes: graph.nodes.map((item) =>
+        item.id === "loop_1" ? { ...item, config: { mode: "until", until: "{{ true }}" } } : item,
+      ),
+    };
+    const { scope } = runNodeTestScope(until, "set_1", {
+      input: {},
+      steps: [step("loop_1", 2, [1, 2]), step("set_1", 3, 1), step("set_1", 4, 2)],
+    });
+    expect(scope.loop).toEqual({ item: null, index: 1, items: [] });
+    expect(mockNodeTestScope(until, "set_1").scope.loop).toEqual({
+      item: null,
+      index: 0,
+      items: [],
+    });
+  });
+
   test("uses the pass a loop stopped on when a node inside it failed", () => {
     const items = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"];
     const { scope, warnings } = runNodeTestScope(graph, "set_1", {

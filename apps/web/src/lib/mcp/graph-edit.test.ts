@@ -28,6 +28,33 @@ describe("applyOperations", () => {
     expect(graph.edges.map((edge) => edge.sourceHandle)).toEqual(["out", "out", "true"]);
   });
 
+  test("sets webhook authentication by secret name and refuses a credential written out", () => {
+    const { graph } = applyOperations(empty, [
+      {
+        op: "add_node",
+        type: "webhook_trigger",
+        config: {
+          auth: "hmac",
+          hmacSecret: "{{ secrets.SIGNING_SECRET }}",
+          hmacHeader: "X-Signature",
+          files: "yes",
+          respond: "finished",
+          ipAllowlist: "203.0.113.7",
+        },
+      },
+    ]);
+    expect(graph.nodes[0]?.config).toMatchObject({
+      auth: "hmac",
+      hmacSecret: "{{ secrets.SIGNING_SECRET }}",
+      respond: "finished",
+    });
+    expect(() =>
+      applyOperations(graph, [
+        { op: "update_node", node: "webhook_1", config: { hmacSecret: "whsec_live_123" } },
+      ]),
+    ).toThrow(/project secret/);
+  });
+
   test("renaming a key rewrites expressions that read it", () => {
     const start = applyOperations(empty, [
       { op: "add_node", type: "manual_trigger" },

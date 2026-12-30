@@ -81,11 +81,21 @@ function parseScope(text: string): { scope: NodeTestScope; error: null } | { err
   ) {
     return { error: "loop must be null, or an object with item and a whole-number index." };
   }
+  if (isRecord(loop) && loop.items !== undefined && !Array.isArray(loop.items)) {
+    return { error: "loop.items must be a list of the items in the pass, or left out." };
+  }
   return {
     scope: {
       trigger: value.trigger ?? null,
       nodes: value.nodes,
-      loop: loop === null ? null : { item: loop.item ?? null, index: Number(loop.index) },
+      loop:
+        loop === null
+          ? null
+          : {
+              item: loop.item ?? null,
+              index: Number(loop.index),
+              ...(Array.isArray(loop.items) ? { items: loop.items } : {}),
+            },
     },
     error: null,
   };
