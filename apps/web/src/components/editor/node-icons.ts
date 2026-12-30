@@ -11,6 +11,7 @@ import { DangerTriangleIcon as DangerTriangleBoldIcon } from "@solar-icons/react
 import { DatabaseIcon as DatabaseBoldIcon } from "@solar-icons/react/bold/database";
 import { DollarIcon as DollarBoldIcon } from "@solar-icons/react/bold/dollar";
 import { GitBranchIcon as GitBranchBoldIcon } from "@solar-icons/react/bold/git-branch";
+import { GitMergeIcon as GitMergeBoldIcon } from "@solar-icons/react/bold/git-merge";
 import { GlobeIcon as GlobeBoldIcon } from "@solar-icons/react/bold/globe";
 import { HourglassIcon as HourglassBoldIcon } from "@solar-icons/react/bold/hourglass";
 import { LetterIcon as LetterBoldIcon } from "@solar-icons/react/bold/letter";
@@ -41,6 +42,7 @@ import {
 type NodeIcon = ComponentType<{ className?: string }>;
 
 const icons: Record<string, NodeIcon> = {
+  ArrowsMerge: GitMergeBoldIcon,
   ArrowsSplit: BranchingPathsDownBoldIcon,
   BracketsCurly: BracesBoldIcon,
   ClipboardText: ClipboardTextBoldIcon,

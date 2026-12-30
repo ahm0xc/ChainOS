@@ -16,6 +16,7 @@ import { DatabaseIcon } from "@solar-icons/react/outline/database";
 import { DocumentTextIcon } from "@solar-icons/react/outline/document-text";
 import { FlagIcon } from "@solar-icons/react/outline/flag";
 import { FolderIcon } from "@solar-icons/react/outline/folder";
+import { GitMergeIcon } from "@solar-icons/react/outline/git-merge";
 import { GlobalIcon } from "@solar-icons/react/outline/global";
 import { HistoryIcon } from "@solar-icons/react/outline/history";
 import { KeyIcon } from "@solar-icons/react/outline/key";
@@ -56,6 +57,7 @@ const pageIcons: Record<string, ComponentType> = {
   "guides/nodes/http-request": GlobalIcon,
   "guides/nodes/code": CodeIcon,
   "guides/nodes/logic": BranchingPathsUpIcon,
+  "guides/nodes/merge": GitMergeIcon,
   "guides/nodes/data": DatabaseIcon,
   "guides/nodes/webhook-replies": ReplyIcon,
   "guides/nodes/run-workflow": PlayIcon,

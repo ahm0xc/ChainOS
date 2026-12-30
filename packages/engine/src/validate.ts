@@ -63,6 +63,7 @@ export function validateGraph(
     }
   }
 
+  issues.push(...inputIssuesOf(graph, registry));
   issues.push(...toolIssuesOf(graph, registry));
 
   if (hasCycle(graph)) {
@@ -72,6 +73,36 @@ export function validateGraph(
     });
   }
 
+  return issues;
+}
+
+function inputIssuesOf(graph: WorkflowGraph, registry: Registry): GraphIssue[] {
+  const issues: GraphIssue[] = [];
+  const keyOf = new Map(graph.nodes.map((node) => [node.id, node.key]));
+  for (const node of graph.nodes) {
+    const inputs = registry.nodeOf(node.type)?.inputs?.(node.config);
+    if (!inputs) continue;
+    const incoming = graph.edges.filter((edge) => edge.target === node.id);
+    const issue = (message: string) =>
+      issues.push({ nodeId: node.id, message: `${node.key}: ${message}` });
+    for (const edge of incoming) {
+      if (inputs.some((input) => input.id === edge.targetHandle)) continue;
+      issue(
+        `${keyOf.get(edge.source) ?? "A node"} is connected to this node but not to one of its inputs. Connect it to ${inputs.map((input) => input.label).join(" or ")}.`,
+      );
+    }
+    for (const input of inputs) {
+      const count = incoming.filter((edge) => edge.targetHandle === input.id).length;
+      if (count === 0) {
+        issue(`Nothing is connected to the input ${input.label}. Connect a node or remove it.`);
+      }
+      if (count > 1) {
+        issue(
+          `The input ${input.label} has ${count} connections. An input takes one, so add an input for each.`,
+        );
+      }
+    }
+  }
   return issues;
 }
 

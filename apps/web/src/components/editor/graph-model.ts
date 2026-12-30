@@ -8,7 +8,7 @@ import type {
   NodeType,
   WorkflowGraph,
 } from "@repo/engine/graph";
-import { defaultConfigOf, isTriggerType, nodeOf } from "@repo/engine/registry";
+import { defaultConfigOf, inputHandlesOf, isTriggerType, nodeOf } from "@repo/engine/registry";
 import { hasCycle } from "@repo/engine/validate";
 import type { Connection, Edge, Node } from "@xyflow/react";
 
@@ -188,6 +188,7 @@ export function toFlowEdges(graph: WorkflowGraph): FlowEdge[] {
     source: edge.source,
     sourceHandle: edge.sourceHandle,
     target: edge.target,
+    ...(edge.targetHandle === undefined ? {} : { targetHandle: edge.targetHandle }),
   }));
 }
 
@@ -217,6 +218,7 @@ export function toGraph(
       source: edge.source,
       sourceHandle: edge.sourceHandle ?? defaultHandle,
       target: edge.target,
+      ...(edge.targetHandle ? { targetHandle: edge.targetHandle } : {}),
     })),
   };
 }
@@ -262,22 +264,64 @@ export function renameNodeKey(nodes: FlowNode[], nodeId: string, nextKey: string
   }));
 }
 
+export function inputsOfNode(node: FlowNode) {
+  return inputHandlesOf(node.data.nodeType, node.data.config);
+}
+
+export function freeInputOf(node: FlowNode, edges: FlowEdge[]) {
+  const taken = new Set(
+    edges.filter((edge) => edge.target === node.id).map((edge) => edge.targetHandle),
+  );
+  return inputsOfNode(node).find((input) => !taken.has(input.id))?.id ?? null;
+}
+
+// A node with named inputs takes one connection on each. Every other node has a single
+// unnamed input that takes any number.
+export function edgeForConnection(
+  connection: Connection | FlowEdge,
+  nodes: FlowNode[],
+  edges: FlowEdge[],
+): FlowEdge | null {
+  if (connection.source === connection.target) return null;
+  const target = nodes.find((node) => node.id === connection.target);
+  if (!target || isTriggerType(target.data.nodeType)) return null;
+  const sourceHandle = connection.sourceHandle ?? defaultHandle;
+  const inputs = inputsOfNode(target);
+  const targetHandle = inputs.length > 0 ? connection.targetHandle : null;
+  if (inputs.length > 0) {
+    if (!inputs.some((input) => input.id === targetHandle)) return null;
+    const isTaken = edges.some(
+      (edge) => edge.target === target.id && edge.targetHandle === targetHandle,
+    );
+    if (isTaken) return null;
+  }
+  const id = edgeIdOf(connection.source, sourceHandle, connection.target, targetHandle);
+  if (edges.some((edge) => edge.id === id)) return null;
+  const edge: FlowEdge = {
+    id,
+    source: connection.source,
+    sourceHandle,
+    target: connection.target,
+    ...(targetHandle ? { targetHandle } : {}),
+  };
+  return hasCycle(toGraph(nodes, [...edges, edge])) ? null : edge;
+}
+
 export function isConnectionAllowed(
   connection: Connection | FlowEdge,
   nodes: FlowNode[],
   edges: FlowEdge[],
 ) {
-  if (connection.source === connection.target) return false;
-  const target = nodes.find((node) => node.id === connection.target);
-  if (!target || isTriggerType(target.data.nodeType)) return false;
-  const sourceHandle = connection.sourceHandle ?? defaultHandle;
-  const id = edgeIdOf(connection.source, sourceHandle, connection.target);
-  if (edges.some((edge) => edge.id === id)) return false;
-  const next = toGraph(nodes, [
-    ...edges,
-    { id, source: connection.source, sourceHandle, target: connection.target },
-  ]);
-  return !hasCycle(next);
+  return edgeForConnection(connection, nodes, edges) !== null;
+}
+
+export function withoutStaleInputs(nodes: FlowNode[], edges: FlowEdge[]) {
+  const kept = edges.filter((edge) => {
+    const target = nodes.find((node) => node.id === edge.target);
+    const inputs = target ? inputsOfNode(target) : [];
+    return inputs.length === 0 || inputs.some((input) => input.id === edge.targetHandle);
+  });
+  return kept.length === edges.length ? edges : kept;
 }
 
 export function triggerNodesOf(nodes: FlowNode[]) {

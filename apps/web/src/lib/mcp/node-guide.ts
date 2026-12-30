@@ -17,6 +17,8 @@ export const expressionGuide = [
   "A field holding only one expression keeps the value type (object, number, list); mixed text becomes a string.",
   "The Code node body is plain JavaScript with the same names available; return the value the node outputs.",
   "Every workflow needs one trigger. Nodes run in connection order; an If, Switch or Loop picks which outputs continue.",
+  "A node with several incoming connections runs once: it waits until every connection's source has run or been skipped, and runs if at least one of them led to it. It does not receive their data; it reads nodes.<key> as usual, and a node on a branch that was skipped is undefined.",
+  "To combine what branches returned, use a Merge node. Each entry of its config.inputs is a named input that takes one connection: connect with toInput set to the input's id or name. Its mode decides the result: append (one list), object ({ <input name>: value }), match (join items on a field, with keep for inner, outer and left joins), position, combinations, or choose (pass one input through, by default the first that arrived, which gives whichever side of an If ran). An input whose branch was skipped, or whose node failed with onError continue, did not arrive; config.missing decides whether the Merge uses the rest (ignore, the default), skips itself (skip) or fails (fail).",
   'onError "continue" lets the run go on when a node fails; its result is then { error }. onError "errorOutput" adds an error output: a failure follows it with { error } and the normal outputs are skipped.',
   "Stop and Error fails the run on purpose with its message.",
   "A workflow with an Error Trigger can be set as another workflow's error workflow (set_error_workflow). It runs when that workflow fails, except for runs started by hand.",
@@ -45,6 +47,7 @@ export function nodeTypeGuide(installedPlugins: InstalledPluginRef[]) {
       outputHandlesOf(definition.type, defaultConfigOf(definition.type))
         .map((handle) => handle.id)
         .join(", "),
+    inputs: definition.docs.inputs,
     result: definition.docs.result ?? "",
     requiresPlugin: definition.install
       ? {

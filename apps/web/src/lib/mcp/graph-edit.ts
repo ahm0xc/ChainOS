@@ -19,6 +19,7 @@ import type {
 } from "@repo/engine/graph";
 import {
   defaultConfigOf,
+  inputHandlesOf,
   isTriggerType,
   nodeDefinitions,
   nodeOf,
@@ -57,6 +58,13 @@ const nodeRef = z
 const configInput = z
   .record(z.string(), jsonSchema)
   .describe("Node settings. See list_node_types for the fields each node type takes.");
+
+const inputRef = z
+  .string()
+  .min(1)
+  .describe(
+    "For a node with named inputs, such as Merge: the input to use, by its id or name in config.inputs.",
+  );
 
 const positionInput = z.object({ x: z.number(), y: z.number() });
 const retryInput = graphNodeSchema.shape.retry
@@ -152,12 +160,18 @@ export const graphOperation = z.discriminatedUnion("op", [
     from: nodeRef,
     handle: z.string().optional().describe("Output of the source node. Defaults to out."),
     to: nodeRef,
+    toInput: inputRef
+      .optional()
+      .describe(
+        "For a node with named inputs, such as Merge: the input to connect to, by its id or name in config.inputs. Defaults to the first input with no connection. Each input takes one connection.",
+      ),
   }),
   z.object({
     op: z.literal("disconnect"),
     from: nodeRef,
     handle: z.string().optional(),
     to: nodeRef,
+    toInput: inputRef.optional(),
   }),
   z.object({
     op: z.literal("add_note"),
@@ -244,21 +258,86 @@ function checkHandle(node: GraphNode, handle: string) {
   }
 }
 
-function connect(graph: WorkflowGraph, source: GraphNode, handle: string, target: GraphNode) {
+function findInput(node: GraphNode, ref: string) {
+  const inputs = inputHandlesOf(node.type, node.config);
+  if (inputs.length === 0) {
+    throw new Error(`${node.key} has no named inputs. Leave toInput out.`);
+  }
+  const input = inputs.find((item) => item.id === ref) ?? inputs.find((item) => item.label === ref);
+  if (!input) {
+    throw new Error(
+      `${node.key} has no input named ${ref}. Use one of: ${inputs.map((item) => item.label).join(", ")}.`,
+    );
+  }
+  return input;
+}
+
+function inputFor(
+  graph: WorkflowGraph,
+  source: GraphNode,
+  handle: string,
+  target: GraphNode,
+  ref?: string,
+) {
+  const inputs = inputHandlesOf(target.type, target.config);
+  if (inputs.length === 0 && ref === undefined) return null;
+  const incoming = graph.edges.filter((edge) => edge.target === target.id);
+  const holderOf = (id: string) => incoming.find((edge) => edge.targetHandle === id);
+  if (ref === undefined) {
+    const free = inputs.find((item) => !holderOf(item.id));
+    if (free) return free;
+    throw new Error(
+      `Every input of ${target.key} already has a connection. Add an input to its config.inputs first.`,
+    );
+  }
+  const input = findInput(target, ref);
+  const holder = holderOf(input.id);
+  if (holder && (holder.source !== source.id || holder.sourceHandle !== handle)) {
+    const other = graph.nodes.find((node) => node.id === holder.source);
+    throw new Error(
+      `The input ${input.label} of ${target.key} already has a connection from ${other?.key ?? holder.source}. An input takes one connection, so disconnect that one or add an input.`,
+    );
+  }
+  return input;
+}
+
+function connect(
+  graph: WorkflowGraph,
+  source: GraphNode,
+  handle: string,
+  target: GraphNode,
+  toInput?: string,
+) {
   if (source.id === target.id) throw new Error("A node cannot connect to itself.");
   if (isTriggerType(target.type)) {
     throw new Error(`${target.key} is a trigger and cannot have an incoming connection.`);
   }
   checkHandle(source, handle);
-  const id = edgeIdOf(source.id, handle, target.id);
-  if (graph.edges.some((edge) => edge.id === id)) return;
-  graph.edges.push({ id, source: source.id, sourceHandle: handle, target: target.id });
+  const input = inputFor(graph, source, handle, target, toInput);
+  const id = edgeIdOf(source.id, handle, target.id, input?.id);
+  if (graph.edges.some((edge) => edge.id === id)) return input;
+  graph.edges.push({
+    id,
+    source: source.id,
+    sourceHandle: handle,
+    target: target.id,
+    ...(input ? { targetHandle: input.id } : {}),
+  });
   if (hasCycle(graph)) {
     graph.edges.pop();
     throw new Error(
       `Connecting ${source.key} to ${target.key} would make a cycle. Use a Loop node to repeat steps.`,
     );
   }
+  return input;
+}
+
+function staleInputEdges(graph: WorkflowGraph, node: GraphNode) {
+  const inputs = inputHandlesOf(node.type, node.config);
+  if (inputs.length === 0) return [];
+  return graph.edges.filter(
+    (edge) => edge.target === node.id && !inputs.some((input) => input.id === edge.targetHandle),
+  );
 }
 
 function freePosition(graph: WorkflowGraph, after: GraphNode | null) {
@@ -425,14 +504,17 @@ export function applyOperations(
         if (operation.position) node.position = operation.position;
         checkConfig(node);
         const handles = new Set(nodeHandlesOf(node).map((item) => item.id));
-        const dropped = graph.edges.filter(
-          (edge) => edge.source === node.id && !handles.has(edge.sourceHandle),
-        );
+        const dropped = [
+          ...graph.edges.filter(
+            (edge) => edge.source === node.id && !handles.has(edge.sourceHandle),
+          ),
+          ...staleInputEdges(graph, node),
+        ];
         const droppedEdges = new Set(dropped);
         graph.edges = graph.edges.filter((edge) => !droppedEdges.has(edge));
         changes.push(
           dropped.length > 0
-            ? `Updated ${node.key} and removed ${dropped.length} connection(s) from outputs that no longer exist.`
+            ? `Updated ${node.key} and removed ${dropped.length} connection(s) on outputs or inputs that no longer exist.`
             : `Updated ${node.key}.`,
         );
         return;
@@ -552,16 +634,33 @@ export function applyOperations(
       const handle = operation.handle ?? defaultHandle;
 
       if (operation.op === "connect") {
-        connect(graph, from, handle, to);
-        changes.push(`Connected ${from.key}.${handle} to ${to.key}.`);
+        const input = connect(graph, from, handle, to, operation.toInput);
+        changes.push(
+          input
+            ? `Connected ${from.key}.${handle} to the input ${input.label} of ${to.key}.`
+            : `Connected ${from.key}.${handle} to ${to.key}.`,
+        );
         return;
       }
 
-      const id = edgeIdOf(from.id, handle, to.id);
-      if (!graph.edges.some((edge) => edge.id === id)) {
-        throw new Error(`${from.key}.${handle} is not connected to ${to.key}.`);
+      const input = operation.toInput === undefined ? null : findInput(to, operation.toInput);
+      const removed = new Set(
+        graph.edges.filter(
+          (edge) =>
+            edge.source === from.id &&
+            edge.sourceHandle === handle &&
+            edge.target === to.id &&
+            (!input || edge.targetHandle === input.id),
+        ),
+      );
+      if (removed.size === 0) {
+        throw new Error(
+          input
+            ? `${from.key}.${handle} is not connected to the input ${input.label} of ${to.key}.`
+            : `${from.key}.${handle} is not connected to ${to.key}.`,
+        );
       }
-      graph.edges = graph.edges.filter((edge) => edge.id !== id);
+      graph.edges = graph.edges.filter((edge) => !removed.has(edge));
       changes.push(`Disconnected ${from.key}.${handle} from ${to.key}.`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

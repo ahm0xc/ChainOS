@@ -91,8 +91,9 @@ If the same workflow is changed somewhere else, for example by a coding agent, t
 ## How a run moves through the graph
 
 - Only nodes that can be reached from the trigger that started the run take part.
-- Nodes run one at a time. When two nodes are ready at once, the one further left runs first, then the one further up.
-- A node with several incoming connections runs once, as soon as any of them is followed. It does not wait for the others.
+- Branches run side by side, with up to 10 nodes working at once. When several nodes are ready together, the one further left starts first, then the one further up.
+- A node with several incoming connections runs once. It waits until every one of them has either been followed or been skipped, then runs if at least one was followed. A node whose incoming connections were all skipped is skipped too.
+- Such a node does not receive the data of its connections. It reads `nodes.<key>` as usual, and a node on a skipped branch has no output. To combine what the branches returned, use a [Merge](/guides/nodes/merge/) node.
 - A workflow cannot contain a cycle. Use a [Loop](/guides/nodes/logic/#loop) node to repeat steps.
 
 ## Next

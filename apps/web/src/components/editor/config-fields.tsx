@@ -1,5 +1,5 @@
 import type { JsonValue } from "@repo/engine/graph";
-import { formFieldTypes } from "@repo/engine/plugins";
+import { formFieldTypes, maxMergeInputs } from "@repo/engine/plugins";
 import type { FieldSpec, Pair } from "@repo/engine/plugins";
 import { AddIcon } from "@solar-icons/react/outline/add";
 import { CloseIcon } from "@solar-icons/react/outline/close";
@@ -28,6 +28,7 @@ import { ExpressionField } from "./expression-field";
 
 export type InstalledPluginOption = { id: string; name: string; plugin: string; type: string };
 type Case = { id: string; value: string };
+type InputItem = { id: string; name: string; value: string; matchOn: string };
 type FormFieldItem = {
   id: string;
   label: string;
@@ -53,6 +54,7 @@ const formFieldTypeOptions = formFieldTypes.map((type) => ({
 }));
 
 const formFieldNamePattern = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
+const firstArrived = "first-arrived";
 
 const monoText = "font-mono text-[12.5px]/5 md:text-[12.5px]/5";
 
@@ -77,6 +79,42 @@ function casesOf(value: JsonValue | undefined): Case[] {
       ? [{ id: textOf(item.id) || randomToken(6), value: textOf(item.value) }]
       : [],
   );
+}
+
+function inputItemsOf(value: JsonValue | undefined): InputItem[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) =>
+    item && typeof item === "object" && !Array.isArray(item)
+      ? [
+          {
+            id: textOf(item.id) || randomToken(6),
+            name: textOf(item.name),
+            value: textOf(item.value),
+            matchOn: textOf(item.matchOn),
+          },
+        ]
+      : [],
+  );
+}
+
+function inputNameIssueOf(index: number, inputs: InputItem[]) {
+  const name = inputs[index]!.name;
+  if (!name.trim()) return "Enter a name.";
+  if (name === "__proto__" || name === "constructor") return "This name is reserved.";
+  if (!formFieldNamePattern.test(name) || name.length > 64) {
+    return "Use letters, numbers and underscores, starting with a letter.";
+  }
+  if (inputs.some((other, at) => at !== index && other.name === name)) {
+    return "Another input uses this name.";
+  }
+  return null;
+}
+
+function nextInputName(inputs: InputItem[]) {
+  const taken = new Set(inputs.map((input) => input.name));
+  let index = inputs.length + 1;
+  while (taken.has(`input_${index}`)) index++;
+  return `input_${index}`;
 }
 
 function formFieldsOf(value: JsonValue | undefined): FormFieldItem[] {
@@ -434,6 +472,109 @@ function CasesField({
   );
 }
 
+function InputsField({
+  inputs,
+  matches,
+  disabled,
+  scope,
+  onChange,
+}: {
+  inputs: InputItem[];
+  matches: boolean;
+  disabled: boolean;
+  scope: ScopeSource | null;
+  onChange: (inputs: InputItem[]) => void;
+}) {
+  function update(id: string, patch: Partial<InputItem>) {
+    onChange(inputs.map((input) => (input.id === id ? { ...input, ...patch } : input)));
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      {inputs.map((input, index) => {
+        const issue = inputNameIssueOf(index, inputs);
+        return (
+          <div
+            key={input.id}
+            className="border-edge-row flex flex-col gap-2 rounded-[7px] border-[0.5px] p-2.5"
+          >
+            <div className="flex items-center gap-1.5">
+              <Input
+                aria-label={`Input ${index + 1} name`}
+                value={input.name}
+                placeholder="name"
+                disabled={disabled}
+                spellCheck={false}
+                autoComplete="off"
+                className={`${monoText} min-w-0 flex-1`}
+                aria-invalid={issue ? true : undefined}
+                onChange={(event) => update(input.id, { name: event.target.value })}
+              />
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Remove input ${index + 1}`}
+                disabled={disabled || inputs.length <= 2}
+                onClick={() => onChange(inputs.filter((item) => item.id !== input.id))}
+              >
+                <CloseIcon />
+              </Button>
+            </div>
+            {scope ? (
+              <ExpressionField
+                ariaLabel={`Input ${index + 1} value`}
+                value={input.value}
+                placeholder="The connected node’s output"
+                disabled={disabled}
+                scope={scope}
+                onChange={(value) => update(input.id, { value })}
+              />
+            ) : (
+              <Input
+                aria-label={`Input ${index + 1} value`}
+                value={input.value}
+                placeholder="The connected node’s output"
+                disabled={disabled}
+                spellCheck={false}
+                className={monoText}
+                onChange={(event) => update(input.id, { value: event.target.value })}
+              />
+            )}
+            {matches ? (
+              <Input
+                aria-label={`Input ${index + 1} match field`}
+                value={input.matchOn}
+                placeholder="Match field, when it differs"
+                disabled={disabled}
+                spellCheck={false}
+                autoComplete="off"
+                className={monoText}
+                onChange={(event) => update(input.id, { matchOn: event.target.value })}
+              />
+            ) : null}
+            {issue ? <FieldError>{issue}</FieldError> : null}
+          </div>
+        );
+      })}
+      <Button
+        variant="secondary"
+        size="sm"
+        className="self-start"
+        disabled={disabled || inputs.length >= maxMergeInputs}
+        onClick={() =>
+          onChange([
+            ...inputs,
+            { id: randomToken(6), name: nextInputName(inputs), value: "", matchOn: "" },
+          ])
+        }
+      >
+        <AddIcon data-icon="inline-start" />
+        Add input
+      </Button>
+    </div>
+  );
+}
+
 function timeZoneNames() {
   const names = Intl.supportedValuesOf("timeZone");
   return names.includes("UTC") ? names : ["UTC", ...names];
@@ -547,13 +688,41 @@ export function ConfigField({
       />
     );
   } else if (spec.kind === "select") {
+    const current = textOf(value);
+    help = helpOverride ?? spec.options.find((option) => option.value === current)?.help ?? help;
     control = (
       <OptionSelect
         id={id}
-        value={textOf(value)}
+        value={current}
         options={spec.options}
         disabled={disabled}
         onChange={set}
+      />
+    );
+  } else if (spec.kind === "inputs") {
+    control = (
+      <InputsField
+        inputs={inputItemsOf(value)}
+        matches={textOf(config.mode) === "match"}
+        disabled={disabled}
+        scope={scope}
+        onChange={set}
+      />
+    );
+  } else if (spec.kind === "input") {
+    const inputs = inputItemsOf(config[spec.inputs]);
+    const current = textOf(value);
+    const chosen = inputs.find((input) => input.id === current || input.name === current);
+    control = (
+      <OptionSelect
+        id={id}
+        value={chosen?.id ?? firstArrived}
+        options={[
+          { value: firstArrived, label: spec.emptyLabel },
+          ...inputs.map((input) => ({ value: input.id, label: input.name || input.id })),
+        ]}
+        disabled={disabled}
+        onChange={(next) => set(next === firstArrived ? "" : next)}
       />
     );
   } else if (spec.kind === "pairs") {

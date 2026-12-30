@@ -1,4 +1,4 @@
-import { annotationSizeMax, annotationsMax, defaultHandle, errorHandle } from "@repo/engine/graph";
+import { annotationSizeMax, annotationsMax, errorHandle } from "@repo/engine/graph";
 import type { JsonValue, NodeType, WorkflowGraph } from "@repo/engine/graph";
 import { installedPluginField, isTriggerType, nodeOf } from "@repo/engine/registry";
 import { ChecklistIcon } from "@solar-icons/react/bold/checklist";
@@ -52,6 +52,8 @@ import {
   createNoteNode,
   createSectionNode,
   createVideoNode,
+  edgeForConnection,
+  freeInputOf,
   isConnectionAllowed,
   isWorkflowNode,
   rectOfNode,
@@ -61,6 +63,7 @@ import {
   toFlowNodes,
   toGraph,
   triggerNodesOf,
+  withoutStaleInputs,
 } from "./graph-model";
 import type { AnnotationNode, CanvasNode, FlowEdge, FlowNode } from "./graph-model";
 import { NodePanel } from "./node-panel";
@@ -409,13 +412,15 @@ function Editor({
     setAnnotations(deselected);
     setNodes((existing) => [...deselected(existing), node]);
     if (from) {
+      const targetHandle = freeInputOf(node, []);
       setEdges((existing) => [
         ...existing,
         {
-          id: edgeIdOf(from.nodeId, from.handleId, node.id),
+          id: edgeIdOf(from.nodeId, from.handleId, node.id, targetHandle),
           source: from.nodeId,
           sourceHandle: from.handleId,
           target: node.id,
+          ...(targetHandle ? { targetHandle } : {}),
         },
       ]);
     }
@@ -584,17 +589,8 @@ function Editor({
   };
 
   function connect(connection: Connection) {
-    if (!isConnectionAllowed(connection, workflowNodes(), flow.getEdges())) return;
-    const sourceHandle = connection.sourceHandle ?? defaultHandle;
-    setEdges((existing) => [
-      ...existing,
-      {
-        id: edgeIdOf(connection.source, sourceHandle, connection.target),
-        source: connection.source,
-        sourceHandle,
-        target: connection.target,
-      },
-    ]);
+    const edge = edgeForConnection(connection, workflowNodes(), flow.getEdges());
+    if (edge) setEdges((existing) => [...existing, edge]);
   }
 
   function patchNode(nodeId: string, patch: Partial<FlowNode["data"]>) {
@@ -606,16 +602,13 @@ function Editor({
   }
 
   function changeConfig(nodeId: string, field: string, value: JsonValue) {
-    setNodes((existing) =>
-      existing.map((node) =>
-        node.id === nodeId
-          ? {
-              ...node,
-              data: { ...node.data, config: { ...node.data.config, [field]: value } },
-            }
-          : node,
-      ),
-    );
+    const withValue = (node: FlowNode): FlowNode =>
+      node.id === nodeId
+        ? { ...node, data: { ...node.data, config: { ...node.data.config, [field]: value } } }
+        : node;
+    const changed = workflowNodes().map(withValue);
+    setNodes((existing) => existing.map(withValue));
+    setEdges((existing) => withoutStaleInputs(changed, existing));
   }
 
   async function run(triggerNodeId: string) {
