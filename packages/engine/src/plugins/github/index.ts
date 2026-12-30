@@ -263,6 +263,7 @@ export const githubPlugin = definePlugin({
   hosts: ["api.github.com"],
   installs: {
     token: {
+      httpAuth: ({ values }) => ({ headers: { Authorization: `Bearer ${tokenOf(values)}` } }),
       label: "GitHub account",
       description:
         "Work with issues, pull requests, files, releases and Actions in your repositories.",

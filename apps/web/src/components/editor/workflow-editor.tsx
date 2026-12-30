@@ -1,6 +1,6 @@
 import { annotationSizeMax, annotationsMax, defaultHandle, errorHandle } from "@repo/engine/graph";
 import type { JsonValue, NodeType, WorkflowGraph } from "@repo/engine/graph";
-import { installedPluginField, isTriggerType, nodeOf } from "@repo/engine/registry";
+import { installOf, installedPluginField, isTriggerType, nodeOf } from "@repo/engine/registry";
 import { ChecklistIcon } from "@solar-icons/react/bold/checklist";
 import { AddIcon } from "@solar-icons/react/outline/add";
 import { NotesIcon } from "@solar-icons/react/outline/notes";
@@ -27,6 +27,7 @@ import { discardPreloads } from "~/lib/router/preload";
 import { getNodeSamples, listenForTestWebhook, startRun, stopRun } from "~/lib/runs/functions";
 import { isFinished } from "~/lib/runs/types";
 import { templateStateOf, updateTemplateVersion } from "~/lib/templates/functions";
+import { slotKindOf } from "~/lib/templates/sanitize";
 import { isEnclosed, isInside, sectionRectAround, sectionSize } from "~/lib/workflows/annotations";
 import type { Rect } from "~/lib/workflows/annotations";
 import {
@@ -99,16 +100,32 @@ function deselected<T extends CanvasNode>(items: T[]): T[] {
 type ConnectPluginTarget = {
   plugin: string;
   install: string;
+  nodeId?: string;
 };
 
 function assignMissingPlugins(
   nodes: FlowNode[],
   installed: InstalledPluginOption[],
   { plugin, type, id }: { plugin: string; type: string; id: string },
+  askedByNodeId?: string,
 ) {
   const installedIds = new Set(installed.map((item) => item.id));
   return nodes.map((node) => {
     const definition = nodeOf(node.data.nodeType);
+    const credentialField = definition?.credentialField;
+    if (credentialField) {
+      const current = node.data.config[credentialField];
+      if (typeof current === "string" && installedIds.has(current)) return node;
+      const wanted = slotKindOf(current);
+      const isWanted = wanted
+        ? wanted.plugin === plugin && wanted.type === type
+        : node.id === askedByNodeId && Boolean(installOf(plugin, type)?.httpAuth);
+      if (!isWanted) return node;
+      return {
+        ...node,
+        data: { ...node.data, config: { ...node.data.config, [credentialField]: id } },
+      };
+    }
     if (!definition?.install) return node;
     if (definition.plugin.id !== plugin || definition.install.name !== type) return node;
     const current = node.data.config[installedPluginField];
@@ -752,8 +769,8 @@ function Editor({
     setUpdatingTemplate(false);
   }
 
-  function startConnectPlugin(_nodeId: string, plugin: string, install: string, _label: string) {
-    setConnectTarget({ plugin, install });
+  function startConnectPlugin(nodeId: string, plugin: string, install: string, _label: string) {
+    setConnectTarget({ plugin, install, nodeId });
   }
 
   function closeConnectPlugin(open: boolean) {
@@ -761,9 +778,10 @@ function Editor({
   }
 
   async function assignConnectedPlugin(installed: { id: string; plugin: string; type: string }) {
+    const askedByNodeId = connectTarget?.nodeId;
     setConnectTarget(null);
     const plugins = await refreshInstalledPlugins();
-    setNodes((existing) => assignMissingPlugins(existing, plugins, installed));
+    setNodes((existing) => assignMissingPlugins(existing, plugins, installed, askedByNodeId));
   }
 
   function openSetup() {

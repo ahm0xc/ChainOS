@@ -103,7 +103,7 @@ export async function buildServer(authInfo: AuthInfo | undefined) {
                 : "Ask me which project to use if it is not obvious from list_projects.",
               "Steps:",
               "1. Call list_node_types for the project to learn the nodes it can use and the {{ expression }} syntax. If the goal needs a service whose nodes are missing, check list_plugins and install the plugin with install_plugin, asking me for its credentials.",
-              "2. Check list_secrets for credentials; ask me for any that are missing and save them with set_secret. Never put a credential in a node config.",
+              "2. Check list_secrets and list_plugins for credentials; ask me for any that are missing and save them with set_secret or install_plugin. For an HTTP Request node, prefer a saved credential in its credential field over a secret in a header. Never put a credential value in a node config.",
               "3. Create the workflow with create_workflow, passing the nodes as operations.",
               "4. Test single nodes with test_node as you go, then the whole workflow with run_workflow in draft mode, and read each step. Fix problems with edit_workflow, reproducing a failed step with test_node from run, and run again.",
               "5. When it works, tell me what it does and ask before calling publish_workflow and set_workflow_active.",

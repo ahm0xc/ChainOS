@@ -6,6 +6,7 @@ import {
   createPluginNet,
   createPluginPostgres,
 } from "@repo/engine";
+import { oauthEndpointOf } from "@repo/engine";
 import type { InstallValues, OAuthDefinition } from "@repo/engine";
 import { installOf } from "@repo/engine/registry";
 import { setCookie } from "@tanstack/react-start/server";
@@ -39,6 +40,7 @@ type Pending = {
   name: string;
   clientId: string;
   clientSecret: string;
+  kept: InstallValues;
   scopes: string[];
   verifier: string;
   expiresAt: number;
@@ -50,6 +52,8 @@ const cookiePath = "/api/plugins/oauth";
 const pendingLifetimeSeconds = 600;
 const exchangeTimeoutMs = 20_000;
 const scopePattern = /^[\w.:/-]+$/;
+const clientFieldNames = ["clientId", "clientSecret"];
+const assumedLifetimeMs = 60 * 60_000;
 
 export function oauthRedirectUri() {
   return new URL(`${cookiePath}/callback`, env.BETTER_AUTH_URL).toString();
@@ -95,6 +99,7 @@ async function importedCredentials(
   const sameProvider =
     sourceOAuth &&
     targetOAuth &&
+    typeof sourceOAuth.authorizeUrl === "string" &&
     sourceOAuth.authorizeUrl === targetOAuth.authorizeUrl &&
     sourceOAuth.tokenUrl === targetOAuth.tokenUrl;
   if (source.projectId !== projectId || !sameProvider) {
@@ -135,11 +140,22 @@ export async function beginPluginOAuth(userId: string, input: StartPluginOAuthIn
     values = startValuesOf(plugin, type, { ...input.values, ...imported });
     await assertPluginNameFree(projectId, name);
   }
-  const oauth = installOf(plugin, type)?.oauth;
-  if (!oauth) throw new Error("That kind of plugin does not sign in through OAuth.");
+  const definition = installOf(plugin, type);
+  const oauth = definition?.oauth;
+  if (!definition || !oauth) throw new Error("That kind of plugin does not sign in through OAuth.");
   const clientId = values.clientId?.trim() ?? "";
   const clientSecret = values.clientSecret?.trim() ?? "";
-  if (!clientId || !clientSecret) throw new Error("Enter the client ID and the client secret.");
+  if (!clientId) throw new Error("Enter the client ID.");
+  if (!clientSecret && !oauth.storesAccessToken) {
+    throw new Error("Enter the client ID and the client secret.");
+  }
+  const issue = definition.validate?.(values);
+  if (issue) throw new Error(issue);
+  const kept: InstallValues = {};
+  for (const field of definition.fields) {
+    const value = values[field.name];
+    if (value && !clientFieldNames.includes(field.name)) kept[field.name] = value;
+  }
 
   const scopes = scopesOf(oauth, input.customScopes);
   const verifier = base64url(randomBytes(32));
@@ -153,6 +169,7 @@ export async function beginPluginOAuth(userId: string, input: StartPluginOAuthIn
     name,
     clientId,
     clientSecret,
+    kept,
     scopes,
     verifier,
     expiresAt: Date.now() + pendingLifetimeSeconds * 1000,
@@ -166,12 +183,12 @@ export async function beginPluginOAuth(userId: string, input: StartPluginOAuthIn
     maxAge: pendingLifetimeSeconds,
   });
 
-  const url = new URL(oauth.authorizeUrl);
+  const url = new URL(oauthEndpointOf(oauth.authorizeUrl, values));
   const params = {
     client_id: clientId,
     redirect_uri: oauthRedirectUri(),
     response_type: "code",
-    scope: scopes.join(" "),
+    ...(scopes.length > 0 ? { scope: scopes.join(" ") } : {}),
     state: pending.nonce,
     code_challenge: base64url(createHash("sha256").update(verifier).digest()),
     code_challenge_method: "S256",
@@ -218,12 +235,34 @@ async function pluginsPageOf(projectId: string) {
   return found ? `/p/${found.slug}/plugins` : "/";
 }
 
+function tokenRequestOf(oauth: OAuthDefinition, pending: Pending, code: string) {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/x-www-form-urlencoded",
+    Accept: "application/json",
+  };
+  const body = new URLSearchParams({
+    grant_type: "authorization_code",
+    code,
+    redirect_uri: oauthRedirectUri(),
+    code_verifier: pending.verifier,
+  });
+  if (oauth.clientAuth?.(pending.kept) === "header") {
+    const pair = `${encodeURIComponent(pending.clientId)}:${encodeURIComponent(pending.clientSecret)}`;
+    headers.Authorization = `Basic ${Buffer.from(pair, "utf8").toString("base64")}`;
+  } else {
+    body.set("client_id", pending.clientId);
+    if (pending.clientSecret) body.set("client_secret", pending.clientSecret);
+  }
+  return { headers, body: body.toString() };
+}
+
 async function exchangeCode(pending: Pending, code: string) {
   const definition = installOf(pending.plugin, pending.type);
   const oauth = definition?.oauth;
   if (!definition || !oauth) throw new Error("That kind of plugin does not sign in through OAuth.");
   const provider = oauthProviderOf(oauth);
   const signal = AbortSignal.timeout(exchangeTimeoutMs);
+  const tokenUrl = oauthEndpointOf(oauth.tokenUrl, pending.kept);
   const target = {
     pluginName: definition.plugin.name,
     hosts: definition.plugin.hosts,
@@ -234,17 +273,10 @@ async function exchangeCode(pending: Pending, code: string) {
   const http = createPluginHttp(target);
   const response = await http.request({
     method: "POST",
-    url: oauth.tokenUrl,
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "authorization_code",
-      code,
-      client_id: pending.clientId,
-      client_secret: pending.clientSecret,
-      redirect_uri: oauthRedirectUri(),
-      code_verifier: pending.verifier,
-    }).toString(),
+    url: tokenUrl,
+    ...tokenRequestOf(oauth, pending, code),
     failOnErrorStatus: false,
+    sameOrigin: oauth.storesAccessToken,
   });
   const body =
     typeof response.body === "object" && response.body !== null && !Array.isArray(response.body)
@@ -254,21 +286,44 @@ async function exchangeCode(pending: Pending, code: string) {
     const detail = typeof body.error_description === "string" ? ` ${body.error_description}` : "";
     throw new Error(`${provider} did not accept the connection.${detail}`);
   }
-  if (typeof body.refresh_token !== "string" || !body.refresh_token) {
-    throw new Error(
-      oauth.missingRefreshTokenHelp ??
-        "Google did not return a refresh token. Remove this app at myaccount.google.com/permissions, then connect again.",
-    );
-  }
-  const values: InstallValues = {
+  const refreshToken = typeof body.refresh_token === "string" ? body.refresh_token : "";
+  const scopes =
+    typeof body.scope === "string" && !oauth.storesRequestedScopes
+      ? body.scope
+      : pending.scopes.join(" ");
+  const client: InstallValues = {
     clientId: pending.clientId,
-    clientSecret: pending.clientSecret,
-    refreshToken: body.refresh_token,
-    scopes:
-      typeof body.scope === "string" && !oauth.storesRequestedScopes
-        ? body.scope
-        : pending.scopes.join(" "),
+    ...(pending.clientSecret ? { clientSecret: pending.clientSecret } : {}),
   };
+  let values: InstallValues;
+  if (oauth.storesAccessToken) {
+    if (typeof body.access_token !== "string" || !body.access_token) {
+      throw new Error("The token URL did not return an access token.");
+    }
+    const seconds = Number(body.expires_in);
+    const lifetimeMs =
+      Number.isFinite(seconds) && seconds > 0
+        ? seconds * 1000
+        : refreshToken
+          ? assumedLifetimeMs
+          : null;
+    values = {
+      ...pending.kept,
+      ...client,
+      accessToken: body.access_token,
+      ...(refreshToken ? { refreshToken } : {}),
+      ...(lifetimeMs ? { expiresAt: new Date(Date.now() + lifetimeMs).toISOString() } : {}),
+      scopes,
+    };
+  } else {
+    if (!refreshToken) {
+      throw new Error(
+        oauth.missingRefreshTokenHelp ??
+          "Google did not return a refresh token. Remove this app at myaccount.google.com/permissions, then connect again.",
+      );
+    }
+    values = { ...client, refreshToken, scopes };
+  }
   const account = await oauth.account({
     values,
     http,

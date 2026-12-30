@@ -13,6 +13,7 @@ import { DollarIcon as DollarBoldIcon } from "@solar-icons/react/bold/dollar";
 import { GitBranchIcon as GitBranchBoldIcon } from "@solar-icons/react/bold/git-branch";
 import { GlobeIcon as GlobeBoldIcon } from "@solar-icons/react/bold/globe";
 import { HourglassIcon as HourglassBoldIcon } from "@solar-icons/react/bold/hourglass";
+import { KeyIcon as KeyBoldIcon } from "@solar-icons/react/bold/key";
 import { LetterIcon as LetterBoldIcon } from "@solar-icons/react/bold/letter";
 import { LinkRoundIcon as LinkRoundBoldIcon } from "@solar-icons/react/bold/link-round";
 import { MicrophoneIcon as MicrophoneBoldIcon } from "@solar-icons/react/bold/microphone";
@@ -61,6 +62,7 @@ const icons: Record<string, NodeIcon> = {
   GoogleFormsLogo: GoogleFormsIcon,
   GoogleSheetsLogo: GoogleSheetsIcon,
   Hourglass: HourglassBoldIcon,
+  Key: KeyBoldIcon,
   Microphone: MicrophoneBoldIcon,
   NotionLogo: NotionIcon,
   PaperPlaneTilt: SendSquareBoldIcon,

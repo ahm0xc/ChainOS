@@ -1,7 +1,7 @@
 import type { JsonValue } from "../../graph.ts";
 import type { HttpResponseOutput } from "../../http.ts";
 import { sleep } from "../../sleep.ts";
-import type { HttpMethod, InstallValues, PluginHttp } from "../contract.ts";
+import type { HttpAuthContext, HttpMethod, InstallValues, PluginHttp } from "../contract.ts";
 import { isRecord } from "../google/api.ts";
 import { cacheToken } from "../token-cache.ts";
 import type { CachedToken } from "../token-cache.ts";
@@ -244,4 +244,8 @@ export async function accountOf(http: PluginHttp, installed: InstallValues | nul
     throw new Error("Microsoft did not say which account this is. Connect the plugin again.");
   }
   return account;
+}
+
+export async function microsoftHttpAuth({ values, http, save }: HttpAuthContext) {
+  return { headers: { Authorization: `Bearer ${await accessTokenOf(http, values, save)}` } };
 }

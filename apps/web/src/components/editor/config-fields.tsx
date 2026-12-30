@@ -1,6 +1,7 @@
 import type { JsonValue } from "@repo/engine/graph";
-import { formFieldTypes } from "@repo/engine/plugins";
+import { formFieldTypes, httpCredentialsPluginId } from "@repo/engine/plugins";
 import type { FieldSpec, Pair } from "@repo/engine/plugins";
+import { installOf } from "@repo/engine/registry";
 import { AddIcon } from "@solar-icons/react/outline/add";
 import { CloseIcon } from "@solar-icons/react/outline/close";
 import type { KeyboardEvent } from "react";
@@ -474,6 +475,8 @@ function TimeZoneField({
   );
 }
 
+const noCredential = "$none";
+
 export function ConfigField({
   spec,
   nodeId,
@@ -608,6 +611,41 @@ export function ConfigField({
         />
       );
     }
+  } else if (spec.kind === "credential") {
+    const usable = installedPlugins.flatMap((item) => {
+      const install = installOf(item.plugin, item.type);
+      if (!install?.httpAuth) return [];
+      const isGeneric = install.plugin.id === httpCredentialsPluginId;
+      return [
+        { value: item.id, label: isGeneric ? item.name : `${item.name} (${install.plugin.name})` },
+      ];
+    });
+    const current = textOf(value);
+    if (current && !usable.some((item) => item.value === current)) {
+      help = "The credential this node used is not in this project. Choose another one or None.";
+    }
+    control = (
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 grow">
+          <OptionSelect
+            id={id}
+            value={current || noCredential}
+            placeholder="Choose a credential"
+            options={[{ value: noCredential, label: "None" }, ...usable]}
+            disabled={disabled}
+            onChange={(next) => set(next === noCredential ? "" : next)}
+          />
+        </div>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={disabled}
+          onClick={() => onConnectPlugin?.(httpCredentialsPluginId, "bearer", spec.label)}
+        >
+          New
+        </Button>
+      </div>
+    );
   } else {
     control = (
       <OptionSelect

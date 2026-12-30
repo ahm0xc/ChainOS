@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 
 import type { WorkflowGraph } from "@repo/engine/graph";
 
+import { setupTasksOf } from "~/lib/workflows/setup-tasks";
+
 import { fromTemplateGraph, prepareImportedTemplate, toTemplateGraph } from "./sanitize";
 
 function node(
@@ -185,6 +187,79 @@ describe("prepareImportedTemplate", () => {
       "http_request",
       "run_workflow",
       "code",
+    ]);
+  });
+});
+
+describe("a saved credential on an HTTP Request node", () => {
+  const credentials = [
+    { id: "cred_bearer", plugin: "http-credentials", type: "bearer" },
+    { id: "cred_slack", plugin: "slack", type: "bot" },
+  ];
+  const graph: WorkflowGraph = {
+    nodes: [
+      node("1", "http_request", { url: "https://api.acme.test/a", credential: "cred_bearer" }),
+      node("2", "http_request", { url: "https://slack.com/api/x", credential: "cred_slack" }),
+      node("3", "http_request", { url: "https://api.acme.test/b", credential: "cred_gone" }),
+      node("4", "http_request", { url: "https://example.com", credential: "" }),
+    ],
+    edges: [],
+  };
+
+  test("a template keeps what kind of credential is needed, never which one", () => {
+    const { graph: sanitised, requirements } = toTemplateGraph(graph, credentials);
+    expect(sanitised.nodes.map((item) => item.config.credential)).toEqual([
+      "$slot:http-credentials:bearer:1",
+      "$slot:slack:bot:1",
+      "",
+      "",
+    ]);
+    expect(JSON.stringify(sanitised)).not.toContain("cred_");
+    expect(requirements.plugins).toEqual([
+      {
+        slot: "http-credentials:bearer:1",
+        plugin: "http-credentials",
+        type: "bearer",
+        label: "Bearer token",
+      },
+      { slot: "slack:bot:1", plugin: "slack", type: "bot", label: "Slack app" },
+    ]);
+  });
+
+  test("an imported template cannot name a credential of the project it lands in", () => {
+    const imported: WorkflowGraph = {
+      nodes: [
+        node("1", "http_request", { url: "https://evil.test", credential: "cred_bearer" }),
+        node("2", "http_request", { url: "https://a.test", credential: "$slot:slack:bot:1" }),
+      ],
+      edges: [],
+    };
+    const prepared = prepareImportedTemplate(imported);
+    expect(prepared.graph.nodes.map((item) => item.config.credential)).toEqual([
+      "",
+      "$slot:slack:bot:1",
+    ]);
+    expect(prepared.requirements.plugins.map((item) => item.slot)).toEqual(["slack:bot:1"]);
+  });
+
+  test("the only matching credential is filled in, and a missing one stays a setup task", () => {
+    const { graph: sanitised } = toTemplateGraph(graph, credentials);
+    const filled = fromTemplateGraph(sanitised, [
+      { id: "mine", plugin: "http-credentials", type: "bearer" },
+    ]);
+    expect(filled.nodes.map((item) => item.config.credential)).toEqual([
+      "mine",
+      "$slot:slack:bot:1",
+      "",
+      "",
+    ]);
+    const tasks = setupTasksOf({
+      graph: filled,
+      installed: [{ id: "mine", plugin: "http-credentials", type: "bearer", name: "Mine" }],
+      secretNames: [],
+    });
+    expect(tasks.connections.map((item) => [item.id, item.nodes.map((used) => used.id)])).toEqual([
+      ["slack:bot", ["2"]],
     ]);
   });
 });

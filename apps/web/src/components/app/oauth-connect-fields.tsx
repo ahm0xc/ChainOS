@@ -44,8 +44,12 @@ export function ScopeFields({
           <FieldLabel htmlFor={`${idPrefix}-custom-scopes`}>Use custom scopes</FieldLabel>
           <FieldDescription>
             {custom
-              ? "Every node stays available. A node whose scope you leave out fails with a message when it runs."
-              : `Default: ${defaultScopes.join(" ")}`}
+              ? defaultScopes.length > 0
+                ? "Every node stays available. A node whose scope you leave out fails with a message when it runs."
+                : "The scopes the service is asked for when you sign in."
+              : defaultScopes.length > 0
+                ? `Default: ${defaultScopes.join(" ")}`
+                : "No scopes are requested unless you list them."}
           </FieldDescription>
         </FieldContent>
         <Switch id={`${idPrefix}-custom-scopes`} checked={custom} onCheckedChange={setCustom} />
@@ -63,8 +67,10 @@ export function ScopeFields({
             className="font-mono"
           />
           <FieldDescription>
-            One scope per line. {requiredScopes.join(", ")}{" "}
-            {requiredScopes.length === 1 ? "is" : "are"} always added.
+            One scope per line.
+            {requiredScopes.length > 0
+              ? ` ${requiredScopes.join(", ")} ${requiredScopes.length === 1 ? "is" : "are"} always added.`
+              : null}
           </FieldDescription>
         </Field>
       ) : null}

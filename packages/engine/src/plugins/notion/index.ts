@@ -11,6 +11,7 @@ import type {
   WebhookParseResult,
 } from "../contract.ts";
 import type { FileValue } from "../files.ts";
+import { tokenOf } from "./api.ts";
 import { apiBase, callNotion, isRecord, listAll, maxListResults, stringOf } from "./api.ts";
 import type { JsonRecord } from "./api.ts";
 import {
@@ -638,6 +639,10 @@ export const notionPlugin = definePlugin({
   ],
   installs: {
     token: {
+      httpAuth: ({ values }) => ({
+        headers: { Authorization: `Bearer ${tokenOf(values)}` },
+        hosts: ["api.notion.com"],
+      }),
       label: "Notion workspace",
       description: "Update pages and databases, and add blocks, in one Notion workspace.",
       setupGuide: "/plugins/notion/#set-up-an-integration",

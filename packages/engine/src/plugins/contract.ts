@@ -41,7 +41,8 @@ export type FieldSpec =
   | (FieldBase & { kind: "formFields" })
   | (FieldBase & { kind: "workflow" })
   | (FieldBase & { kind: "timezone" })
-  | (FieldBase & { kind: "plugin"; plugin: string; install: string });
+  | (FieldBase & { kind: "plugin"; plugin: string; install: string })
+  | (FieldBase & { kind: "credential" });
 
 export type InstallFieldSpec = FieldBase &
   (
@@ -203,6 +204,25 @@ export type PluginContext = {
   signal?: AbortSignal;
 };
 
+export type HttpAuth = {
+  headers?: Record<string, string>;
+  query?: Record<string, string>;
+  hosts?: string[];
+};
+
+export type HttpAuthContext = {
+  values: InstallValues;
+  http: PluginHttp;
+  save: (values: InstallValues) => Promise<void>;
+  signal?: AbortSignal;
+};
+
+export type ResolvedHttpAuth = {
+  name: string;
+  headers: Record<string, string>;
+  query: Record<string, string>;
+};
+
 export type NodeToolResult = { output: JsonValue; error: string | null };
 
 export type NodeTool = {
@@ -219,6 +239,8 @@ export type NodeContext<TConfig> = PluginContext & {
   config: TConfig;
   installed: InstallValues | null;
   saveInstalled: (values: InstallValues) => Promise<void>;
+  // Signs a request to url with a saved credential, and refuses when the credential may not be sent there.
+  httpAuth: (installedId: string, url: string) => Promise<ResolvedHttpAuth>;
   triggerPayload: JsonValue;
   workflowId?: string;
   // Epoch milliseconds at which the run is stopped.
@@ -350,13 +372,18 @@ export type InstallTestContext = {
   signal?: AbortSignal;
 };
 
+export type OAuthEndpoint = string | ((values: InstallValues) => string);
+
 export type OAuthDefinition = {
   provider?: string;
   apiName: string;
   missingRefreshTokenHelp?: string;
   storesRequestedScopes?: boolean;
-  authorizeUrl: string;
-  tokenUrl: string;
+  // The access token and its expiry are saved too, and a refresh token and a client secret are not required.
+  storesAccessToken?: boolean;
+  clientAuth?: (values: InstallValues) => "body" | "header";
+  authorizeUrl: OAuthEndpoint;
+  tokenUrl: OAuthEndpoint;
   defaultScopes: string[];
   requiredScopes: string[];
   authorizeParams?: Record<string, string>;
@@ -370,8 +397,15 @@ export type InstallDefinition = {
   setup: SetupDefinition;
   fields: InstallFieldSpec[];
   oauth?: OAuthDefinition;
+  validate?: (values: InstallValues) => string | null;
   test?: (context: InstallTestContext) => Promise<string | void>;
+  // Lets the HTTP Request node send this credential. Without hosts it goes only to the plugin's own hosts.
+  httpAuth?: (context: HttpAuthContext) => Promise<HttpAuth> | HttpAuth;
 };
+
+export function oauthEndpointOf(endpoint: OAuthEndpoint, values: InstallValues) {
+  return typeof endpoint === "function" ? endpoint(values) : endpoint;
+}
 
 export type PluginDefinition<
   TInstalls extends Record<string, InstallDefinition> = Record<string, InstallDefinition>,

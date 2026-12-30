@@ -4,13 +4,14 @@ import { resolveDeep, resolveJsonSource, resolveTemplate } from "./expressions.t
 import type { GraphNode, JsonValue } from "./graph.ts";
 import { evaluatePlain, parsePlain } from "./plain-expression.ts";
 import type { Plain, PlainRoot } from "./plain-expression.ts";
-import { createPluginContext } from "./plugins/context.ts";
+import { createPluginContext, createPluginHttp, isHostAllowed } from "./plugins/context.ts";
 import type {
   InstallValues,
   InstalledPlugin,
   NodeContext,
   NodeResult,
   NodeTool,
+  ResolvedHttpAuth,
 } from "./plugins/contract.ts";
 import { coreConfigSchemas } from "./plugins/core/schemas.ts";
 import { installedPluginField } from "./plugins/registry.ts";
@@ -204,6 +205,70 @@ export function createNodeRunner(options: NodeRunnerOptions) {
     await host.saveInstalledPlugin?.(found.id, values, replaced);
   }
 
+  function credentialValuesOf(auth: Record<string, string>) {
+    return Object.values(auth).flatMap((value) => {
+      const token = /^\S+\s+(\S+)$/.exec(value)?.[1];
+      const inQuery = new URLSearchParams({ v: value }).toString().slice(2);
+      return [value, encodeURIComponent(value), inQuery, ...(token ? [token] : [])];
+    });
+  }
+
+  async function httpAuthOf(
+    node: GraphNode,
+    installedId: string,
+    url: string,
+    nodeSignal?: AbortSignal,
+  ): Promise<ResolvedHttpAuth> {
+    const found = installedPlugins[installedId];
+    if (!found) {
+      throw new Error(
+        `${node.key} uses a credential that was deleted or is not available. Choose another one.`,
+      );
+    }
+    const install = options.registry.installOf(found.plugin, found.type);
+    if (!install?.httpAuth) {
+      throw new Error(`${found.name} cannot sign an HTTP request. Choose another credential.`);
+    }
+    let target: URL;
+    try {
+      target = new URL(url);
+    } catch {
+      throw new Error(`${url} is not a valid URL. Include https:// at the start.`);
+    }
+    if (target.protocol !== "https:" && !limits.allowPrivateNetwork) {
+      throw new Error(
+        `The request was not sent because ${found.name} is only sent over https. Start the URL with https://.`,
+      );
+    }
+    const auth = await install.httpAuth({
+      values: found.values,
+      http: createPluginHttp({
+        pluginName: install.plugin.name,
+        hosts: install.plugin.hosts,
+        limits,
+        overrides: install.plugin.http,
+        signal: nodeSignal ?? signal,
+      }),
+      save: (values) => saveInstalled(found, values),
+      signal: nodeSignal ?? signal,
+    });
+    const headers = auth.headers ?? {};
+    const query = auth.query ?? {};
+    redactor.add(sensitiveValuesOf([...credentialValuesOf(headers), ...credentialValuesOf(query)]));
+    const hosts = auth.hosts ?? install.plugin.hosts;
+    if (hosts.length === 0 || hosts.includes("*")) {
+      throw new Error(
+        `${found.name} is not limited to named hosts, so it cannot sign an HTTP request.`,
+      );
+    }
+    if (!isHostAllowed(target.hostname, hosts)) {
+      throw new Error(
+        `The request to ${target.hostname} was not sent because ${found.name} may only be sent to ${hosts.join(", ")}.`,
+      );
+    }
+    return { name: found.name, headers, query };
+  }
+
   async function configOf(
     node: GraphNode,
     definition: RegisteredNode,
@@ -264,6 +329,7 @@ export function createNodeRunner(options: NodeRunnerOptions) {
       saveInstalled: async (values) => {
         if (found) await saveInstalled(found, values);
       },
+      httpAuth: (installedId, url) => httpAuthOf(node, installedId, url, nodeSignal),
       triggerPayload: options.triggerPayload,
       workflowId: options.workflowId,
       deadline: options.deadline,

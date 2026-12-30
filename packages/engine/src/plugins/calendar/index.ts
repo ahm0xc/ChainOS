@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec } from "../contract.ts";
+import { googleHttpAuth } from "../google/api.ts";
 import {
   accountOf,
   googleAuthorizeUrl,
@@ -195,6 +196,7 @@ export const calendarPlugin = definePlugin({
   hosts: ["www.googleapis.com", "oauth2.googleapis.com", "openidconnect.googleapis.com"],
   installs: {
     account: {
+      httpAuth: googleHttpAuth,
       label: "Google Calendar account",
       description: "Search and manage events, calendars and availability in one Google account.",
       setupGuide: "/plugins/google-calendar/#set-up",

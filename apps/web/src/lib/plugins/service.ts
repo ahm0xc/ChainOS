@@ -58,6 +58,8 @@ function cleanValues(plugin: string, type: string, values: Record<string, string
     }
     if (value) cleaned[field.name] = value;
   }
+  const issue = definition.validate?.(cleaned);
+  if (issue) throw new Error(issue);
   return cleaned;
 }
 
@@ -112,6 +114,8 @@ function installedIdsUsedBy(graph: WorkflowGraph, installed: InstalledRef[]) {
   const used = new Set<string>();
   for (const node of graph.nodes) {
     const definition = nodeOf(node.type);
+    const credential = definition?.credentialField ? node.config[definition.credentialField] : null;
+    if (installed.some((item) => item.id === credential)) used.add(String(credential));
     if (!definition?.install) continue;
     const needed = definition.install;
     const ofKind = installed.filter(

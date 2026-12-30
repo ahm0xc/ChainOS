@@ -4,6 +4,7 @@ import type { JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec, WebhookParseResult } from "../contract.ts";
 import { newWebhookSecret, savedSecretOf } from "../webhook-secret.ts";
+import { authorizationOf } from "./api.ts";
 import {
   apiHosts,
   apiRoot,
@@ -204,6 +205,7 @@ export const jiraPlugin = definePlugin({
   hosts: apiHosts,
   installs: {
     token: {
+      httpAuth: ({ values }) => ({ headers: authorizationOf(values), hosts: [siteOf(values)] }),
       label: "Jira site",
       description: "Read and change issues, comments and projects, and react to changes.",
       setupGuide: "/plugins/jira/#set-up",

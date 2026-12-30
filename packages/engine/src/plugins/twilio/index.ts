@@ -9,6 +9,7 @@ import type {
   WebhookParseResult,
   WebhookRequest,
 } from "../contract.ts";
+import { authorizationOf } from "./api.ts";
 import {
   accountUrl,
   apiHost,
@@ -302,6 +303,7 @@ export const twilioPlugin = definePlugin({
   hosts: [apiHost, lookupHost],
   installs: {
     account: {
+      httpAuth: ({ values }) => ({ headers: authorizationOf(values) }),
       label: "Twilio account",
       description: "Send messages, make calls and receive them with one Twilio account.",
       setupGuide: "/plugins/twilio/#set-up",

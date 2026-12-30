@@ -6,6 +6,7 @@ import { definePlugin } from "../contract.ts";
 import type { FieldSpec } from "../contract.ts";
 import { isRecord } from "../google/api.ts";
 import type { JsonRecord } from "../google/api.ts";
+import { microsoftHttpAuth } from "../outlook/api.ts";
 import { accountOf, graphRoot, microsoftAuthorizeUrl, microsoftTokenUrl } from "../outlook/api.ts";
 import { microsoftSetup } from "../outlook/setup.ts";
 import {
@@ -475,6 +476,7 @@ export const microsoftExcelPlugin = definePlugin({
   hosts: ["graph.microsoft.com", "login.microsoftonline.com"],
   installs: {
     account: {
+      httpAuth: microsoftHttpAuth,
       label: "Microsoft Excel account",
       description:
         "Read and change the Excel workbooks in the OneDrive of one Microsoft work or school account.",

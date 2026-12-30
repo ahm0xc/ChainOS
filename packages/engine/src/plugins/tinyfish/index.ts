@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { InstallValues, PluginHttp } from "../contract.ts";
+import { headersOf } from "./api.ts";
 import {
   agentBase,
   callTinyfish,
@@ -153,6 +154,7 @@ export const tinyfishPlugin = definePlugin({
   hosts: ["agent.tinyfish.ai", "api.search.tinyfish.ai", "api.fetch.tinyfish.ai"],
   installs: {
     api_key: {
+      httpAuth: ({ values }) => ({ headers: headersOf(values) }),
       label: "TinyFish API key",
       description:
         "Run web agents, search and fetch pages. Agent runs are billed to your TinyFish wallet.",

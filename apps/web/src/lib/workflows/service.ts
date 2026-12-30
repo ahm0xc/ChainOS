@@ -1,5 +1,5 @@
 import type { WorkflowGraph } from "@repo/engine/graph";
-import { installedPluginField, nodeOf } from "@repo/engine/registry";
+import { installFieldOf } from "@repo/engine/registry";
 import { validateGraph } from "@repo/engine/validate";
 import { and, desc, eq, isNull, max, ne, sql } from "drizzle-orm";
 
@@ -331,9 +331,9 @@ async function graphForProject(graph: WorkflowGraph, from: string, to: string) {
     .where(eq(installedPlugin.projectId, to));
   let changed = false;
   const nodes = graph.nodes.map((node) => {
-    const definition = nodeOf(node.type);
-    const installId = node.config[installedPluginField];
-    if (definition?.install && typeof installId === "string" && installId) {
+    const field = installFieldOf(node.type);
+    const installId = field ? node.config[field] : null;
+    if (field && typeof installId === "string" && installId) {
       const source = sourceInstalls.find((item) => item.id === installId);
       const match = source
         ? targetInstalls.find(
@@ -345,7 +345,7 @@ async function graphForProject(graph: WorkflowGraph, from: string, to: string) {
         : undefined;
       if (match?.id === installId) return node;
       changed = true;
-      return { ...node, config: { ...node.config, [installedPluginField]: match?.id ?? "" } };
+      return { ...node, config: { ...node.config, [field]: match?.id ?? "" } };
     }
     if (node.type === "run_workflow" && node.config.workflowId) {
       changed = true;

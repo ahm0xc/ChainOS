@@ -1,4 +1,9 @@
-import { defaultConfigOf, nodeDefinitions, outputHandlesOf } from "@repo/engine/registry";
+import {
+  defaultConfigOf,
+  installOf,
+  nodeDefinitions,
+  outputHandlesOf,
+} from "@repo/engine/registry";
 import { z } from "zod";
 
 import { isNodeAvailable } from "~/lib/plugins/availability";
@@ -10,6 +15,7 @@ export const expressionGuide = [
   "- nodes.<key>: the result of an earlier node, for example nodes.http_1.body.items.",
   "- secrets.<NAME>: a project secret, for example Bearer {{ secrets.API_KEY }}.",
   "Nodes from a plugin other than core have a type of <plugin>.<node>. A node can be used only when the plugin setup it needs is installed in the project. A node with a plugin field needs the id of an installed plugin of the type named in requiresPlugin; list_node_types and list_plugins give the ids, and install_plugin adds one.",
+  "An HTTP Request node signs its request with a saved credential when its credential field holds the id of an installed plugin listed in that node type's acceptsCredential. Prefer this to a secret in a header. A credential is sent only to hosts within its sendsToAtMost, which for an HTTP credential are the allowed domains it was saved with, and only over https; a request to any other host fails before it is sent. Saved values cannot be read. install_plugin with plugin http-credentials saves a bearer token, basic auth, a header, a query parameter or an OAuth2 client; an OAuth2 sign-in is added by the user in the app. Leave credential empty for no authentication.",
   "- loop.item and loop.index: the current item inside a Loop each branch.",
   "- fromAI(name, description, type, default): in a node connected to an AI Agent's tools output, the argument the agent passes when it calls that node as a tool. The agent sees each fromAI name as a parameter; type is string, number, integer, boolean, object or array, and a default makes it optional. A tool node cannot connect onward; its result goes back to the agent.",
   "- run.id, run.resumeUrl and run.resumeFormUrl: this run, the address that resumes it at a Wait node set to a webhook call, and the page that resumes it at a Wait node set to a form.",
@@ -25,6 +31,23 @@ export const expressionGuide = [
 ].join("\n");
 
 export type InstalledPluginRef = { id: string; name: string; plugin: string; type: string };
+
+function credentialsOf(installedPlugins: InstalledPluginRef[]) {
+  return installedPlugins.flatMap((item) => {
+    const install = installOf(item.plugin, item.type);
+    if (!install?.httpAuth) return [];
+    const isOpen = install.plugin.hosts.includes("*");
+    return [
+      {
+        id: item.id,
+        name: item.name,
+        plugin: item.plugin,
+        type: item.type,
+        sendsToAtMost: isOpen ? "the domains saved with it" : install.plugin.hosts.join(", "),
+      },
+    ];
+  });
+}
 
 export function nodeTypeGuide(installedPlugins: InstalledPluginRef[]) {
   const available = nodeDefinitions.filter((definition) =>
@@ -59,6 +82,9 @@ export function nodeTypeGuide(installedPlugins: InstalledPluginRef[]) {
             )
             .map((item) => ({ id: item.id, name: item.name })),
         }
+      : undefined,
+    acceptsCredential: definition.credentialField
+      ? { field: definition.credentialField, installed: credentialsOf(installedPlugins) }
       : undefined,
     fields: definition.fields.map((field) => ({
       name: field.name,

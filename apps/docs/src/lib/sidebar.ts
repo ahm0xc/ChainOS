@@ -92,7 +92,11 @@ const sidebar: { label: string; groups: Group[] }[] = [
     groups: [
       {
         label: "Getting started",
-        items: [{ label: "Overview", slug: "plugins/overview" }, "plugins/google-cloud"],
+        items: [
+          { label: "Overview", slug: "plugins/overview" },
+          "plugins/google-cloud",
+          "plugins/http-credentials",
+        ],
       },
       {
         label: "AI",
