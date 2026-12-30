@@ -20,6 +20,7 @@ import {
 import type { RunStatus, RunTrigger } from "~/lib/db/schema";
 import { samplesOf } from "~/lib/expressions/samples";
 import { runningNodeIdsOf, subscribeToRun } from "~/lib/runner/events";
+import { withoutFileData } from "~/lib/runner/file-data";
 import { cancelRun, enqueueRun, waitForTestWebhook } from "~/lib/runner/queue";
 import { upsertSnapshot } from "~/lib/runner/snapshots";
 import { flushSteps } from "~/lib/runner/step-recorder";
@@ -144,7 +145,7 @@ export async function getRun(userId: string, runId: string) {
   return {
     source: source ?? null,
     run: toRunView(found.run),
-    input: found.run.input ?? null,
+    input: withoutFileData(found.run.input ?? null),
     graph: found.graph,
     version: found.version,
     workflowName: found.workflowName,

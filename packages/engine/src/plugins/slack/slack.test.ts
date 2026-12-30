@@ -100,6 +100,7 @@ async function runAction(
     config: definition.config.parse(config),
     installed,
     saveInstalled: async () => {},
+    httpAuth: async () => ({ name: "", headers: {}, query: {} }),
     net: noNet,
     postgres: { query: () => Promise.reject(new Error("Slack does not use a database.")) },
     mysql: { query: () => Promise.reject(new Error("Slack does not use a database.")) },
@@ -108,6 +109,7 @@ async function runAction(
       throw new Error("Slack actions do not suspend.");
     },
     tools: [],
+    inputs: [],
     triggerPayload: null,
     evaluate: async () => null,
     runCode: async () => null,

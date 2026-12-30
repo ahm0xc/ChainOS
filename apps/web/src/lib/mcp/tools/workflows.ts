@@ -98,6 +98,7 @@ function outline(graph: WorkflowGraph) {
       from: keyOf.get(edge.source) ?? edge.source,
       output: edge.sourceHandle,
       to: keyOf.get(edge.target) ?? edge.target,
+      ...(edge.targetHandle === undefined ? {} : { input: edge.targetHandle }),
     })),
   };
 }
@@ -161,7 +162,7 @@ export const workflowTools = [
     name: "list_node_types",
     title: "List node types",
     description:
-      "Every node type a workflow in this project can use: its fields, outputs, result shape and config JSON Schema, plus how {{ expressions }} work. triggerKind is manual, schedule, form, webhook or poll; a poll trigger checks a service for new items on a timer and starts one run per new item, with that item as trigger. A plugin node is listed only when the plugin setup it needs is installed in the project; list_plugins shows the plugins that can be installed. Read this before building or editing a workflow.",
+      "Every node type a workflow in this project can use: its fields, outputs, result shape and config JSON Schema, plus how {{ expressions }} work. triggerKind is manual, schedule, form, webhook or poll; a poll trigger checks a service for new items on a timer and starts one run per new item, with that item as trigger. A plugin node is listed only when the plugin setup it needs is installed in the project; list_plugins shows the plugins that can be installed. A node type with acceptsCredential, such as http_request, lists the installed plugins whose id can go in its credential field to sign the request; their values are never returned. Read this before building or editing a workflow.",
     scope: "chainos:read",
     input: z.object({ project: projectRef }),
     annotations: readOnly,
@@ -230,6 +231,7 @@ export const workflowTools = [
     description: [
       "Change a workflow draft with a list of operations: add_node, update_node, remove_node, connect, disconnect, and for documentation add_note, update_note, remove_note, add_section, update_section, remove_section, and tidy.",
       "Refer to nodes by id or key. New nodes get a key and position automatically; use after to connect and place a node after another one.",
+      "A Merge node has named inputs, listed in its config.inputs. Connect to one with toInput set to the input's id or name; without it the first input that has no connection is used. Each input takes one connection.",
       "Notes and sections never run and do not change what the workflow does. A note is Markdown text on the canvas; a section is a titled frame around the nodes of one part of the workflow, such as Authentication or Emailing. Add the nodes first, then add_section with nodes listing them so the frame fits, then finish with a tidy operation: it lays the nodes out again in run order, gives every section its own space so frames do not overlap, and keeps each note beside the node or section it was next to. A node belongs to a section when it sits inside its frame. In a workflow of more than a few nodes, and in any workflow meant to become a template, add a note saying what the workflow does and group its parts into sections.",
       "Pass the revision from get_workflow to avoid overwriting someone else's change. The draft is saved; publish it with publish_workflow.",
     ].join(" "),

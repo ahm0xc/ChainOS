@@ -147,6 +147,43 @@ describe("suggestions", () => {
     expect(labelsAt("x", "nodes.code_1.")).toEqual(["total", "name"]);
   });
 
+  test("builds a Merge output from the nodes connected to its inputs", () => {
+    const mergeOf = (config: ScopeNode["config"]) =>
+      expressionScopeOf({
+        nodeId: "after",
+        nodes: [
+          ...nodes,
+          {
+            id: "m",
+            key: "merge_1",
+            type: "merge",
+            config: {
+              inputs: [
+                { id: "a", name: "orders", value: "{{ nodes.http_1.body.items }}" },
+                { id: "b", name: "summary" },
+              ],
+              ...config,
+            },
+          },
+          { id: "after", key: "set_2", type: "set", config: {} },
+        ],
+        edges: [
+          ...edges,
+          { source: "h", target: "m", targetHandle: "a" },
+          { source: "c", target: "m", targetHandle: "b" },
+          { source: "m", target: "after" },
+        ],
+        secretNames: [],
+        samples,
+      }).roots.nodes?.fields?.merge_1;
+    expect(Object.keys(mergeOf({ mode: "object" })?.fields ?? {})).toEqual(["orders", "summary"]);
+    expect(mergeOf({ mode: "object" })?.fields?.orders?.items?.fields).toHaveProperty("title");
+    expect(mergeOf({ mode: "combinations" })?.items?.fields).toEqual(
+      expect.objectContaining({ id: expect.anything(), total: expect.anything() }),
+    );
+    expect(mergeOf({ mode: "choose", choose: "summary" })?.fields).toHaveProperty("total");
+  });
+
   test("uses declared plugin outputs before any run", () => {
     expect(labelsAt("c", "nodes.discord_1.")).toEqual(["id", "channelId", "content", "timestamp"]);
   });

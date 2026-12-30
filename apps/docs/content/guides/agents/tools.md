@@ -86,10 +86,12 @@ Both node test tools take their input values from a past run when they are given
 | Tool             | Permission | What it does                                                                                                                           |
 | ---------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `list_plugins`   | `read`     | Lists the plugins that can be installed, their fields, and the installed ones. With a plugin id, adds its setup steps and permissions. |
-| `install_plugin` | `secrets`  | Installs a plugin, testing its credentials first by default.                                                                           |
+| `install_plugin` | `secrets`  | Installs a plugin or saves an HTTP credential, testing its credentials first by default.                                               |
 | `update_plugin`  | `secrets`  | Renames an install or replaces its values.                                                                                             |
 | `test_plugin`    | `read`     | Checks saved credentials against the service.                                                                                          |
 | `remove_plugin`  | `secrets`  | Removes an install. Refused while a workflow uses its nodes.                                                                           |
+
+An agent picks a saved credential for an [HTTP Request](/guides/nodes/http-request/#authentication) node by its id. `list_node_types` lists the ids that node accepts. An agent can never read a saved value, and a credential is only sent to the domains it allows.
 
 ## Templates
 

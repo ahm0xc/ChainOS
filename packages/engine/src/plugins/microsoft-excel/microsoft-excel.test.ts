@@ -4,7 +4,7 @@ import type { JsonValue } from "../../graph.ts";
 import type { HttpResponseOutput } from "../../http.ts";
 import type { InstallValues, PluginHttpRequest } from "../contract.ts";
 import { installOf, nodeOf, plugins } from "../registry.ts";
-import { pollRows } from "./triggers.ts";
+import { pollRows } from "../sheets/triggers.ts";
 import { blockAddressOf, cellRefOf, splitRange, tableOf, usedOf } from "./workbook.ts";
 
 type Reply = Partial<HttpResponseOutput>;

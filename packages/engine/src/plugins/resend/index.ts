@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec, InstallValues, PluginHttp, WebhookParseResult } from "../contract.ts";
+import { apiKeyOf } from "./api.ts";
 import {
   apiHost,
   callResend,
@@ -266,6 +267,7 @@ export const resendPlugin = definePlugin({
   hosts: [apiHost],
   installs: {
     api_key: {
+      httpAuth: ({ values }) => ({ headers: { Authorization: `Bearer ${apiKeyOf(values)}` } }),
       label: "Resend API key",
       description: "Send emails and manage the contacts, segments and domains of one Resend team.",
       setupGuide: "/plugins/resend/#set-up-an-api-key",

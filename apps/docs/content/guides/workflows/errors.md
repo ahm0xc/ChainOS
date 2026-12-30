@@ -33,6 +33,8 @@ With **Continue**, branch on the output with an If node instead:
 
 ::note
 When an If, Switch or Loop node fails with **Continue**, its named branches are not followed. Only its plain output connection is.
+
+A [Merge](/guides/nodes/merge/#when-an-input-does-not-arrive) node leaves out an input whose node failed with **Continue**, so an error value never ends up among the merged items.
 ::
 
 ## Retries

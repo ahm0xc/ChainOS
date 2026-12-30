@@ -1,6 +1,6 @@
 import { defaultHandle } from "@repo/engine/graph";
-import type { OutputHandle } from "@repo/engine/plugins";
-import { installedPluginField, nodeHandlesOf } from "@repo/engine/registry";
+import type { InputHandle, OutputHandle } from "@repo/engine/plugins";
+import { inputHandlesOf, installedPluginField, nodeHandlesOf } from "@repo/engine/registry";
 import { CheckCircleIcon as CheckCircleBoldIcon } from "@solar-icons/react/bold/check-circle";
 import { CloseCircleIcon as CloseCircleBoldIcon } from "@solar-icons/react/bold/close-circle";
 import { HourglassIcon as HourglassBoldIcon } from "@solar-icons/react/bold/hourglass";
@@ -86,6 +86,21 @@ function BranchRow({ nodeId, handle }: { nodeId: string; handle: OutputHandle })
   );
 }
 
+function InputRow({ handle }: { handle: InputHandle }) {
+  const canvas = useCanvas();
+  return (
+    <div className="relative flex h-7 items-center px-2.5">
+      <Handle
+        id={handle.id}
+        type="target"
+        position={Position.Left}
+        isConnectable={!canvas.readOnly}
+      />
+      <span className="text-fg-tertiary truncate font-mono text-[11.5px]/4">{handle.label}</span>
+    </div>
+  );
+}
+
 export function WorkflowNode({ id, data, selected }: NodeProps<FlowNode>) {
   const canvas = useCanvas();
   const updateNodeInternals = useUpdateNodeInternals();
@@ -95,8 +110,9 @@ export function WorkflowNode({ id, data, selected }: NodeProps<FlowNode>) {
     config: data.config,
     onError: data.onError,
   });
+  const inputs = inputHandlesOf(data.nodeType, data.config);
   const branches = handles.filter((handle) => handle.label !== null);
-  const handleIds = handles.map((handle) => handle.id).join(" ");
+  const handleIds = [...inputs, ...handles].map((handle) => handle.id).join(" ");
   const status = canvas.statuses.get(id);
   const pluginValue = data.config[installedPluginField];
   const needsSetup =
@@ -116,7 +132,7 @@ export function WorkflowNode({ id, data, selected }: NodeProps<FlowNode>) {
       className="group/node border-edge-card bg-surface-card shadow-card data-[status=error]:border-status-down/60 data-[unavailable=true]:border-status-down/60 data-[needs-setup=true]:border-status-pending/60 data-[status=running]:border-status-deploying/60 data-[status=waiting]:border-status-pending/60 data-[selected=true]:border-brand data-[selected=true]:ring-ring/20 relative w-56 rounded-[10px] border-[0.5px] transition-[border-color,box-shadow,opacity] duration-150 data-[dim=true]:opacity-55 data-[selected=true]:ring-[3px]"
     >
       {status === "running" ? <span aria-hidden className="node-beam" /> : null}
-      {view.isTrigger ? null : (
+      {view.isTrigger || inputs.length > 0 ? null : (
         <Handle
           type="target"
           position={Position.Left}
@@ -142,6 +158,13 @@ export function WorkflowNode({ id, data, selected }: NodeProps<FlowNode>) {
         <StatusMark status={status} />
         {branches.length === 0 ? <SourceHandle nodeId={id} handleId={defaultHandle} /> : null}
       </div>
+      {inputs.length > 0 ? (
+        <div className="border-edge-row flex flex-col border-t-[0.5px] py-1">
+          {inputs.map((handle) => (
+            <InputRow key={handle.id} handle={handle} />
+          ))}
+        </div>
+      ) : null}
       {branches.length > 0 ? (
         <div className="border-edge-row flex flex-col border-t-[0.5px] py-1">
           {branches.map((handle) => (

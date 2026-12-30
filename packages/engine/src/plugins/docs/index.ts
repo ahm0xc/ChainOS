@@ -6,6 +6,7 @@ import { definePlugin } from "../contract.ts";
 import type { FieldSpec, InstallValues, PluginHttp } from "../contract.ts";
 import { callDrive, downloadDriveFile } from "../drive/api.ts";
 import { exportedNameOf, exportFormats, nameOf, optionalIdOf } from "../drive/files.ts";
+import { googleHttpAuth } from "../google/api.ts";
 import { accountOf, googleAuthorizeUrl, googleTokenUrl, isRecord } from "../google/api.ts";
 import type { JsonRecord } from "../google/api.ts";
 import { googleSetup } from "../google/setup.ts";
@@ -229,6 +230,7 @@ export const docsPlugin = definePlugin({
   ],
   installs: {
     account: {
+      httpAuth: googleHttpAuth,
       label: "Google Docs account",
       description: "Create, read and edit the documents of one Google account.",
       setupGuide: "/plugins/google-docs/#set-up",

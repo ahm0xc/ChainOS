@@ -28,20 +28,30 @@ type FieldBase = {
   showWhen?: { field: string; equals: string[] };
 };
 
+export type RowColumn =
+  | { kind: "text"; name: string; label: string; placeholder?: string; expression?: boolean }
+  | { kind: "select"; name: string; label: string; options: { value: string; label: string }[] };
+
 export type FieldSpec =
   | (FieldBase & { kind: "text" })
   | (FieldBase & { kind: "textarea"; rows?: number })
   | (FieldBase & { kind: "code"; language: "javascript" | "json" })
   | (FieldBase & {
       kind: "select";
-      options: { value: string; label: string }[];
+      options: { value: string; label: string; help?: string }[];
     })
   | (FieldBase & { kind: "pairs"; keyPlaceholder: string; valuePlaceholder: string })
   | (FieldBase & { kind: "cases" })
+  | (FieldBase & { kind: "inputs" })
+  | (FieldBase & { kind: "input"; inputs: string; emptyLabel: string })
+  | (FieldBase & { kind: "rows"; columns: RowColumn[]; addLabel: string; max: number })
+  | (FieldBase & { kind: "conditions" })
+  | (FieldBase & { kind: "rules" })
   | (FieldBase & { kind: "formFields" })
   | (FieldBase & { kind: "workflow" })
   | (FieldBase & { kind: "timezone" })
-  | (FieldBase & { kind: "plugin"; plugin: string; install: string });
+  | (FieldBase & { kind: "plugin"; plugin: string; install: string })
+  | (FieldBase & { kind: "credential" });
 
 export type InstallFieldSpec = FieldBase &
   (
@@ -56,7 +66,21 @@ export type NodeCategory = "trigger" | "action" | "logic" | "data";
 
 export type OutputHandle = { id: string; label: string | null };
 
-export type NodeDocs = { result?: string; outputs?: string };
+export type InputHandle = { id: string; label: string };
+
+export type NodeDocs = { result?: string; outputs?: string; inputs?: string };
+
+export type NodeInputStatus = "arrived" | "skipped" | "failed";
+
+// One entry per connection that leads into the node. skipped means the connection's branch was not
+// taken, and failed means the node before it failed and passed { error } on.
+export type NodeInput = {
+  handle: string | null;
+  nodeId: string;
+  nodeKey: string;
+  status: NodeInputStatus;
+  output: JsonValue;
+};
 
 export type NodeResult = { output: JsonValue; handles?: string[] };
 
@@ -203,6 +227,25 @@ export type PluginContext = {
   signal?: AbortSignal;
 };
 
+export type HttpAuth = {
+  headers?: Record<string, string>;
+  query?: Record<string, string>;
+  hosts?: string[];
+};
+
+export type HttpAuthContext = {
+  values: InstallValues;
+  http: PluginHttp;
+  save: (values: InstallValues) => Promise<void>;
+  signal?: AbortSignal;
+};
+
+export type ResolvedHttpAuth = {
+  name: string;
+  headers: Record<string, string>;
+  query: Record<string, string>;
+};
+
 export type NodeToolResult = { output: JsonValue; error: string | null };
 
 export type NodeTool = {
@@ -219,6 +262,8 @@ export type NodeContext<TConfig> = PluginContext & {
   config: TConfig;
   installed: InstallValues | null;
   saveInstalled: (values: InstallValues) => Promise<void>;
+  // Signs a request to url with a saved credential, and refuses when the credential may not be sent there.
+  httpAuth: (installedId: string, url: string) => Promise<ResolvedHttpAuth>;
   triggerPayload: JsonValue;
   workflowId?: string;
   // Epoch milliseconds at which the run is stopped.
@@ -230,6 +275,7 @@ export type NodeContext<TConfig> = PluginContext & {
   resumed: { payload: JsonValue; state: JsonValue; startedAt: number } | null;
   suspend: (request: WaitRequest, state?: JsonValue) => never;
   tools: NodeTool[];
+  inputs: NodeInput[];
 };
 
 export type ConfigSchema = z.ZodObject;
@@ -255,6 +301,8 @@ type NodeBase<TConfig extends ConfigSchema> = {
   output?: OutputShape | ((config: z.output<TConfig>) => OutputShape);
   sample?: JsonValue | ((config: z.output<TConfig>) => JsonValue);
   outputs?: (config: z.output<TConfig>) => OutputHandle[];
+  // A node that declares inputs takes each connection on one of them and reads what arrived from context.inputs.
+  inputs?: (config: z.output<TConfig>) => InputHandle[];
   validate?: (config: Record<string, JsonValue>) => string | null;
   upgrade?: (config: Record<string, JsonValue>) => Record<string, JsonValue>;
 };
@@ -270,6 +318,34 @@ export type WebhookRequest = {
   query: Record<string, string>;
   body: JsonValue;
   text: string;
+  files?: Record<string, FileValue>;
+  claims?: JsonValue;
+};
+
+// password, value, key and secret each hold a reference to a project secret, never the secret itself.
+export type WebhookAuth =
+  | { type: "none" }
+  | { type: "basic"; username: string; password: string }
+  | { type: "header"; name: string; value: string }
+  | { type: "jwt"; algorithm: string; key: string; issuer: string; audience: string }
+  | {
+      type: "hmac";
+      secret: string;
+      header: string;
+      algorithm: "sha1" | "sha256" | "sha512";
+      encoding: "hex" | "base64";
+      prefix: string;
+    };
+
+// What the host checks before a request may start a run, and how it answers.
+export type WebhookAccess = {
+  auth: WebhookAuth;
+  allowedIps: string[];
+  allowedOrigins: string[];
+  ignoreBots: boolean;
+  acceptFiles: boolean;
+  respond: "immediately" | "finished" | "node";
+  response: { status: number | null; headers: Record<string, string>; body: string };
 };
 
 // A delivery whose dedupeKey the trigger has already seen is answered without starting a run.
@@ -296,6 +372,7 @@ export type WebhookTriggerSpec<TConfig> = {
   kind: "webhook";
   method?: (config: TConfig) => HttpMethod | "ANY";
   respondsLater?: (config: TConfig) => boolean;
+  access?: (config: TConfig) => WebhookAccess;
   continues?: (payload: JsonValue) => boolean;
   parse: (
     context: WebhookParseContext<TConfig>,
@@ -314,6 +391,7 @@ export type PollResult = { items: JsonValue[]; state: JsonValue };
 export type PollContext<TConfig> = PluginContext & {
   config: TConfig;
   installed: InstallValues | null;
+  saveInstalled?: (values: InstallValues) => Promise<void>;
   state: JsonValue;
   limit: number;
 };
@@ -353,13 +431,18 @@ export type InstallTestContext = {
   signal?: AbortSignal;
 };
 
+export type OAuthEndpoint = string | ((values: InstallValues) => string);
+
 export type OAuthDefinition = {
   provider?: string;
   apiName: string;
   missingRefreshTokenHelp?: string;
   storesRequestedScopes?: boolean;
-  authorizeUrl: string;
-  tokenUrl: string;
+  // The access token and its expiry are saved too, and a refresh token and a client secret are not required.
+  storesAccessToken?: boolean;
+  clientAuth?: (values: InstallValues) => "body" | "header";
+  authorizeUrl: OAuthEndpoint;
+  tokenUrl: OAuthEndpoint;
   defaultScopes: string[];
   requiredScopes: string[];
   authorizeParams?: Record<string, string>;
@@ -373,8 +456,15 @@ export type InstallDefinition = {
   setup: SetupDefinition;
   fields: InstallFieldSpec[];
   oauth?: OAuthDefinition;
+  validate?: (values: InstallValues) => string | null;
   test?: (context: InstallTestContext) => Promise<string | void>;
+  // Lets the HTTP Request node send this credential. Without hosts it goes only to the plugin's own hosts.
+  httpAuth?: (context: HttpAuthContext) => Promise<HttpAuth> | HttpAuth;
 };
+
+export function oauthEndpointOf(endpoint: OAuthEndpoint, values: InstallValues) {
+  return typeof endpoint === "function" ? endpoint(values) : endpoint;
+}
 
 export type PluginDefinition<
   TInstalls extends Record<string, InstallDefinition> = Record<string, InstallDefinition>,

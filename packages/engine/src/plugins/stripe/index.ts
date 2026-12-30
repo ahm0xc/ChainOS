@@ -5,6 +5,7 @@ import { definePlugin } from "../contract.ts";
 import type { FieldSpec, InstallValues, PluginHttp, WebhookParseResult } from "../contract.ts";
 import { pairSchema } from "../core/schemas.ts";
 import { savedSecretOf } from "../webhook-secret.ts";
+import { keyOf } from "./api.ts";
 import {
   accountOf,
   apiHost,
@@ -338,6 +339,7 @@ export const stripePlugin = definePlugin({
   hosts: [apiHost],
   installs: {
     key: {
+      httpAuth: ({ values }) => ({ headers: { Authorization: `Bearer ${keyOf(values)}` } }),
       label: "Stripe account",
       description:
         "Read and change customers, payments, invoices and subscriptions, and react to events.",

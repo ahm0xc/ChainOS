@@ -1,6 +1,11 @@
 import { parseTemplate } from "@repo/engine/expressions";
 import type { JsonValue } from "@repo/engine/graph";
-import { mergeShapes, overlayShapes } from "@repo/engine/plugins";
+import {
+  coreConfigSchemas,
+  mergeOutputShape,
+  mergeShapes,
+  overlayShapes,
+} from "@repo/engine/plugins";
 import type { OutputShape } from "@repo/engine/plugins";
 import { isTriggerType, nodeOf } from "@repo/engine/registry";
 
@@ -69,7 +74,23 @@ export function createScopeBuilder(input: Omit<ScopeInput, "nodeId">) {
   const scopes = new Map<string, ExpressionScope>();
   const building = new Set<string>();
 
+  // A Merge returns what its inputs hold, so its shape is built from the nodes connected to them.
+  function mergeShape(node: ScopeNode): OutputShape | null {
+    const parsed = coreConfigSchemas.merge.safeParse(node.config);
+    if (!parsed.success) return null;
+    const shapes: Record<string, OutputShape> = {};
+    for (const input of parsed.data.inputs) {
+      const edge = edges.find((item) => item.target === node.id && item.targetHandle === input.id);
+      const source = edge ? byId.get(edge.source) : undefined;
+      const expression = soleExpression(input.value);
+      if (expression) shapes[input.id] = shapeOfExpression(expression, scopeOf(node.id));
+      else if (source && input.value.trim() === "") shapes[input.id] = shapeOfNode(source);
+    }
+    return mergeOutputShape(parsed.data, shapes);
+  }
+
   function inferredShape(node: ScopeNode, declared: OutputShape | null): OutputShape | null {
+    if (node.type === "merge") return mergeShape(node) ?? declared;
     if (node.type === "code" && typeof node.config.code === "string") {
       const returned = shapeOfCode(node.config.code, scopeOf(node.id));
       return returned.type === "unknown" ? declared : returned;
@@ -115,15 +136,32 @@ export function createScopeBuilder(input: Omit<ScopeInput, "nodeId">) {
           ? shapeOfExpression(expression, scopeOf(inner.id))
           : unknownShape;
     const item = list.type === "list" ? (list.items ?? unknownShape) : unknownShape;
+    const index: OutputShape = {
+      type: "number",
+      description: "The number of the pass, starting at 0.",
+      example: 0,
+    };
+    if (inner.config.mode === "until") {
+      return {
+        type: "object",
+        description: `The current pass of the loop ${inner.key}.`,
+        fields: { index },
+      };
+    }
     return {
       type: "object",
       description: `The current pass of the loop ${inner.key}.`,
       fields: {
-        item: withDescription(item, "The item this pass of the loop is working on."),
-        index: {
-          type: "number",
-          description: "The position of the item, starting at 0.",
-          example: 0,
+        item: withDescription(
+          item,
+          "The item this pass of the loop is working on. With a batch size above 1, the first item of the batch.",
+        ),
+        index,
+        items: {
+          type: "list",
+          items: item,
+          description:
+            "Every item of this pass. More than one when the loop has a batch size above 1.",
         },
       },
     };

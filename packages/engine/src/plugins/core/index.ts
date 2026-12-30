@@ -2,11 +2,37 @@ import { resolveJsonSource, resolveTemplate, textOf } from "../../expressions.ts
 import type { JsonValue } from "../../graph.ts";
 import { scheduleOf } from "../../schedule.ts";
 import { corePluginId, definePlugin } from "../contract.ts";
+import { convertAction } from "./convert.ts";
+import { cryptoAction } from "./crypto.ts";
+import { dateTimeAction } from "./date-time.ts";
+import { listActions } from "./list-nodes.ts";
+import {
+  isRecord,
+  listOf,
+  pathOf,
+  pathsOf,
+  valueAt,
+  withValueAt,
+  withoutValueAt,
+} from "./lists.ts";
+import {
+  ifFields,
+  loopFields,
+  runIf,
+  runSwitch,
+  switchFields,
+  switchOutput,
+  switchOutputs,
+  validateIf,
+  validateSwitch,
+} from "./logic.ts";
+import { mergeFields, mergeInputsOf, mergeIssueOf, mergeOutputShape, runMerge } from "./merge.ts";
 import { coreOutputs } from "./outputs.ts";
-import { done, matches, resolveJsonText, resolvePairs, resolveText, truthy } from "./resolve.ts";
+import { done, resolveJsonText, resolvePairs, resolveText } from "./resolve.ts";
 import { coreSamples } from "./samples.ts";
 import { coreConfigSchemas, hourSteps, httpMethods, minuteSteps, options } from "./schemas.ts";
 import { runWait, upgradeWait, waitFields } from "./wait.ts";
+import { webhookAccessOf, webhookFields, webhookIssue, webhookPayloadOf } from "./webhook.ts";
 
 const weekdays = [
   { value: "1", label: "Monday" },
@@ -47,6 +73,31 @@ function childOutcomeOf(payload: JsonValue) {
     output: record.output ?? null,
     error: typeof record.error === "string" ? record.error : null,
   };
+}
+
+function signedHeadersOf(headers: Record<string, string>, signed: Record<string, string>) {
+  const names = new Set(Object.keys(signed).map((name) => name.toLowerCase()));
+  const kept = Object.entries(headers).filter(([name]) => !names.has(name.toLowerCase()));
+  return { ...Object.fromEntries(kept), ...signed };
+}
+
+function reshaped(
+  item: JsonValue,
+  renames: { from: string[]; to: string[] }[],
+  removed: string[][],
+  fields: Record<string, JsonValue>,
+) {
+  if (!isRecord(item)) {
+    throw new Error("Start from must give an object or a list of objects.");
+  }
+  let result: JsonValue = item;
+  for (const rename of renames) {
+    const value = valueAt(result, rename.from);
+    if (value === undefined) continue;
+    result = withValueAt(withoutValueAt(result, rename.from), rename.to, value);
+  }
+  for (const path of removed) result = withoutValueAt(result, path);
+  return isRecord(result) ? { ...result, ...fields } : result;
 }
 
 function isValidHeader(header: [string, string]) {
@@ -96,39 +147,17 @@ export const corePlugin = definePlugin({
       icon: "WebhooksLogo",
       docs: {
         result:
-          "{ method, headers, query, body } of the HTTP request. headers never includes cookie, authorization or proxy-authorization.",
+          "{ method, headers, query, body } of the HTTP request. headers never includes cookie, authorization, proxy-authorization or the header used for header authentication. rawBody is the body as text when Raw body is on. files holds each upload as a file, keyed by form field name or data for a binary body, when Accept files is on. jwt holds the token's claims with JWT authentication. authPassword, authHeaderValue, jwtKey and hmacSecret each take one project secret, written {{ secrets.NAME }}, and nothing else.",
       },
       config: coreConfigSchemas.webhook_trigger,
       output: coreOutputs.webhook_trigger,
       sample: coreSamples.webhook_trigger,
-      fields: [
-        {
-          kind: "select",
-          name: "method",
-          label: "Method",
-          options: options(["ANY", ...httpMethods]),
-        },
-        {
-          kind: "select",
-          name: "respond",
-          label: "Reply",
-          help: "Reply at once with the run id, or hold the request for a Respond to Webhook node.",
-          options: [
-            { value: "immediately", label: "Immediately" },
-            { value: "node", label: "With a Respond to Webhook node" },
-          ],
-        },
-      ],
+      validate: webhookIssue,
+      fields: webhookFields,
       method: (config) => config.method,
-      respondsLater: (config) => config.respond === "node",
-      parse: ({ request }) => ({
-        payload: {
-          method: request.method,
-          headers: request.headers,
-          query: request.query,
-          body: request.body,
-        },
-      }),
+      respondsLater: (config) => config.respond !== "immediately",
+      access: webhookAccessOf,
+      parse: ({ request, config }) => ({ payload: webhookPayloadOf(request, config) }),
     },
     form_trigger: {
       kind: "form",
@@ -322,6 +351,12 @@ export const corePlugin = definePlugin({
           placeholder: "https://api.example.com/users/{{ trigger.body.id }}",
         },
         {
+          kind: "credential",
+          name: "credential",
+          label: "Authentication",
+          help: "A saved credential signs the request. It is sent only to the domains it allows, and its value never appears in run data.",
+        },
+        {
           kind: "pairs",
           name: "headers",
           label: "Headers",
@@ -376,7 +411,7 @@ export const corePlugin = definePlugin({
           ],
         },
       ],
-      run: async ({ config, evaluate, http, setInput }) => {
+      run: async ({ config, evaluate, http, httpAuth, setInput }) => {
         const url = (await resolveText(config.url, evaluate)).trim();
         const headers = await resolvePairs(config.headers, evaluate);
         const query = await resolvePairs(config.query, evaluate);
@@ -409,11 +444,15 @@ export const corePlugin = definePlugin({
         }
         setInput({ method: config.method, url, headers, query, body });
         if (!url) throw new Error("Enter a URL for the request.");
+        const auth = config.credential ? await httpAuth(config.credential, url) : null;
+        if (auth) {
+          setInput({ method: config.method, url, credential: auth.name, headers, query, body });
+        }
         const response = await http.request({
           method: config.method,
           url,
-          headers,
-          query,
+          headers: auth ? signedHeadersOf(headers, auth.headers) : headers,
+          query: auth ? { ...query, ...auth.query } : query,
           body,
           timeoutMs: config.timeoutSeconds * 1000,
           retries: config.retries,
@@ -456,7 +495,8 @@ export const corePlugin = definePlugin({
       icon: "BracketsCurly",
       templates: "raw",
       docs: {
-        result: "The object built from fields, or the parsed JSON.",
+        result:
+          "The object built from fields, or the parsed JSON. With source set to an object or a list of objects, that value with rename applied, then remove, then fields set on top; the same change is made to every object of a list.",
       },
       config: coreConfigSchemas.set,
       output: coreOutputs.set,
@@ -479,6 +519,31 @@ export const corePlugin = definePlugin({
           showWhen: { field: "mode", equals: ["fields"] },
         },
         {
+          kind: "text",
+          name: "source",
+          label: "Start from",
+          placeholder: "{{ nodes.http_1.body }}",
+          help: "An object, or a list of objects, to change. Leave empty to build a new object from the fields.",
+          showWhen: { field: "mode", equals: ["fields"] },
+        },
+        {
+          kind: "pairs",
+          name: "rename",
+          label: "Rename",
+          keyPlaceholder: "first_name",
+          valuePlaceholder: "firstName",
+          help: "The field to rename and its new name. Used with Start from.",
+          showWhen: { field: "mode", equals: ["fields"] },
+        },
+        {
+          kind: "text",
+          name: "remove",
+          label: "Remove",
+          placeholder: "password, internal.notes",
+          help: "Fields to drop, separated by commas. Used with Start from.",
+          showWhen: { field: "mode", equals: ["fields"] },
+        },
+        {
           kind: "code",
           language: "json",
           name: "json",
@@ -498,8 +563,32 @@ export const corePlugin = definePlugin({
           if (!key) continue;
           value[key] = await resolveTemplate(field.value, evaluate);
         }
-        setInput({ mode: "fields", fields: value });
-        return done(value);
+        if (!config.source.trim()) {
+          setInput({ mode: "fields", fields: value });
+          return done(value);
+        }
+        const source = await resolveTemplate(config.source, evaluate);
+        const renames: { from: string[]; to: string[] }[] = [];
+        for (const pair of config.rename) {
+          const from = pathOf(await resolveText(pair.key, evaluate));
+          const to = pathOf(await resolveText(pair.value, evaluate));
+          if (from.length > 0 && to.length > 0) renames.push({ from, to });
+        }
+        const removed = pathsOf(await resolveText(config.remove, evaluate));
+        setInput({
+          mode: "fields",
+          source,
+          fields: value,
+          rename: renames.map((rename) => ({
+            from: rename.from.join("."),
+            to: rename.to.join("."),
+          })),
+          remove: removed.map((path) => path.join(".")),
+        });
+        if (isRecord(source)) return done(reshaped(source, renames, removed, value));
+        return done(
+          listOf(source, "Start from").map((item) => reshaped(item, renames, removed, value)),
+        );
       },
     },
     if: {
@@ -516,24 +605,13 @@ export const corePlugin = definePlugin({
       config: coreConfigSchemas.if,
       output: coreOutputs.if,
       sample: coreSamples.if,
-      fields: [
-        {
-          kind: "text",
-          name: "condition",
-          label: "Condition",
-          placeholder: "{{ nodes.http_1.status === 200 }}",
-        },
-      ],
+      fields: ifFields,
       outputs: () => [
         { id: "true", label: "True" },
         { id: "false", label: "False" },
       ],
-      run: async ({ config, evaluate, setInput }) => {
-        const value = await resolveTemplate(config.condition, evaluate);
-        setInput({ condition: value });
-        const result = truthy(value);
-        return done({ result }, result ? "true" : "false");
-      },
+      validate: validateIf,
+      run: runIf,
     },
     switch: {
       label: "Switch",
@@ -543,64 +621,80 @@ export const corePlugin = definePlugin({
       icon: "ArrowsSplit",
       templates: "raw",
       docs: {
-        result: "The matched value.",
-        outputs: "one output per case id in config.cases, plus default",
+        result:
+          "matched is the id of the output that was followed. With matching set to all, outputs lists every one.",
+        outputs:
+          "mode value: one output per case id in config.cases. mode rules: one per rule id in config.rules. mode expression: 0 up to outputCount - 1. Plus default unless fallback is none",
       },
       config: coreConfigSchemas.switch,
-      output: coreOutputs.switch,
-      fields: [
-        {
-          kind: "text",
-          name: "value",
-          label: "Value",
-          placeholder: "{{ trigger.body.type }}",
-        },
-        { kind: "cases", name: "cases", label: "Cases" },
-      ],
-      outputs: (config) => [
-        ...config.cases.map((item) => ({ id: item.id, label: item.value || "Case" })),
-        { id: "default", label: "Default" },
-      ],
-      run: async ({ config, evaluate, setInput }) => {
-        const value = await resolveTemplate(config.value, evaluate);
-        const cases: { id: string; value: JsonValue }[] = [];
-        for (const item of config.cases) {
-          cases.push({ id: item.id, value: await resolveTemplate(item.value, evaluate) });
-        }
-        setInput({ value, cases: cases.map((item) => item.value) });
-        const matched = cases.find((item) => matches(item.value, value))?.id ?? "default";
-        return done({ value, matched }, matched);
-      },
+      output: switchOutput,
+      fields: switchFields,
+      outputs: switchOutputs,
+      validate: validateSwitch,
+      run: runSwitch,
     },
     loop: {
       label: "Loop",
-      description: "Run the nodes after Each once per item.",
+      description: "Repeat the nodes after Each, per item, per batch or until a condition is true.",
       category: "logic",
       keyPrefix: "loop",
       icon: "Repeat",
       templates: "raw",
       docs: {
         result:
-          "Inside the each branch, read loop.item and loop.index. After done, the list of items.",
-        outputs: "each (runs once per item), done (runs after the last item)",
+          "Inside the each branch, read loop.item, loop.index and loop.items (the batch). After done, a list with the result of each pass.",
+        outputs:
+          "each (runs once per pass), done (runs after the last pass, or after a Stop Loop node ran)",
       },
       config: coreConfigSchemas.loop,
       output: coreOutputs.loop,
-      fields: [
-        {
-          kind: "text",
-          name: "items",
-          label: "Items",
-          placeholder: "{{ nodes.http_1.body.items }}",
-          help: "Inside the loop, read loop.item and loop.index.",
-        },
-      ],
+      fields: loopFields,
       outputs: () => [
         { id: "each", label: "Each" },
         { id: "done", label: "Done" },
       ],
       run: async () => {
         throw new Error("Loop nodes are run by the engine.");
+      },
+    },
+    merge: {
+      label: "Merge",
+      description: "Bring branches back together and combine what they returned.",
+      category: "logic",
+      keyPrefix: "merge",
+      icon: "ArrowsMerge",
+      templates: "raw",
+      docs: {
+        result:
+          "Depends on mode. append: one list of every input's items. object: { <input name>: value }. match, position and combinations: a list of joined items. choose: the value of one input.",
+        inputs:
+          "One input per entry in config.inputs. Connect a node to an input with the input's id or name as toInput. Each input takes one connection.",
+      },
+      config: coreConfigSchemas.merge,
+      output: (config) => mergeOutputShape(config),
+      validate: mergeIssueOf,
+      fields: mergeFields,
+      inputs: mergeInputsOf,
+      run: runMerge,
+    },
+    stop_loop: {
+      label: "Stop Loop",
+      description: "End the loop this node is in after the current pass.",
+      category: "logic",
+      keyPrefix: "stop_loop",
+      icon: "StopCircle",
+      docs: {
+        result:
+          "{ stopped: true }. The loop starts no further pass and its done output runs with the results so far.",
+        outputs: "none",
+      },
+      config: coreConfigSchemas.stop_loop,
+      output: coreOutputs.stop_loop,
+      fields: [],
+      outputs: () => [],
+      run: async ({ setInput }) => {
+        setInput(null);
+        return done({ stopped: true });
       },
     },
     wait: {
@@ -795,5 +889,9 @@ export const corePlugin = definePlugin({
         return done(await storage.increment(key, amount));
       },
     },
+    ...listActions,
+    date_time: dateTimeAction,
+    convert: convertAction,
+    crypto: cryptoAction,
   },
 });

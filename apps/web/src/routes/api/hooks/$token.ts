@@ -14,6 +14,8 @@ export const Route = createFileRoute("/api/hooks/$token")({
       PUT: handle,
       PATCH: handle,
       DELETE: handle,
+      HEAD: handle,
+      OPTIONS: handle,
     },
   },
 });

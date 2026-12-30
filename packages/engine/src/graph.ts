@@ -69,6 +69,7 @@ export const graphEdgeSchema = z.object({
   source: z.string().min(1).max(64),
   sourceHandle: z.string().min(1).max(64).default(defaultHandle),
   target: z.string().min(1).max(64),
+  targetHandle: z.string().min(1).max(64).optional(),
 });
 
 export const annotationColors = ["gray", "amber", "green", "blue", "purple", "red"] as const;
@@ -192,6 +193,7 @@ export function canonicalGraphJson(graph: WorkflowGraph) {
       source: edge.source,
       sourceHandle: edge.sourceHandle,
       target: edge.target,
+      ...(edge.targetHandle === undefined ? {} : { targetHandle: edge.targetHandle }),
     }));
   const annotations = [...(graph.annotations ?? [])]
     .sort((a, b) => a.id.localeCompare(b.id))

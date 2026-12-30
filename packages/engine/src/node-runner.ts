@@ -4,14 +4,17 @@ import { resolveDeep, resolveJsonSource, resolveTemplate } from "./expressions.t
 import type { GraphNode, JsonValue } from "./graph.ts";
 import { evaluatePlain, parsePlain } from "./plain-expression.ts";
 import type { Plain, PlainRoot } from "./plain-expression.ts";
-import { createPluginContext } from "./plugins/context.ts";
+import { createPluginContext, createPluginHttp, isHostAllowed } from "./plugins/context.ts";
 import type {
   InstallValues,
   InstalledPlugin,
   NodeContext,
+  NodeInput,
   NodeResult,
   NodeTool,
+  ResolvedHttpAuth,
 } from "./plugins/contract.ts";
+import { truthy } from "./plugins/core/resolve.ts";
 import { coreConfigSchemas } from "./plugins/core/schemas.ts";
 import { installedPluginField } from "./plugins/registry.ts";
 import type { RegisteredNode, Registry } from "./plugins/registry.ts";
@@ -21,7 +24,7 @@ import type { FailureObserver } from "./retry.ts";
 import { createSandbox } from "./sandbox.ts";
 import type { Sandbox } from "./sandbox.ts";
 import { dayIn, isTimeZone } from "./schedule.ts";
-import type { EngineHost, EngineLimits, RunInfo } from "./types.ts";
+import type { EngineHost, EngineLimits, LoopPass, LoopPlan, RunInfo } from "./types.ts";
 
 export type NodeRunnerOptions = {
   registry: Registry;
@@ -48,6 +51,7 @@ export type NodeExtras = {
   toolArgs?: ToolArgs | null;
   nodeSignal?: AbortSignal;
   observe?: FailureObserver;
+  inputs?: NodeInput[];
 };
 
 export function messageOf(error: unknown) {
@@ -68,6 +72,27 @@ export function todayOf(triggerType: string, payload: JsonValue) {
 
 export function isCoreLoop(node: GraphNode, definition: RegisteredNode) {
   return node.type === "loop" && definition.plugin.isCore;
+}
+
+export function isLoopStop(node: GraphNode, definition: RegisteredNode) {
+  return node.type === "stop_loop" && definition.plugin.isCore;
+}
+
+export function loopInputOf(plan: LoopPlan): JsonValue {
+  if (plan.mode === "until") return { until: plan.until, maxPasses: plan.maxPasses };
+  return plan.batchSize > 1
+    ? { items: plan.items, batchSize: plan.batchSize }
+    : { items: plan.items };
+}
+
+export function loopPassesOf(plan: LoopPlan): LoopPass[] | null {
+  if (plan.mode === "until") return null;
+  const passes: LoopPass[] = [];
+  for (let start = 0; start < plan.items.length; start += plan.batchSize) {
+    const items = plan.items.slice(start, start + plan.batchSize);
+    passes.push({ item: items[0] ?? null, index: passes.length, items });
+  }
+  return passes;
 }
 
 export function createNodeRunner(options: NodeRunnerOptions) {
@@ -207,6 +232,70 @@ export function createNodeRunner(options: NodeRunnerOptions) {
     await host.saveInstalledPlugin?.(found.id, values, replaced);
   }
 
+  function credentialValuesOf(auth: Record<string, string>) {
+    return Object.values(auth).flatMap((value) => {
+      const token = /^\S+\s+(\S+)$/.exec(value)?.[1];
+      const inQuery = new URLSearchParams({ v: value }).toString().slice(2);
+      return [value, encodeURIComponent(value), inQuery, ...(token ? [token] : [])];
+    });
+  }
+
+  async function httpAuthOf(
+    node: GraphNode,
+    installedId: string,
+    url: string,
+    nodeSignal?: AbortSignal,
+  ): Promise<ResolvedHttpAuth> {
+    const found = installedPlugins[installedId];
+    if (!found) {
+      throw new Error(
+        `${node.key} uses a credential that was deleted or is not available. Choose another one.`,
+      );
+    }
+    const install = options.registry.installOf(found.plugin, found.type);
+    if (!install?.httpAuth) {
+      throw new Error(`${found.name} cannot sign an HTTP request. Choose another credential.`);
+    }
+    let target: URL;
+    try {
+      target = new URL(url);
+    } catch {
+      throw new Error(`${url} is not a valid URL. Include https:// at the start.`);
+    }
+    if (target.protocol !== "https:" && !limits.allowPrivateNetwork) {
+      throw new Error(
+        `The request was not sent because ${found.name} is only sent over https. Start the URL with https://.`,
+      );
+    }
+    const auth = await install.httpAuth({
+      values: found.values,
+      http: createPluginHttp({
+        pluginName: install.plugin.name,
+        hosts: install.plugin.hosts,
+        limits,
+        overrides: install.plugin.http,
+        signal: nodeSignal ?? signal,
+      }),
+      save: (values) => saveInstalled(found, values),
+      signal: nodeSignal ?? signal,
+    });
+    const headers = auth.headers ?? {};
+    const query = auth.query ?? {};
+    redactor.add(sensitiveValuesOf([...credentialValuesOf(headers), ...credentialValuesOf(query)]));
+    const hosts = auth.hosts ?? install.plugin.hosts;
+    if (hosts.length === 0 || hosts.includes("*")) {
+      throw new Error(
+        `${found.name} is not limited to named hosts, so it cannot sign an HTTP request.`,
+      );
+    }
+    if (!isHostAllowed(target.hostname, hosts)) {
+      throw new Error(
+        `The request to ${target.hostname} was not sent because ${found.name} may only be sent to ${hosts.join(", ")}.`,
+      );
+    }
+    return { name: found.name, headers, query };
+  }
+
   async function configOf(
     node: GraphNode,
     definition: RegisteredNode,
@@ -246,7 +335,7 @@ export function createNodeRunner(options: NodeRunnerOptions) {
     setInput: (input: JsonValue) => void,
     extras: NodeExtras = {},
   ): Promise<NodeResult> {
-    const { pause, tools = [], toolArgs = null, nodeSignal, observe } = extras;
+    const { pause, tools = [], toolArgs = null, nodeSignal, observe, inputs = [] } = extras;
     if (definition.isTrigger) {
       setInput(null);
       const continues = definition.trigger?.webhook?.continues?.(options.triggerPayload) ?? true;
@@ -280,6 +369,7 @@ export function createNodeRunner(options: NodeRunnerOptions) {
       saveInstalled: async (values) => {
         if (found) await saveInstalled(found, values);
       },
+      httpAuth: (installedId, url) => httpAuthOf(node, installedId, url, nodeSignal),
       triggerPayload: options.triggerPayload,
       workflowId: options.workflowId,
       deadline: options.deadline,
@@ -296,28 +386,61 @@ export function createNodeRunner(options: NodeRunnerOptions) {
           );
         }),
       tools,
+      inputs,
     });
   }
 
-  async function loopItemsOf(
+  async function loopCountOf(
+    source: string,
+    label: string,
+    evalExpression: (expression: string) => Promise<JsonValue>,
+  ) {
+    const value = await resolveTemplate(source.trim() || "1", evalExpression);
+    const count = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
+    if (typeof count !== "number" || !Number.isInteger(count) || count < 1) {
+      throw new Error(`${label} must be a whole number of 1 or more.`);
+    }
+    return count;
+  }
+
+  async function loopPlanOf(
     node: GraphNode,
     loopValue: JsonValue,
     setInput: (input: JsonValue) => void,
-  ) {
+  ): Promise<LoopPlan> {
     const config = coreConfigSchemas.loop.parse(node.config);
-    const items = await resolveTemplate(config.items, (expression) =>
-      evaluate(expression, loopValue, null),
-    );
+    const evalExpression = (expression: string) => evaluate(expression, loopValue, null);
+    if (config.mode === "until") {
+      const maxPasses = await loopCountOf(config.maxPasses, "Maximum passes", evalExpression);
+      setInput({ until: config.until, maxPasses });
+      if (maxPasses > limits.maxLoopIterations) {
+        throw new Error(
+          `Maximum passes is ${maxPasses}. A loop can run at most ${limits.maxLoopIterations} times.`,
+        );
+      }
+      return { mode: "until", until: config.until, maxPasses };
+    }
+    const items = await resolveTemplate(config.items, evalExpression);
     setInput({ items });
     if (!Array.isArray(items)) {
       throw new Error("Items must be a list, for example {{ nodes.http_1.body.items }}.");
     }
-    if (items.length > limits.maxLoopIterations) {
+    const batchSize = await loopCountOf(config.batchSize, "Batch size", evalExpression);
+    const plan: LoopPlan = { mode: "items", items, batchSize };
+    setInput(loopInputOf(plan));
+    const passes = Math.ceil(items.length / batchSize);
+    if (passes > limits.maxLoopIterations) {
+      const size = batchSize > 1 ? `, which is ${passes} batches of ${batchSize}` : "";
       throw new Error(
-        `The list has ${items.length} items. A loop can run at most ${limits.maxLoopIterations} times.`,
+        `The list has ${items.length} items${size}. A loop can run at most ${limits.maxLoopIterations} times.`,
       );
     }
-    return items;
+    return plan;
+  }
+
+  async function loopIsDone(until: string, pass: LoopPass) {
+    if (until.trim() === "") return false;
+    return truthy(await resolveTemplate(until, (expression) => evaluate(expression, pass, null)));
   }
 
   async function dispose() {
@@ -327,5 +450,5 @@ export function createNodeRunner(options: NodeRunnerOptions) {
     );
   }
 
-  return { redactor, setNodeOutput, definitionOf, runDefinition, loopItemsOf, dispose };
+  return { redactor, setNodeOutput, definitionOf, runDefinition, loopPlanOf, loopIsDone, dispose };
 }

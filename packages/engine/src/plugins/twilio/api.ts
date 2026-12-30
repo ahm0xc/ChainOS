@@ -94,6 +94,11 @@ export function credentialsOf(values: InstallValues | null | undefined) {
   return { accountSid, user: accountSid, password: authToken, usesApiKey: false };
 }
 
+export function authorizationOf(values: InstallValues | null | undefined) {
+  const { user, password } = credentialsOf(values);
+  return { Authorization: basicOf(user, password) };
+}
+
 export function accountUrl(values: InstallValues | null | undefined, path: string) {
   return `${apiOrigin}/2010-04-01/Accounts/${accountSidOf(values)}${path}`;
 }

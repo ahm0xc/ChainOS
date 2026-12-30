@@ -11,6 +11,7 @@ The HTTP Request node sends a request and returns the response. Use it for any s
 | -------------------------- | ----------------- | -------------------------------------------------- |
 | **Method**                 | `GET`             | `GET`, `POST`, `PUT`, `PATCH` or `DELETE`.         |
 | **URL**                    |                   | Required. Must start with `http://` or `https://`. |
+| **Authentication**         | **None**          | A saved credential that signs the request.         |
 | **Headers**                |                   | Name and value pairs.                              |
 | **Query**                  |                   | Name and value pairs, added to the URL.            |
 | **Body**                   | **None**          | **None**, **JSON**, **Text** or **Form**.          |
@@ -43,13 +44,50 @@ Read it in a later node with the node's key:
 
 ## Authentication
 
-Save the key as a [secret](/guides/projects/secrets/), then use it in a header:
+Choose a saved credential in **Authentication** and the node signs the request with it. You save a credential once per project and pick it by name in any HTTP Request node. With **None**, the request is sent as you wrote it.
+
+There are two kinds of credential to pick from.
+
+### HTTP credentials
+
+For an API that has no plugin, add an [HTTP credential](/plugins/http-credentials/): choose **New** beside the field, or open the project's **Plugins** tab and add **HTTP credentials**.
+
+| Type              | What it sends                                                                     |
+| ----------------- | --------------------------------------------------------------------------------- |
+| **Bearer token**  | `Authorization: Bearer <token>`.                                                  |
+| **Basic auth**    | A user name and password in a `Basic` `Authorization` header.                     |
+| **Header**        | A secret value in a header you name, such as `X-API-Key`.                         |
+| **Query**         | A secret value in a query parameter you name, such as `api_key`.                  |
+| **OAuth2**        | An access token from a browser sign-in, renewed automatically when it expires.    |
+| **OAuth2 client** | An access token from the client credentials grant, fetched again when it expires. |
+
+### A plugin's connection
+
+A plugin you have already installed, such as Slack, GitHub or Gmail, can sign the request too. Use this to call an endpoint the plugin has no node for. The request uses the same account and permissions as the plugin's own nodes.
+
+Plugins that connect to a server you name yourself, such as Supabase, Shopify, PostgreSQL and S3, and plugins that sign in some other way, such as Telegram, are not offered here.
+
+### Where a credential is sent
+
+A credential is only ever sent to the places it belongs:
+
+- An HTTP credential is sent only to the **Allowed domains** saved with it.
+- A plugin's connection is sent only to that plugin's own service, for example `slack.com` for Slack.
+- The **URL** must start with `https://`, unless your server [allows private network addresses](/self-hosted/configuration/#private-network).
+
+A request to any other address fails before it is sent. This also holds when the URL comes from an expression, so data from a trigger cannot point your credential at someone else's server. When a redirect leads to another host, the credential is not sent along.
+
+The credential's header or query parameter replaces one of the same name set on the node. Its values are replaced with `[secret]` in run history, including the token an OAuth2 credential fetches.
+
+### A secret in a header
+
+You can still save a key as a [secret](/guides/projects/secrets/) and write the header yourself:
 
 | Name            | Value                          |
 | --------------- | ------------------------------ |
 | `Authorization` | `Bearer {{ secrets.API_KEY }}` |
 
-The secret's value is hidden in run history.
+The secret's value is hidden in run history, but nothing limits where the header is sent, and it cannot sign in with OAuth2. Prefer a saved credential.
 
 ## Retries
 

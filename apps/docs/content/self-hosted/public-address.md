@@ -61,4 +61,4 @@ After changing the address, update any webhook URLs you gave to other services, 
 
 ## Who can sign up
 
-Anyone who can open the address can create an account. Each account only sees its own projects, but if ChainOS is on the public internet, consider limiting who can reach the sign-up page at your proxy.
+By default anyone who can open the address can create an account. Each account only sees its own projects. After you have signed up, set `SIGNUP_MODE` so strangers cannot register. See [Who can create an account](/self-hosted/configuration/#who-can-create-an-account).

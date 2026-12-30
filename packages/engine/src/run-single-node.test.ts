@@ -140,6 +140,51 @@ describe("runSingleNode", () => {
     expect(result.warnings[0]).toContain("nodes inside the loop did not run");
   });
 
+  test("a batched loop node shows its batches and an until loop shows nothing", async () => {
+    const batched = await runNode(
+      [node("each", "loop", { items: "{{ [1, 2, 3] }}", batchSize: "2" })],
+      "each",
+    );
+    expect(batched).toMatchObject({
+      input: { items: [1, 2, 3], batchSize: 2 },
+      output: [[1, 2], [3]],
+    });
+    const until = await runNode(
+      [node("poll", "loop", { mode: "until", until: "{{ true }}", maxPasses: "3" })],
+      "poll",
+    );
+    expect(until).toMatchObject({ input: { until: "{{ true }}", maxPasses: 3 }, output: [] });
+  });
+
+  test("loop.items is the single item when the scope leaves it out", async () => {
+    const result = await runNode(
+      [node("row", "set", { fields: [{ key: "items", value: "{{ loop.items }}" }] })],
+      "row",
+      { loop: { item: "a", index: 0 } },
+    );
+    expect(result.output).toEqual({ items: ["a"] });
+  });
+
+  test("an if node with conditions and a switch node with rules report their branch", async () => {
+    const conditions = [
+      { id: "a", left: "{{ trigger.amount }}", type: "number", operator: "gt", right: "10" },
+    ];
+    const check = await runNode(
+      [node("check", "if", { mode: "conditions", conditions })],
+      "check",
+      {
+        trigger: { amount: 20 },
+      },
+    );
+    expect(check.handles).toEqual(["true"]);
+    const route = await runNode(
+      [node("route", "switch", { mode: "rules", rules: [{ id: "big", conditions }] })],
+      "route",
+      { trigger: { amount: 2 } },
+    );
+    expect(route.handles).toEqual(["default"]);
+  });
+
   test("other nodes report no warnings", async () => {
     const result = await runNode([node("js", "code", { code: "return 1" })], "js");
     expect(result.warnings).toEqual([]);

@@ -1,11 +1,12 @@
 import type { WebhookResponse } from "@repo/engine";
+import type { JsonValue } from "@repo/engine/graph";
 
 import type { RunStatus } from "~/lib/db/schema";
 import type { RunEvent } from "~/lib/runs/types";
 
 export type HeldOutcome =
   | { kind: "response"; response: WebhookResponse }
-  | { kind: "finished"; status: RunStatus }
+  | { kind: "finished"; status: RunStatus; output: JsonValue }
   | { kind: "timeout" };
 
 type RunnerState = {

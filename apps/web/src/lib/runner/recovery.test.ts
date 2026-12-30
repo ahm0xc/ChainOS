@@ -268,3 +268,34 @@ describe("recovering after a restart", () => {
     expect((await until(parentRunId, (status) => isFinished(status))).status).toBe("success");
   });
 });
+
+test("a run cut short by a restart does not keep the content of its files", async () => {
+  const target = await createWorkflow(chain(node("start", "webhook_trigger")));
+  const base64 = Buffer.from("file content").toString("base64");
+  const stored = { name: "kept.bin", mimeType: "a/b", size: 3, id: "filesystem:p/r/f" };
+  const [row] = await db
+    .insert(schema.run)
+    .values({
+      ...target,
+      id: uuidv7(),
+      projectId,
+      trigger: "webhook",
+      triggerNodeId: "start",
+      status: "running",
+      input: {
+        body: { note: "hello" },
+        files: { doc: { name: "a.txt", mimeType: "text/plain", size: 12, base64 }, stored },
+      },
+    })
+    .returning();
+
+  await recover();
+
+  const [saved] = await db.select().from(schema.run).where(eq(schema.run.id, row!.id));
+  expect(saved?.status).toBe("error");
+  expect(JSON.stringify(saved?.input)).not.toContain(base64);
+  expect(saved?.input).toEqual({
+    body: { note: "hello" },
+    files: { doc: { name: "a.txt", mimeType: "text/plain", size: 12, id: "expired" }, stored },
+  });
+});

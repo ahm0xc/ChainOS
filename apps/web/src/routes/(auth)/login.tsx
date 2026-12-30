@@ -13,6 +13,7 @@ import { toast } from "~/components/ui/toast";
 import { useLastLoginMethod } from "~/hooks/use-last-login-method";
 import { authClient, followOAuthRedirect } from "~/lib/auth/client";
 import { getSignInMethods } from "~/lib/auth/functions";
+import { loginErrorMessage } from "~/lib/auth/signup-closed-message";
 
 export const Route = createFileRoute("/(auth)/login")({
   loader: () => getSignInMethods(),
@@ -20,29 +21,36 @@ export const Route = createFileRoute("/(auth)/login")({
 });
 
 function Login() {
-  const { emailOtp, github, google } = Route.useLoaderData();
-  const { addAccount } = Route.useSearch();
+  const { emailOtp, github, google, signUpOpen } = Route.useLoaderData();
+  const { addAccount, error } = Route.useSearch();
   const lastMethod = useLastLoginMethod();
+  const authError = loginErrorMessage(error);
 
   return (
     <AuthShell
       providers={{ github, google }}
       lastMethod={lastMethod}
       title={addAccount ? "Add another account" : "Sign in to Chainos"}
-      description={addAccount ? "The account you have open stays signed in." : "Welcome back."}
+      description={
+        authError ?? (addAccount ? "The account you have open stays signed in." : "Welcome back.")
+      }
       footer={
         <>
-          New here?{" "}
-          <Link
-            to="/signup"
-            search={(previous) => previous}
-            className="text-brand-strong underline-offset-4 hover:underline"
-          >
-            Create an account
-          </Link>
+          {signUpOpen && (
+            <>
+              New here?{" "}
+              <Link
+                to="/signup"
+                search={(previous) => previous}
+                className="text-brand-strong underline-offset-4 hover:underline"
+              >
+                Create an account
+              </Link>
+            </>
+          )}
           {addAccount && (
             <>
-              {" or "}
+              {signUpOpen ? " or " : null}
               <Link to="/" className="text-brand-strong underline-offset-4 hover:underline">
                 go back
               </Link>

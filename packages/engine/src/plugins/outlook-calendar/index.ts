@@ -16,6 +16,7 @@ import { definePlugin } from "../contract.ts";
 import type { FieldSpec, WebhookParseResult } from "../contract.ts";
 import { isRecord } from "../google/api.ts";
 import type { JsonRecord } from "../google/api.ts";
+import { microsoftHttpAuth } from "../outlook/api.ts";
 import { accountOf, microsoftAuthorizeUrl, microsoftTokenUrl } from "../outlook/api.ts";
 import { microsoftSetup } from "../outlook/setup.ts";
 import { callCalendar, readScope, writeScope } from "./api.ts";
@@ -258,6 +259,7 @@ export const outlookCalendarPlugin = definePlugin({
   hosts: ["graph.microsoft.com", "login.microsoftonline.com"],
   installs: {
     account: {
+      httpAuth: microsoftHttpAuth,
       label: "Outlook Calendar account",
       description: "Read and manage the calendar events of one Microsoft account.",
       setupGuide: "/plugins/outlook-calendar/#set-up",

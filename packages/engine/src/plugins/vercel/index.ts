@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { JsonValue } from "../../graph.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec, InstallValues, PluginHttp, WebhookParseResult } from "../contract.ts";
+import { tokenOf } from "./api.ts";
 import {
   apiBase,
   callVercel,
@@ -196,6 +197,7 @@ export const vercelPlugin = definePlugin({
   hosts: ["api.vercel.com"],
   installs: {
     token: {
+      httpAuth: ({ values }) => ({ headers: { Authorization: `Bearer ${tokenOf(values)}` } }),
       label: "Vercel account",
       description: "React to deployments and project events, and manage deployments.",
       setupGuide: "/plugins/vercel/#set-up",

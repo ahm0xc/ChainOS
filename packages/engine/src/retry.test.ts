@@ -856,3 +856,159 @@ describe("the default retry mode", () => {
     expect(defaultRetryOnOf("manual_trigger", {})).toBe("transient");
   });
 });
+
+describe("retries inside loops and before a merge", () => {
+  // Loop and Set settings run expressions in the code sandbox, which does not start under a fake clock.
+  beforeEach(() => {
+    jest.useRealTimers();
+  });
+
+  const twoInputs = [
+    { id: "a", name: "a" },
+    { id: "b", name: "b" },
+  ];
+
+  function nodeOf(
+    id: string,
+    type: string,
+    config: Record<string, JsonValue> = {},
+    extra: Partial<GraphNode> = {},
+  ): GraphNode {
+    return { id, type, key: id, position, config, onError: "stop", ...extra };
+  }
+
+  function into(source: string, input: string) {
+    return {
+      id: `${source}:${input}`,
+      source,
+      sourceHandle: "out",
+      target: "merge",
+      targetHandle: input,
+    };
+  }
+
+  test("a node in a batched loop is retried in its pass and keeps its tries", async () => {
+    scripts.set("call", [
+      { fail: "try 1", failure: serverError },
+      { ok: "first" },
+      { ok: "second" },
+    ]);
+    const graph: WorkflowGraph = {
+      nodes: [
+        nodeOf("start", "manual_trigger"),
+        nodeOf("each", "loop", { items: "{{ [1, 2, 3, 4] }}", batchSize: "2" }),
+        nodeOf(
+          "call",
+          "flaky.step",
+          {},
+          {
+            retry: { maxTries: 3, waitMs: 20, backoff: "fixed", on: "transient" },
+          },
+        ),
+      ],
+      edges: [
+        { id: "e1", source: "start", sourceHandle: "out", target: "each" },
+        { id: "e2", source: "each", sourceHandle: "each", target: "call" },
+      ],
+    };
+    const { result, steps } = await run(graph, undefined, [], false);
+    expect(result.status).toBe("success");
+    expect(steps.find((record) => record.nodeId === "each")?.output).toEqual(["first", "second"]);
+    const tries = steps.filter((record) => record.nodeId === "call").map((r) => r.attempts);
+    expect(tries[0]?.map((attempt) => [attempt.error, attempt.waitMs])).toEqual([
+      ["try 1", 20],
+      [null, undefined],
+    ]);
+    expect(tries[1]).toBeUndefined();
+    expect(gapsOf()[0]).toBeGreaterThanOrEqual(20);
+  });
+
+  test("a long retry wait in an until loop pauses, and the merge it feeds gets the later try", async () => {
+    scripts.set("call", [{ fail: "try 1", failure: serverError }, { ok: "x" }, { ok: "y" }]);
+    const graph: WorkflowGraph = {
+      nodes: [
+        nodeOf("start", "manual_trigger"),
+        nodeOf("poll", "loop", { mode: "until", until: "{{ loop.index >= 1 }}", maxPasses: "3" }),
+        nodeOf("count", "set", { fields: [{ key: "n", value: "{{ loop.index + 1 }}" }] }),
+        nodeOf(
+          "call",
+          "flaky.step",
+          {},
+          {
+            retry: { maxTries: 3, waitMs: 5 * 60_000, backoff: "fixed", on: "transient" },
+          },
+        ),
+        nodeOf("merge", "merge", { inputs: twoInputs, mode: "object" }),
+        nodeOf("end", "set", { fields: [{ key: "passes", value: "{{ nodes.poll.length }}" }] }),
+      ],
+      edges: [
+        { id: "e1", source: "start", sourceHandle: "out", target: "poll" },
+        { id: "e2", source: "poll", sourceHandle: "each", target: "count" },
+        { id: "e3", source: "poll", sourceHandle: "each", target: "call" },
+        into("count", "a"),
+        into("call", "b"),
+        { id: "e4", source: "poll", sourceHandle: "done", target: "end" },
+      ],
+    };
+    const steps: StepRecord[] = [];
+    const first = await run(graph, undefined, steps, false);
+    if (first.result.status !== "waiting") throw new Error("The run did not pause.");
+    expect(first.result.wait.request).toMatchObject({
+      kind: "retry",
+      attempts: [{ error: "try 1", waitMs: 300_000 }],
+    });
+    expect(steps.filter((record) => record.nodeId === "merge")).toHaveLength(0);
+    const saved = JSON.parse(
+      JSON.stringify({ journal: first.result.journal, wait: first.result.wait }),
+    ) as Pick<ResumeInput, "journal" | "wait">;
+
+    const second = await run(graph, { ...saved, payload: { resumedBy: "time" } }, steps, false);
+    expect(second.result.status).toBe("success");
+    expect(second.result.output).toEqual({ passes: 2 });
+    expect(steps.filter((record) => record.nodeId === "merge").map((r) => r.output)).toEqual([
+      { a: { n: 1 }, b: "x" },
+      { a: { n: 2 }, b: "y" },
+    ]);
+    expect(steps.filter((record) => record.nodeId === "count")).toHaveLength(2);
+    const tries = steps.filter((record) => record.nodeId === "call").map((r) => r.attempts);
+    expect(tries[0]?.map((attempt) => [attempt.error, attempt.waitMs])).toEqual([
+      ["try 1", 300_000],
+      [null, undefined],
+    ]);
+    expect(tries[1]).toBeUndefined();
+    expect(calls.filter((item) => item.key === "call")).toHaveLength(3);
+  });
+
+  test("a node that fails every try and continues reaches the merge as failed", async () => {
+    scripts.set("call", failTimes(3, serverError));
+    const graph: WorkflowGraph = {
+      nodes: [
+        nodeOf("start", "manual_trigger"),
+        nodeOf(
+          "call",
+          "flaky.step",
+          {},
+          {
+            onError: "continue",
+            retry: { maxTries: 3, waitMs: 20, backoff: "fixed", on: "transient" },
+          },
+        ),
+        nodeOf("right", "set", { fields: [{ key: "ok", value: "{{ true }}" }] }),
+        nodeOf("merge", "merge", { inputs: twoInputs, mode: "object" }),
+      ],
+      edges: [
+        { id: "e1", source: "start", sourceHandle: "out", target: "call" },
+        { id: "e2", source: "start", sourceHandle: "out", target: "right" },
+        into("call", "a"),
+        into("right", "b"),
+      ],
+    };
+    const { result, steps, call } = await run(graph, undefined, [], false);
+    expect(result.status).toBe("success");
+    expect(call?.attempts).toHaveLength(3);
+    expect(call?.error).toBe("try 3 (failed after 3 tries)");
+    const merged = steps.find((record) => record.nodeId === "merge");
+    expect(merged?.input).toMatchObject({ inputs: { a: { status: "failed", from: "call" } } });
+    expect(merged?.output).toEqual({ a: null, b: { ok: true } });
+  });
+});

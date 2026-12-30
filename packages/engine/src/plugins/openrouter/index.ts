@@ -6,6 +6,7 @@ import { blankAsUnset } from "../blank-as-unset.ts";
 import { definePlugin } from "../contract.ts";
 import type { FieldSpec } from "../contract.ts";
 import type { FileValue } from "../files.ts";
+import { headersOf } from "./api.ts";
 import {
   apiBase,
   callOpenRouter,
@@ -105,6 +106,7 @@ export const openrouterPlugin = definePlugin({
   http: { maxTimeoutMs: maxTimeoutSeconds * 1000 },
   installs: {
     api_key: {
+      httpAuth: ({ values }) => ({ headers: headersOf(values) }),
       label: "OpenRouter API key",
       description:
         "Run language, vision, image and embedding models through OpenRouter. Billed to your OpenRouter account.",

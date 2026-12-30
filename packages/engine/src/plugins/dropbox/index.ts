@@ -8,6 +8,7 @@ import type { FieldSpec, NodeResult } from "../contract.ts";
 import { assertDownloadSize, contentOf, isBlank, nameOf, stringOf } from "../drive/files.ts";
 import { textOfBytes } from "../files.ts";
 import { isRecord } from "../google/api.ts";
+import { accessTokenOf } from "./api.ts";
 import {
   accountOf,
   callDropbox,
@@ -236,6 +237,9 @@ export const dropboxPlugin = definePlugin({
   hosts: ["api.dropboxapi.com", "content.dropboxapi.com"],
   installs: {
     account: {
+      httpAuth: async ({ values, http }) => ({
+        headers: { Authorization: `Bearer ${await accessTokenOf(http, values)}` },
+      }),
       label: "Dropbox account",
       description: "Watch, read, upload and share files in one Dropbox.",
       setupGuide: "/plugins/dropbox/#set-up",
