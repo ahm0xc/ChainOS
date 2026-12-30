@@ -109,6 +109,7 @@ async function runAction(
       throw new Error("Slack actions do not suspend.");
     },
     tools: [],
+    inputs: [],
     triggerPayload: null,
     evaluate: async () => null,
     runCode: async () => null,

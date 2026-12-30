@@ -90,12 +90,81 @@ function ApprovalNote({ approval }: { approval: StepApproval }) {
   );
 }
 
+type Arrival = {
+  name: string;
+  status: "arrived" | "skipped" | "failed";
+  from: string | null;
+  value: JsonValue;
+};
+
+const arrivalBadges = {
+  arrived: { label: "Arrived", variant: "success" },
+  skipped: { label: "Did not arrive", variant: "secondary" },
+  failed: { label: "Failed", variant: "destructive" },
+} as const;
+
+// A Merge records what reached each of its inputs as { mode, inputs: { name: { status, from, value } } }.
+function arrivalsOf(input: JsonValue): Arrival[] {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return [];
+  const inputs = input.inputs;
+  if (typeof input.mode !== "string" || !inputs || typeof inputs !== "object") return [];
+  if (Array.isArray(inputs)) return [];
+  const arrivals: Arrival[] = [];
+  for (const [name, entry] of Object.entries(inputs)) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return [];
+    const { status, from } = entry;
+    if (status !== "arrived" && status !== "skipped" && status !== "failed") return [];
+    arrivals.push({
+      name,
+      status,
+      from: typeof from === "string" ? from : null,
+      value: entry.value ?? null,
+    });
+  }
+  return arrivals;
+}
+
+function arrivalNoteOf(arrival: Arrival) {
+  if (arrival.from === null) return "Nothing is connected";
+  if (arrival.status === "failed") return `${arrival.from} failed`;
+  if (arrival.status === "skipped") return `The branch from ${arrival.from} was not taken`;
+  if (!Array.isArray(arrival.value)) return `From ${arrival.from}`;
+  const count = arrival.value.length;
+  return `From ${arrival.from}, ${count} ${count === 1 ? "item" : "items"}`;
+}
+
+function ArrivalList({ arrivals }: { arrivals: Arrival[] }) {
+  return (
+    <div className="border-edge-card bg-surface-card flex flex-col rounded-[10px] border-[0.5px] px-3 py-1">
+      {arrivals.map((arrival) => (
+        <div
+          key={arrival.name}
+          className="border-edge-row flex items-center gap-2.5 border-b-[0.5px] py-2 last:border-b-0"
+        >
+          <div className="flex min-w-0 grow flex-col">
+            <span className="text-fg-primary truncate font-mono text-[12.5px]/5">
+              {arrival.name}
+            </span>
+            <span className="text-fg-tertiary truncate text-[12.5px]/[18px] tracking-[-0.005em]">
+              {arrivalNoteOf(arrival)}
+            </span>
+          </div>
+          <Badge variant={arrivalBadges[arrival.status].variant}>
+            {arrivalBadges[arrival.status].label}
+          </Badge>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function statusLabelOf(step: StepView) {
   if (step.approval?.decision === "rejected") return "Rejected";
   return step.status === "success" ? "Succeeded" : "Failed";
 }
 
 export function StepDetails({ step, note }: { step: StepView; note?: string | null }) {
+  const arrivals = arrivalsOf(step.input);
   return (
     <div className="flex flex-col gap-3">
       <div className="text-fg-muted flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px]/4">
@@ -108,6 +177,7 @@ export function StepDetails({ step, note }: { step: StepView; note?: string | nu
       </div>
       {step.approval ? <ApprovalNote approval={step.approval} /> : null}
       {step.error ? <ErrorBlock message={step.error} /> : null}
+      {arrivals.length > 0 ? <ArrivalList arrivals={arrivals} /> : null}
       <JsonBlock title="Output" value={step.output} />
       <JsonBlock title="Input" value={step.input} />
     </div>

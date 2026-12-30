@@ -10,7 +10,7 @@ import {
   todayOf,
 } from "./node-runner.ts";
 import type { NodePause, ToolArgs } from "./node-runner.ts";
-import type { NodeResult, NodeToolResult } from "./plugins/contract.ts";
+import type { NodeInput, NodeInputStatus, NodeResult, NodeToolResult } from "./plugins/contract.ts";
 import { registry as builtInRegistry } from "./plugins/registry.ts";
 import { createNodeTools, toolNodeIdsOf } from "./tools.ts";
 import type {
@@ -24,7 +24,7 @@ import type {
   ToolApproval,
   WaitRequest,
 } from "./types.ts";
-import { hasCycle } from "./validate.ts";
+import { hasCycle, loopInputIssuesOf } from "./validate.ts";
 
 const canceled = Symbol("canceled");
 const abortedByFailure = Symbol("abortedByFailure");
@@ -34,6 +34,20 @@ type Suspension = { isSuspension: true; request: WaitRequest; state: JsonValue }
 
 function isSuspension(error: unknown): error is Suspension {
   return typeof error === "object" && error !== null && "isSuspension" in error;
+}
+
+type Arrival = { status: NodeInputStatus; output: JsonValue };
+
+type ArrivalOf = (edge: GraphEdge) => Arrival;
+
+type NodeOutcome = { handles: string[]; output: JsonValue; failed: boolean };
+
+const notArrived: Arrival = { status: "skipped", output: null };
+
+function arrivalFrom(outcome: NodeOutcome, edge: GraphEdge): Arrival {
+  if (!outcome.handles.includes(edge.sourceHandle)) return notArrived;
+  const passedError = outcome.failed && edge.sourceHandle !== errorHandle;
+  return { status: passedError ? "failed" : "arrived", output: outcome.output };
 }
 
 type NodeFailure = Error & { nodeId: string; isNodeFailure: true };
@@ -123,6 +137,8 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
   if (hasCycle(graph)) {
     return failed("The workflow has a cycle. Use a Loop node to repeat steps.", null);
   }
+  const [loopIssue] = loopInputIssuesOf(graph, registry);
+  if (loopIssue) return failed(loopIssue.message, loopIssue.nodeId);
   const nodeById = new Map(graph.nodes.map((node) => [node.id, node]));
   const trigger = nodeById.get(options.triggerNodeId);
   if (!trigger || !registry.isTriggerType(trigger.type)) {
@@ -276,6 +292,7 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     setInput: (input: JsonValue) => void,
     key: string,
     started: { seq: number; startedAt: number },
+    arrivalOf: ArrivalOf,
   ): Promise<NodeResult> {
     const saved = journal.loops[key];
     const plan: LoopPlan = saved
@@ -301,7 +318,11 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
       const pass = passes?.[index] ?? { item: null, index, items: [] };
       const path = `${key}#${index}/`;
       const untouched = plan.mode === "items" && plan.batchSize === 1 ? pass.item : pass.items;
-      results.push(body.size > 0 ? await runRegion(body, entries, pass, path) : untouched);
+      const outside: ArrivalOf = (edge) => {
+        if (edge.source !== node.id) return arrivalOf(edge);
+        return edge.sourceHandle === "each" ? { status: "arrived", output: untouched } : notArrived;
+      };
+      results.push(body.size > 0 ? await runRegion(body, entries, pass, path, outside) : untouched);
       if (stoppedPasses.delete(path)) break;
       if (plan.mode !== "until") continue;
       const loop = journal.loops[key];
@@ -378,11 +399,21 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     loopValue: JsonValue,
     key: string,
     entry: JournalEntry,
-  ) {
+    arrivalOf: ArrivalOf,
+  ): Promise<NodeOutcome> {
     const loop = journal.loops[key];
-    if (loop) await runLoop(node, loopValue, () => undefined, key, loop);
+    if (loop) await runLoop(node, loopValue, () => undefined, key, loop, arrivalOf);
     setNodeOutput(node.key, entry.output);
-    return { handles: entry.handles, output: entry.output };
+    return { handles: entry.handles, output: entry.output, failed: entry.failed === true };
+  }
+
+  function inputsOf(node: GraphNode, arrivalOf: ArrivalOf): NodeInput[] {
+    return (incoming.get(node.id) ?? []).map((edge) => ({
+      handle: edge.targetHandle ?? null,
+      nodeId: edge.source,
+      nodeKey: nodeById.get(edge.source)?.key ?? edge.source,
+      ...arrivalOf(edge),
+    }));
   }
 
   async function callTool(
@@ -449,13 +480,14 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     path: string,
     toolArgs: ToolArgs | null = null,
     approval: ToolApproval | null = null,
-  ) {
+    arrivalOf: ArrivalOf = () => notArrived,
+  ): Promise<NodeOutcome> {
     throwIfAborted();
     const key = path + node.id;
     const entry = journal.entries[key];
     if (entry) {
       if (isLoopStop(node, runner.definitionOf(node))) stoppedPasses.add(path);
-      return replayNode(node, loopValue, key, entry);
+      return replayNode(node, loopValue, key, entry, arrivalOf);
     }
     options.onNodeStart?.(node.id);
     const resumed = resume?.wait.key === key ? resume : null;
@@ -500,13 +532,14 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
         },
       };
       const result = isCoreLoop(node, definition)
-        ? await runLoop(node, loopValue, setInput, key, { seq: stepSeq, startedAt })
+        ? await runLoop(node, loopValue, setInput, key, { seq: stepSeq, startedAt }, arrivalOf)
         : await withRetries(node, (nodeSignal) =>
             runner.runDefinition(node, definition, loopValue, setInput, {
               pause,
               tools,
               toolArgs,
               nodeSignal,
+              inputs: definition.inputs ? inputsOf(node, arrivalOf) : [],
             }),
           );
       const handles = result.handles ?? [defaultHandle];
@@ -525,7 +558,7 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
         ...approved,
       });
       throwIfAborted();
-      return { handles, output: result.output };
+      return { handles, output: result.output, failed: false };
     } catch (error) {
       if (isNodeFailure(error)) throw error;
       if (options.signal?.aborted || error === canceled) throw canceled;
@@ -564,19 +597,19 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
       if (node.onError === "stop") throw nodeFailure(message, node.id);
       const handles = [node.onError === "errorOutput" ? errorHandle : defaultHandle];
       setNodeOutput(node.key, output);
-      if (journaling) journal.entries[key] = { output, handles };
-      return { handles, output };
+      if (journaling) journal.entries[key] = { output, handles, failed: true };
+      return { handles, output, failed: true };
     } finally {
       options.onNodeEnd?.(node.id);
     }
   }
 
-  function runNode(node: GraphNode, loopValue: JsonValue, path: string) {
+  function runNode(node: GraphNode, loopValue: JsonValue, path: string, arrivalOf: ArrivalOf) {
     const definition = registry.nodeOf(node.type);
     if (definition && isCoreLoop(node, definition)) {
-      return executeNode(node, loopValue, path);
+      return executeNode(node, loopValue, path, null, null, arrivalOf);
     }
-    return semaphore.run(() => executeNode(node, loopValue, path));
+    return semaphore.run(() => executeNode(node, loopValue, path, null, null, arrivalOf));
   }
 
   async function runRegion(
@@ -584,6 +617,7 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     entries: Set<string>,
     loopValue: JsonValue,
     path: string,
+    outside: ArrivalOf = () => notArrived,
   ): Promise<JsonValue> {
     throwIfAborted();
     const own = ownNodes(members);
@@ -595,7 +629,12 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
       waiting.set(id, (incoming.get(id) ?? []).filter((edge) => own.has(edge.source)).length);
     }
     const activated = new Set<string>(entries);
-    const executed = new Map<string, JsonValue>();
+    const executed = new Map<string, NodeOutcome>();
+    const arrivalOf: ArrivalOf = (edge) => {
+      const outcome = executed.get(edge.source);
+      if (outcome) return arrivalFrom(outcome, edge);
+      return own.has(edge.source) ? notArrived : outside(edge);
+    };
 
     return new Promise<JsonValue>((resolve, reject) => {
       let inFlight = 0;
@@ -624,7 +663,8 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
         }
         let regionOutput: JsonValue = null;
         for (const node of topoOrder) {
-          if (executed.has(node.id)) regionOutput = executed.get(node.id) ?? null;
+          const outcome = executed.get(node.id);
+          if (outcome) regionOutput = outcome.output;
         }
         resolve(regionOutput);
       }
@@ -666,9 +706,9 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
         inFlight++;
         void (async () => {
           try {
-            const { handles, output } = await runNode(node, loopValue, path);
-            executed.set(node.id, output);
-            propagate(node.id, handles);
+            const outcome = await runNode(node, loopValue, path, arrivalOf);
+            executed.set(node.id, outcome);
+            propagate(node.id, outcome.handles);
           } catch (error) {
             recordFailure(error);
           } finally {

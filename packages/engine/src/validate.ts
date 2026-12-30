@@ -75,6 +75,8 @@ export function validateGraph(
     }
   }
 
+  issues.push(...inputIssuesOf(graph, registry));
+  issues.push(...loopInputIssuesOf(graph, registry));
   issues.push(...toolIssuesOf(graph, registry));
   issues.push(...loopStopIssuesOf(graph, registry));
 
@@ -85,6 +87,89 @@ export function validateGraph(
     });
   }
 
+  return issues;
+}
+
+function inputIssuesOf(graph: WorkflowGraph, registry: Registry): GraphIssue[] {
+  const issues: GraphIssue[] = [];
+  const keyOf = new Map(graph.nodes.map((node) => [node.id, node.key]));
+  for (const node of graph.nodes) {
+    const inputs = registry.nodeOf(node.type)?.inputs?.(node.config);
+    if (!inputs) continue;
+    const incoming = graph.edges.filter((edge) => edge.target === node.id);
+    const issue = (message: string) =>
+      issues.push({ nodeId: node.id, message: `${node.key}: ${message}` });
+    for (const edge of incoming) {
+      if (inputs.some((input) => input.id === edge.targetHandle)) continue;
+      issue(
+        `${keyOf.get(edge.source) ?? "A node"} is connected to this node but not to one of its inputs. Connect it to ${inputs.map((input) => input.label).join(" or ")}.`,
+      );
+    }
+    for (const input of inputs) {
+      const count = incoming.filter((edge) => edge.targetHandle === input.id).length;
+      if (count === 0) {
+        issue(`Nothing is connected to the input ${input.label}. Connect a node or remove it.`);
+      }
+      if (count > 1) {
+        issue(
+          `The input ${input.label} has ${count} connections. An input takes one, so add an input for each.`,
+        );
+      }
+    }
+  }
+  return issues;
+}
+
+function reachOf(starts: string[], next: Map<string, string[]>) {
+  const seen = new Set<string>();
+  const stack = [...starts];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    stack.push(...(next.get(id) ?? []));
+  }
+  return seen;
+}
+
+// A loop body waits only for the nodes inside it. A node beside the loop may still be running when
+// the body reads it, so an input inside a loop must come from the body or from a node before the loop.
+export function loopInputIssuesOf(
+  graph: WorkflowGraph,
+  registry: Registry = builtInRegistry,
+): GraphIssue[] {
+  const byId = new Map(graph.nodes.map((node) => [node.id, node]));
+  const withInputs = graph.nodes.filter((node) => registry.nodeOf(node.type)?.inputs);
+  const loops = graph.nodes.filter(
+    (node) => node.type === "loop" && registry.nodeOf(node.type)?.plugin.isCore,
+  );
+  if (withInputs.length === 0 || loops.length === 0) return [];
+  const after = new Map<string, string[]>();
+  const before = new Map<string, string[]>();
+  for (const edge of graph.edges) {
+    after.set(edge.source, [...(after.get(edge.source) ?? []), edge.target]);
+    before.set(edge.target, [...(before.get(edge.target) ?? []), edge.source]);
+  }
+  const issues: GraphIssue[] = [];
+  for (const loop of loops) {
+    const entries = graph.edges
+      .filter((edge) => edge.source === loop.id && edge.sourceHandle === "each")
+      .map((edge) => edge.target);
+    const body = reachOf(entries, after);
+    const ancestors = reachOf([loop.id], before);
+    for (const node of withInputs) {
+      if (!body.has(node.id)) continue;
+      for (const edge of graph.edges) {
+        const source = byId.get(edge.source);
+        if (edge.target !== node.id || !source) continue;
+        if (body.has(source.id) || ancestors.has(source.id)) continue;
+        issues.push({
+          nodeId: node.id,
+          message: `${node.key}: ${source.key} runs beside the loop ${loop.key}, not before it, so its result may not be ready inside the loop. Connect ${source.key} so it runs before ${loop.key}, or move ${node.key} after the loop.`,
+        });
+      }
+    }
+  }
   return issues;
 }
 

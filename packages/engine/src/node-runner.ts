@@ -9,6 +9,7 @@ import type {
   InstallValues,
   InstalledPlugin,
   NodeContext,
+  NodeInput,
   NodeResult,
   NodeTool,
   ResolvedHttpAuth,
@@ -47,6 +48,7 @@ export type NodeExtras = {
   tools?: NodeTool[];
   toolArgs?: ToolArgs | null;
   nodeSignal?: AbortSignal;
+  inputs?: NodeInput[];
 };
 
 export function messageOf(error: unknown) {
@@ -326,7 +328,7 @@ export function createNodeRunner(options: NodeRunnerOptions) {
     setInput: (input: JsonValue) => void,
     extras: NodeExtras = {},
   ): Promise<NodeResult> {
-    const { pause, tools = [], toolArgs = null, nodeSignal } = extras;
+    const { pause, tools = [], toolArgs = null, nodeSignal, inputs = [] } = extras;
     if (definition.isTrigger) {
       setInput(null);
       const continues = definition.trigger?.webhook?.continues?.(options.triggerPayload) ?? true;
@@ -368,6 +370,7 @@ export function createNodeRunner(options: NodeRunnerOptions) {
           );
         }),
       tools,
+      inputs,
     });
   }
 

@@ -23,6 +23,8 @@ export const expressionGuide = [
   "A field holding only one expression keeps the value type (object, number, list); mixed text becomes a string.",
   "The Code node body is plain JavaScript with the same names available; return the value the node outputs.",
   "Every workflow needs one trigger. Nodes run in connection order; an If, Switch or Loop picks which outputs continue.",
+  "A node with several incoming connections runs once: it waits until every connection's source has run or been skipped, and runs if at least one of them led to it. It does not receive their data; it reads nodes.<key> as usual, and a node on a branch that was skipped is undefined.",
+  "To combine what branches returned, use a Merge node. Each entry of its config.inputs is a named input that takes one connection: connect with toInput set to the input's id or name. Its mode decides the result: append (one list), object ({ <input name>: value }), match (join items on a field, with keep for inner, outer and left joins), position, combinations, or choose (pass one input through, by default the first that arrived, which gives whichever side of an If ran). An input whose branch was skipped, or whose node failed with onError continue, did not arrive; config.missing decides whether the Merge uses the rest (ignore, the default), skips itself (skip) or fails (fail).",
   'If (mode conditions) and Switch (mode rules) take conditions: a list of { id, left, type, operator, right }, where left and right accept templates, type is string, number, date, boolean, list or object, and the config schema of the node lists the fields. Operators: every type has exists, notExists, isEmpty, isNotEmpty (these take no right value); string adds equals, notEquals, contains, notContains, startsWith, notStartsWith, endsWith, notEndsWith, regex, notRegex; number adds equals, notEquals, gt, lt, gte, lte; date adds equals, notEquals, after, before, afterOrEquals, beforeOrEquals; boolean adds isTrue, isFalse, equals, notEquals; list adds contains, notContains, lengthEquals, lengthNotEquals, lengthGt, lengthLt, lengthGte, lengthLte. combinator and/or joins them, caseSensitive "no" ignores case, and looseTypes "yes" converts a value to the chosen type instead of failing.',
   "A Stop Loop node (stop_loop) after a Loop's each output ends that loop after the current pass; put it behind an If to stop early. The Loop's done output then runs with the results so far.",
   'onError "continue" lets the run go on when a node fails; its result is then { error }. onError "errorOutput" adds an error output: a failure follows it with { error } and the normal outputs are skipped.',
@@ -71,6 +73,7 @@ export function nodeTypeGuide(installedPlugins: InstalledPluginRef[]) {
       outputHandlesOf(definition.type, defaultConfigOf(definition.type))
         .map((handle) => handle.id)
         .join(", "),
+    inputs: definition.docs.inputs,
     result: definition.docs.result ?? "",
     requiresPlugin: definition.install
       ? {

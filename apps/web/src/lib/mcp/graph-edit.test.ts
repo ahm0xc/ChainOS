@@ -28,6 +28,76 @@ describe("applyOperations", () => {
     expect(graph.edges.map((edge) => edge.sourceHandle)).toEqual(["out", "out", "true"]);
   });
 
+  test("wires a Merge by input name, one connection per input", () => {
+    const start = applyOperations(empty, [
+      { op: "add_node", type: "manual_trigger" },
+      { op: "add_node", type: "http_request", key: "orders", after: { node: "manual_1" } },
+      { op: "add_node", type: "http_request", key: "customers", after: { node: "manual_1" } },
+      {
+        op: "add_node",
+        type: "merge",
+        config: {
+          mode: "match",
+          matchOn: "customerId",
+          inputs: [
+            { id: "a", name: "orders" },
+            { id: "b", name: "customers" },
+          ],
+        },
+        after: { node: "orders" },
+      },
+      { op: "connect", from: "customers", to: "merge_1", toInput: "customers" },
+    ]);
+    expect(start.graph.edges.slice(2).map((edge) => edge.targetHandle)).toEqual(["a", "b"]);
+    expect(start.changes.at(-1)).toBe("Connected customers.out to the input customers of merge_1.");
+    expect(() =>
+      applyOperations(start.graph, [
+        { op: "connect", from: "manual_1", to: "merge_1", toInput: "orders" },
+      ]),
+    ).toThrow(/already has a connection from orders/);
+    expect(() =>
+      applyOperations(start.graph, [{ op: "connect", from: "manual_1", to: "merge_1" }]),
+    ).toThrow(/Every input of merge_1 already has a connection/);
+    expect(() =>
+      applyOperations(start.graph, [
+        { op: "connect", from: "manual_1", to: "merge_1", toInput: "refunds" },
+      ]),
+    ).toThrow(/no input named refunds. Use one of: orders, customers/);
+    expect(() =>
+      applyOperations(start.graph, [
+        { op: "connect", from: "manual_1", to: "orders", toInput: "a" },
+      ]),
+    ).toThrow(/no named inputs/);
+
+    const repeated = applyOperations(start.graph, [
+      { op: "connect", from: "orders", to: "merge_1" },
+      { op: "connect", from: "customers", to: "merge_1" },
+    ]).graph;
+    expect(repeated.edges).toEqual(start.graph.edges);
+
+    const rewired = applyOperations(start.graph, [
+      { op: "disconnect", from: "customers", to: "merge_1", toInput: "b" },
+      { op: "connect", from: "customers", to: "merge_1" },
+    ]).graph;
+    expect(rewired.edges.at(-1)?.targetHandle).toBe("b");
+
+    const trimmed = applyOperations(start.graph, [
+      {
+        op: "update_node",
+        node: "merge_1",
+        config: {
+          inputs: [
+            { id: "a", name: "orders" },
+            { id: "c", name: "refunds" },
+          ],
+        },
+      },
+    ]);
+    expect(trimmed.graph.edges).toHaveLength(3);
+    expect(trimmed.graph.edges.map((edge) => edge.targetHandle).filter(Boolean)).toEqual(["a"]);
+    expect(trimmed.changes[0]).toContain("removed 1 connection(s)");
+  });
+
   test("sets webhook authentication by secret name and refuses a credential written out", () => {
     const { graph } = applyOperations(empty, [
       {

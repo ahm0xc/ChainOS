@@ -26,6 +26,7 @@ import {
   validateIf,
   validateSwitch,
 } from "./logic.ts";
+import { mergeFields, mergeInputsOf, mergeIssueOf, mergeOutputShape, runMerge } from "./merge.ts";
 import { coreOutputs } from "./outputs.ts";
 import { done, resolveJsonText, resolvePairs, resolveText } from "./resolve.ts";
 import { coreSamples } from "./samples.ts";
@@ -655,6 +656,26 @@ export const corePlugin = definePlugin({
       run: async () => {
         throw new Error("Loop nodes are run by the engine.");
       },
+    },
+    merge: {
+      label: "Merge",
+      description: "Bring branches back together and combine what they returned.",
+      category: "logic",
+      keyPrefix: "merge",
+      icon: "ArrowsMerge",
+      templates: "raw",
+      docs: {
+        result:
+          "Depends on mode. append: one list of every input's items. object: { <input name>: value }. match, position and combinations: a list of joined items. choose: the value of one input.",
+        inputs:
+          "One input per entry in config.inputs. Connect a node to an input with the input's id or name as toInput. Each input takes one connection.",
+      },
+      config: coreConfigSchemas.merge,
+      output: (config) => mergeOutputShape(config),
+      validate: mergeIssueOf,
+      fields: mergeFields,
+      inputs: mergeInputsOf,
+      run: runMerge,
     },
     stop_loop: {
       label: "Stop Loop",

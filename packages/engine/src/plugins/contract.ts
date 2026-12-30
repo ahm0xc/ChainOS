@@ -38,10 +38,12 @@ export type FieldSpec =
   | (FieldBase & { kind: "code"; language: "javascript" | "json" })
   | (FieldBase & {
       kind: "select";
-      options: { value: string; label: string }[];
+      options: { value: string; label: string; help?: string }[];
     })
   | (FieldBase & { kind: "pairs"; keyPlaceholder: string; valuePlaceholder: string })
   | (FieldBase & { kind: "cases" })
+  | (FieldBase & { kind: "inputs" })
+  | (FieldBase & { kind: "input"; inputs: string; emptyLabel: string })
   | (FieldBase & { kind: "rows"; columns: RowColumn[]; addLabel: string; max: number })
   | (FieldBase & { kind: "conditions" })
   | (FieldBase & { kind: "rules" })
@@ -64,7 +66,21 @@ export type NodeCategory = "trigger" | "action" | "logic" | "data";
 
 export type OutputHandle = { id: string; label: string | null };
 
-export type NodeDocs = { result?: string; outputs?: string };
+export type InputHandle = { id: string; label: string };
+
+export type NodeDocs = { result?: string; outputs?: string; inputs?: string };
+
+export type NodeInputStatus = "arrived" | "skipped" | "failed";
+
+// One entry per connection that leads into the node. skipped means the connection's branch was not
+// taken, and failed means the node before it failed and passed { error } on.
+export type NodeInput = {
+  handle: string | null;
+  nodeId: string;
+  nodeKey: string;
+  status: NodeInputStatus;
+  output: JsonValue;
+};
 
 export type NodeResult = { output: JsonValue; handles?: string[] };
 
@@ -259,6 +275,7 @@ export type NodeContext<TConfig> = PluginContext & {
   resumed: { payload: JsonValue; state: JsonValue; startedAt: number } | null;
   suspend: (request: WaitRequest, state?: JsonValue) => never;
   tools: NodeTool[];
+  inputs: NodeInput[];
 };
 
 export type ConfigSchema = z.ZodObject;
@@ -281,6 +298,8 @@ type NodeBase<TConfig extends ConfigSchema> = {
   output?: OutputShape | ((config: z.output<TConfig>) => OutputShape);
   sample?: JsonValue | ((config: z.output<TConfig>) => JsonValue);
   outputs?: (config: z.output<TConfig>) => OutputHandle[];
+  // A node that declares inputs takes each connection on one of them and reads what arrived from context.inputs.
+  inputs?: (config: z.output<TConfig>) => InputHandle[];
   validate?: (config: Record<string, JsonValue>) => string | null;
   upgrade?: (config: Record<string, JsonValue>) => Record<string, JsonValue>;
 };

@@ -67,7 +67,7 @@ export type WaitRequest =
 
 export type WaitKind = WaitRequest["kind"];
 
-export type JournalEntry = { output: JsonValue; handles: string[] };
+export type JournalEntry = { output: JsonValue; handles: string[]; failed?: true };
 
 export type PendingWait = {
   nodeId: string;

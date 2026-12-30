@@ -13,6 +13,7 @@ import type {
   InstallDefinition,
   FieldSpec,
   IconName,
+  InputHandle,
   NodeCategory,
   NodeDocs,
   OutputHandle,
@@ -113,6 +114,7 @@ export type RegisteredNode = {
   } | null;
   pollMinutes: (config: Record<string, JsonValue>) => number | null;
   outputs: (config: Record<string, JsonValue>) => OutputHandle[];
+  inputs: ((config: Record<string, JsonValue>) => InputHandle[]) | null;
   outputShape: (config: Record<string, JsonValue>) => OutputShape | null;
   sampleOutput: (config: Record<string, JsonValue>) => JsonValue;
   validate: (config: Record<string, JsonValue>) => string | null;
@@ -156,6 +158,7 @@ function registerNode(
       ]
     : definition.fields;
   const outputs = definition.outputs;
+  const inputs = definition.inputs;
   const output = definition.output;
   const sample = definition.sample;
   const trigger =
@@ -215,6 +218,12 @@ function registerNode(
       const parsed = definition.config.safeParse(config);
       return parsed.success ? outputs(parsed.data) : outputs(definition.config.parse({}));
     },
+    inputs: inputs
+      ? (config) => {
+          const parsed = definition.config.safeParse(config);
+          return parsed.success ? inputs(parsed.data) : inputs(definition.config.parse({}));
+        }
+      : null,
     outputShape: shapeOf,
     sampleOutput: sampleOf,
     validate: (config) => definition.validate?.(config) ?? null,
@@ -280,6 +289,10 @@ export function createRegistry(plugins: readonly AnyPlugin[]) {
     return nodeOf(type)?.outputs(config) ?? [{ id: defaultHandle, label: null }];
   }
 
+  function inputHandlesOf(type: string, config: Record<string, JsonValue>): InputHandle[] {
+    return nodeOf(type)?.inputs?.(config) ?? [];
+  }
+
   function nodeHandlesOf(node: {
     type: string;
     config: Record<string, JsonValue>;
@@ -342,6 +355,7 @@ export function createRegistry(plugins: readonly AnyPlugin[]) {
     defaultConfigOf,
     shownConfigOf,
     outputHandlesOf,
+    inputHandlesOf,
     nodeHandlesOf,
     sampleOutputOf,
     installOf,
@@ -420,6 +434,7 @@ export const {
   defaultConfigOf,
   shownConfigOf,
   outputHandlesOf,
+  inputHandlesOf,
   nodeHandlesOf,
   sampleOutputOf,
   installOf,

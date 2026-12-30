@@ -73,6 +73,24 @@ export const hourSteps = ["1", "2", "3", "4", "6", "8", "12"] as const;
 export const waitResumeModes = ["interval", "time", "webhook", "form"] as const;
 export const waitUnits = ["seconds", "minutes", "hours", "days"] as const;
 
+export const mergeModes = [
+  "append",
+  "object",
+  "match",
+  "position",
+  "combinations",
+  "choose",
+] as const;
+export const mergeKeeps = ["matches", "all", "first", "unmatched"] as const;
+export const mergeClashes = ["later", "earlier", "deepLater", "deepEarlier", "nest"] as const;
+export const maxMergeInputs = 10;
+
+export const mergeInputSchema = z.object({
+  id: z.string().min(1).max(64),
+  name: z.string().max(64).default(""),
+  value: z.string().default(""),
+  matchOn: z.string().default(""),
+});
 export const dateUnits = [
   "seconds",
   "minutes",
@@ -210,6 +228,23 @@ export const coreConfigSchemas = {
   run_workflow: z.object({
     workflowId: z.string().default(""),
     input: z.string().default(""),
+  }),
+  merge: z.object({
+    mode: z.enum(mergeModes).default("append"),
+    inputs: z
+      .array(mergeInputSchema)
+      .min(2)
+      .max(maxMergeInputs)
+      .default([
+        { id: "input_1", name: "input_1", value: "", matchOn: "" },
+        { id: "input_2", name: "input_2", value: "", matchOn: "" },
+      ]),
+    matchOn: z.string().default(""),
+    keep: z.enum(mergeKeeps).default("matches"),
+    multiple: z.enum(["all", "first"]).default("all"),
+    clash: z.enum(mergeClashes).default("later"),
+    choose: z.string().default(""),
+    missing: z.enum(["ignore", "skip", "fail"]).default("ignore"),
   }),
   stop_and_error: z.object({
     message: z.string().default(""),

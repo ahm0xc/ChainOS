@@ -7,7 +7,12 @@ export type ScopeNode = {
   config: Record<string, JsonValue>;
 };
 
-export type ScopeEdge = { source: string; sourceHandle?: string | null; target: string };
+export type ScopeEdge = {
+  source: string;
+  sourceHandle?: string | null;
+  target: string;
+  targetHandle?: string | null;
+};
 
 export type LoopBody<Node extends ScopeNode> = { node: Node; body: Set<string> };
 

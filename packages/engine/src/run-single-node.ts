@@ -1,7 +1,7 @@
 import { defaultHandle } from "./graph.ts";
-import type { JsonValue } from "./graph.ts";
+import type { JsonValue, WorkflowGraph } from "./graph.ts";
 import { createNodeRunner, isCoreLoop, loopPassesOf, messageOf, todayOf } from "./node-runner.ts";
-import type { NodeResult } from "./plugins/contract.ts";
+import type { NodeInput, NodeResult } from "./plugins/contract.ts";
 import { registry as builtInRegistry } from "./plugins/registry.ts";
 import { createNodeTools } from "./tools.ts";
 import type { LoopPlan, NodeTestOptions, NodeTestResult } from "./types.ts";
@@ -12,6 +12,30 @@ const loopItemsWarning =
 function loopPreviewOf(plan: LoopPlan): JsonValue {
   if (plan.mode === "until") return [];
   return plan.batchSize > 1 ? (loopPassesOf(plan) ?? []).map((pass) => pass.items) : plan.items;
+}
+
+// A node test has no run behind it, so an input counts as arrived when the scope holds a value for the node it comes from.
+function testInputsOf(
+  graph: WorkflowGraph,
+  nodeId: string,
+  known: Record<string, JsonValue>,
+  trigger: JsonValue,
+  isTrigger: (type: string) => boolean,
+): NodeInput[] {
+  return graph.edges.flatMap((edge) => {
+    const source = graph.nodes.find((candidate) => candidate.id === edge.source);
+    if (edge.target !== nodeId || !source) return [];
+    const output = isTrigger(source.type) ? trigger : known[source.key];
+    return [
+      {
+        handle: edge.targetHandle ?? null,
+        nodeId: source.id,
+        nodeKey: source.key,
+        status: output === undefined ? ("skipped" as const) : ("arrived" as const),
+        output: output ?? null,
+      },
+    ];
+  });
 }
 
 function untilAborted<T>(work: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
@@ -113,7 +137,12 @@ export async function runSingleNode(options: NodeTestOptions): Promise<NodeTestR
         ? runner
             .loopPlanOf(node, loopValue, setInput)
             .then((plan) => ({ output: loopPreviewOf(plan), handles: ["done"] }))
-        : runner.runDefinition(node, definition, loopValue, setInput, { tools }),
+        : runner.runDefinition(node, definition, loopValue, setInput, {
+            tools,
+            inputs: definition.inputs
+              ? testInputsOf(graph, node.id, scope.nodes, scope.trigger, registry.isTriggerType)
+              : [],
+          }),
       signal,
     );
     if (signal?.aborted) return canceled();
