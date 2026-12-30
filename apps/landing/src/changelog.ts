@@ -30,6 +30,50 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.37",
+    date: "2026-12-30",
+    title: "Tool approvals, data nodes and more triggers",
+    summary:
+      "Approve what an AI Agent does before it does it, reshape data with new core nodes and start workflows from new email, rows, files and events.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "An Ask for approval setting on AI Agent tools, which pauses the run until someone approves or rejects the call in the app, over MCP or over the REST API.",
+          "Filter, Sort, Limit, Aggregate, Summarize, Split Out, Remove Duplicates, Compare Datasets, Date & Time, Convert and Crypto nodes.",
+          "A Merge node that combines branches by appending, matching on fields, position or every combination.",
+          "A list of conditions mode on If, rules and every match routing on Switch, batches and until mode on Loop, and a Stop Loop node.",
+          "Polling triggers for Gmail, Google Sheets, Google Drive, Google Calendar and Outlook, and a Gmail Download Attachment action.",
+          "Twilio and Microsoft Excel plugins.",
+          "Saved authentication on the HTTP Request node, with bearer token, basic, header, query and OAuth2 credentials or an installed plugin's connection.",
+          "Webhook trigger authentication with basic, header, JWT or HMAC, an IP allowlist, file uploads, CORS and a reply when the workflow finishes.",
+          "Node retries with backoff, up to 10 tries, a choice of which errors to retry and a record of each try in the run.",
+          "A SIGNUP_MODE setting to allow anyone, only the first user or nobody to create an account.",
+          "An Edit dialog to change the name and values of an installed plugin without removing it.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "The Set node can rename and remove fields, and choose what it starts from.",
+          "An HTTP Request node ignores its own Retries field while Retry on fail is on.",
+          "A node time limit now applies to each try instead of all of them together.",
+          "Run history shows which loop pass each step ran in.",
+        ],
+      },
+      {
+        label: "Fixed",
+        items: [
+          "Triggers that poll now save a refreshed sign-in, so a Microsoft connection used only by a trigger no longer expires.",
+        ],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has two database migrations, which add columns to run steps for approvals and retry attempts. ChainOS backs up a SQLite database before applying them. To roll back, restore that backup and run version 0.1.36.",
+    },
+  },
+  {
     version: "0.1.36",
     date: "2026-12-28",
     title: "REST API and safer upgrades",
