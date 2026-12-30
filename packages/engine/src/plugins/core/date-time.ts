@@ -95,7 +95,17 @@ function wallOfUtc(time: number): WallTime {
   };
 }
 
+const maxTime = 8.64e15;
+
+export function assertDate(time: number) {
+  if (!Number.isFinite(time) || Math.abs(time) > maxTime) {
+    throw new Error("The date is outside the range this node can work with.");
+  }
+  return time;
+}
+
 export function wallTimeIn(time: number, zone: string): WallTime {
+  assertDate(time);
   const parts = formatterOf(zone).formatToParts(new Date(time));
   const part = (type: string) => Number(parts.find((item) => item.type === type)?.value ?? "0");
   return {
@@ -113,11 +123,16 @@ function offsetAt(time: number, zone: string) {
   return utcOf(wallTimeIn(time, zone)) - time;
 }
 
-// The offset is looked up twice because the first guess can land on the other side of a clock change.
+// A wall time that happens twice at a clock change reads as the earlier one.
+// One the clock skips reads as the same time after the change, so 02:30 becomes 03:30.
 export function timeOfWall(wall: WallTime, zone: string) {
-  const local = utcOf(wall);
-  const guess = local - offsetAt(local, zone);
-  return local - offsetAt(guess, zone);
+  const local = assertDate(utcOf(wall));
+  const before = offsetAt(local - dayMs, zone);
+  const after = offsetAt(local + dayMs, zone);
+  const times = [before, after]
+    .filter((offset) => offsetAt(local - offset, zone) === offset)
+    .map((offset) => local - offset);
+  return times.length > 0 ? Math.min(...times) : local - Math.min(before, after);
 }
 
 function daysInMonth(year: number, month: number) {
@@ -147,10 +162,14 @@ export function addToDate(time: number, amount: number, unit: DateUnit, zone: st
 }
 
 export function differenceOf(start: number, end: number, unit: DateUnit, zone: string) {
-  const fixed = fixedUnitMs[unit];
-  if (fixed !== undefined) return Math.trunc((end - start) / fixed);
+  if (unit === "seconds" || unit === "minutes" || unit === "hours") {
+    return Math.trunc((end - start) / fixedUnitMs[unit]!);
+  }
   const from = wallTimeIn(start, zone);
   const to = wallTimeIn(end, zone);
+  if (unit === "days" || unit === "weeks") {
+    return Math.trunc((utcOf(to) - utcOf(from)) / fixedUnitMs[unit]!);
+  }
   let months = (to.year - from.year) * 12 + (to.month - from.month);
   const reached = addToDate(start, months, "months", zone);
   if (end >= start && reached > end) months -= 1;
@@ -216,10 +235,15 @@ export function roundDate(
   mode: "down" | "up" | "nearest",
   zone: string,
 ) {
-  const down = timeOfWall(startOf(wallTimeIn(time, zone), unit), zone);
+  const exact = unit === "minute" ? 60_000 : unit === "hour" ? 60 * 60_000 : null;
+  const offset = offsetAt(time, zone);
+  const down =
+    exact === null
+      ? timeOfWall(startOf(wallTimeIn(time, zone), unit), zone)
+      : Math.floor((time + offset) / exact) * exact - offset;
   if (mode === "down" || down === time) return down;
   const step = roundSteps[unit];
-  const up = addToDate(down, step.amount, step.unit, zone);
+  const up = exact === null ? addToDate(down, step.amount, step.unit, zone) : down + exact;
   if (mode === "up") return up;
   return time - down < up - time ? down : up;
 }
@@ -270,6 +294,7 @@ export function formatPattern(time: number, pattern: string, zone: string) {
 }
 
 export function formatDate(time: number, format: DateFormat, custom: string, zone: string) {
+  assertDate(time);
   if (format === "unix") return Math.floor(time / 1000);
   if (format === "unixMs") return time;
   if (format === "custom") return formatPattern(time, custom, zone);
@@ -280,8 +305,54 @@ export function formatDate(time: number, format: DateFormat, custom: string, zon
   return formatPattern(time, presets[format]!, zone);
 }
 
-const wallPattern =
-  /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?)?$/;
+const isoPattern =
+  /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?\s*(Z|[+-]\d{2}(?::?\d{2})?)?)?$/i;
+
+const zonedPattern =
+  /(?:\d\s*z|:\d{2}(?:\.\d+)?\s*[+-]\d{2}(?::?\d{2})?|\b(?:gmt|utc|ut|[ecmp][sd]t)(?:[+-]\d{1,2}(?::?\d{2})?)?(?:\s*\(.*\))?)$/i;
+
+function isRealWall(wall: WallTime) {
+  return (
+    wall.month >= 1 &&
+    wall.month <= 12 &&
+    wall.day >= 1 &&
+    wall.day <= daysInMonth(wall.year, wall.month) &&
+    wall.hour <= 23 &&
+    wall.minute <= 59 &&
+    wall.second <= 59
+  );
+}
+
+function offsetOfText(text: string) {
+  if (text.toUpperCase() === "Z") return 0;
+  const digits = text.slice(1).replace(":", "");
+  const minutes = Number(digits.slice(0, 2)) * 60 + Number(digits.slice(2) || "0");
+  return (text.startsWith("-") ? -minutes : minutes) * 60_000;
+}
+
+function timeOfIso(match: RegExpExecArray, zone: string) {
+  const wall = {
+    year: Number(match[1]),
+    month: Number(match[2]),
+    day: Number(match[3]),
+    hour: Number(match[4] ?? 0),
+    minute: Number(match[5] ?? 0),
+    second: Number(match[6] ?? 0),
+    millisecond: Number((match[7] ?? "0").slice(0, 3).padEnd(3, "0")),
+  };
+  if (!isRealWall(wall)) return null;
+  return match[8] ? utcOf(wall) - offsetOfText(match[8]) : timeOfWall(wall, zone);
+}
+
+// Text in another shape is parsed as UTC and then read as wall time, so the server's own zone never counts.
+function timeOfLooseText(text: string, zone: string) {
+  if (zonedPattern.test(text)) {
+    const parsed = Date.parse(text);
+    return Number.isNaN(parsed) ? null : parsed;
+  }
+  const parsed = Date.parse(`${text} UTC`);
+  return Number.isNaN(parsed) ? null : timeOfWall(wallOfUtc(parsed), zone);
+}
 
 function timeOfNumber(value: number) {
   return Math.abs(value) < 100_000_000_000 ? value * 1000 : value;
@@ -295,23 +366,9 @@ export function parseDate(value: JsonValue, zone: string, label: string, now: nu
     const text = value.trim();
     if (text === "" || text.toLowerCase() === "now") return now;
     if (/^-?\d+(\.\d+)?$/.test(text)) return timeOfNumber(Number(text));
-    const wall = wallPattern.exec(text);
-    if (wall) {
-      return timeOfWall(
-        {
-          year: Number(wall[1]),
-          month: Number(wall[2]),
-          day: Number(wall[3]),
-          hour: Number(wall[4] ?? 0),
-          minute: Number(wall[5] ?? 0),
-          second: Number(wall[6] ?? 0),
-          millisecond: Number((wall[7] ?? "0").padEnd(3, "0")),
-        },
-        zone,
-      );
-    }
-    const parsed = Date.parse(text);
-    if (!Number.isNaN(parsed)) return parsed;
+    const iso = isoPattern.exec(text);
+    const parsed = iso ? timeOfIso(iso, zone) : timeOfLooseText(text, zone);
+    if (parsed !== null) return parsed;
   }
   throw new Error(
     `${label} is not a date this node can read. Use an ISO date such as 2026-01-31T09:00:00Z, or a Unix time.`,

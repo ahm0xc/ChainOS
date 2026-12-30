@@ -158,7 +158,11 @@ export function compareValues(left: JsonValue | undefined, right: JsonValue | un
   const isRightMissing = right === undefined || right === null;
   if (isLeftMissing || isRightMissing) return Number(isLeftMissing) - Number(isRightMissing);
   if (typeof left === "number" && typeof right === "number") return left - right;
-  if (typeof left === "string" && typeof right === "string") return compareText(left, right);
+  if (typeof left === "string" && typeof right === "string") {
+    const a = numberOf(left);
+    const b = numberOf(right);
+    return a !== null && b !== null && a !== b ? a - b : compareText(left, right);
+  }
   if (typeof left === "boolean" && typeof right === "boolean") return Number(left) - Number(right);
   const rank = rankOf(left) - rankOf(right);
   if (rank !== 0) return rank;
@@ -281,6 +285,33 @@ export function summaryKeyOf(summary: { field: string; operation: string }) {
   return field ? `${summary.operation}_${field}` : summary.operation;
 }
 
-export function aggregateKeyOf(row: { field: string; as: string }) {
-  return row.as.trim() || lastOf(pathOf(row.field));
+export function uniqueNames(names: string[]) {
+  const used = new Set<string>();
+  return names.map((name) => {
+    let unique = name;
+    for (let count = 2; used.has(unique); count++) unique = `${name}_${count}`;
+    used.add(unique);
+    return unique;
+  });
+}
+
+// Two paths that end in the same name are told apart by their whole path.
+export function namesOfPaths(paths: string[][], separator: string) {
+  const counts = new Map<string, number>();
+  for (const path of paths) counts.set(lastOf(path), (counts.get(lastOf(path)) ?? 0) + 1);
+  return paths.map((path) => (counts.get(lastOf(path))! > 1 ? path.join(separator) : lastOf(path)));
+}
+
+export function aggregateKeysOf(rows: { field: string; as: string }[]) {
+  const unnamed = rows.filter((row) => row.as.trim() === "").map((row) => pathOf(row.field));
+  const fallbacks = namesOfPaths(unnamed, "_");
+  return uniqueNames(rows.map((row) => row.as.trim() || fallbacks.shift()!));
+}
+
+export function summaryKeysOf(
+  groupPaths: string[][],
+  summaries: { field: string; operation: string }[],
+) {
+  const keys = uniqueNames([...namesOfPaths(groupPaths, "_"), ...summaries.map(summaryKeyOf)]);
+  return { groups: keys.slice(0, groupPaths.length), summaries: keys.slice(groupPaths.length) };
 }

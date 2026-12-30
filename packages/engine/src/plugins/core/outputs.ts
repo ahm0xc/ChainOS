@@ -4,7 +4,7 @@ import { hasExpression } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
 import { out, shapeOfValue } from "../output.ts";
 import type { OutputShape } from "../output.ts";
-import { aggregateKeyOf, lastOf, pathOf, pathsOf, summaryKeyOf } from "./lists.ts";
+import { aggregateKeysOf, pathOf, pathsOf, summaryKeysOf } from "./lists.ts";
 import type { coreConfigSchemas } from "./schemas.ts";
 
 type ConfigOf<TName extends keyof typeof coreConfigSchemas> = z.output<
@@ -157,38 +157,43 @@ export const coreOutputs = {
         "One object holding the list of items.",
       );
     }
+    const rows = config.fields.filter((row) => pathOf(row.field).length > 0);
+    const keys = aggregateKeysOf(rows);
     return out.object(
       Object.fromEntries(
-        config.fields
-          .filter((row) => pathOf(row.field).length > 0)
-          .map((row) => [
-            aggregateKeyOf(row),
-            out.list(out.unknown(), `The ${row.field.trim()} of every item.`),
-          ]),
+        rows.map((row, index) => [
+          keys[index]!,
+          out.list(out.unknown(), `The ${row.field.trim()} of every item.`),
+        ]),
       ),
       "One object with a list per gathered field.",
     );
   },
   summarize: (config: ConfigOf<"summarize">) => {
     const groups = pathsOf(config.groupBy);
+    const summaries = config.summaries.filter(
+      (summary) => summary.operation === "count" || pathOf(summary.field).length > 0,
+    );
+    const keys = summaryKeysOf(groups, summaries);
     const row = out.object({
       ...Object.fromEntries(
-        groups.map((path) => [lastOf(path), out.unknown(`The ${path.join(".")} of the group.`)]),
+        groups.map((path, index) => [
+          keys.groups[index]!,
+          out.unknown(`The ${path.join(".")} of the group.`),
+        ]),
       ),
       ...Object.fromEntries(
-        config.summaries
-          .filter((summary) => summary.operation === "count" || pathOf(summary.field).length > 0)
-          .map((summary) => {
-            const key = summaryKeyOf(summary);
-            if (summary.operation === "concatenate") return [key, out.string()];
-            if (summary.operation === "list") return [key, out.list(out.unknown())];
-            if (summary.operation === "min" || summary.operation === "max") {
-              return [key, out.unknown()];
-            }
-            return summary.operation === "average"
-              ? [key, out.nullable(out.number())]
-              : [key, out.number()];
-          }),
+        summaries.map((summary, index) => {
+          const key = keys.summaries[index]!;
+          if (summary.operation === "concatenate") return [key, out.string()];
+          if (summary.operation === "list") return [key, out.list(out.unknown())];
+          if (summary.operation === "min" || summary.operation === "max") {
+            return [key, out.unknown()];
+          }
+          return summary.operation === "average"
+            ? [key, out.nullable(out.number())]
+            : [key, out.number()];
+        }),
       ),
     });
     return groups.length > 0

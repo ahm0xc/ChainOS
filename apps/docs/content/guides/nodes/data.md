@@ -66,9 +66,9 @@ Formats a date, moves it, or compares it with another.
 | **Extract a part**              | **Part**                        | A number, such as the year or the day of the week.                                            |
 | **Round a date**                | **Round to the**, **Direction** | The rounded date in the output format.                                                        |
 
-A date written without a zone, such as `2026-01-31 09:00`, is read as a time in the node's time zone. The time zone also decides the day a date falls on, where a day or a month starts, and the offset in the output.
+A date written without a zone, such as `2026-01-31 09:00`, is read as a time in the node's time zone. A date that does not exist, such as 31 February, fails the node. A time the clock skips when it moves forward is read as the same time after the change, and a time that happens twice when it moves back is read as the first one. The time zone also decides the day a date falls on, where a day or a month starts, and the offset in the output.
 
-Adding days, weeks, months or years keeps the time of day, even across a clock change. Adding a month to 31 January gives the last day of February. Seconds, minutes and hours are added as exact time.
+Adding days, weeks, months or years keeps the time of day, even across a clock change, and the time between two dates in days or weeks is counted the same way. Adding a month to 31 January gives the last day of February. Seconds, minutes and hours are added as exact time.
 
 Weeks start on Monday, and the day of the week runs from 1 for Monday to 7 for Sunday.
 
@@ -118,7 +118,7 @@ CSV has these settings:
 | **Read numbers, true and false as values** | **Yes**   | With **No**, every value stays text.                                            |
 | **Columns**                                | All       | For writing: the fields to write, in order.                                     |
 
-When reading, a column without a name is called `column_2` after its position, and a repeated name gets a number, as in `email_2`. Text with leading zeros, such as `007`, stays text. Empty lines are skipped. A CSV can have up to 100,000 rows.
+When reading, a column without a name is called `column_2` after its position, and a repeated name gets a number, as in `email_2`. Text stays text when a number could not hold it exactly, such as `007`, `1.50` or an id longer than 15 digits. Empty lines are skipped. A CSV can have up to 100,000 rows.
 
 When writing, the columns are every field found in the list, in the order they first appear. A value that is a list or an object is written as JSON.
 

@@ -100,7 +100,7 @@ Puts a list in order.
 
 Later fields break ties in earlier ones. With no fields, the items themselves are compared, which sorts a list of numbers or text.
 
-Numbers sort as numbers. Text sorts alphabetically, and a number inside text counts as a number, so `item 9` comes before `item 10`. Items without the field go last in both directions.
+Numbers sort as numbers, and so does text that holds a number, such as `"1.25"`. Other text sorts alphabetically, and a number inside text counts as a number, so `item 9` comes before `item 10`. Items without the field go last in both directions.
 
 ## Limit
 
@@ -121,7 +121,7 @@ Gathers values from many items into one object.
 | **Items**  |                   | An expression that gives a list. |
 | **Gather** | **Chosen fields** | Or **Whole items**.              |
 
-With **Chosen fields**, add one row per field. Each becomes a list of that field's values. The list is named after the field unless you give it a name:
+With **Chosen fields**, add one row per field. Each becomes a list of that field's values. The list is named after the field unless you give it a name. Two fields that end in the same name are named by their whole path, as in `user_id` and `order_id`:
 
 ```json
 { "emails": ["ada@example.com", "bo@example.com"], "total": [40, 15] }
@@ -152,7 +152,7 @@ Counts, sums or averages a list, as a whole or in groups.
 | **Join as text**         | The values as one text, with the separator between them.                |
 | **Collect as list**      | The values as a list.                                                   |
 
-Each result is named after the operation and the field, such as `sum_total` or `countUnique_customer_country`. A count with no field is named `count`.
+Each result is named after the operation and the field, such as `sum_total` or `countUnique_customer_country`. A count with no field is named `count`. When two names would be the same, a group field takes its whole path, as in `user_id` and `order_id`, and a repeated name gets a number, as in `sum_total_2`.
 
 Without **Group by**, the output is one object:
 

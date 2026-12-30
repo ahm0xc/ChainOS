@@ -2,7 +2,16 @@ import { resolveTemplate, textOf } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
 import type { ActionDefinition, PluginFiles } from "../contract.ts";
 import { isFileValue } from "../files.ts";
-import { capped, isRecord, lastOf, listOf, maxListItems, pathsOf, valueAt } from "./lists.ts";
+import {
+  capped,
+  isRecord,
+  listOf,
+  maxListItems,
+  namesOfPaths,
+  pathsOf,
+  uniqueNames,
+  valueAt,
+} from "./lists.ts";
 import { coreOutputs } from "./outputs.ts";
 import { done } from "./resolve.ts";
 import { coreConfigSchemas } from "./schemas.ts";
@@ -63,20 +72,18 @@ export function parseCsvRows(source: string, delimiter: string) {
 }
 
 function typedOf(cell: string): JsonValue {
-  if (numberPattern.test(cell)) return Number(cell);
+  if (numberPattern.test(cell)) {
+    const parsed = Number(cell);
+    const isExact = Number.isInteger(parsed) ? Number.isSafeInteger(parsed) : true;
+    return Number.isFinite(parsed) && isExact && String(parsed) === cell ? parsed : cell;
+  }
   if (cell === "true") return true;
   if (cell === "false") return false;
   return cell;
 }
 
 function headerNames(header: string[]) {
-  const seen = new Map<string, number>();
-  return header.map((raw, index) => {
-    const name = raw.trim() || `column_${index + 1}`;
-    const count = (seen.get(name) ?? 0) + 1;
-    seen.set(name, count);
-    return count === 1 ? name : `${name}_${count}`;
-  });
+  return uniqueNames(header.map((raw, index) => raw.trim() || `column_${index + 1}`));
 }
 
 export function csvToItems(
@@ -124,7 +131,9 @@ export function itemsToCsv(
   }
   const lines = items.map((item) => line(columns.map((column) => valueAt(item, column.path))));
   const header = line(
-    columns.map((column) => (options.columns.length > 0 ? lastOf(column.path) : column.name)),
+    options.columns.length > 0
+      ? uniqueNames(namesOfPaths(options.columns, "."))
+      : columns.map((column) => column.name),
   );
   return (options.hasHeader ? [header, ...lines] : lines).join("\n");
 }

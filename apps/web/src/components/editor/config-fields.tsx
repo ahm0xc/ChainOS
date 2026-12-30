@@ -394,6 +394,7 @@ function RowsField({
   columns,
   label,
   addLabel,
+  max,
   disabled,
   scope,
   onChange,
@@ -402,6 +403,7 @@ function RowsField({
   columns: RowColumn[];
   label: string;
   addLabel: string;
+  max: number;
   disabled: boolean;
   scope: ScopeSource | null;
   onChange: (rows: Row[]) => void;
@@ -489,7 +491,7 @@ function RowsField({
         variant="secondary"
         size="sm"
         className="self-start"
-        disabled={disabled || rows.length >= 20}
+        disabled={disabled || rows.length >= max}
         onClick={() => onChange([...rows, emptyRowOf(columns)])}
       >
         <AddIcon data-icon="inline-start" />
@@ -708,6 +710,7 @@ export function ConfigField({
         columns={spec.columns}
         label={spec.label}
         addLabel={spec.addLabel}
+        max={spec.max}
         disabled={disabled}
         scope={scope}
         onChange={set}

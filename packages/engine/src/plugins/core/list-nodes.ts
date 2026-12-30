@@ -2,11 +2,10 @@ import { resolveTemplate, textOf } from "../../expressions.ts";
 import type { JsonValue } from "../../graph.ts";
 import type { ActionDefinition, FieldSpec } from "../contract.ts";
 import {
-  aggregateKeyOf,
+  aggregateKeysOf,
   capped,
   compareValues,
   isRecord,
-  lastOf,
   listOrEmpty,
   matchKeyOf,
   matchesCondition,
@@ -16,7 +15,7 @@ import {
   pick,
   resolveList,
   stableJson,
-  summaryKeyOf,
+  summaryKeysOf,
   valueAt,
   withValueAt,
   withoutValueAt,
@@ -195,19 +194,20 @@ function summarized(
   summaries: { field: string; operation: SummaryOperation }[],
   separator: string,
 ): JsonValue {
+  const keys = summaryKeysOf(groupPaths, summaries);
   const rowOf = (group: JsonValue[], head: [string, JsonValue][]) =>
     Object.fromEntries([
       ...head,
-      ...summaries.map((summary): [string, JsonValue] => [
-        summaryKeyOf(summary),
+      ...summaries.map((summary, index): [string, JsonValue] => [
+        keys.summaries[index]!,
         summaryOf(group, summary, separator),
       ]),
     ]);
   if (groupPaths.length === 0) return rowOf(items, []);
   const groups = new Map<string, { head: [string, JsonValue][]; items: JsonValue[] }>();
   for (const item of items) {
-    const head = groupPaths.map((path): [string, JsonValue] => [
-      lastOf(path),
+    const head = groupPaths.map((path, index): [string, JsonValue] => [
+      keys.groups[index]!,
       valueAt(item, path) ?? null,
     ]);
     const key = stableJson(head.map(([, value]) => value));
@@ -455,6 +455,7 @@ const filter: CoreAction<"filter"> = {
     {
       kind: "rows",
       name: "conditions",
+      max: 20,
       label: "Conditions",
       addLabel: "Add condition",
       help: "Name a field of each item, such as status or customer.email. Leave the field empty to test the item itself.",
@@ -509,6 +510,7 @@ const sort: CoreAction<"sort"> = {
     {
       kind: "rows",
       name: "by",
+      max: 10,
       label: "Sort by",
       addLabel: "Add field",
       help: "Later fields break ties in earlier ones. With no fields, the items themselves are compared.",
@@ -616,6 +618,7 @@ const aggregate: CoreAction<"aggregate"> = {
     {
       kind: "rows",
       name: "fields",
+      max: 20,
       label: "Fields",
       addLabel: "Add field",
       help: "Each field becomes one list of its values. Name the list, or leave the name empty to use the field name.",
@@ -666,7 +669,8 @@ const aggregate: CoreAction<"aggregate"> = {
     }
     const rows = config.fields.filter((row) => pathOf(row.field).length > 0);
     if (rows.length === 0) throw new Error("Add at least one field to gather.");
-    const gathered = rows.map((row): [string, JsonValue] => {
+    const keys = aggregateKeysOf(rows);
+    const gathered = rows.map((row, index): [string, JsonValue] => {
       const path = pathOf(row.field);
       const values: JsonValue[] = [];
       for (const item of items) {
@@ -674,12 +678,13 @@ const aggregate: CoreAction<"aggregate"> = {
         if (value === undefined || value === null) {
           if (config.keepMissing === "yes") values.push(null);
         } else if (config.mergeLists === "yes" && Array.isArray(value)) {
-          values.push(...value);
+          for (const inner of value) values.push(inner);
         } else {
           values.push(value);
         }
+        capped(values, "A gathered list");
       }
-      return [aggregateKeyOf(row), values];
+      return [keys[index]!, values];
     });
     return done(Object.fromEntries(gathered));
   },
@@ -710,6 +715,7 @@ const summarize: CoreAction<"summarize"> = {
     {
       kind: "rows",
       name: "summaries",
+      max: 20,
       label: "Summaries",
       addLabel: "Add summary",
       help: "Each value is named after the operation and the field, such as sum_amount. Count with no field counts the items.",

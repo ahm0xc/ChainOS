@@ -42,7 +42,7 @@ export type FieldSpec =
     })
   | (FieldBase & { kind: "pairs"; keyPlaceholder: string; valuePlaceholder: string })
   | (FieldBase & { kind: "cases" })
-  | (FieldBase & { kind: "rows"; columns: RowColumn[]; addLabel: string })
+  | (FieldBase & { kind: "rows"; columns: RowColumn[]; addLabel: string; max: number })
   | (FieldBase & { kind: "formFields" })
   | (FieldBase & { kind: "workflow" })
   | (FieldBase & { kind: "timezone" })

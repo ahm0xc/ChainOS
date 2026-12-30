@@ -922,3 +922,217 @@ describe("Crypto", () => {
     );
   });
 });
+
+describe("Convert keeps values it cannot hold exactly", () => {
+  test("leaves long ids and numbers that do not round-trip as text", async () => {
+    const text = "id,v,w,x\n1234567890123456789,1e999,1.50,12.5";
+    expect(await outputOf("convert", { text })).toEqual([
+      { id: "1234567890123456789", v: "1e999", w: "1.50", x: 12.5 },
+    ]);
+  });
+
+  test("keeps every column when names repeat or clash", async () => {
+    expect(await outputOf("convert", { text: "a,a,a_2\n1,2,3" })).toEqual([
+      { a: 1, a_2: 2, a_2_2: 3 },
+    ]);
+    expect(
+      await outputOf(
+        "convert",
+        { operation: "itemsToCsv", data: "{{ trigger }}", columns: "user.id, order.id, total" },
+        [{ user: { id: 1 }, order: { id: 2 }, total: 3 }],
+      ),
+    ).toBe("user.id,order.id,total\n1,2,3");
+  });
+});
+
+describe("Date & Time around clock changes", () => {
+  const zone = { timezone: "America/New_York" };
+
+  test("counts days and weeks the way they are added", async () => {
+    const between = (date: string, endDate: string, unit: string) =>
+      outputOf("date_time", { ...zone, operation: "difference", date, endDate, unit });
+    expect(await between("2026-03-08 00:00", "2026-03-09 00:00", "days")).toBe(1);
+    expect(await between("2026-03-02 00:00", "2026-03-09 00:00", "weeks")).toBe(1);
+    expect(await between("2026-03-09 00:00", "2026-03-08 00:00", "days")).toBe(-1);
+    expect(await between("2026-03-08 00:00", "2026-03-08 23:59", "days")).toBe(0);
+    expect(await between("2026-03-08 00:00", "2026-03-09 00:00", "hours")).toBe(23);
+  });
+
+  test("rounds to the minute and hour inside the repeated hour", async () => {
+    const round = (date: string, roundTo: string, roundMode: string) =>
+      outputOf("date_time", { ...zone, operation: "round", date, roundTo, roundMode });
+    const second = "2026-11-01T01:30:30-05:00";
+    expect(await round(second, "minute", "up")).toBe("2026-11-01T01:31:00.000-05:00");
+    expect(await round(second, "minute", "down")).toBe("2026-11-01T01:30:00.000-05:00");
+    expect(await round(second, "hour", "down")).toBe("2026-11-01T01:00:00.000-05:00");
+    expect(await round("2026-11-01T01:30:30-04:00", "hour", "up")).toBe(
+      "2026-11-01T01:00:00.000-05:00",
+    );
+    expect(
+      await outputOf("date_time", {
+        timezone: "Asia/Kolkata",
+        operation: "round",
+        date: "2026-01-01T10:40:00+05:30",
+        roundTo: "hour",
+      }),
+    ).toBe("2026-01-01T10:00:00.000+05:30");
+  });
+
+  test("moves a time the clock skips forward and reads a repeated time as the first", async () => {
+    expect(await outputOf("date_time", { ...zone, date: "2026-03-08 02:30" })).toBe(
+      "2026-03-08T03:30:00.000-04:00",
+    );
+    expect(
+      await outputOf("date_time", { timezone: "Europe/Berlin", date: "2026-03-29 02:30" }),
+    ).toBe("2026-03-29T03:30:00.000+02:00");
+    expect(await outputOf("date_time", { ...zone, date: "2026-11-01 01:30" })).toBe(
+      "2026-11-01T01:30:00.000-04:00",
+    );
+    expect(
+      await outputOf("date_time", { timezone: "Europe/Berlin", date: "2026-10-25 02:30" }),
+    ).toBe("2026-10-25T02:30:00.000+02:00");
+  });
+});
+
+describe("Date & Time reads dates the same on every server", () => {
+  const hostZone = process.env.TZ;
+  const tokyo = (date: string) => outputOf("date_time", { timezone: "Asia/Tokyo", date });
+
+  test("reads text without a zone in the node's time zone", async () => {
+    for (const zone of ["UTC", "America/Los_Angeles"]) {
+      process.env.TZ = zone;
+      expect(await tokyo("2026-01-31T09:00:00.123456")).toBe("2026-01-31T09:00:00.123+09:00");
+      expect(await tokyo("Jan 31 2026 09:00")).toBe("2026-01-31T09:00:00.000+09:00");
+      expect(await tokyo("2026/01/31 09:00")).toBe("2026-01-31T09:00:00.000+09:00");
+    }
+    process.env.TZ = hostZone;
+  });
+
+  test("keeps a zone that is written", async () => {
+    expect(await tokyo("2026-01-31T09:00:00.123456789Z")).toBe("2026-01-31T18:00:00.123+09:00");
+    expect(await tokyo("2026-01-31 09:00:00+0200")).toBe("2026-01-31T16:00:00.000+09:00");
+    expect(await tokyo("Sat, 31 Jan 2026 09:00:00 GMT")).toBe("2026-01-31T18:00:00.000+09:00");
+  });
+
+  test("fails on a date that does not exist or is out of range", async () => {
+    expect(await errorOf("date_time", { date: "2026-02-31" })).toContain("Date is not a date");
+    expect(await errorOf("date_time", { date: "2026-13-01" })).toContain("Date is not a date");
+    expect(await errorOf("date_time", { date: "2026-01-01 24:00" })).toContain(
+      "Date is not a date",
+    );
+    expect(await outputOf("date_time", { date: "2024-02-29", format: "date" })).toBe("2024-02-29");
+    for (const unit of ["years", "days", "seconds"]) {
+      expect(
+        await errorOf("date_time", { operation: "add", date: "2026-01-01", amount: "1e15", unit }),
+      ).toBe("The date is outside the range this node can work with.");
+    }
+    expect(await errorOf("date_time", { date: "{{ 1e300 }}" })).toBe(
+      "The date is outside the range this node can work with.",
+    );
+  });
+});
+
+describe("Sort compares numbers written as text by value", () => {
+  test("orders decimals and negatives", async () => {
+    const items = "{{ trigger }}";
+    expect(await outputOf("sort", { items }, ["1.5", "1.25", "10", "9"])).toEqual([
+      "1.25",
+      "1.5",
+      "9",
+      "10",
+    ]);
+    expect(await outputOf("sort", { items }, ["-5", "-10", "3"])).toEqual(["-10", "-5", "3"]);
+  });
+});
+
+describe("rows fields", () => {
+  test("allow exactly as many rows as the schema does", () => {
+    for (const type of ["filter", "sort", "aggregate", "summarize"]) {
+      const definition = nodeOf(type)!;
+      for (const field of definition.fields) {
+        if (field.kind !== "rows") continue;
+        const rows = (count: number) => ({
+          [field.name]: Array.from({ length: count }, () => ({})),
+        });
+        expect(definition.config.safeParse(rows(field.max)).success).toBe(true);
+        expect(definition.config.safeParse(rows(field.max + 1)).success).toBe(false);
+      }
+    }
+  });
+});
+
+describe("output names that would clash", () => {
+  const items = "{{ trigger }}";
+  const rows: JsonValue[] = [
+    { user: { id: 1 }, order: { id: 10 }, id: 5 },
+    { user: { id: 1 }, order: { id: 11 }, id: 6 },
+  ];
+
+  test("Summarize names groups by their whole path", async () => {
+    const config = {
+      items,
+      groupBy: "user.id, order.id",
+      summaries: [
+        { operation: "count", field: "" },
+        { operation: "sum", field: "id" },
+        { operation: "sum", field: "id" },
+      ],
+    };
+    expect(await outputOf("summarize", config, rows)).toEqual([
+      { user_id: 1, order_id: 10, count: 1, sum_id: 5, sum_id_2: 5 },
+      { user_id: 1, order_id: 11, count: 1, sum_id: 6, sum_id_2: 6 },
+    ]);
+    expect(Object.keys(outputShapeOf("summarize", config).items?.fields ?? {})).toEqual([
+      "user_id",
+      "order_id",
+      "count",
+      "sum_id",
+      "sum_id_2",
+    ]);
+  });
+
+  test("Aggregate keeps a list for every field", async () => {
+    const config = {
+      items,
+      fields: [
+        { field: "user.id", as: "" },
+        { field: "order.id", as: "" },
+        { field: "id", as: "user_id" },
+      ],
+    };
+    expect(await outputOf("aggregate", config, rows)).toEqual({
+      user_id: [1, 1],
+      order_id: [10, 11],
+      user_id_2: [5, 6],
+    });
+    expect(Object.keys(outputShapeOf("aggregate", config).fields ?? {})).toEqual([
+      "user_id",
+      "order_id",
+      "user_id_2",
+    ]);
+  });
+});
+
+describe("Aggregate with very large lists", () => {
+  test("flattens a long inner list", async () => {
+    const result = await run(
+      "aggregate",
+      { items: "{{ nodes.big }}", fields: [{ field: "tags" }], mergeLists: "yes" },
+      null,
+      { big: [{ tags: Array.from({ length: 90_000 }, () => 1) }] },
+    );
+    expect(result.error).toBeNull();
+    expect((result.output as { tags: JsonValue[] }).tags).toHaveLength(90_000);
+  });
+
+  test("stops at the list limit", async () => {
+    const inner = Array.from({ length: 60_000 }, () => 1);
+    const result = await run(
+      "aggregate",
+      { items: "{{ nodes.big }}", fields: [{ field: "tags" }], mergeLists: "yes" },
+      null,
+      { big: [{ tags: inner }, { tags: inner }] },
+    );
+    expect(result.error).toContain("at most 100000");
+  });
+});

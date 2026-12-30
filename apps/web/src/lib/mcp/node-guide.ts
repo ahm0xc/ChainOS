@@ -69,6 +69,7 @@ export function nodeTypeGuide(installedPlugins: InstalledPluginRef[]) {
       example: field.placeholder,
       onlyWhen: field.showWhen,
       options: field.kind === "select" ? field.options.map((option) => option.value) : undefined,
+      maxRows: field.kind === "rows" ? field.max : undefined,
       columns:
         field.kind === "rows"
           ? field.columns.map((column) => ({
