@@ -4,9 +4,13 @@ import {
   errorModes,
   graphNodeSchema,
   jsonSchema,
+  maxNodeTries,
+  maxRetryWaitMs,
   nodeKeyPattern,
   noteTextMax,
   renameKeyReferences,
+  retryBackoffs,
+  retryOnModes,
   sectionTitleMax,
 } from "@repo/engine/graph";
 import type {
@@ -59,9 +63,49 @@ const configInput = z
   .describe("Node settings. See list_node_types for the fields each node type takes.");
 
 const positionInput = z.object({ x: z.number(), y: z.number() });
-const retryInput = graphNodeSchema.shape.retry
-  .unwrap()
-  .describe("Try the node again when it fails: maxTries 2-5, waitMs 0-5000 between tries.");
+const retryInput = z
+  .object({
+    maxTries: z
+      .number()
+      .int()
+      .min(2)
+      .max(maxNodeTries)
+      .default(3)
+      .describe(`Tries in all, counting the first: 2-${maxNodeTries}.`),
+    waitMs: z
+      .number()
+      .int()
+      .min(0)
+      .max(maxRetryWaitMs)
+      .default(1000)
+      .describe("The wait before the second try, in milliseconds, up to 24 hours."),
+    backoff: z
+      .enum(retryBackoffs)
+      .default("exponential")
+      .describe(
+        "fixed waits waitMs each time, linear waits waitMs times the number of failed tries, exponential doubles the wait each time.",
+      ),
+    maxWaitMs: z
+      .number()
+      .int()
+      .min(0)
+      .max(maxRetryWaitMs)
+      .optional()
+      .describe("The longest a single wait may grow to. Leave out for 24 hours."),
+    jitter: z
+      .boolean()
+      .default(true)
+      .describe("Wait a random time between half and all of each wait."),
+    on: z
+      .enum(retryOnModes)
+      .default("transient")
+      .describe(
+        "transient retries network errors, timeouts, 408, 425, 429 and 5xx, and fails at once on other 4xx and errors a retry cannot fix. rejected retries only failures where the service turned the request away (429, 503, 408, 425, refused connections), for actions that must not happen twice such as sending email or charging a card. any retries every error.",
+      ),
+  })
+  .describe(
+    "Try the node again when it fails. A Retry-After or rate limit header longer than the wait is waited for instead. Waits over a minute pause the run, like a long Wait node.",
+  );
 const timeoutInput = graphNodeSchema.shape.timeoutMs
   .unwrap()
   .describe("Fail the node when it runs longer than this many milliseconds (1000-3600000).");

@@ -1,9 +1,19 @@
-import { defaultHandle, errorHandle } from "./graph.ts";
+import { defaultHandle, errorHandle, maxRetryWaitMs } from "./graph.ts";
 import type { GraphEdge, GraphNode, JsonValue } from "./graph.ts";
 import { createNodeRunner, isCoreLoop, messageOf, todayOf } from "./node-runner.ts";
 import type { NodePause, ToolArgs } from "./node-runner.ts";
 import type { NodeResult, NodeToolResult } from "./plugins/contract.ts";
 import { registry as builtInRegistry } from "./plugins/registry.ts";
+import {
+  durationTextOf,
+  failureOf,
+  mayWaitLonger,
+  nextWaitOf,
+  notRetriedReasonOf,
+  retryPolicyOf,
+  withFailure,
+} from "./retry.ts";
+import type { Failure, FailureObserver } from "./retry.ts";
 import { createNodeTools, toolNodeIdsOf } from "./tools.ts";
 import type {
   ExecuteOptions,
@@ -11,6 +21,7 @@ import type {
   JournalEntry,
   PendingWait,
   RunJournal,
+  StepAttempt,
   StepRecord,
   ToolApproval,
   WaitRequest,
@@ -210,10 +221,12 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
   const { redactor } = runner;
   const resume = options.resume ?? null;
   // Only runs that can pause keep every node result, so other runs hold no more memory than before.
-  const journaling = graph.nodes.some(
-    (node) =>
-      registry.nodeOf(node.type)?.suspends || (node.needsApproval && toolNodeIds.has(node.id)),
-  );
+  const journaling = graph.nodes.some((node) => {
+    if (registry.nodeOf(node.type)?.suspends) return true;
+    if (toolNodeIds.has(node.id)) return node.needsApproval === true;
+    const policy = retryPolicyOf(node.retry);
+    return policy !== null && mayWaitLonger(policy, limits.inlineWaitMs);
+  });
   // Branches run side by side, so a result is filed under the node's place in the graph, not the order it ran in.
   const journal: RunJournal = resume?.journal ?? {
     entries: {},
@@ -296,22 +309,78 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     return !signal.aborted;
   }
 
+  type Attempt = (nodeSignal: AbortSignal, observe: FailureObserver) => Promise<NodeResult>;
+
+  function lastTryError(error: unknown, tries: number) {
+    return tries > 1 ? new Error(`${messageOf(error)} (failed after ${tries} tries)`) : error;
+  }
+
+  // Each try is noted in attempts, which the step keeps. A wait longer than a pause in memory saves
+  // the run and frees its place, and the run comes back to the next try, as a Wait node does.
   async function withRetries(
     node: GraphNode,
-    attempt: (nodeSignal: AbortSignal) => Promise<NodeResult>,
+    attempts: StepAttempt[],
+    canPause: boolean,
+    attempt: Attempt,
   ): Promise<NodeResult> {
-    const maxTries = node.retry?.maxTries ?? 1;
-    for (let tries = 1; ; tries++) {
+    const policy = retryPolicyOf(node.retry);
+    if (!policy) return withTimeout(node, (nodeSignal) => attempt(nodeSignal, () => undefined));
+    for (;;) {
+      let lastRequest: Failure | null = null;
+      const startedAt = Date.now();
       try {
-        return await withTimeout(node, attempt);
+        const result = await withTimeout(node, (nodeSignal) =>
+          attempt(nodeSignal, (failure) => {
+            lastRequest = failure;
+          }),
+        );
+        if (attempts.length > 0) attempts.push({ startedAt, finishedAt: Date.now(), error: null });
+        return result;
       } catch (error) {
-        if (tries >= maxTries || !isRetryable(error)) {
-          if (tries > 1 && isRetryable(error)) {
-            throw new Error(`${messageOf(error)} (failed after ${tries} tries)`);
-          }
-          throw error;
+        if (!isRetryable(error)) throw error;
+        const tries = attempts.length + 1;
+        const failure = failureOf(error, lastRequest);
+        const tried = { startedAt, finishedAt: Date.now(), error: redactor.text(messageOf(error)) };
+        const notRetried = notRetriedReasonOf(policy, failure);
+        if (notRetried) {
+          attempts.push({ ...tried, notRetried });
+          throw lastTryError(error, tries);
         }
-        await sleep(node.retry?.waitMs ?? 0, signal);
+        if (tries >= policy.maxTries) {
+          attempts.push(tried);
+          throw lastTryError(error, tries);
+        }
+        const { waitMs, retryAfter } = nextWaitOf(policy, tries, failure);
+        const asked = retryAfter ? { retryAfter: true } : {};
+        if (waitMs > maxRetryWaitMs) {
+          attempts.push({
+            ...tried,
+            ...asked,
+            notRetried: `Not retried, because the service asked to wait ${durationTextOf(waitMs)}, which is longer than a retry can wait.`,
+          });
+          throw lastTryError(error, tries);
+        }
+        if (waitMs > limits.inlineWaitMs && !canPause) {
+          attempts.push({
+            ...tried,
+            ...asked,
+            notRetried: `Not retried, because the next try was due in ${durationTextOf(waitMs)}, and a node an agent uses as a tool waits ${durationTextOf(limits.inlineWaitMs)} at most.`,
+          });
+          throw lastTryError(error, tries);
+        }
+        attempts.push({ ...tried, waitMs, ...asked });
+        if (waitMs > limits.inlineWaitMs) {
+          throw suspensionOf(
+            {
+              kind: "retry",
+              until: Date.now() + waitMs,
+              maxTries: policy.maxTries,
+              attempts: [...attempts],
+            },
+            null,
+          );
+        }
+        await sleep(waitMs, signal);
         throwIfAborted();
       }
     }
@@ -325,8 +394,9 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     const timeout = new AbortController();
     const nodeSignal = AbortSignal.any([signal, timeout.signal]);
     const seconds = node.timeoutMs / 1000;
-    const timedOut = new Error(
-      `The node timed out after ${seconds} ${seconds === 1 ? "second" : "seconds"}.`,
+    const timedOut = withFailure(
+      new Error(`The node timed out after ${seconds} ${seconds === 1 ? "second" : "seconds"}.`),
+      { kind: "transient", reason: "a timeout", retryAfterMs: null },
     );
     let timer: ReturnType<typeof setTimeout> | undefined;
     const expiry = new Promise<never>((_resolve, reject) => {
@@ -429,11 +499,15 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     const known = resumed?.wait ?? parked ?? journal.loops[key];
     const startedAt = known?.startedAt ?? Date.now();
     const stepSeq = known?.seq ?? seq++;
+    const attempts: StepAttempt[] = [...((resumed?.wait ?? parked)?.attempts ?? [])];
+    // After a retry wait the node starts a new try, so it is not told it was resumed.
+    const ownResume = resumed?.wait.request.kind === "retry" ? null : resumed;
     let input: JsonValue = null;
     const setInput = (value: JsonValue) => {
       input = value;
     };
     const approved = approval ? { approval } : {};
+    const tried = () => (attempts.length > 0 ? { attempts } : {});
     try {
       if (parked) throw suspensionOf(parked.request, parked.state);
       const definition = runner.definitionOf(node);
@@ -449,8 +523,8 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
       // The node kept the results of its earlier tool calls in what it saved, and it numbers the next ones from zero again.
       if (resumed && tools.length > 0) forgetToolCalls(key);
       const pause: NodePause = {
-        resumed: resumed
-          ? { payload: resumed.payload, state: resumed.wait.state, startedAt }
+        resumed: ownResume
+          ? { payload: ownResume.payload, state: ownResume.wait.state, startedAt }
           : null,
         suspend: (request, state = null) => {
           if (toolArgs && request.kind === "approval") {
@@ -467,12 +541,13 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
       };
       const result = isCoreLoop(node, definition)
         ? await runLoop(node, loopValue, setInput, key, { seq: stepSeq, startedAt })
-        : await withRetries(node, (nodeSignal) =>
+        : await withRetries(node, attempts, journaling && !toolArgs, (nodeSignal, observe) =>
             runner.runDefinition(node, definition, loopValue, setInput, {
               pause,
               tools,
               toolArgs,
               nodeSignal,
+              observe,
             }),
           );
       const handles = result.handles ?? [defaultHandle];
@@ -488,6 +563,7 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
         startedAt,
         finishedAt: Date.now(),
         ...approved,
+        ...tried(),
       });
       throwIfAborted();
       return { handles, output: result.output };
@@ -504,6 +580,7 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
           startedAt,
           request: recordedRequest(error.request),
           state: error.state,
+          ...tried(),
         };
         // A run waits for one thing at a time. A second node that pauses is kept and pauses again once the first is done.
         if (pending) journal.parked[key] = wait;
@@ -525,6 +602,7 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
         startedAt,
         finishedAt: Date.now(),
         ...approved,
+        ...tried(),
       });
       if (node.onError === "stop") throw nodeFailure(message, node.id);
       const handles = [node.onError === "errorOutput" ? errorHandle : defaultHandle];

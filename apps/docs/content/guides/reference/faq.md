@@ -37,7 +37,7 @@ When the server comes back, a workflow that missed its time runs once, not once 
 
 ### Can I retry a failed run?
 
-Not from the run view yet. The HTTP Request node can retry by itself, and you can run a draft again from the editor. See [Errors](/guides/workflows/errors/#retries).
+Yes. **Replay** in the [run view](/guides/workflows/runs/#replay-a-run) runs it again with the same trigger data. To have a node try again by itself when it fails, turn on **Retry on fail** in its settings. See [Retries](/guides/workflows/errors/#retries).
 
 ### Can a workflow call a service on my own network?
 

@@ -69,7 +69,7 @@ export async function saveWait(
   if (state.length > maxCheckpointBytes) {
     return {
       error:
-        "The run holds more than 5 MB of step results, which is too much to pause. Keep less data in the steps before the Wait.",
+        "The run holds more than 5 MB of step results, which is too much to pause. Keep less data in the steps before the node that paused.",
     };
   }
   const values = {
@@ -192,7 +192,7 @@ export async function resumeDueWaits(now = new Date()) {
     .limit(batchSize);
   let resumed = 0;
   for (const row of due) {
-    const resumedBy = row.wait.kind === "time" ? "time" : "timeout";
+    const resumedBy = row.wait.kind === "time" || row.wait.kind === "retry" ? "time" : "timeout";
     if (await resumeRun(row.id, { resumedBy })) resumed++;
   }
   return { resumed, more: due.length === batchSize };

@@ -34,9 +34,10 @@ Open a run to see it on a read-only copy of the canvas. The view updates live wh
 - Each node shows whether it passed, failed or did not run.
 - The **Steps** list shows the nodes in the order they ran, with how long each took.
 - Select a step to see its input and its output.
+- A step that took more than one [try](/guides/workflows/errors/#retries) shows how many, such as **3 tries**. Selecting it lists each try with its error, its duration and the wait before the next one.
 - With nothing selected, the panel shows the trigger input and, for a failed run, the error.
 
-A waiting run shows what it is waiting for, with the address to call or the form to open. **Resume now** carries on without waiting.
+A waiting run shows what it is waiting for, with the address to call or the form to open. **Resume now** carries on without waiting. A run waiting to [retry a node](/guides/workflows/errors/#long-waits) shows each try so far and when the next one starts, with **Try again now**.
 
 A run that waits for a person to approve an [AI Agent tool call](/plugins/ai-agent/#ask-for-approval) shows the tool and the arguments the agent chose, with **Approve** and **Reject**. Afterwards the tool's step shows who decided, what they decided and when.
 

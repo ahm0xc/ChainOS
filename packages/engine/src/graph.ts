@@ -24,14 +24,30 @@ export type JsonValue =
 
 export const jsonSchema: z.ZodType<JsonValue> = z.json();
 
-export const maxNodeTries = 5;
-export const maxRetryWaitMs = 5000;
+export const maxNodeTries = 10;
+export const maxRetryWaitMs = 24 * 60 * 60_000;
 export const minNodeTimeoutMs = 1000;
 export const maxNodeTimeoutMs = 60 * 60_000;
 
+export const retryBackoffs = ["fixed", "linear", "exponential"] as const;
+
+export type RetryBackoff = (typeof retryBackoffs)[number];
+
+// transient: network errors, timeouts, 408, 425, 429 and 5xx. rejected: only failures where the
+// service turned the request away before acting on it, for actions that must not happen twice.
+export const retryOnModes = ["transient", "rejected", "any"] as const;
+
+export type RetryOn = (typeof retryOnModes)[number];
+
+// Settings saved before backoff existed have no on. They keep retrying every error after the same
+// wait, without Retry-After, and the HTTP retries of the node's own requests still apply.
 export const nodeRetrySchema = z.object({
   maxTries: z.number().int().min(2).max(maxNodeTries).default(3),
   waitMs: z.number().int().min(0).max(maxRetryWaitMs).default(1000),
+  backoff: z.enum(retryBackoffs).optional(),
+  maxWaitMs: z.number().int().min(0).max(maxRetryWaitMs).optional(),
+  jitter: z.boolean().optional(),
+  on: z.enum(retryOnModes).optional(),
 });
 
 export type NodeRetry = z.infer<typeof nodeRetrySchema>;
@@ -165,9 +181,7 @@ export function canonicalGraphJson(graph: WorkflowGraph) {
       position: { x: node.position.x, y: node.position.y },
       config: sortKeysDeep(node.config),
       onError: node.onError,
-      ...(node.retry
-        ? { retry: { maxTries: node.retry.maxTries, waitMs: node.retry.waitMs } }
-        : {}),
+      ...(node.retry ? { retry: canonicalRetryOf(node.retry) } : {}),
       ...(node.timeoutMs === undefined ? {} : { timeoutMs: node.timeoutMs }),
       ...(node.needsApproval ? { needsApproval: true } : {}),
     }));
@@ -191,6 +205,18 @@ export function canonicalGraphJson(graph: WorkflowGraph) {
     }));
   // Annotations are left out when there are none so graphs saved before they existed keep their hash.
   return JSON.stringify(annotations.length > 0 ? { nodes, edges, annotations } : { nodes, edges });
+}
+
+// Fields that are not set are left out so nodes saved before they existed keep their hash.
+function canonicalRetryOf(retry: NodeRetry) {
+  return {
+    maxTries: retry.maxTries,
+    waitMs: retry.waitMs,
+    ...(retry.backoff === undefined ? {} : { backoff: retry.backoff }),
+    ...(retry.maxWaitMs === undefined ? {} : { maxWaitMs: retry.maxWaitMs }),
+    ...(retry.jitter === undefined ? {} : { jitter: retry.jitter }),
+    ...(retry.on === undefined ? {} : { on: retry.on }),
+  };
 }
 
 function annotationContentOf(annotation: GraphAnnotation) {

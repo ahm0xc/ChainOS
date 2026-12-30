@@ -222,6 +222,7 @@ async function executeSegment(row: RunRow, parent?: RunContext): Promise<RunOutc
             startedAt: new Date(step.startedAt),
             finishedAt: new Date(step.finishedAt),
             approval: step.approval ?? null,
+            attempts: step.attempts ?? null,
           },
           input.bytes + output.bytes,
         );

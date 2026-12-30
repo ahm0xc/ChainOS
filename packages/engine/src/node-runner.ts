@@ -16,6 +16,8 @@ import { coreConfigSchemas } from "./plugins/core/schemas.ts";
 import { installedPluginField } from "./plugins/registry.ts";
 import type { RegisteredNode, Registry } from "./plugins/registry.ts";
 import { createRedactor, secretValuesOf, sensitiveValuesOf } from "./redact.ts";
+import { shouldReplaceHttpRetries } from "./retry.ts";
+import type { FailureObserver } from "./retry.ts";
 import { createSandbox } from "./sandbox.ts";
 import type { Sandbox } from "./sandbox.ts";
 import { dayIn, isTimeZone } from "./schedule.ts";
@@ -45,6 +47,7 @@ export type NodeExtras = {
   tools?: NodeTool[];
   toolArgs?: ToolArgs | null;
   nodeSignal?: AbortSignal;
+  observe?: FailureObserver;
 };
 
 export function messageOf(error: unknown) {
@@ -239,7 +242,7 @@ export function createNodeRunner(options: NodeRunnerOptions) {
     setInput: (input: JsonValue) => void,
     extras: NodeExtras = {},
   ): Promise<NodeResult> {
-    const { pause, tools = [], toolArgs = null, nodeSignal } = extras;
+    const { pause, tools = [], toolArgs = null, nodeSignal, observe } = extras;
     if (definition.isTrigger) {
       setInput(null);
       const continues = definition.trigger?.webhook?.continues?.(options.triggerPayload) ?? true;
@@ -257,6 +260,8 @@ export function createNodeRunner(options: NodeRunnerOptions) {
         host,
         limits,
         signal: nodeSignal ?? signal,
+        observe,
+        singleTry: shouldReplaceHttpRetries(node.retry),
       }),
       node,
       config,

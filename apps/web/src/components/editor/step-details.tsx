@@ -12,7 +12,7 @@ import {
 } from "~/components/ui/code-block";
 import { useHighlightedCode } from "~/hooks/use-highlighted-code";
 import { formatDateTime, formatDuration } from "~/lib/format";
-import type { StepApproval, StepView } from "~/lib/runs/types";
+import type { StepApproval, StepAttempt, StepView } from "~/lib/runs/types";
 
 const highlightLimit = 20_000;
 const displayLimit = 200_000;
@@ -90,23 +90,85 @@ function ApprovalNote({ approval }: { approval: StepApproval }) {
   );
 }
 
+function waitNoteOf(attempt: StepAttempt) {
+  if (attempt.waitMs === null) return null;
+  const wait = formatDuration(attempt.waitMs);
+  return attempt.retryAfter
+    ? `Waited ${wait} before the next try, as the service asked.`
+    : `Waited ${wait} before the next try.`;
+}
+
+export function AttemptList({ attempts }: { attempts: StepAttempt[] }) {
+  return (
+    <ol className="border-edge-card bg-surface-card divide-edge-card flex flex-col divide-y-[0.5px] rounded-[10px] border-[0.5px]">
+      {attempts.map((attempt, index) => {
+        const waitNote = waitNoteOf(attempt);
+        return (
+          <li key={index} className="flex flex-col gap-0.5 px-3 py-2.5">
+            <div className="text-fg-muted flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px]/4">
+              <span className="text-fg-primary text-[13px]/5 font-medium tracking-[-0.01em]">
+                Try {index + 1}
+              </span>
+              <Badge variant={attempt.error === null ? "success" : "destructive"}>
+                {attempt.error === null ? "Succeeded" : "Failed"}
+              </Badge>
+              <span className="tabular-nums">
+                {formatDuration(attempt.finishedAt - attempt.startedAt)}
+              </span>
+              <span className="tabular-nums">{formatDateTime(attempt.startedAt)}</span>
+            </div>
+            {attempt.error ? (
+              <span className="text-fg-secondary text-[13px]/5 tracking-[-0.005em] break-words">
+                {attempt.error}
+              </span>
+            ) : null}
+            {waitNote ? (
+              <span className="text-fg-tertiary text-[12.5px]/[18px] tracking-[-0.005em]">
+                {waitNote}
+              </span>
+            ) : null}
+            {attempt.notRetried ? (
+              <span className="text-fg-tertiary text-[12.5px]/[18px] tracking-[-0.005em]">
+                {attempt.notRetried}
+              </span>
+            ) : null}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+export function triesOf(step: StepView) {
+  return step.attempts?.length ?? 0;
+}
+
+function triesLabelOf(step: StepView) {
+  const tries = triesOf(step);
+  if (tries < 2) return null;
+  return step.status === "success" ? `Worked on try ${tries}` : `Failed ${tries} tries`;
+}
+
 function statusLabelOf(step: StepView) {
   if (step.approval?.decision === "rejected") return "Rejected";
   return step.status === "success" ? "Succeeded" : "Failed";
 }
 
 export function StepDetails({ step }: { step: StepView }) {
+  const tries = triesLabelOf(step);
   return (
     <div className="flex flex-col gap-3">
       <div className="text-fg-muted flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px]/4">
         <Badge variant={step.status === "success" ? "success" : "destructive"}>
           {statusLabelOf(step)}
         </Badge>
+        {tries ? <Badge variant="warning">{tries}</Badge> : null}
         <span className="tabular-nums">{formatDuration(step.finishedAt - step.startedAt)}</span>
         <span className="tabular-nums">{formatDateTime(step.startedAt)}</span>
       </div>
       {step.approval ? <ApprovalNote approval={step.approval} /> : null}
       {step.error ? <ErrorBlock message={step.error} /> : null}
+      {step.attempts ? <AttemptList attempts={step.attempts} /> : null}
       <JsonBlock title="Output" value={step.output} />
       <JsonBlock title="Input" value={step.input} />
     </div>

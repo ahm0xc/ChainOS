@@ -41,7 +41,7 @@ import type { FlowEdge, FlowNode } from "./graph-model";
 import { nodeViewOf } from "./node-icons";
 import { nodeStatusesOf, stepsOfNode } from "./run-state";
 import { RunWaitNotice } from "./run-wait";
-import { ErrorBlock, JsonBlock, StepDetails } from "./step-details";
+import { ErrorBlock, JsonBlock, StepDetails, triesOf } from "./step-details";
 import { useCanvasNodes } from "./use-canvas-nodes";
 import { WorkflowCanvas } from "./workflow-canvas";
 
@@ -75,6 +75,7 @@ function StepRow({
   onSelect: () => void;
 }) {
   const definition = node ? nodeViewOf(node.data.nodeType).definition : null;
+  const tries = triesOf(step);
 
   return (
     <li>
@@ -95,6 +96,7 @@ function StepRow({
             <span className="text-fg-muted ms-2 font-mono text-[11.5px]/4">{node.data.key}</span>
           ) : null}
         </span>
+        {tries > 1 ? <Badge variant="warning">{tries} tries</Badge> : null}
         <span className="text-fg-muted shrink-0 text-[12px]/4 tabular-nums">
           {formatDuration(step.finishedAt - step.startedAt)}
         </span>
@@ -261,7 +263,7 @@ function Replay({ data }: { data: ReplayRun }) {
           {wait && wait.kind !== "workflow" && wait.kind !== "approval" ? (
             <Button variant="secondary" onClick={() => void resume()}>
               <PlayBoldIcon data-icon="inline-start" />
-              Resume now
+              {wait.kind === "retry" ? "Try again now" : "Resume now"}
             </Button>
           ) : null}
           {finished ? null : (

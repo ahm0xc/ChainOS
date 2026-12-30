@@ -5,9 +5,12 @@ import {
   maxRetryWaitMs,
   minNodeTimeoutMs,
   nodeKeyPattern,
+  retryBackoffs,
+  retryOnModes,
 } from "@repo/engine/graph";
-import type { ErrorMode, JsonValue, NodeRetry } from "@repo/engine/graph";
+import type { ErrorMode, JsonValue, NodeRetry, RetryBackoff, RetryOn } from "@repo/engine/graph";
 import { isTriggerType, nodeOf, shownConfigOf } from "@repo/engine/registry";
+import { backoffWaitOf, durationTextOf, retryPolicyOf } from "@repo/engine/retry";
 import { nodePermissionsOf, permissionLabelOf } from "@repo/engine/setup";
 import { DangerCircleIcon } from "@solar-icons/react/outline/danger-circle";
 import { useState } from "react";
@@ -70,7 +73,94 @@ export type NodeSettingsActions = {
   onConnectPlugin: (nodeId: string, plugin: string, install: string, label: string) => void;
 };
 
-const defaultRetry: NodeRetry = { maxTries: 3, waitMs: 1000 };
+const defaultRetry: NodeRetry = {
+  maxTries: 3,
+  waitMs: 1000,
+  backoff: "exponential",
+  maxWaitMs: 60_000,
+  jitter: true,
+  on: "transient",
+};
+
+const legacyRetryOn = "legacy";
+
+const retryOnOptions: { value: RetryOn; label: string }[] = [
+  { value: "transient", label: "Temporary errors" },
+  { value: "rejected", label: "Refused requests only" },
+  { value: "any", label: "Any error" },
+];
+
+const retryOnHelp: Record<RetryOn | typeof legacyRetryOn, string> = {
+  transient:
+    "Network errors, timeouts, rate limits and 5xx responses. A 4xx such as 400, 401, 403 or 404 fails at once, because another try gets the same answer.",
+  rejected:
+    "For actions that must not happen twice, such as sending an email or taking a payment. Retries only when the service turned the request away, such as a rate limit or a refused connection, and not after a timeout or a 500, when it may already have acted.",
+  any: "Every failure, including ones another try cannot fix.",
+  legacy:
+    "Every failure, after the same wait each time. This node keeps the settings it was saved with, so it does not wait for Retry-After. Pick an option to change that.",
+};
+
+const backoffOptions: { value: RetryBackoff; label: string }[] = [
+  { value: "fixed", label: "The same each time" },
+  { value: "linear", label: "Longer each time" },
+  { value: "exponential", label: "Doubling each time" },
+];
+
+const durationUnits = [
+  { value: "ms", label: "Milliseconds", ms: 1 },
+  { value: "seconds", label: "Seconds", ms: 1000 },
+  { value: "minutes", label: "Minutes", ms: 60_000 },
+  { value: "hours", label: "Hours", ms: 60 * 60_000 },
+];
+
+function isRetryOn(value: string): value is RetryOn {
+  return retryOnModes.some((mode) => mode === value);
+}
+
+function isBackoff(value: string): value is RetryBackoff {
+  return retryBackoffs.some((backoff) => backoff === value);
+}
+
+function unitOf(ms: number) {
+  if (ms === 0) return durationUnits[1]!;
+  return [...durationUnits].reverse().find((unit) => ms % unit.ms === 0) ?? durationUnits[0]!;
+}
+
+function scheduleOf(retry: NodeRetry) {
+  const policy = retryPolicyOf(retry);
+  if (!policy) return "";
+  const waits = Array.from({ length: retry.maxTries - 1 }, (_, index) =>
+    durationTextOf(backoffWaitOf({ ...policy, jitter: false }, index + 1)),
+  );
+  const upTo = policy.jitter ? "up to " : "";
+  const pauses = backoffWaitOf({ ...policy, jitter: false }, retry.maxTries - 1) > 60_000;
+  return [
+    policy.backoff === "fixed" || waits.length === 1
+      ? `Waits ${upTo}${waits[0]} before each new try.`
+      : `Waits ${upTo}${waits.join(", then ")}.`,
+    policy.on === "legacy"
+      ? null
+      : "When the service says how long to wait with Retry-After, it waits that long instead, up to 24 hours.",
+    pauses
+      ? "A wait over a minute pauses the run and frees its place, and does not count toward the run time limit."
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+function isSideEffectNode(node: FlowNode) {
+  const definition = nodeOf(node.data.nodeType);
+  if (!definition || definition.isTrigger) return false;
+  if (node.data.nodeType === "http_request") {
+    return node.data.config.method !== "GET" && node.data.config.method !== undefined;
+  }
+  return !definition.plugin.isCore;
+}
+
+function hasOwnHttpRetries(node: FlowNode) {
+  return node.data.nodeType === "http_request" && Number(node.data.config.retries ?? 0) > 0;
+}
 
 function NumberSetting({
   id,
@@ -117,6 +207,177 @@ function NumberSetting({
   );
 }
 
+function DurationSetting({
+  id,
+  label,
+  value,
+  max,
+  disabled,
+  description,
+  onCommit,
+}: {
+  id: string;
+  label: string;
+  value: number;
+  max: number;
+  disabled: boolean;
+  description?: string;
+  onCommit: (value: number) => void;
+}) {
+  const unit = unitOf(value);
+  const amount = value / unit.ms;
+  const clamp = (ms: number) => Math.min(max, Math.max(0, Math.round(ms)));
+
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <div className="flex items-center gap-2">
+        <Input
+          key={value}
+          id={id}
+          type="number"
+          inputMode="decimal"
+          min={0}
+          defaultValue={amount}
+          disabled={disabled}
+          className="min-w-0 grow"
+          onBlur={(event) => {
+            const parsed = Number(event.currentTarget.value);
+            const next = Number.isFinite(parsed) ? clamp(parsed * unit.ms) : value;
+            if (next !== value) onCommit(next);
+            else event.currentTarget.value = String(amount);
+          }}
+        />
+        <div className="w-36 shrink-0">
+          <OptionSelect
+            ariaLabel={`${label} unit`}
+            value={unit.value}
+            options={durationUnits}
+            disabled={disabled}
+            onChange={(next) => {
+              const chosen = durationUnits.find((item) => item.value === next);
+              if (chosen && chosen !== unit) onCommit(clamp(amount * chosen.ms));
+            }}
+          />
+        </div>
+      </div>
+      {description ? <FieldDescription>{description}</FieldDescription> : null}
+    </Field>
+  );
+}
+
+function RetrySettings({
+  idPrefix,
+  node,
+  retry,
+  disabled,
+  onChange,
+}: {
+  idPrefix: string;
+  node: FlowNode;
+  retry: NodeRetry;
+  disabled: boolean;
+  onChange: (retry: NodeRetry) => void;
+}) {
+  const on = retry.on ?? legacyRetryOn;
+  const backoff = retry.backoff ?? "fixed";
+  const onOptions =
+    on === legacyRetryOn
+      ? [...retryOnOptions, { value: legacyRetryOn, label: "Any error, as saved before" }]
+      : retryOnOptions;
+  const warnsOfRepeats = on !== "rejected" && isSideEffectNode(node);
+
+  return (
+    <>
+      <Field>
+        <FieldLabel htmlFor={`${idPrefix}-retry-on`}>Retry on</FieldLabel>
+        <OptionSelect
+          id={`${idPrefix}-retry-on`}
+          value={on}
+          options={onOptions}
+          disabled={disabled}
+          onChange={(next) => {
+            if (isRetryOn(next)) onChange({ ...retry, on: next });
+          }}
+        />
+        <FieldDescription>{retryOnHelp[on]}</FieldDescription>
+      </Field>
+      {warnsOfRepeats ? (
+        <Alert>
+          <DangerCircleIcon />
+          <AlertTitle>A retry can repeat the action</AlertTitle>
+          <AlertDescription>
+            If a try times out after the service already acted, the next try does it again, such as
+            sending a second email. Choose Refused requests only if that must not happen.
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      <NumberSetting
+        id={`${idPrefix}-max-tries`}
+        label="Max tries"
+        value={retry.maxTries}
+        min={2}
+        max={maxNodeTries}
+        unit="tries, counting the first"
+        disabled={disabled}
+        onCommit={(maxTries) => onChange({ ...retry, maxTries })}
+      />
+      <Field>
+        <FieldLabel htmlFor={`${idPrefix}-backoff`}>Wait between tries</FieldLabel>
+        <OptionSelect
+          id={`${idPrefix}-backoff`}
+          value={backoff}
+          options={backoffOptions}
+          disabled={disabled}
+          onChange={(next) => {
+            if (isBackoff(next)) onChange({ ...retry, backoff: next });
+          }}
+        />
+      </Field>
+      <DurationSetting
+        id={`${idPrefix}-retry-wait`}
+        label={backoff === "fixed" ? "Wait" : "First wait"}
+        value={retry.waitMs}
+        max={maxRetryWaitMs}
+        disabled={disabled}
+        onCommit={(waitMs) => onChange({ ...retry, waitMs })}
+      />
+      {backoff === "fixed" ? null : (
+        <DurationSetting
+          id={`${idPrefix}-retry-max-wait`}
+          label="Longest wait"
+          value={retry.maxWaitMs ?? maxRetryWaitMs}
+          max={maxRetryWaitMs}
+          disabled={disabled}
+          onCommit={(maxWaitMs) => onChange({ ...retry, maxWaitMs })}
+        />
+      )}
+      <Field orientation="horizontal">
+        <FieldContent>
+          <FieldLabel htmlFor={`${idPrefix}-retry-jitter`}>Spread out waits</FieldLabel>
+          <FieldDescription>
+            Waits a random time between half and all of each wait, so runs that failed together do
+            not all try again at the same moment.
+          </FieldDescription>
+        </FieldContent>
+        <Switch
+          id={`${idPrefix}-retry-jitter`}
+          checked={retry.jitter === true}
+          disabled={disabled}
+          onCheckedChange={(jitter) => onChange({ ...retry, jitter })}
+        />
+      </Field>
+      <FieldDescription>{scheduleOf(retry)}</FieldDescription>
+      {retry.on !== undefined && hasOwnHttpRetries(node) ? (
+        <FieldDescription>
+          The Retries field above is not used while Retry on fail is on. Each try sends the request
+          once.
+        </FieldDescription>
+      ) : null}
+    </>
+  );
+}
+
 function RunSettings({
   idPrefix,
   node,
@@ -141,28 +402,13 @@ function RunSettings({
         />
       </Field>
       {retry ? (
-        <>
-          <NumberSetting
-            id={`${idPrefix}-max-tries`}
-            label="Max tries"
-            value={retry.maxTries}
-            min={2}
-            max={maxNodeTries}
-            unit="tries"
-            disabled={disabled}
-            onCommit={(maxTries) => onChange({ retry: { ...retry, maxTries } })}
-          />
-          <NumberSetting
-            id={`${idPrefix}-retry-wait`}
-            label="Wait between tries"
-            value={retry.waitMs}
-            min={0}
-            max={maxRetryWaitMs}
-            unit="ms"
-            disabled={disabled}
-            onCommit={(waitMs) => onChange({ retry: { ...retry, waitMs } })}
-          />
-        </>
+        <RetrySettings
+          idPrefix={idPrefix}
+          node={node}
+          retry={retry}
+          disabled={disabled}
+          onChange={(next) => onChange({ retry: next })}
+        />
       ) : null}
       <Field orientation="horizontal" className="justify-between">
         <FieldLabel htmlFor={`${idPrefix}-timeout`}>Time limit</FieldLabel>
@@ -180,7 +426,7 @@ function RunSettings({
           value={timeoutMs / 1000}
           min={minNodeTimeoutMs / 1000}
           max={maxNodeTimeoutMs / 1000}
-          unit="seconds"
+          unit={retry ? "seconds, for each try" : "seconds"}
           disabled={disabled}
           onCommit={(seconds) => onChange({ timeoutMs: seconds * 1000 })}
         />

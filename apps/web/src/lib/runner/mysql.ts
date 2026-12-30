@@ -99,7 +99,8 @@ function codeOf(error: unknown) {
 function describe(error: unknown, host: string, port: number) {
   if (!(error instanceof Error)) return new Error(String(error));
   const code = codeOf(error);
-  if (code === "ER_QUERY_INTERRUPTED") return new Error("The query took too long and was stopped.");
+  if (code === "ER_QUERY_INTERRUPTED")
+    return new Error("The query took too long and was stopped.", { cause: error });
   if (code === "HANDSHAKE_NO_SSL_SUPPORT") {
     return new Error(
       `The database at ${host}:${port} does not accept encrypted connections. Turn TLS on there, or set SSL mode to Disable.`,
@@ -107,10 +108,12 @@ function describe(error: unknown, host: string, port: number) {
   }
   const sent = "sqlMessage" in error && error.sqlMessage ? String(error.sqlMessage) : "";
   if (code === "ER_WRONG_ARGUMENTS") {
-    return new Error(`MySQL: ${sent}. Pass one parameter for each ? in the SQL.`);
+    return new Error(`MySQL: ${sent}. Pass one parameter for each ? in the SQL.`, { cause: error });
   }
-  if (sent) return new Error(`MySQL: ${sent}.`);
-  return new Error(`Could not query the database at ${host}:${port}: ${error.message || code}`);
+  if (sent) return new Error(`MySQL: ${sent}.`, { cause: error });
+  return new Error(`Could not query the database at ${host}:${port}: ${error.message || code}`, {
+    cause: error,
+  });
 }
 
 function tooLarge(maxResultBytes: number) {

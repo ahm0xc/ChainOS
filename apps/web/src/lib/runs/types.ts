@@ -26,6 +26,16 @@ export type StepView = {
   startedAt: number;
   finishedAt: number;
   approval: StepApproval | null;
+  attempts: StepAttempt[] | null;
+};
+
+export type StepAttempt = {
+  startedAt: number;
+  finishedAt: number;
+  error: string | null;
+  waitMs: number | null;
+  retryAfter: boolean;
+  notRetried: string | null;
 };
 
 export type StepApproval = {

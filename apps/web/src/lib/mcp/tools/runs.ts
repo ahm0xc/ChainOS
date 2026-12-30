@@ -85,6 +85,7 @@ async function runReport(userId: string, id: string, limit: number) {
       input: truncateJson(step.input, limit),
       output: truncateJson(step.output, limit),
       ...(step.approval ? { approval: step.approval } : {}),
+      ...(step.attempts ? { attempts: step.attempts } : {}),
     })),
   };
 }

@@ -36,12 +36,14 @@ Notes and sections are saved with the workflow, are part of each published versi
 
 ## Node settings
 
-Select a node to open its settings panel. Every node that is not a trigger has two fields in common:
+Select a node to open its settings panel. Every node that is not a trigger has these fields in common:
 
-| Field        | What it does                                                                                              |
-| ------------ | --------------------------------------------------------------------------------------------------------- |
-| **Key**      | The name other nodes use to read this node's output, as in `nodes.http_1`. Letters, numbers, underscores. |
-| **On error** | **Stop the run** (the default) or **Continue**. See [Errors](/guides/workflows/errors/).                  |
+| Field             | What it does                                                                                                   |
+| ----------------- | -------------------------------------------------------------------------------------------------------------- |
+| **Key**           | The name other nodes use to read this node's output, as in `nodes.http_1`. Letters, numbers, underscores.      |
+| **On error**      | **Stop the run** (the default), **Continue** or **Use error output**. See [Errors](/guides/workflows/errors/). |
+| **Retry on fail** | Tries the node again when it fails, with a growing wait. See [Retries](/guides/workflows/errors/#retries).     |
+| **Time limit**    | Fails a try that runs too long. See [Time limit](/guides/workflows/errors/#time-limit).                        |
 
 Renaming a key rewrites the expressions in other nodes that use it.
 

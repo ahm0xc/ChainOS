@@ -107,6 +107,20 @@ export const runSchema = z.object({
   waitUntil: timestampSchema.nullable(),
 });
 
+const attemptSchema = z.object({
+  startedAt: timestampSchema,
+  finishedAt: timestampSchema,
+  error: z.string().nullable().describe("Why the try failed, or null for the try that worked."),
+  waitMs: z.number().int().nullable().describe("How long the node waited before the next try."),
+  retryAfter: z
+    .boolean()
+    .describe("The wait came from the service's Retry-After or rate limit headers."),
+  notRetried: z
+    .string()
+    .nullable()
+    .describe("Why a failed try was the last one, such as an error that a retry cannot fix."),
+});
+
 export const stepSchema = z.object({
   id: z.string(),
   nodeId: z.string(),
@@ -129,10 +143,16 @@ export const stepSchema = z.object({
     })
     .nullable()
     .describe("The decision on this tool call, when the tool asks for approval."),
+  attempts: z
+    .array(attemptSchema)
+    .nullable()
+    .describe(
+      "Every try of a node that has retry settings, oldest first, when it took more than one try or a failure was not retried. null when the node ran once.",
+    ),
 });
 
 const waitSchema = z.object({
-  kind: z.enum(["time", "webhook", "form", "workflow", "approval"]),
+  kind: z.enum(["time", "webhook", "form", "workflow", "approval", "retry"]),
   nodeId: z.string(),
   until: timestampSchema.nullable(),
   method: z.string().nullable(),
@@ -149,6 +169,13 @@ const waitSchema = z.object({
     })
     .nullable()
     .describe("The tool call an AI Agent is waiting to have approved or rejected."),
+  retry: z
+    .object({
+      maxTries: z.number().int(),
+      attempts: z.array(attemptSchema).describe("The tries so far, oldest first."),
+    })
+    .nullable()
+    .describe("The node that failed and tries again at until."),
 });
 
 export const runDetailSchema = runSchema.extend({

@@ -54,6 +54,8 @@ These apply to your account. See [Runs](/guides/workflows/runs/#how-long-runs-ar
 | ---------------------------------- | --------------------- |
 | HTTP Request timeout               | 30 seconds, up to 120 |
 | HTTP Request retries               | Up to 3               |
+| Tries of a node with Retry on fail | Up to 10              |
+| Wait between tries                 | Up to 24 hours        |
 | Response size                      | 5 MB                  |
 | Request body a node sends          | 5 MB                  |
 | Redirects followed                 | 5                     |

@@ -20,7 +20,7 @@ export const expressionGuide = [
   'onError "continue" lets the run go on when a node fails; its result is then { error }. onError "errorOutput" adds an error output: a failure follows it with { error } and the normal outputs are skipped.',
   "Stop and Error fails the run on purpose with its message.",
   "A workflow with an Error Trigger can be set as another workflow's error workflow (set_error_workflow). It runs when that workflow fails, except for runs started by hand.",
-  "A node may set retry { maxTries 2-5, waitMs 0-5000 } to try again after failing, and timeoutMs (1000-3600000) to fail when it runs too long.",
+  'A node may set retry { maxTries 2-10, waitMs, backoff "fixed" | "linear" | "exponential", maxWaitMs, jitter, on "transient" | "rejected" | "any" } to try again after failing, and timeoutMs (1000-3600000) to fail a try that runs too long. on "transient" (the default) skips errors a retry cannot fix, such as a 400 or 404; use on "rejected" for nodes that send email, take payments or otherwise must not act twice. Retries replace the HTTP Request node\'s own Retries field. Each try shows in the step\'s attempts, and a run waiting for its next try has waitingFor.kind retry.',
   "A node connected to an AI Agent's tools output may set needsApproval true. The run then pauses with waitingFor.kind approval each time the agent calls it, until resume_run is sent decision approve or reject.",
 ].join("\n");
 
