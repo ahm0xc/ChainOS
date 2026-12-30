@@ -20,6 +20,7 @@ export const expressionGuide = [
   'If (mode conditions) and Switch (mode rules) take conditions: a list of { id, left, type, operator, right }, where left and right accept templates, type is string, number, date, boolean, list or object, and the config schema of the node lists the fields. Operators: every type has exists, notExists, isEmpty, isNotEmpty (these take no right value); string adds equals, notEquals, contains, notContains, startsWith, notStartsWith, endsWith, notEndsWith, regex, notRegex; number adds equals, notEquals, gt, lt, gte, lte; date adds equals, notEquals, after, before, afterOrEquals, beforeOrEquals; boolean adds isTrue, isFalse, equals, notEquals; list adds contains, notContains, lengthEquals, lengthNotEquals, lengthGt, lengthLt, lengthGte, lengthLte. combinator and/or joins them, caseSensitive "no" ignores case, and looseTypes "yes" converts a value to the chosen type instead of failing.',
   "A Stop Loop node (stop_loop) after a Loop's each output ends that loop after the current pass; put it behind an If to stop early. The Loop's done output then runs with the results so far.",
   'onError "continue" lets the run go on when a node fails; its result is then { error }. onError "errorOutput" adds an error output: a failure follows it with { error } and the normal outputs are skipped.',
+  "List nodes (Filter, Sort, Limit, Aggregate, Summarize, Split Out, Remove Duplicates) read a list from their items field, for example {{ nodes.http_1.body.items }}, and output the new list, so the next one reads {{ nodes.filter_1 }}. Compare Datasets reads two lists from inputA and inputB. A node has no item stream: fields that name a field of an item take a plain name such as status or customer.email, not an expression.",
   "Stop and Error fails the run on purpose with its message.",
   "A workflow with an Error Trigger can be set as another workflow's error workflow (set_error_workflow). It runs when that workflow fails, except for runs started by hand.",
   "A node may set retry { maxTries 2-5, waitMs 0-5000 } to try again after failing, and timeoutMs (1000-3600000) to fail when it runs too long.",
@@ -70,6 +71,17 @@ export function nodeTypeGuide(installedPlugins: InstalledPluginRef[]) {
       example: field.placeholder,
       onlyWhen: field.showWhen,
       options: field.kind === "select" ? field.options.map((option) => option.value) : undefined,
+      maxRows: field.kind === "rows" ? field.max : undefined,
+      columns:
+        field.kind === "rows"
+          ? field.columns.map((column) => ({
+              name: column.name,
+              label: column.label,
+              example: column.kind === "text" ? column.placeholder : undefined,
+              options:
+                column.kind === "select" ? column.options.map((option) => option.value) : undefined,
+            }))
+          : undefined,
     })),
     configSchema: z.toJSONSchema(definition.config, { io: "input" }),
   }));

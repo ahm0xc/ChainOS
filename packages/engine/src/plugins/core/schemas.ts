@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { conditionOperators } from "./lists.ts";
 import {
   ifConfigSchema,
   loopConfigSchema,
@@ -72,6 +73,45 @@ export const hourSteps = ["1", "2", "3", "4", "6", "8", "12"] as const;
 export const waitResumeModes = ["interval", "time", "webhook", "form"] as const;
 export const waitUnits = ["seconds", "minutes", "hours", "days"] as const;
 
+export const dateUnits = [
+  "seconds",
+  "minutes",
+  "hours",
+  "days",
+  "weeks",
+  "months",
+  "years",
+] as const;
+export const dateParts = [
+  "year",
+  "quarter",
+  "month",
+  "week",
+  "day",
+  "dayOfYear",
+  "weekday",
+  "hour",
+  "minute",
+  "second",
+  "millisecond",
+] as const;
+export const dateRoundUnits = ["minute", "hour", "day", "week", "month", "year"] as const;
+export const dateFormats = ["iso", "date", "time", "dateTime", "unix", "unixMs", "custom"] as const;
+export const summaryOperations = [
+  "count",
+  "countUnique",
+  "sum",
+  "average",
+  "min",
+  "max",
+  "concatenate",
+  "list",
+] as const;
+export const hashAlgorithms = ["md5", "sha1", "sha256", "sha384", "sha512"] as const;
+export const csvDelimiters = ["comma", "semicolon", "tab", "pipe"] as const;
+
+const yesNo = z.enum(["yes", "no"]);
+
 export const coreConfigSchemas = {
   manual_trigger: z.object({
     input: z.string().default("{}"),
@@ -139,6 +179,9 @@ export const coreConfigSchemas = {
     mode: z.enum(["fields", "json"]).default("fields"),
     fields: z.array(pairSchema).default([]),
     json: z.string().default("{}"),
+    source: z.string().default(""),
+    rename: z.array(pairSchema).default([]),
+    remove: z.string().default(""),
   }),
   if: ifConfigSchema,
   switch: switchConfigSchema,
@@ -174,6 +217,118 @@ export const coreConfigSchemas = {
     operation: z.enum(["get", "set", "delete", "increment"]).default("get"),
     key: z.string().default(""),
     value: z.string().default(""),
+  }),
+  filter: z.object({
+    items: z.string().default(""),
+    match: z.enum(["all", "any"]).default("all"),
+    conditions: z
+      .array(
+        z.object({
+          field: z.string().default(""),
+          operator: z.enum(conditionOperators).default("equals"),
+          value: z.string().default(""),
+        }),
+      )
+      .max(20)
+      .default([]),
+    ignoreCase: yesNo.default("no"),
+  }),
+  sort: z.object({
+    items: z.string().default(""),
+    by: z
+      .array(
+        z.object({
+          field: z.string().default(""),
+          order: z.enum(["asc", "desc"]).default("asc"),
+        }),
+      )
+      .max(10)
+      .default([]),
+  }),
+  limit: z.object({
+    items: z.string().default(""),
+    max: z.string().default("10"),
+    keep: z.enum(["first", "last"]).default("first"),
+  }),
+  aggregate: z.object({
+    items: z.string().default(""),
+    mode: z.enum(["fields", "items"]).default("fields"),
+    fields: z
+      .array(z.object({ field: z.string().default(""), as: z.string().default("") }))
+      .max(20)
+      .default([]),
+    mergeLists: yesNo.default("no"),
+    keepMissing: yesNo.default("no"),
+    destination: z.string().default("data"),
+    only: z.string().default(""),
+  }),
+  summarize: z.object({
+    items: z.string().default(""),
+    groupBy: z.string().default(""),
+    summaries: z
+      .array(
+        z.object({
+          field: z.string().default(""),
+          operation: z.enum(summaryOperations).default("count"),
+        }),
+      )
+      .max(20)
+      .default([]),
+    separator: z.string().default(", "),
+  }),
+  split_out: z.object({
+    items: z.string().default(""),
+    field: z.string().default(""),
+    include: z.enum(["none", "all", "selected"]).default("none"),
+    includeFields: z.string().default(""),
+    destination: z.string().default(""),
+  }),
+  remove_duplicates: z.object({
+    items: z.string().default(""),
+    compare: z.enum(["all", "selected"]).default("all"),
+    fields: z.string().default(""),
+    keep: z.enum(["first", "last"]).default("first"),
+  }),
+  compare_datasets: z.object({
+    inputA: z.string().default(""),
+    inputB: z.string().default(""),
+    fields: z.string().default(""),
+    fieldsB: z.string().default(""),
+    skip: z.string().default(""),
+  }),
+  date_time: z.object({
+    operation: z
+      .enum(["format", "add", "subtract", "difference", "extract", "round"])
+      .default("format"),
+    date: z.string().default(""),
+    timezone: z.string().default("UTC"),
+    amount: z.string().default("1"),
+    unit: z.enum(dateUnits).default("days"),
+    endDate: z.string().default(""),
+    part: z.enum(dateParts).default("year"),
+    roundTo: z.enum(dateRoundUnits).default("day"),
+    roundMode: z.enum(["down", "up", "nearest"]).default("down"),
+    format: z.enum(dateFormats).default("iso"),
+    custom: z.string().default("yyyy-MM-dd HH:mm"),
+  }),
+  convert: z.object({
+    operation: z.enum(["csvToItems", "itemsToCsv", "parseJson", "toJson"]).default("csvToItems"),
+    text: z.string().default(""),
+    data: z.string().default(""),
+    delimiter: z.enum(csvDelimiters).default("comma"),
+    header: yesNo.default("yes"),
+    types: yesNo.default("yes"),
+    columns: z.string().default(""),
+    pretty: yesNo.default("no"),
+  }),
+  crypto: z.object({
+    operation: z.enum(["hash", "hmac", "random"]).default("hash"),
+    algorithm: z.enum(hashAlgorithms).default("sha256"),
+    value: z.string().default(""),
+    secret: z.string().default(""),
+    encoding: z.enum(["hex", "base64"]).default("hex"),
+    random: z.enum(["uuid", "hex", "base64", "alphanumeric"]).default("uuid"),
+    length: z.string().default("32"),
   }),
 };
 

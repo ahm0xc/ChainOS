@@ -2,6 +2,19 @@ import { resolveJsonSource, resolveTemplate, textOf } from "../../expressions.ts
 import type { JsonValue } from "../../graph.ts";
 import { scheduleOf } from "../../schedule.ts";
 import { corePluginId, definePlugin } from "../contract.ts";
+import { convertAction } from "./convert.ts";
+import { cryptoAction } from "./crypto.ts";
+import { dateTimeAction } from "./date-time.ts";
+import { listActions } from "./list-nodes.ts";
+import {
+  isRecord,
+  listOf,
+  pathOf,
+  pathsOf,
+  valueAt,
+  withValueAt,
+  withoutValueAt,
+} from "./lists.ts";
 import {
   ifFields,
   loopFields,
@@ -59,6 +72,25 @@ function childOutcomeOf(payload: JsonValue) {
     output: record.output ?? null,
     error: typeof record.error === "string" ? record.error : null,
   };
+}
+
+function reshaped(
+  item: JsonValue,
+  renames: { from: string[]; to: string[] }[],
+  removed: string[][],
+  fields: Record<string, JsonValue>,
+) {
+  if (!isRecord(item)) {
+    throw new Error("Start from must give an object or a list of objects.");
+  }
+  let result: JsonValue = item;
+  for (const rename of renames) {
+    const value = valueAt(result, rename.from);
+    if (value === undefined) continue;
+    result = withValueAt(withoutValueAt(result, rename.from), rename.to, value);
+  }
+  for (const path of removed) result = withoutValueAt(result, path);
+  return isRecord(result) ? { ...result, ...fields } : result;
 }
 
 function isValidHeader(header: [string, string]) {
@@ -446,7 +478,8 @@ export const corePlugin = definePlugin({
       icon: "BracketsCurly",
       templates: "raw",
       docs: {
-        result: "The object built from fields, or the parsed JSON.",
+        result:
+          "The object built from fields, or the parsed JSON. With source set to an object or a list of objects, that value with rename applied, then remove, then fields set on top; the same change is made to every object of a list.",
       },
       config: coreConfigSchemas.set,
       output: coreOutputs.set,
@@ -469,6 +502,31 @@ export const corePlugin = definePlugin({
           showWhen: { field: "mode", equals: ["fields"] },
         },
         {
+          kind: "text",
+          name: "source",
+          label: "Start from",
+          placeholder: "{{ nodes.http_1.body }}",
+          help: "An object, or a list of objects, to change. Leave empty to build a new object from the fields.",
+          showWhen: { field: "mode", equals: ["fields"] },
+        },
+        {
+          kind: "pairs",
+          name: "rename",
+          label: "Rename",
+          keyPlaceholder: "first_name",
+          valuePlaceholder: "firstName",
+          help: "The field to rename and its new name. Used with Start from.",
+          showWhen: { field: "mode", equals: ["fields"] },
+        },
+        {
+          kind: "text",
+          name: "remove",
+          label: "Remove",
+          placeholder: "password, internal.notes",
+          help: "Fields to drop, separated by commas. Used with Start from.",
+          showWhen: { field: "mode", equals: ["fields"] },
+        },
+        {
           kind: "code",
           language: "json",
           name: "json",
@@ -488,8 +546,32 @@ export const corePlugin = definePlugin({
           if (!key) continue;
           value[key] = await resolveTemplate(field.value, evaluate);
         }
-        setInput({ mode: "fields", fields: value });
-        return done(value);
+        if (!config.source.trim()) {
+          setInput({ mode: "fields", fields: value });
+          return done(value);
+        }
+        const source = await resolveTemplate(config.source, evaluate);
+        const renames: { from: string[]; to: string[] }[] = [];
+        for (const pair of config.rename) {
+          const from = pathOf(await resolveText(pair.key, evaluate));
+          const to = pathOf(await resolveText(pair.value, evaluate));
+          if (from.length > 0 && to.length > 0) renames.push({ from, to });
+        }
+        const removed = pathsOf(await resolveText(config.remove, evaluate));
+        setInput({
+          mode: "fields",
+          source,
+          fields: value,
+          rename: renames.map((rename) => ({
+            from: rename.from.join("."),
+            to: rename.to.join("."),
+          })),
+          remove: removed.map((path) => path.join(".")),
+        });
+        if (isRecord(source)) return done(reshaped(source, renames, removed, value));
+        return done(
+          listOf(source, "Start from").map((item) => reshaped(item, renames, removed, value)),
+        );
       },
     },
     if: {
@@ -770,5 +852,9 @@ export const corePlugin = definePlugin({
         return done(await storage.increment(key, amount));
       },
     },
+    ...listActions,
+    date_time: dateTimeAction,
+    convert: convertAction,
+    crypto: cryptoAction,
   },
 });

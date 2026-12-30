@@ -28,6 +28,10 @@ type FieldBase = {
   showWhen?: { field: string; equals: string[] };
 };
 
+export type RowColumn =
+  | { kind: "text"; name: string; label: string; placeholder?: string; expression?: boolean }
+  | { kind: "select"; name: string; label: string; options: { value: string; label: string }[] };
+
 export type FieldSpec =
   | (FieldBase & { kind: "text" })
   | (FieldBase & { kind: "textarea"; rows?: number })
@@ -38,6 +42,7 @@ export type FieldSpec =
     })
   | (FieldBase & { kind: "pairs"; keyPlaceholder: string; valuePlaceholder: string })
   | (FieldBase & { kind: "cases" })
+  | (FieldBase & { kind: "rows"; columns: RowColumn[]; addLabel: string; max: number })
   | (FieldBase & { kind: "conditions" })
   | (FieldBase & { kind: "rules" })
   | (FieldBase & { kind: "formFields" })
