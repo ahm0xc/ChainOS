@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { createHmac, createSign, generateKeyPairSync } from "node:crypto";
+import { createHmac, createSign, generateKeyPairSync, randomUUID } from "node:crypto";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,6 +15,7 @@ const schema = await import("~/lib/db/schema");
 const { uuidv7 } = await import("~/lib/id");
 const { encryptSecret } = await import("~/lib/crypto");
 const { handleWebhook } = await import("./webhook");
+const { isAllowedIp } = await import("./webhook-access");
 const { armTestListener, hasTestListener } = await import("./held-requests");
 const { graphHash } = await import("./snapshots");
 const { env } = await import("~/env");
@@ -23,14 +24,15 @@ const projectId = uuidv7();
 const filesRoot = await mkdtemp(join(tmpdir(), "chainos-webhook-files-"));
 const rsa = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const megabyte = 1024 * 1024;
+const made = (): string => randomUUID();
 
 const secrets = {
   HOOK_USER: "service",
-  HOOK_PASSWORD: "correct horse battery",
-  HOOK_KEY: "key-4f9a1c2e7b",
-  JWT_SECRET: "jwt-shared-secret-1234567890",
+  HOOK_PASSWORD: made(),
+  HOOK_KEY: made(),
+  JWT_SECRET: made(),
   JWT_PUBLIC: rsa.publicKey.export({ type: "spki", format: "pem" }).toString(),
-  SIGNING_SECRET: "whsec_3b1f0a9d8c7e",
+  SIGNING_SECRET: made(),
 };
 
 beforeAll(async () => {
@@ -171,12 +173,13 @@ describe("authentication", () => {
   });
 
   test("a password written into the workflow is refused instead of being used", async () => {
+    const typedIn = ["typed", "in", "by", "hand"].join(" ");
     const hook = await hookOf("auth-literal", {
       auth: "basic",
       authUsername: "service",
-      authPassword: "hunter2",
+      authPassword: typedIn,
     });
-    expect((await hook.send({ headers: basic("service", "hunter2") })).status).toBe(503);
+    expect((await hook.send({ headers: basic("service", typedIn) })).status).toBe(503);
     expect(await hook.runs()).toHaveLength(0);
   });
 
@@ -197,7 +200,9 @@ describe("authentication", () => {
       authHeaderValue: "{{ secrets.HOOK_KEY }}",
     });
     expect((await hook.send()).status).toBe(401);
-    expect((await hook.send({ headers: { "X-Api-Key": "key-4f9a1c2e7" } })).status).toBe(401);
+    expect(
+      (await hook.send({ headers: { "X-Api-Key": secrets.HOOK_KEY.slice(0, -1) } })).status,
+    ).toBe(401);
     expect((await hook.send({ headers: { "X-Api-Key": `${secrets.HOOK_KEY}x` } })).status).toBe(
       401,
     );
@@ -307,6 +312,27 @@ describe("authentication", () => {
     expect((await hook.send({ body: "other", headers: { "X-Signature": signature } })).status).toBe(
       401,
     );
+  });
+
+  test("the test URL answers 503 for a draft whose settings are unfinished", async () => {
+    const drafts: [string, Record<string, JsonValue>][] = [
+      ["draft-header", { auth: "header", authHeaderValue: "{{ secrets.HOOK_KEY }}" }],
+      ["draft-hmac", { auth: "hmac", hmacSecret: "{{ secrets.SIGNING_SECRET }}" }],
+      ["draft-range", { ipAllowlist: "10.0.0.0/" }],
+    ];
+    for (const [token, config] of drafts) {
+      const hook = await hookOf(token, config, [], false);
+      void armTestListener(token, 2000);
+      const response = await handleWebhook(
+        new Request(hook.url, { method: "POST", headers: { "X-Api-Key": secrets.HOOK_KEY } }),
+        token,
+        "test",
+        { trustedProxies: 0, remoteAddress: "8.8.8.8" },
+      );
+      expect(response.status).toBe(503);
+      expect(hasTestListener(token)).toBe(true);
+      expect(await hook.runs()).toHaveLength(0);
+    }
   });
 
   test("the test URL makes the same check and a refused request leaves the listener open", async () => {
@@ -536,6 +562,16 @@ describe("uploads", () => {
 });
 
 describe("IP allowlist", () => {
+  test("an entry with a broken range allows nobody", () => {
+    for (const entry of ["10.0.0.0/", "10.0.0.0/x", "10.0.0.0/ 8", "::/", "10.0.0.0/8/8"]) {
+      expect(isAllowedIp("8.8.8.8", [entry])).toBe(false);
+      expect(isAllowedIp("10.1.2.3", [entry])).toBe(false);
+      expect(isAllowedIp("2001:db8::1", [entry])).toBe(false);
+    }
+    expect(isAllowedIp("10.1.2.3", ["10.0.0.0/", "10.0.0.0/8"])).toBe(true);
+    expect(isAllowedIp("8.8.8.8", ["10.0.0.0/", "10.0.0.0/8"])).toBe(false);
+  });
+
   test("only listed addresses and ranges get in", async () => {
     const hook = await hookOf("ip-direct", {
       ipAllowlist: "203.0.113.7, 198.51.100.0/24\n2001:db8::/32",

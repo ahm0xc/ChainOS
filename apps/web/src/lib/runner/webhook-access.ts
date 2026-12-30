@@ -230,7 +230,9 @@ export function isAllowedIp(address: string, allowed: string[]) {
   if (family === 0) return false;
   const list = new BlockList();
   for (const entry of allowed) {
-    const [range = "", prefix] = entry.split("/");
+    const [range = "", prefix, ...rest] = entry.split("/");
+    // An empty prefix would be read as 0, which is a range that holds every address.
+    if (rest.length > 0 || (prefix !== undefined && !/^\d+$/.test(prefix))) continue;
     const kind = isIP(range) === 6 ? "ipv6" : "ipv4";
     try {
       if (prefix === undefined) list.addAddress(range, kind);

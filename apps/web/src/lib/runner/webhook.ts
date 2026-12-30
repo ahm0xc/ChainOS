@@ -78,6 +78,12 @@ function unauthorized() {
   return reply(401, { error: "Unauthorized." });
 }
 
+function invalidSettings() {
+  return reply(503, {
+    error: "The settings of this webhook are not valid. Fix them in the workflow.",
+  });
+}
+
 function forbidden() {
   return reply(403, { error: "Forbidden." });
 }
@@ -205,12 +211,10 @@ export async function handleWebhook(
   const webhook = definition?.trigger?.webhook;
   if (!node || !definition || !webhook) return notFound();
   const parsedConfig = definition.config.safeParse(node.config);
-  if (!parsedConfig.success) {
-    return reply(503, {
-      error: "The settings of this webhook are not valid. Fix them in the workflow.",
-    });
-  }
+  if (!parsedConfig.success) return invalidSettings();
   const config = parsedConfig.data;
+  // Publishing checks the settings, but the test URL runs a draft that nothing has checked yet.
+  if (webhook.access && definition.validate(node.config)) return invalidSettings();
   const method = webhook.method?.(config) ?? "ANY";
   const access = webhook.access?.(config) ?? null;
   const accepted = method === "ANY" ? anyMethods : [method];
