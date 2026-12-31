@@ -16,3 +16,11 @@ export async function settingsOf(userId: string): Promise<Settings> {
     trashRetentionDays: row.trashRetentionDays,
   };
 }
+
+export async function failureEmailsOf(userId: string) {
+  const [row] = await db
+    .select({ enabled: userSettings.failureEmails })
+    .from(userSettings)
+    .where(eq(userSettings.userId, userId));
+  return row?.enabled ?? true;
+}

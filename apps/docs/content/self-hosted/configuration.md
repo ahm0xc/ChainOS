@@ -77,6 +77,8 @@ With a provider set, the sign-in and sign-up pages ask for an email address and 
 
 If a provider has only one of its two variables, it is ignored. If neither provider is complete, the code sign-in stays off and the password sign-in is used.
 
+The same provider sends [failure emails](/guides/workflows/errors/#failure-emails) when a workflow keeps failing. Without a provider, no failure emails are sent.
+
 ### Set up Loops
 
 Loops sends every email from a template in your account. ChainOS uses one template for all its emails and fills in the text:

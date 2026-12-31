@@ -4,7 +4,7 @@ import { usageStateFor } from "~/lib/billing/state";
 import { defineTool } from "~/lib/mcp/define-tool";
 import { getOverview } from "~/lib/overview/service";
 import { patchSettingsInput } from "~/lib/settings/schemas";
-import { getSettings, patchSettings } from "~/lib/settings/service";
+import { getAccountSettings, patchSettings } from "~/lib/settings/service";
 import * as trash from "~/lib/trash/service";
 
 import { destructive, idempotent, readOnly } from "./shared";
@@ -34,16 +34,17 @@ export const accountTools = [
     name: "get_settings",
     title: "Get settings",
     description:
-      "Account-wide limits: how long runs are kept, runs kept per workflow, stored step data size in KB, and when the trash is emptied.",
+      "Account-wide settings: how long runs are kept, runs kept per workflow, stored step data size in KB, when the trash is emptied, and failureEmails, whether the owner is emailed when a workflow started by a trigger fails. emailEnabled false means this server has no email provider, so no failure emails are sent whatever failureEmails says.",
     scope: "chainos:read",
     input: z.object({}),
     annotations: readOnly,
-    run: (context) => getSettings(context.userId),
+    run: (context) => getAccountSettings(context.userId),
   }),
   defineTool({
     name: "update_settings",
     title: "Update settings",
-    description: "Change one or more account-wide limits. Fields left out keep their value.",
+    description:
+      "Change one or more account-wide settings, including failureEmails. Fields left out keep their value. Returns every setting after the change.",
     scope: "chainos:write",
     input: patchSettingsInput,
     annotations: idempotent,

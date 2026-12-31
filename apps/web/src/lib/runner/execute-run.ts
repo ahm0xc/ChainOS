@@ -16,6 +16,7 @@ import { defaultSettings } from "~/lib/settings/limits";
 
 import { startErrorWorkflow } from "./error-workflow";
 import { clearRunningNodes, publishRunEvent, setNodeRunning } from "./events";
+import { trackFailureAlerts } from "./failure-alerts";
 import { hasInlineFile, withExpiredFiles, withoutFileData } from "./file-data";
 import { finishHeldRequest } from "./held-requests";
 import { createHost } from "./host";
@@ -109,6 +110,12 @@ async function finish(
   if (status === "error" && saved) {
     await startErrorWorkflow(saved, error).catch((failure: unknown) => {
       console.error(`Could not start the error workflow for run ${row.id}`, failure);
+    });
+  }
+  if (saved) {
+    // Not awaited: a slow email provider must not hold up the run or the worker slot.
+    void trackFailureAlerts(saved, status, error).catch((failure: unknown) => {
+      console.error(`Could not update the failure alerts for run ${row.id}`, failure);
     });
   }
 }

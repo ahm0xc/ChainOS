@@ -111,6 +111,24 @@ A node that had **Retry on fail** before these settings keeps working as it did:
 
 A workflow with an Error Trigger can be set as another workflow's error workflow. It runs when that workflow fails, except for runs started by hand. A node that fails after all its tries counts as a failure only if its **On error** is **Stop the run**.
 
+## Failure emails
+
+ChainOS emails you when one of your workflows fails, so you hear about a broken workflow without watching the runs page. A workflow that keeps failing does not send an email for every run. Its failures are grouped into one problem:
+
+- One email when it first fails.
+- Reminders 1 hour, 6 hours and 24 hours later if it is still failing, then one a day until 7 days have passed.
+- One email when it runs successfully again.
+
+You get at most 5 failure emails an hour across all your workflows. Past that, alerts pause and one summary email follows.
+
+Only runs started by a trigger count: webhooks, schedules, forms, plugin triggers that check for new items, and the API. Runs you start by hand, and test runs from a connected app, never send an email.
+
+To stop these emails, turn off **Email me when a workflow fails** in **Settings**. Any problem still open is forgotten, so turning it back on later starts fresh.
+
+::note
+On a self-hosted server, failure emails need an email provider. Set `LOOPS_API_KEY` and `LOOPS_TRANSACTIONAL_ID`, or `RESEND_API_KEY` and `RESEND_FROM`, as described in [Configuration](/self-hosted/configuration/#sign-in-with-an-email-code). Without one, the setting is greyed out and no emails are sent.
+::
+
 ## Failures that are not a node's fault
 
 | Message                                                             | Cause                                                                                                               |

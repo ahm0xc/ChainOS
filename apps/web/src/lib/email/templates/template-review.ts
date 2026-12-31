@@ -1,13 +1,6 @@
 import type { EmailMessage } from "../client";
+import { escapeHtml } from "./escape-html";
 import { emailLayout } from "./layout";
-
-function escapeHtml(value: string) {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
 
 export function templateReviewEmail(input: {
   templateName: string;

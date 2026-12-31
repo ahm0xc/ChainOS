@@ -14,7 +14,14 @@ export const updateSettingsInput = z.object({
   trashRetentionDays: bounded("trashRetentionDays"),
 });
 
-export const patchSettingsInput = updateSettingsInput.partial();
+export const patchSettingsInput = updateSettingsInput.partial().extend({
+  failureEmails: z
+    .boolean()
+    .optional()
+    .describe("Email the owner when a workflow started by a trigger fails."),
+});
+
+export const setFailureEmailsInput = z.object({ enabled: z.boolean() });
 
 export type UpdateSettingsInput = z.infer<typeof updateSettingsInput>;
 export type PatchSettingsInput = z.infer<typeof patchSettingsInput>;
