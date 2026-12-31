@@ -122,7 +122,7 @@ Templates never contain credentials. A template can only be made from a publishe
 | ------------------ | ---------- | --------------------------------------------------------------------- |
 | `get_overview`     | `read`     | Counts workflows, how many are on, and runs and failures in 24 hours. |
 | `get_usage`        | `read`     | Reads the plan, the runs counted this month and run statistics.       |
-| `get_settings`     | `read`     | Reads the run history and trash settings.                             |
+| `get_settings`     | `read`     | Reads the run history, trash and failure email settings.              |
 | `update_settings`  | `write`    | Changes those settings.                                               |
 | `list_trash`       | `read`     | Lists trashed projects and workflows.                                 |
 | `restore_project`  | `write`    | Restores a project from the trash.                                    |

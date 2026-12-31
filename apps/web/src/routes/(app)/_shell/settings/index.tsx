@@ -1,3 +1,4 @@
+import { LetterIcon as LetterBoldIcon } from "@solar-icons/react/bold/letter";
 import { SettingsIcon as SettingsBoldIcon } from "@solar-icons/react/bold/settings";
 import { VolumeLoudIcon as VolumeLoudBoldIcon } from "@solar-icons/react/bold/volume-loud";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
@@ -21,12 +22,20 @@ import {
   TrayTitle,
 } from "~/components/ui/tray";
 import { setSoundsEnabled, useSoundsEnabled } from "~/hooks/use-sounds";
-import { getSettings, updateSettings } from "~/lib/settings/functions";
+import {
+  getFailureEmails,
+  getSettings,
+  setFailureEmails,
+  updateSettings,
+} from "~/lib/settings/functions";
 import { settingLimits } from "~/lib/settings/limits";
 import type { SettingName } from "~/lib/settings/limits";
 
 export const Route = createFileRoute("/(app)/_shell/settings/")({
-  loader: () => getSettings(),
+  loader: async () => {
+    const [settings, failureEmails] = await Promise.all([getSettings(), getFailureEmails()]);
+    return { settings, failureEmails };
+  },
   component: Settings,
   pendingComponent: SettingsPending,
 });
@@ -57,6 +66,61 @@ const fields: { name: SettingName; label: string; help: string; unit: string }[]
     unit: "days",
   },
 ];
+
+type FailureEmails = Awaited<ReturnType<typeof getFailureEmails>>;
+
+function EmailsCard({ failureEmails }: { failureEmails?: FailureEmails }) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const unavailable = failureEmails?.emailEnabled === false;
+
+  function toggle(enabled: boolean) {
+    startTransition(async () => {
+      try {
+        await setFailureEmails({ data: { enabled } });
+        await router.invalidate();
+      } catch (error) {
+        notifyError("Couldn’t change failure emails", error);
+      }
+    });
+  }
+
+  return (
+    <Tray>
+      <TrayHeader>
+        <LetterBoldIcon />
+        <TrayTitle>Emails</TrayTitle>
+        <TrayDescription>Sent to the email on your account.</TrayDescription>
+      </TrayHeader>
+      <TrayPanel>
+        <TrayRow className="flex-row items-center gap-4">
+          <div className="flex min-w-0 grow flex-col gap-0.5">
+            <Label htmlFor="setting-failure-emails">Email me when a workflow fails</Label>
+            <span
+              id="setting-failure-emails-help"
+              className="text-fg-tertiary text-[12.5px]/[18px] tracking-[-0.005em]"
+            >
+              {unavailable
+                ? "Email isn’t set up on this server, so no emails can be sent."
+                : "Repeated failures are grouped, so you get a few emails per problem, not one per run."}
+            </span>
+          </div>
+          {failureEmails ? (
+            <Switch
+              id="setting-failure-emails"
+              checked={failureEmails.enabled && !unavailable}
+              disabled={pending || unavailable}
+              onCheckedChange={toggle}
+              aria-describedby="setting-failure-emails-help"
+            />
+          ) : (
+            <Skeleton className="h-[18px] w-8 rounded-full" />
+          )}
+        </TrayRow>
+      </TrayPanel>
+    </Tray>
+  );
+}
 
 function SoundsCard() {
   const soundsEnabled = useSoundsEnabled();
@@ -91,7 +155,13 @@ function SoundsCard() {
   );
 }
 
-function SettingsPage({ settings }: { settings?: Awaited<ReturnType<typeof getSettings>> }) {
+function SettingsPage({
+  settings,
+  failureEmails,
+}: {
+  settings?: Awaited<ReturnType<typeof getSettings>>;
+  failureEmails?: FailureEmails;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
@@ -176,15 +246,16 @@ function SettingsPage({ settings }: { settings?: Awaited<ReturnType<typeof getSe
           </form>
         </TrayPanel>
       </Tray>
+      <EmailsCard failureEmails={failureEmails} />
       <SoundsCard />
     </PageBody>
   );
 }
 
 function Settings() {
-  const settings = Route.useLoaderData();
+  const { settings, failureEmails } = Route.useLoaderData();
 
-  return <SettingsPage settings={settings} />;
+  return <SettingsPage settings={settings} failureEmails={failureEmails} />;
 }
 
 function SettingsPending() {

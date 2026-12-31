@@ -300,7 +300,35 @@ export const userSettings = sqliteTable("user_settings", {
   stepPayloadLimitKb: integer("step_payload_limit_kb").default(64).notNull(),
   trashRetentionDays: integer("trash_retention_days").default(30).notNull(),
   mcpActivityLog: integer("mcp_activity_log", { mode: "boolean" }).default(true).notNull(),
+  failureEmails: integer("failure_emails", { mode: "boolean" }).default(true).notNull(),
   updatedAt: updatedAt(),
+});
+
+export const failureIncident = sqliteTable(
+  "failure_incident",
+  {
+    workflowId: text("workflow_id")
+      .primaryKey()
+      .references(() => workflow.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    lastRunId: text("last_run_id").notNull(),
+    openedAt: integer("opened_at", { mode: "timestamp_ms" }).notNull(),
+    alertedAt: integer("alerted_at", { mode: "timestamp_ms" }),
+    lastEmailAt: integer("last_email_at", { mode: "timestamp_ms" }),
+    remindersSent: integer("reminders_sent").default(0).notNull(),
+    failuresSinceEmail: integer("failures_since_email").default(0).notNull(),
+  },
+  (table) => [index("failure_incident_user_idx").on(table.userId)],
+);
+
+export const failureAlertWindow = sqliteTable("failure_alert_window", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  startedAt: integer("started_at", { mode: "timestamp_ms" }).notNull(),
+  emailsSent: integer("emails_sent").default(0).notNull(),
 });
 
 export const billingAccount = sqliteTable("billing_account", {
