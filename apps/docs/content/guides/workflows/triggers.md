@@ -164,10 +164,10 @@ For the first two, **Status code** and **Reply headers** change the status and a
 
 Starts the workflow on a timetable.
 
-| Field         | Default                  | Options                                                                                               |
-| ------------- | ------------------------ | ----------------------------------------------------------------------------------------------------- |
-| **Run**       | **Every day**            | **Every few minutes**, **Every few hours**, **Every day**, **Every week**, **Custom cron expression** |
-| **Time zone** | Your browser's time zone | Any IANA time zone, such as `Europe/Berlin`                                                           |
+| Field         | Default                 | Options                                                                                               |
+| ------------- | ----------------------- | ----------------------------------------------------------------------------------------------------- |
+| **Run**       | **Every day**           | **Every few minutes**, **Every few hours**, **Every day**, **Every week**, **Custom cron expression** |
+| **Time zone** | The project's time zone | Any IANA time zone, such as `Europe/Berlin`                                                           |
 
 The other fields depend on **Run**:
 

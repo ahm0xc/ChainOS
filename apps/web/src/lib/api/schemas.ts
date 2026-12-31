@@ -28,6 +28,11 @@ export const projectSchema = z.object({
   id: z.string(),
   slug: z.string().describe("The project's address in links. Accepted wherever a project id is."),
   name: z.string(),
+  timezone: z
+    .string()
+    .describe(
+      "The IANA time zone new Schedule Trigger and Date & Time nodes start with, and the one today() and dates written without a zone are read in.",
+    ),
   workflowCount: z.number().int(),
   createdAt: timestampSchema,
 });

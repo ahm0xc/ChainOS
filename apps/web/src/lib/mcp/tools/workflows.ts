@@ -17,6 +17,7 @@ import {
 import { expressionGuide, nodeTypeGuide } from "~/lib/mcp/node-guide";
 import { annotationNoticeOf } from "~/lib/mcp/untrusted";
 import { installedPluginOptionsOf } from "~/lib/plugins/service";
+import { timeZoneOf } from "~/lib/projects/service";
 import { liveSchedulesOf } from "~/lib/runner/schedules";
 import { nodesInSection, sectionsOf } from "~/lib/workflows/annotations";
 import { workflowNameSchema } from "~/lib/workflows/schemas";
@@ -216,6 +217,7 @@ export const workflowTools = [
         { nodes: [], edges: [] },
         args.operations ?? [],
         installedPlugins,
+        timeZoneOf(found),
       );
       const created = await workflows.createWorkflow(context.userId, {
         projectId: found.id,
@@ -244,7 +246,12 @@ export const workflowTools = [
     annotations: additive,
     run: async (context, args) => {
       const current = await workflows.getWorkflow(context.userId, args.workflowId);
-      const edit = applyOperations(current.draftGraph, args.operations, current.installedPlugins);
+      const edit = applyOperations(
+        current.draftGraph,
+        args.operations,
+        current.installedPlugins,
+        timeZoneOf(current.project),
+      );
       const { saved, parsed } = await saveGraph(
         context.userId,
         args.workflowId,

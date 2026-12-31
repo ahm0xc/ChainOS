@@ -387,7 +387,12 @@ function Editor({
       return;
     }
     setPicker(null);
-    const node = createFlowNode(type, positionFor(from), current);
+    const node = createFlowNode(
+      type,
+      positionFor(from),
+      current,
+      workflow.project.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+    );
     setAnnotations(deselected);
     setNodes((existing) => [...deselected(existing), node]);
     if (from) {

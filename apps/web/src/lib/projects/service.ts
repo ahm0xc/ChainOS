@@ -10,12 +10,17 @@ import { syncSchedulesOfProject } from "~/lib/runner/schedules";
 import { availableSlug, ensureDefaultProject } from "./default-project";
 import type { CreateProjectInput, UpdateProjectInput } from "./schemas";
 
+export function timeZoneOf(found: { timezone: string | null }) {
+  return found.timezone ?? "UTC";
+}
+
 function projectsOf(userId: string) {
   return db
     .select({
       id: project.id,
       name: project.name,
       slug: project.slug,
+      timezone: project.timezone,
       createdAt: project.createdAt,
       workflowCount: count(workflow.id),
     })
@@ -35,14 +40,15 @@ export async function listProjects(userId: string) {
 
 export async function getProjectBySlug(userId: string, slug: string) {
   const found = await ownedProjectBySlug(userId, slug);
-  return { id: found.id, name: found.name, slug: found.slug };
+  return { id: found.id, name: found.name, slug: found.slug, timezone: timeZoneOf(found) };
 }
 
 export async function createProject(userId: string, input: CreateProjectInput) {
   const slug = await availableSlug(userId, input.name);
   const id = uuidv7();
-  await db.insert(project).values({ id, ownerId: userId, name: input.name, slug });
-  return { id, name: input.name, slug };
+  const timezone = input.timezone ?? null;
+  await db.insert(project).values({ id, ownerId: userId, name: input.name, slug, timezone });
+  return { id, name: input.name, slug, timezone: timeZoneOf({ timezone }) };
 }
 
 export async function updateProject(userId: string, input: UpdateProjectInput) {
@@ -53,11 +59,28 @@ export async function updateProject(userId: string, input: UpdateProjectInput) {
       throw new Error(`Another project already uses the address ${input.slug}.`);
     }
   }
+  const timezone = input.timezone ?? current.timezone;
   await db
     .update(project)
-    .set({ name: input.name, slug: input.slug })
+    .set(
+      input.timezone !== undefined
+        ? { name: input.name, slug: input.slug, timezone: input.timezone }
+        : { name: input.name, slug: input.slug },
+    )
     .where(eq(project.id, current.id));
-  return { id: current.id, name: input.name, slug: input.slug };
+  return {
+    id: current.id,
+    name: input.name,
+    slug: input.slug,
+    timezone: timeZoneOf({ timezone }),
+  };
+}
+
+export async function adoptTimeZone(userId: string, timezone: string) {
+  await db
+    .update(project)
+    .set({ timezone })
+    .where(and(eq(project.ownerId, userId), isNull(project.timezone)));
 }
 
 export async function trashProject(userId: string, projectId: string) {

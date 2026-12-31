@@ -9,6 +9,7 @@ import type {
   WorkflowGraph,
 } from "@repo/engine/graph";
 import { defaultConfigOf, inputHandlesOf, isTriggerType, nodeOf } from "@repo/engine/registry";
+import { configInZone } from "@repo/engine/schedule";
 import { hasCycle } from "@repo/engine/validate";
 import type { Connection, Edge, Node } from "@xyflow/react";
 
@@ -223,16 +224,11 @@ export function toGraph(
   };
 }
 
-function initialConfigOf(type: NodeType) {
-  const config = defaultConfigOf(type);
-  if (type !== "schedule_trigger") return config;
-  return { ...config, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone };
-}
-
 export function createFlowNode(
   type: NodeType,
   position: { x: number; y: number },
   nodes: FlowNode[],
+  timezone: string,
 ): FlowNode {
   return {
     id: randomToken(8),
@@ -245,7 +241,7 @@ export function createFlowNode(
         nodeOf(type)?.keyPrefix ?? "node",
         new Set(nodes.map((node) => node.data.key)),
       ),
-      config: initialConfigOf(type),
+      config: configInZone(type, defaultConfigOf(type), timezone),
       onError: "stop",
     },
   };

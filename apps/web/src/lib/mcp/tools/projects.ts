@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { resolveProject } from "~/lib/mcp/context";
 import { defineTool } from "~/lib/mcp/define-tool";
-import { projectNameSchema, projectSlugSchema } from "~/lib/projects/schemas";
+import { projectNameSchema, projectSlugSchema, timeZoneSchema } from "~/lib/projects/schemas";
 import * as projects from "~/lib/projects/service";
 import { listSecrets } from "~/lib/secrets/service";
 import { listWorkflows } from "~/lib/workflows/service";
@@ -14,11 +14,16 @@ export const projectTools = [
     name: "list_projects",
     title: "List projects",
     description:
-      "List every project in the account with its id, slug and number of workflows. Most other tools take a project id or slug from here.",
+      "List every project in the account with its id, slug, time zone and number of workflows. Most other tools take a project id or slug from here.",
     scope: "chainos:read",
     input: z.object({}),
     annotations: readOnly,
-    run: async (context) => ({ projects: await projects.listProjects(context.userId) }),
+    run: async (context) => {
+      const found = await projects.listProjects(context.userId);
+      return {
+        projects: found.map((project) => ({ ...project, timezone: projects.timeZoneOf(project) })),
+      };
+    },
   }),
   defineTool({
     name: "get_project",
@@ -34,7 +39,12 @@ export const projectTools = [
         listSecrets(context.userId, found.id),
       ]);
       return {
-        project: { id: found.id, name: found.name, slug: found.slug },
+        project: {
+          id: found.id,
+          name: found.name,
+          slug: found.slug,
+          timezone: projects.timeZoneOf(found),
+        },
         workflows,
         secretNames: secrets.map((secret) => secret.name),
       };
@@ -43,21 +53,24 @@ export const projectTools = [
   defineTool({
     name: "create_project",
     title: "Create a project",
-    description: "Create a project. Its slug is made from the name.",
+    description:
+      "Create a project. Its slug is made from the name. timezone is the IANA time zone new Schedule Trigger and Date & Time nodes start with, and the one today() and dates written without a zone are read in. Left out, it is UTC until the owner opens the app, which sets it to their own.",
     scope: "chainos:write",
-    input: z.object({ name: projectNameSchema }),
+    input: z.object({ name: projectNameSchema, timezone: timeZoneSchema.optional() }),
     annotations: additive,
     run: (context, args) => projects.createProject(context.userId, args),
   }),
   defineTool({
     name: "update_project",
-    title: "Rename a project",
-    description: "Change a project name and, optionally, its slug (the address used in links).",
+    title: "Update a project",
+    description:
+      "Change a project name, its slug (the address used in links) or its time zone. Changing the time zone does not move schedules that already exist, because each Schedule Trigger keeps its own.",
     scope: "chainos:write",
     input: z.object({
       project: projectRef,
       name: projectNameSchema.optional(),
       slug: projectSlugSchema.optional(),
+      timezone: timeZoneSchema.optional(),
     }),
     annotations: idempotent,
     run: async (context, args) => {
@@ -66,6 +79,7 @@ export const projectTools = [
         projectId: found.id,
         name: args.name ?? found.name,
         slug: args.slug ?? found.slug,
+        timezone: args.timezone,
       });
     },
   }),

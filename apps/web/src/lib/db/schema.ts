@@ -80,6 +80,8 @@ export const project = sqliteTable(
       .references(() => user.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     slug: text("slug").notNull(),
+    // Empty until the owner first opens the project in a browser, which is where their time zone is known.
+    timezone: text("timezone"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     deletedAt: integer("deleted_at", { mode: "timestamp_ms" }),

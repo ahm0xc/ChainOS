@@ -49,6 +49,12 @@ export function isTimeZone(value: string) {
   }
 }
 
+const zonedNodeTypes = ["schedule_trigger", "date_time"];
+
+export function configInZone(type: string, config: Record<string, JsonValue>, timezone: string) {
+  return zonedNodeTypes.includes(type) ? { ...config, timezone } : config;
+}
+
 export function dayIn(date: Date, timezone: string) {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: timezone,

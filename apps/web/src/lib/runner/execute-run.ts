@@ -172,6 +172,7 @@ async function executeSegment(row: RunRow, parent?: RunContext): Promise<RunOutc
       db
         .select({
           graph: workflowSnapshot.graph,
+          timezone: project.timezone,
           stepPayloadLimitKb: userSettings.stepPayloadLimitKb,
         })
         .from(workflowSnapshot)
@@ -198,6 +199,7 @@ async function executeSegment(row: RunRow, parent?: RunContext): Promise<RunOutc
         installedPlugins,
         run: runInfoOf(row.id, resume?.links.turn),
         workflowId: row.workflowId,
+        timezone: source.timezone ?? undefined,
         deadline,
         resume: from,
         host: createHost(context, executeRun),
