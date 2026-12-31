@@ -446,6 +446,7 @@ export const footer = {
       items: [
         { label: "ChainOS Cloud", href: "https://app.chainos.run" },
         { label: "Pricing", href: "/pricing" },
+        { label: "Compare", href: "/compare" },
         { label: "Docs", href: docsHref("/guides/getting-started/introduction/") },
         { label: "Self-host", href: docsHref("/self-hosted/overview/") },
         { label: "Changelog", href: "/changelog" },
