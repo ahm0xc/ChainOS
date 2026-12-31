@@ -11,13 +11,98 @@ export const links = {
   choosePlan: { href: "https://app.chainos.run/paywall" },
 };
 
-export const navWords = [
-  { label: "Docs", href: docsHref("/guides/getting-started/introduction/") },
-  { label: "Self-host", href: docsHref("/self-hosted/overview/") },
-  { label: "Templates", href: "/templates" },
+export type NavMenuItem = { id: string; label: string; body: string; href: string };
+
+export type NavMenu = {
+  id: string;
+  label: string;
+  items: NavMenuItem[];
+  links: { id: "github" | "discord"; label: string; href: string }[];
+};
+
+export const navMenus: NavMenu[] = [
+  {
+    id: "product",
+    label: "Product",
+    items: [
+      {
+        id: "editor",
+        label: "Editor",
+        body: "Triggers, logic and code on a canvas",
+        href: "/#editor",
+      },
+      {
+        id: "agents",
+        label: "Agents",
+        body: "Coding agents build it over MCP",
+        href: "/#agents",
+      },
+      {
+        id: "plugins",
+        label: "Plugins",
+        body: "Nodes for the services you use",
+        href: "/#plugins",
+      },
+      {
+        id: "runs",
+        label: "Runs",
+        body: "What every run did, step by step",
+        href: "/#runs",
+      },
+      {
+        id: "templates",
+        label: "Templates",
+        body: "Ready-made workflows to start from",
+        href: "/templates",
+      },
+      {
+        id: "self-host",
+        label: "Self-hosting",
+        body: "One container and a SQLite file",
+        href: "/#self-host",
+      },
+    ],
+    links: [],
+  },
+  {
+    id: "resources",
+    label: "Resources",
+    items: [
+      {
+        id: "compare",
+        label: "Compare",
+        body: "ChainOS, n8n and Zapier side by side",
+        href: "/compare",
+      },
+      {
+        id: "changelog",
+        label: "Changelog",
+        body: "Every release, newest first",
+        href: "/changelog",
+      },
+      {
+        id: "self-host-guide",
+        label: "Self-host guide",
+        body: "Docker, Linux, Railway and Render",
+        href: docsHref("/self-hosted/overview/"),
+      },
+      {
+        id: "questions",
+        label: "Questions",
+        body: "Answers before you run ChainOS",
+        href: "/#questions",
+      },
+    ],
+    links: [
+      { id: "github", label: "GitHub", href: links.github.href },
+      { id: "discord", label: "Discord", href: links.discord.href },
+    ],
+  },
+];
+
+export const navLinks = [
   { label: "Pricing", href: "/pricing" },
-  { label: "Changelog", href: "/changelog" },
-  { label: "FAQ", href: "/#questions" },
+  { label: "Docs", href: docsHref("/guides/getting-started/introduction/") },
 ];
 
 export const hero = {
