@@ -23,7 +23,7 @@ export default function TemplatesPage() {
 
   return (
     <main id="top" className="relative pt-32 pb-16 sm:pt-40 sm:pb-24">
-      <div aria-hidden="true" className="ice-ring" />
+      <div aria-hidden="true" className="ice-slope" />
       <Container className="relative">
         <header className="animate-rise pb-10 sm:pb-12">
           <h1 className="text-[34px]/10 font-medium tracking-[-0.025em] sm:text-[44px]/[52px]">

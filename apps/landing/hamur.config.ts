@@ -45,7 +45,7 @@ export default defineConfig(() => ({
         { property: "og:image:height", content: "630" },
         { name: "twitter:image", content: ogImage },
         { name: "twitter:card", content: "summary_large_image" },
-        { name: "theme-color", content: "#01040b" },
+        { name: "theme-color", content: "#0a1b40" },
       ],
       link: [{ rel: "icon", href: "/favicon.svg", type: "image/svg+xml" }],
     },

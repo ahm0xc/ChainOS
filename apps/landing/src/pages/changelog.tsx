@@ -9,13 +9,14 @@ export default function ChangelogPage() {
   useHead({ title: `${changelog.title} · ChainOS` });
 
   return (
-    <main id="top" className="pt-32 pb-8 sm:pt-40">
-      <Container>
+    <main id="top" className="relative pt-32 pb-8 sm:pt-40">
+      <div aria-hidden="true" className="ice-echo" />
+      <Container className="relative">
         <header className="animate-rise pb-12 sm:pb-16">
           <h1 className="text-[34px]/10 font-medium tracking-[-0.025em] sm:text-[44px]/[52px]">
             {changelog.title}
           </h1>
-          <p className="text-muted mt-4 max-w-[560px] text-[17px]/7 text-pretty">
+          <p className="text-ink/80 mt-4 max-w-[560px] text-[17px]/7 text-pretty">
             {changelog.lead}
           </p>
           <a
