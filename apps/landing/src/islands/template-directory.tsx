@@ -196,7 +196,7 @@ export default function TemplateDirectory({ initialCards }: { initialCards: Temp
           />
         </label>
       </div>
-      <p aria-live="polite" className="text-faint text-[13px]/5 tabular-nums">
+      <p aria-live="polite" className="sr-only">
         {templateCountLabel(matches.length, cards.length)}
       </p>
       {shown.length > 0 ? (

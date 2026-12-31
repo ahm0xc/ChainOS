@@ -11,7 +11,7 @@ const link = "text-muted hover:text-ink text-[13px]/5 transition-colors";
 
 export function SiteFooter() {
   return (
-    <footer className="bg-well relative">
+    <footer className="bg-page relative">
       <div className="footer-horizon" />
       <Container className="relative">
         <div className="grid grid-cols-2 gap-x-10 gap-y-12 pt-14 pb-14 sm:pt-20 sm:pb-20 md:grid-cols-[minmax(0,1fr)_160px_160px]">

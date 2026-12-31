@@ -54,7 +54,7 @@ export function CompareTable() {
       role="region"
       aria-label={compare.caption}
       tabIndex={0}
-      className="relative overflow-x-auto rounded-[14px] shadow-[0_0_0_0.5px_var(--color-line)]"
+      className="bg-page relative overflow-x-auto rounded-[14px] shadow-[0_0_0_0.5px_var(--color-line)]"
     >
       <table className="w-full min-w-[480px] table-fixed border-separate border-spacing-0 text-left text-[14px]/6 sm:min-w-[720px]">
         <caption className="sr-only">{compare.caption}</caption>

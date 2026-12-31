@@ -22,13 +22,14 @@ export default function TemplatesPage() {
   });
 
   return (
-    <main id="top" className="pt-32 pb-16 sm:pt-40 sm:pb-24">
-      <Container>
+    <main id="top" className="relative pt-32 pb-16 sm:pt-40 sm:pb-24">
+      <div aria-hidden="true" className="ice-slope" />
+      <Container className="relative">
         <header className="animate-rise pb-10 sm:pb-12">
           <h1 className="text-[34px]/10 font-medium tracking-[-0.025em] sm:text-[44px]/[52px]">
             {templates.title}
           </h1>
-          <p className="text-muted mt-4 max-w-[560px] text-[17px]/7 text-pretty">
+          <p className="text-ink/80 mt-4 max-w-[560px] text-[17px]/7 text-pretty">
             {templates.lead}
           </p>
           <a
