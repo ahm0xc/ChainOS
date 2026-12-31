@@ -175,7 +175,7 @@ function StorageShell({ action, children }: { action?: ReactNode; children: Reac
         <TrayDescription>Values the Storage node keeps between runs.</TrayDescription>
         {action}
       </TrayHeader>
-      <TrayPanel className="grid h-[min(680px,calc(100dvh-210px))] min-h-[420px] grid-rows-[minmax(0,200px)_minmax(0,1fr)] md:grid-cols-[272px_minmax(0,1fr)] md:grid-rows-1">
+      <TrayPanel className="grid h-[min(680px,calc(100dvh-210px))] min-h-[420px] grid-rows-[minmax(0,200px)_minmax(0,1fr)] md:h-[min(680px,calc(100dvh-227px))] md:grid-cols-[272px_minmax(0,1fr)] md:grid-rows-1">
         {children}
       </TrayPanel>
     </Tray>

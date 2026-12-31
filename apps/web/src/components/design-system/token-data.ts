@@ -27,6 +27,7 @@ export const colorGroups: ColorGroup[] = [
     title: "Surfaces",
     description: "Layered greys. Each step sits one level above the last.",
     tokens: [
+      "surface-frame",
       "surface-sidebar",
       "surface-well",
       "surface-field",
@@ -212,7 +213,7 @@ export const radii = [
   { px: 8, usage: "Button, nav row" },
   { px: 10, usage: "Card, panel" },
   { px: 12, usage: "Menu, popover" },
-  { px: 14, usage: "Tray" },
+  { px: 14, usage: "Tray, island" },
   { px: 16, usage: "Dialog" },
 ];
 

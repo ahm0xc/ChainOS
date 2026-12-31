@@ -25,9 +25,11 @@ function Shell({
   useWarmRoutes();
 
   return (
-    <SidebarProvider>
+    <SidebarProvider className="md:h-svh">
       <AppSidebar user={user} accounts={accounts} projects={projects} />
-      <SidebarInset className="min-w-0">{children}</SidebarInset>
+      <SidebarInset data-scroll-restoration-id="main" className="min-w-0">
+        {children}
+      </SidebarInset>
     </SidebarProvider>
   );
 }

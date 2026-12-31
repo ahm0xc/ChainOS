@@ -49,6 +49,7 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
+  --color-surface-frame: var(--surface-frame);
   --color-surface-main: var(--surface-main);
   --color-surface-sidebar: var(--surface-sidebar);
   --color-surface-canvas: var(--surface-canvas);
@@ -204,6 +205,7 @@
   --sidebar-border: #e6e6e6;
   --sidebar-ring: #3b7bff;
 
+  --surface-frame: #ededed;
   --surface-main: #ffffff;
   --surface-sidebar: #f7f7f7;
   --surface-canvas: #fafafa;
@@ -338,6 +340,7 @@
   --sidebar-border: #222222;
   --sidebar-ring: #5b7fff;
 
+  --surface-frame: #0d0d0d;
   --surface-main: #181818;
   --surface-sidebar: #141414;
   --surface-canvas: #1c1c1c;

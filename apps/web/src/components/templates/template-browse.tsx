@@ -151,7 +151,7 @@ export function TemplateBrowse({
         if (!entries.some((entry) => entry.isIntersecting)) return;
         setRevealed({ key: filterKey, count: revealedCount + revealStep });
       },
-      { rootMargin: "600px 0px" },
+      { rootMargin: "600px 0px", scrollMargin: "600px 0px" },
     );
     observer.observe(node);
     return () => observer.disconnect();

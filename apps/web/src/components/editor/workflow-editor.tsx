@@ -838,7 +838,7 @@ function Editor({
   };
 
   return (
-    <div className="bg-surface-main text-fg-secondary flex h-svh flex-col">
+    <div className="bg-surface-main text-fg-secondary flex h-full flex-col">
       <EditorTopBar
         workflowId={workflow.id}
         projectSlug={workflow.project.slug}
