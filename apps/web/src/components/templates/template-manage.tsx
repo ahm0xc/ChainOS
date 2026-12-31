@@ -3,6 +3,7 @@ import { useEffect, useState, useTransition } from "react";
 import type { FormEvent } from "react";
 
 import { ConfirmDialog } from "~/components/app/confirm-dialog";
+import { downloadJson, downloadNameOf, withFileSchema } from "~/components/app/download-json";
 import { Link } from "~/components/app/link";
 import { notifyError, notifySuccess } from "~/components/app/notify";
 import { PageBody, PageHeader } from "~/components/app/page";
@@ -57,15 +58,6 @@ import {
 } from "./template-meta";
 
 type MyTemplate = Awaited<ReturnType<typeof getMyTemplate>>;
-
-function downloadNameOf(name: string) {
-  const slug = name
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-  return `${slug || "template"}.chainos-template.json`;
-}
 
 export function TemplateManage({
   template,
@@ -203,13 +195,10 @@ export function TemplateManage({
   async function downloadFile() {
     try {
       const payload = await exportTemplatePayload({ data: { templateId: template.id } });
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = downloadNameOf(template.name);
-      link.click();
-      URL.revokeObjectURL(url);
+      downloadJson(
+        downloadNameOf(template.name, "template", ".chainos-template.json"),
+        withFileSchema("template", payload),
+      );
     } catch (error) {
       notifyError("Couldn’t download the template", error);
     }

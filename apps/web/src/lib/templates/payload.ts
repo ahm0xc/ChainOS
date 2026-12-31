@@ -2,10 +2,10 @@ import type { WorkflowGraph } from "@repo/engine/graph";
 
 import type { TemplateCategory } from "./categories";
 import type { TemplateRequirementNotes, TemplateRequirements } from "./sanitize";
-import { templatePayloadSchema } from "./schemas";
-import type { TemplatePayload } from "./schemas";
+import { portablePayloadSchema, templatePayloadSchema, workflowFilePayloadSchema } from "./schemas";
+import type { TemplatePayload, WorkflowFilePayload } from "./schemas";
 
-export { templatePayloadSchema };
+export { portablePayloadSchema, templatePayloadSchema, workflowFilePayloadSchema };
 
 export function templatePayloadOf(input: {
   name: string;
@@ -28,5 +28,19 @@ export function templatePayloadOf(input: {
     graph: input.graph,
     requirements: input.requirements,
     requirementNotes: input.requirementNotes,
+  });
+}
+
+export function workflowFilePayloadOf(input: {
+  name: string;
+  graph: WorkflowGraph;
+  requirements: TemplateRequirements;
+}): WorkflowFilePayload {
+  return workflowFilePayloadSchema.parse({
+    format: "chainos-workflow",
+    formatVersion: 1,
+    name: input.name,
+    graph: input.graph,
+    requirements: input.requirements,
   });
 }

@@ -46,6 +46,19 @@ export const templatePayloadSchema = z.object({
   requirementNotes: templateRequirementNotesSchema,
 });
 
+export const workflowFilePayloadSchema = z.object({
+  format: z.literal("chainos-workflow"),
+  formatVersion: z.literal(1),
+  name: workflowNameSchema,
+  graph: workflowGraphSchema,
+  requirements: templateRequirementsSchema,
+});
+
+export const portablePayloadSchema = z.discriminatedUnion("format", [
+  templatePayloadSchema,
+  workflowFilePayloadSchema,
+]);
+
 export const workflowIdInput = z.object({ workflowId: z.string() });
 export const templateIdInput = z.object({ templateId: z.string() });
 export const templateTokenInput = z.object({ token: z.string().min(1).max(128) });
@@ -126,9 +139,14 @@ export const importTemplateInput = z.object({
 });
 
 export const importTemplatePayloadInput = z.object({
-  payload: templatePayloadSchema,
+  payload: portablePayloadSchema,
   projectId: z.string(),
   name: workflowNameSchema.optional(),
+});
+
+export const exportWorkflowFileInput = z.object({
+  workflowId: z.string(),
+  acknowledgeWarnings: z.boolean().optional(),
 });
 
 export type CreateTemplateInput = z.infer<typeof createTemplateInput>;
@@ -141,3 +159,6 @@ export type ListDirectoryInput = z.infer<typeof listDirectoryInput>;
 export type ImportTemplateInput = z.infer<typeof importTemplateInput>;
 export type ImportTemplatePayloadInput = z.infer<typeof importTemplatePayloadInput>;
 export type TemplatePayload = z.infer<typeof templatePayloadSchema>;
+export type WorkflowFilePayload = z.infer<typeof workflowFilePayloadSchema>;
+export type PortablePayload = z.infer<typeof portablePayloadSchema>;
+export type ExportWorkflowFileInput = z.infer<typeof exportWorkflowFileInput>;

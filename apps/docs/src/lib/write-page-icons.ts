@@ -14,6 +14,7 @@ import { CpuIcon } from "@solar-icons/react/outline/cpu";
 import { DangerTriangleIcon } from "@solar-icons/react/outline/danger-triangle";
 import { DatabaseIcon } from "@solar-icons/react/outline/database";
 import { DocumentTextIcon } from "@solar-icons/react/outline/document-text";
+import { FileDownloadIcon } from "@solar-icons/react/outline/file-download";
 import { FlagIcon } from "@solar-icons/react/outline/flag";
 import { FolderIcon } from "@solar-icons/react/outline/folder";
 import { GitMergeIcon } from "@solar-icons/react/outline/git-merge";
@@ -53,6 +54,7 @@ const pageIcons: Record<string, ComponentType> = {
   "guides/workflows/expressions": TextFieldIcon,
   "guides/workflows/publishing": RocketIcon,
   "guides/workflows/templates": WidgetIcon,
+  "guides/workflows/files": FileDownloadIcon,
   "guides/workflows/runs": PlayIcon,
   "guides/workflows/errors": DangerTriangleIcon,
   "guides/nodes/http-request": GlobalIcon,

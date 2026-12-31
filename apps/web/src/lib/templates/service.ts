@@ -29,7 +29,7 @@ import { publicCreatorName } from "./creator-name";
 import { matchesDirectorySearch, pluginIdsOf } from "./directory-search";
 import { findLeaks, findTextLeaks } from "./leaks";
 import type { TemplateLeak, TemplateTextFields } from "./leaks";
-import { templatePayloadOf } from "./payload";
+import { templatePayloadOf, workflowFilePayloadOf } from "./payload";
 import {
   fromTemplateGraph,
   notesForRequirements,
@@ -39,10 +39,12 @@ import {
 import type { TemplateRequirementNotes, TemplateRequirements } from "./sanitize";
 import type {
   CreateTemplateInput,
+  ExportWorkflowFileInput,
   ImportTemplateInput,
   ImportTemplatePayloadInput,
   ListDirectoryInput,
   UpdateTemplateDetailsInput,
+  WorkflowFilePayload,
 } from "./schemas";
 
 const emptyNotes: TemplateRequirementNotes = { plugins: {}, secrets: {} };
@@ -188,11 +190,15 @@ async function templateWithVersionsOf(userId: string, workflowId: string) {
   return { row: rows[0] ?? null, versions };
 }
 
-function assertNoBlockingLeaks(leaks: TemplateLeak[], acknowledgeWarnings?: boolean) {
+function assertNoBlockingLeaks(
+  leaks: TemplateLeak[],
+  acknowledgeWarnings?: boolean,
+  action = "saving this template",
+) {
   const secretLeak = leaks.find((leak) => leak.kind === "secret-value");
   if (secretLeak) {
     throw new Error(
-      `${secretLeak.nodeKey} still contains a secret value. Remove it before saving this template.`,
+      `${secretLeak.nodeKey} still contains a secret value. Remove it before ${action}.`,
     );
   }
   const warning = leaks.find((leak) => leak.kind === "token-pattern");
@@ -993,6 +999,30 @@ export async function exportTemplatePayload(userId: string, templateId: string) 
     graph: details.graph,
     requirements: details.requirements,
     requirementNotes: details.requirementNotes,
+  });
+}
+
+export async function exportWorkflowFile(
+  userId: string,
+  input: ExportWorkflowFileInput,
+): Promise<WorkflowFilePayload> {
+  const found = await ownedWorkflow(userId, input.workflowId);
+  const draftGraph = found.workflow.draftGraph;
+  const installs = await installedPluginOptionsOf(found.project.id);
+  const sanitised = toTemplateGraph(draftGraph, installs);
+  const knownSecretValues = await knownSecretValuesOf(found.project.id);
+  assertNoBlockingLeaks(
+    [
+      ...findLeaks(draftGraph, knownSecretValues),
+      ...textLeaksOf({ name: found.workflow.name }, knownSecretValues),
+    ],
+    input.acknowledgeWarnings,
+    "exporting this workflow",
+  );
+  return workflowFilePayloadOf({
+    name: found.workflow.name,
+    graph: sanitised.graph,
+    requirements: sanitised.requirements,
   });
 }
 

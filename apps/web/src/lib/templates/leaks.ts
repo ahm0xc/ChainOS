@@ -130,7 +130,7 @@ function credentialMessage(label: string) {
 }
 
 function triggerMessage(label: string) {
-  return `${label} contains a webhook or form URL. Anyone with the template could trigger that workflow.`;
+  return `${label} contains a webhook or form URL. Anyone with a copy could trigger that workflow.`;
 }
 
 function scanText(

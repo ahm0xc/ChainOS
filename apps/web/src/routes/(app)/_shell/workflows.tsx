@@ -5,6 +5,7 @@ import { NewWorkflowButton } from "~/components/app/new-workflow-button";
 import { PageBody, PageHeader } from "~/components/app/page";
 import { WorkflowsTable, WorkflowsTableSkeleton } from "~/components/app/workflows-table";
 import type { WorkflowRow } from "~/components/app/workflows-table";
+import { ImportFileButton } from "~/components/templates/import-file-dialog";
 import {
   Empty,
   EmptyDescription,
@@ -35,6 +36,7 @@ function WorkflowsPage({
   return (
     <>
       <PageHeader title="Workflows">
+        <ImportFileButton projects={projects} />
         <NewWorkflowButton projects={projects} />
       </PageHeader>
       <PageBody>

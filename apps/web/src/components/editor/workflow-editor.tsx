@@ -11,6 +11,7 @@ import { Panel, ReactFlowProvider, useEdgesState, useReactFlow } from "@xyflow/r
 import type { Connection, OnNodesChange, PositionChange, XYPosition } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { useWorkflowExport } from "~/components/app/export-workflow";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { ButtonGroup } from "~/components/ui/button-group";
@@ -167,6 +168,7 @@ function Editor({
     },
   });
   const notify = autosave.notify;
+  const workflowExport = useWorkflowExport({ prepare: autosave.flush });
 
   useEffect(() => {
     notify(graphJson);
@@ -866,6 +868,7 @@ function Editor({
         onPublish={() => void publish()}
         onPublishAndUpdateTemplate={() => void publish(true)}
         onRefreshTemplate={refreshTemplateState}
+        onExport={() => void workflowExport.exportWorkflow({ id: workflow.id, name })}
       />
       <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
         <ResizablePanel id="canvas" minSize={320}>
@@ -1046,6 +1049,7 @@ function Editor({
         }}
         onAcknowledge={() => void retryTemplateUpdate()}
       />
+      {workflowExport.dialog}
     </div>
   );
 }
