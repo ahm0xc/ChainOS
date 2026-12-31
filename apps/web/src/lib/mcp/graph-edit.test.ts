@@ -5,6 +5,28 @@ import { applyOperations, configIssues, missingPluginIssues } from "./graph-edit
 const empty = { nodes: [], edges: [] };
 
 describe("applyOperations", () => {
+  test("starts new schedule and date nodes in the project's time zone", () => {
+    const { graph } = applyOperations(
+      empty,
+      [
+        { op: "add_node", type: "schedule_trigger" },
+        { op: "add_node", type: "date_time" },
+        { op: "add_node", type: "schedule_trigger", config: { timezone: "Asia/Tokyo" } },
+        { op: "add_node", type: "set" },
+      ],
+      undefined,
+      "Asia/Dhaka",
+    );
+    expect(graph.nodes.map((node) => node.config.timezone ?? null)).toEqual([
+      "Asia/Dhaka",
+      "Asia/Dhaka",
+      "Asia/Tokyo",
+      null,
+    ]);
+    const utc = applyOperations(empty, [{ op: "add_node", type: "schedule_trigger" }]).graph;
+    expect(utc.nodes[0]?.config.timezone).toBe("UTC");
+  });
+
   test("adds nodes with generated keys, defaults and connections", () => {
     const { graph } = applyOperations(empty, [
       { op: "add_node", type: "manual_trigger" },

@@ -1,12 +1,14 @@
+import { isTimeZone } from "@repo/engine/schedule";
 import { DangerTriangleIcon as DangerTriangleBoldIcon } from "@solar-icons/react/bold/danger-triangle";
 import { SettingsIcon as SettingsBoldIcon } from "@solar-icons/react/bold/settings";
 import { createFileRoute, getRouteApi, useRouter } from "@tanstack/react-router";
 import { useTransition } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 
 import { ConfirmDialog } from "~/components/app/confirm-dialog";
 import { notifyError, notifySuccess } from "~/components/app/notify";
 import { PageBody } from "~/components/app/page";
+import { TimeZoneField } from "~/components/app/time-zone-field";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import {
@@ -36,9 +38,9 @@ export const Route = createFileRoute("/(app)/_shell/p/$projectSlug/settings")({
   pendingComponent: ProjectSettingsPending,
 });
 
-type Project = { id: string; name: string; slug: string };
+type Project = { id: string; name: string; slug: string; timezone: string };
 
-function RowHelp({ children }: { children: string }) {
+function RowHelp({ children }: { children: ReactNode }) {
   return (
     <span className="text-fg-tertiary text-[12.5px]/[18px] tracking-[-0.005em]">{children}</span>
   );
@@ -54,6 +56,7 @@ function GeneralSettings({ project }: { project?: Project }) {
     const formData = new FormData(event.currentTarget);
     const name = String(formData.get("name") ?? "").trim();
     const slug = String(formData.get("slug") ?? "").trim();
+    const timezone = String(formData.get("timezone") ?? "").trim();
     if (!name) {
       notifyError("The project needs a name", new Error("Enter a name, then save again."));
       return;
@@ -65,10 +68,17 @@ function GeneralSettings({ project }: { project?: Project }) {
       );
       return;
     }
+    if (!isTimeZone(timezone)) {
+      notifyError(
+        "The project needs a time zone",
+        new Error("Pick a time zone from the list, then save again."),
+      );
+      return;
+    }
     startTransition(async () => {
       try {
         const saved = await updateProject({
-          data: { projectId: project.id, name, slug },
+          data: { projectId: project.id, name, slug, timezone },
         });
         if (saved.slug !== project.slug) {
           await router.navigate({
@@ -131,6 +141,23 @@ function GeneralSettings({ project }: { project?: Project }) {
             <RowHelp>
               Lowercase letters, numbers and hyphens. Links to the old address stop working when you
               change it.
+            </RowHelp>
+          </TrayRow>
+          <TrayRow>
+            <Label htmlFor="project-timezone">Time zone</Label>
+            {project ? (
+              <TimeZoneField
+                id="project-timezone"
+                name="timezone"
+                defaultValue={project.timezone}
+              />
+            ) : (
+              <Skeleton className="h-8" />
+            )}
+            <RowHelp>
+              New Schedule Trigger and Date &amp; Time nodes start in this time zone, and today()
+              and dates written without a zone are read in it. Schedules you already have keep the
+              time zone set on them.
             </RowHelp>
           </TrayRow>
           <TrayFooter>

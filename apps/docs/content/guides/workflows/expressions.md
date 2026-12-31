@@ -84,7 +84,7 @@ Each helper returns a date as `YYYY-MM-DD`.
 | `monthStart(monthsAgo)` | The first day of a month. `monthStart()` is this month.          |
 | `monthEnd(monthsAgo)`   | The last day of a month. `monthEnd(1)` is the end of last month. |
 
-In a run started by a schedule, "today" is the scheduled day in the schedule's time zone. In any other run it is the current date in UTC.
+In a run started by a schedule, "today" is the scheduled day in the schedule's time zone. In any other run it is the current date in the [project's time zone](/guides/projects/overview/#time-zone).
 
 ## What works inside the braces
 

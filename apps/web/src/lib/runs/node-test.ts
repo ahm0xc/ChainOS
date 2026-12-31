@@ -146,6 +146,7 @@ export async function testNode(userId: string, input: TestNodeInput): Promise<Te
     const result = await runSingleNode({
       graph,
       workflowId: found.workflow.id,
+      timezone: found.project.timezone ?? undefined,
       deadline: Date.now() + timeoutMs,
       nodeId: input.nodeId,
       scope: input.scope,

@@ -243,7 +243,7 @@ export const corePlugin = definePlugin({
       icon: "Clock",
       docs: {
         result:
-          "{ scheduledAt, firedAt, cron, timezone }. Runs only while the workflow is published and on. Set timezone to an IANA name such as Europe/Berlin; it defaults to UTC. With frequency cron, cron takes five fields and runs at most once a minute.",
+          "{ scheduledAt, firedAt, cron, timezone }. Runs only while the workflow is published and on. Set timezone to an IANA name such as Europe/Berlin; a node added without one starts in the project's time zone. With frequency cron, cron takes five fields and runs at most once a minute.",
       },
       config: coreConfigSchemas.schedule_trigger,
       output: coreOutputs.schedule_trigger,

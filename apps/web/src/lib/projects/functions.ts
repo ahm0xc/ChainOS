@@ -6,6 +6,7 @@ import {
   createProjectInput,
   projectIdInput,
   projectSlugInput,
+  timeZoneInput,
   updateProjectInput,
 } from "./schemas";
 import * as service from "./service";
@@ -34,6 +35,13 @@ export const updateProject = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const user = await requireUser();
     return service.updateProject(user.id, data);
+  });
+
+export const adoptTimeZone = createServerFn({ method: "POST" })
+  .validator(timeZoneInput)
+  .handler(async ({ data }) => {
+    const user = await requireUser();
+    await service.adoptTimeZone(user.id, data.timezone);
   });
 
 export const trashProject = createServerFn({ method: "POST" })

@@ -82,7 +82,7 @@ function utcOf(wall: WallTime) {
   return date.getTime();
 }
 
-function wallOfUtc(time: number): WallTime {
+export function wallOfUtc(time: number): WallTime {
   const date = new Date(time);
   return {
     year: date.getUTCFullYear(),
@@ -394,7 +394,7 @@ export const dateTimeAction: ActionDefinition<typeof coreConfigSchemas.date_time
   templates: "raw",
   docs: {
     result:
-      "format, add, subtract and round give the date as text in the chosen format (a number for unix and unixMs). difference gives a whole number of unit from date to endDate. extract gives a number. An empty date means now. timezone is an IANA name; a date written without a zone is read in it.",
+      "format, add, subtract and round give the date as text in the chosen format (a number for unix and unixMs). difference gives a whole number of unit from date to endDate. extract gives a number. An empty date means now. timezone is an IANA name, and the project's time zone when empty; a date written without a zone is read in it.",
   },
   config: coreConfigSchemas.date_time,
   output: coreOutputs.date_time,
@@ -508,10 +508,15 @@ export const dateTimeAction: ActionDefinition<typeof coreConfigSchemas.date_time
       help: "Tokens: yyyy yy MMMM MMM MM M dd d EEEE EEE HH H hh h mm m ss s SSS a ZZ Z. Put other text in single quotes.",
       showWhen: { field: "format", equals: ["custom"] },
     },
-    { kind: "timezone", name: "timezone", label: "Time zone" },
+    {
+      kind: "timezone",
+      name: "timezone",
+      label: "Time zone",
+      help: "Leave empty to use the project's time zone.",
+    },
   ],
-  run: async ({ config, evaluate, setInput }) => {
-    const zone = (await resolveText(config.timezone, evaluate)).trim() || "UTC";
+  run: async ({ config, evaluate, setInput, timezone }) => {
+    const zone = (await resolveText(config.timezone, evaluate)).trim() || timezone;
     const now = Date.now();
     const date = await resolveTemplate(config.date, evaluate);
     const endDate = await resolveTemplate(config.endDate, evaluate);

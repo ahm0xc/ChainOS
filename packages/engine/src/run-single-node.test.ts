@@ -7,6 +7,7 @@ import { definePlugin } from "./plugins/contract.ts";
 import { corePlugin } from "./plugins/core/index.ts";
 import { createRegistry } from "./plugins/registry.ts";
 import { runSingleNode } from "./run-single-node.ts";
+import { dayIn } from "./schedule.ts";
 import { defaultLimits } from "./types.ts";
 import type { EngineHost, NodeTestScope } from "./types.ts";
 
@@ -34,7 +35,7 @@ function runNode(
   nodes: GraphNode[],
   nodeId: string,
   scope: Partial<NodeTestScope> = {},
-  extra: { secrets?: Record<string, string>; signal?: AbortSignal } = {},
+  extra: { secrets?: Record<string, string>; signal?: AbortSignal; timezone?: string } = {},
 ) {
   const graph: WorkflowGraph = { nodes: [node("start", "manual_trigger"), ...nodes], edges: [] };
   return runSingleNode({
@@ -45,6 +46,7 @@ function runNode(
     host,
     limits: defaultLimits,
     signal: extra.signal,
+    timezone: extra.timezone,
   });
 }
 
@@ -305,5 +307,53 @@ describe("runSingleNode", () => {
   test("date helpers use today's day", async () => {
     const result = await runNode([node("js", "code", { code: "return today()" })], "js");
     expect(result.output).toBe(new Date().toISOString().slice(0, 10));
+  });
+
+  test("date helpers use the day in the project's time zone", async () => {
+    const dayOf = async (timezone: string) => {
+      const now = new Date();
+      const result = await runNode(
+        [node("js", "code", { code: "return today()" })],
+        "js",
+        {},
+        { timezone },
+      );
+      return [result.output, dayIn(now, timezone)];
+    };
+    const [east, eastDay] = await dayOf("Pacific/Kiritimati");
+    const [west, westDay] = await dayOf("Etc/GMT+12");
+    expect(east).toBe(eastDay);
+    expect(west).toBe(westDay);
+    expect(east).not.toBe(west);
+  });
+
+  test("a schedule's own time zone wins over the project's", async () => {
+    const result = await runSingleNode({
+      graph: {
+        nodes: [node("start", "schedule_trigger"), node("js", "code", { code: "return today()" })],
+        edges: [],
+      },
+      nodeId: "js",
+      scope: {
+        trigger: { scheduledAt: "2026-03-01T23:30:00.000Z", timezone: "Asia/Tokyo" },
+        nodes: {},
+        loop: null,
+      },
+      secrets: {},
+      host,
+      limits: defaultLimits,
+      timezone: "America/New_York",
+    });
+    expect(result.output).toBe("2026-03-02");
+  });
+
+  test("Date & Time without a time zone uses the project's", async () => {
+    const result = await runNode(
+      [node("when", "date_time", { date: "2026-01-15 09:00", timezone: "" })],
+      "when",
+      {},
+      { timezone: "Europe/Berlin" },
+    );
+    expect(result.output).toBe("2026-01-15T09:00:00.000+01:00");
   });
 });

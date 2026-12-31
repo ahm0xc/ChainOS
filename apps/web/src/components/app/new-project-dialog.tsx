@@ -39,7 +39,9 @@ export function NewProjectDialog({
     if (!name) return;
     startTransition(async () => {
       try {
-        const created = await createProject({ data: { name } });
+        const created = await createProject({
+          data: { name, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+        });
         setOpen(false);
         await router.invalidate();
         await router.navigate({

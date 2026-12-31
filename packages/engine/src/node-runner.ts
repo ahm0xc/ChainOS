@@ -36,6 +36,7 @@ export type NodeRunnerOptions = {
   limits: EngineLimits;
   signal?: AbortSignal;
   today: string;
+  timezone: string;
   run?: RunInfo | null;
   workflowId?: string;
   deadline?: number;
@@ -58,7 +59,11 @@ export function messageOf(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-export function todayOf(triggerType: string, payload: JsonValue) {
+export function timeZoneOf(timezone: string | undefined) {
+  return timezone && isTimeZone(timezone) ? timezone : "UTC";
+}
+
+export function todayOf(triggerType: string, payload: JsonValue, fallback: string) {
   const record =
     triggerType === "schedule_trigger" && payload && typeof payload === "object" ? payload : {};
   const scheduledAt = "scheduledAt" in record ? record.scheduledAt : null;
@@ -66,7 +71,7 @@ export function todayOf(triggerType: string, payload: JsonValue) {
   const time = typeof scheduledAt === "string" ? Date.parse(scheduledAt) : Number.NaN;
   return dayIn(
     Number.isNaN(time) ? new Date() : new Date(time),
-    typeof timezone === "string" && isTimeZone(timezone) ? timezone : "UTC",
+    typeof timezone === "string" && isTimeZone(timezone) ? timezone : fallback,
   );
 }
 
@@ -372,6 +377,7 @@ export function createNodeRunner(options: NodeRunnerOptions) {
       httpAuth: (installedId, url) => httpAuthOf(node, installedId, url, nodeSignal),
       triggerPayload: options.triggerPayload,
       workflowId: options.workflowId,
+      timezone: options.timezone,
       deadline: options.deadline,
       evaluate: evalExpression,
       runCode: runScript,

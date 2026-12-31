@@ -32,6 +32,7 @@ import {
   nodeOf,
   nodeHandlesOf,
 } from "@repo/engine/registry";
+import { configInZone } from "@repo/engine/schedule";
 import { hasCycle } from "@repo/engine/validate";
 import { z } from "zod";
 
@@ -510,6 +511,7 @@ export function applyOperations(
   source: WorkflowGraph,
   operations: GraphOperation[],
   installed?: readonly InstalledKind[],
+  timezone = "UTC",
 ): EditResult {
   const graph: WorkflowGraph = structuredClone(source);
   const changes: string[] = [];
@@ -523,7 +525,10 @@ export function applyOperations(
         const key = operation.key ?? uniqueKey(nodeOf(operation.type)?.keyPrefix ?? "node", keys);
         if (keys.has(key)) throw new Error(`Another node already uses the key ${key}.`);
         const parent = operation.after ? findNode(graph, operation.after.node) : null;
-        const config = { ...defaultConfigOf(operation.type), ...operation.config };
+        const config = {
+          ...configInZone(operation.type, defaultConfigOf(operation.type), timezone),
+          ...operation.config,
+        };
         const node: GraphNode = {
           id: randomToken(8),
           type: operation.type,

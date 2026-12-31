@@ -266,6 +266,8 @@ export type NodeContext<TConfig> = PluginContext & {
   httpAuth: (installedId: string, url: string) => Promise<ResolvedHttpAuth>;
   triggerPayload: JsonValue;
   workflowId?: string;
+  // The time zone of the project, which a date written without a zone is read in.
+  timezone: string;
   // Epoch milliseconds at which the run is stopped.
   deadline?: number;
   evaluate: Evaluate;

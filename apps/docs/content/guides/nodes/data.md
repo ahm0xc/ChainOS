@@ -56,7 +56,7 @@ Formats a date, moves it, or compares it with another.
 | **Operation**     | **Format a date** | See the table below.                                    |
 | **Date**          | Now               | An ISO date, or a Unix time in seconds or milliseconds. |
 | **Output format** | **ISO**           | For the operations that give a date.                    |
-| **Time zone**     | `UTC`             | An IANA name such as `Europe/Berlin`.                   |
+| **Time zone**     | The project's     | An IANA name such as `Europe/Berlin`.                   |
 
 | Operation                       | Extra fields                    | Output                                                                                        |
 | ------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------- |

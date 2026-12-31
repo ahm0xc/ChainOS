@@ -191,7 +191,7 @@ Pauses the run, then carries on from the same place.
 | **On a webhook call**     | **Method**, **Give up after**                            | Something calls the run's resume address.        |
 | **On a form submission**  | The form's title, fields and messages, **Give up after** | Someone submits the run's form.                  |
 
-A **Date and time** without a time zone, such as `2027-01-31 09:00`, is read as UTC.
+A **Date and time** without a time zone, such as `2027-01-31 09:00`, is read in the [project's time zone](/guides/projects/overview/#time-zone).
 
 ```json
 { "resumedBy": "time", "waitedSeconds": 7200 }

@@ -110,6 +110,7 @@ async function runAction(
     },
     tools: [],
     inputs: [],
+    timezone: "UTC",
     triggerPayload: null,
     evaluate: async () => null,
     runCode: async () => null,

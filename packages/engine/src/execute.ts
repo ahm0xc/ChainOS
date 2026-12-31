@@ -7,6 +7,7 @@ import {
   loopInputOf,
   loopPassesOf,
   messageOf,
+  timeZoneOf,
   todayOf,
 } from "./node-runner.ts";
 import type { NodePause, ToolArgs } from "./node-runner.ts";
@@ -160,7 +161,8 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
   const { signal, failureAbort, dispose: disposeSignal } = createRunSignal(options.signal);
   const semaphore = createSemaphore(limits.maxConcurrentNodes);
 
-  const today = todayOf(trigger.type, options.triggerPayload);
+  const timezone = timeZoneOf(options.timezone);
+  const today = todayOf(trigger.type, options.triggerPayload, timezone);
 
   const outgoing = new Map<string, GraphEdge[]>();
   const incoming = new Map<string, GraphEdge[]>();
@@ -240,6 +242,7 @@ export async function executeWorkflow(options: ExecuteOptions): Promise<ExecuteR
     limits,
     signal,
     today,
+    timezone,
     run: options.run,
     workflowId: options.workflowId,
     deadline: options.deadline,

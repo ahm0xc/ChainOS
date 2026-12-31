@@ -1,6 +1,13 @@
 import { defaultHandle } from "./graph.ts";
 import type { JsonValue, WorkflowGraph } from "./graph.ts";
-import { createNodeRunner, isCoreLoop, loopPassesOf, messageOf, todayOf } from "./node-runner.ts";
+import {
+  createNodeRunner,
+  isCoreLoop,
+  loopPassesOf,
+  messageOf,
+  timeZoneOf,
+  todayOf,
+} from "./node-runner.ts";
 import type { NodeInput, NodeResult } from "./plugins/contract.ts";
 import { registry as builtInRegistry } from "./plugins/registry.ts";
 import { createNodeTools } from "./tools.ts";
@@ -74,6 +81,7 @@ export async function runSingleNode(options: NodeTestOptions): Promise<NodeTestR
   const triggerType = registry.isTriggerType(node.type)
     ? node.type
     : (registry.triggerNodesOf(graph)[0]?.type ?? "");
+  const timezone = timeZoneOf(options.timezone);
   const runner = createNodeRunner({
     registry,
     triggerPayload: scope.trigger,
@@ -83,7 +91,8 @@ export async function runSingleNode(options: NodeTestOptions): Promise<NodeTestR
     host: options.host,
     limits: options.limits,
     signal,
-    today: todayOf(triggerType, scope.trigger),
+    today: todayOf(triggerType, scope.trigger, timezone),
+    timezone,
     run: options.run ?? { id: "", resumeUrl: "", resumeFormUrl: "" },
     workflowId: options.workflowId,
     deadline: options.deadline,

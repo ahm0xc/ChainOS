@@ -3,6 +3,7 @@ import type { z } from "zod";
 import type { JsonValue } from "../../graph.ts";
 import { sleep } from "../../sleep.ts";
 import type { FieldSpec, NodeContext, NodeResult } from "../contract.ts";
+import { timeOfWall, wallOfUtc } from "./date-time.ts";
 import { done, resolveText } from "./resolve.ts";
 import { httpMethods, options } from "./schemas.ts";
 import type { coreConfigSchemas, waitUnits } from "./schemas.ts";
@@ -55,7 +56,7 @@ export const waitFields: FieldSpec[] = [
     name: "dateTime",
     label: "Date and time",
     placeholder: "2027-01-31T09:00:00Z",
-    help: "An ISO date and time. Without a time zone it is read as UTC.",
+    help: "An ISO date and time. Without a time zone it is read in the project's time zone.",
     showWhen: { field: "resume", equals: ["time"] },
   },
   {
@@ -136,7 +137,7 @@ export function durationOf(text: string, unit: WaitUnit, label: string) {
   return amount * unitMs[unit];
 }
 
-function timeOf(text: string) {
+function timeOf(text: string, zone: string) {
   const value = text
     .trim()
     .replace(/^(\d{4}-\d{2}-\d{2}) +(?=\d{2}:\d{2}(:\d{2}(\.\d+)?)?$)/, "$1T");
@@ -145,7 +146,7 @@ function timeOf(text: string) {
   if (!value || Number.isNaN(time)) {
     throw new Error("Write the date and time like 2027-01-31T09:00:00Z.");
   }
-  return time;
+  return hasZone ? time : timeOfWall(wallOfUtc(time), zone);
 }
 
 // Nodes saved before units existed hold their length in seconds only.
@@ -162,6 +163,7 @@ export async function runWait({
   setInput,
   resumed,
   suspend,
+  timezone,
 }: NodeContext<WaitConfig>): Promise<NodeResult> {
   if (resumed) {
     setInput(resumed.state);
@@ -181,6 +183,7 @@ export async function runWait({
 
   if (config.resume === "interval" || config.resume === "time") {
     let ms: number;
+    const now = Date.now();
     if (config.resume === "interval") {
       const amount = await resolveText(config.amount, evaluate);
       setInput({ resume: "interval", amount: Number(amount), unit: config.unit });
@@ -188,14 +191,14 @@ export async function runWait({
     } else {
       const dateTime = await resolveText(config.dateTime, evaluate);
       setInput({ resume: "time", dateTime });
-      ms = Math.max(timeOf(dateTime) - Date.now(), 0);
+      ms = Math.max(timeOf(dateTime, timezone) - now, 0);
     }
     tooLong(ms);
     if (ms <= limits.inlineWaitMs) {
       await sleep(ms, signal);
       return done({ resumedBy: "time", waitedSeconds: ms / 1000 });
     }
-    const until = Date.now() + ms;
+    const until = now + ms;
     const input: JsonValue =
       config.resume === "interval"
         ? { resume: "interval", seconds: ms / 1000, until: new Date(until).toISOString() }

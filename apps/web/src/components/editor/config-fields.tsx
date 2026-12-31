@@ -7,16 +7,9 @@ import { CloseIcon } from "@solar-icons/react/outline/close";
 import type { KeyboardEvent } from "react";
 import { useState } from "react";
 
+import { TimeZoneField } from "~/components/app/time-zone-field";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from "~/components/ui/combobox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
@@ -705,46 +698,6 @@ function InputsField({
         Add input
       </Button>
     </div>
-  );
-}
-
-function timeZoneNames() {
-  const names = Intl.supportedValuesOf("timeZone");
-  return names.includes("UTC") ? names : ["UTC", ...names];
-}
-
-function TimeZoneField({
-  id,
-  value,
-  disabled,
-  onChange,
-}: {
-  id: string;
-  value: string;
-  disabled: boolean;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <Combobox
-      items={timeZoneNames()}
-      value={value}
-      disabled={disabled}
-      onValueChange={(next) => {
-        if (typeof next === "string") onChange(next);
-      }}
-    >
-      <ComboboxInput id={id} placeholder="Find a time zone" className="w-full" />
-      <ComboboxContent>
-        <ComboboxEmpty>No time zone found.</ComboboxEmpty>
-        <ComboboxList>
-          {(name: string) => (
-            <ComboboxItem key={name} value={name}>
-              {name}
-            </ComboboxItem>
-          )}
-        </ComboboxList>
-      </ComboboxContent>
-    </Combobox>
   );
 }
 

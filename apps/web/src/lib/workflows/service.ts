@@ -146,6 +146,7 @@ export async function getWorkflow(userId: string, workflowId: string) {
       id: found.project.id,
       slug: found.project.slug,
       name: found.project.name,
+      timezone: found.project.timezone,
     },
     triggers,
     secretNames: secrets.map((row) => row.name),

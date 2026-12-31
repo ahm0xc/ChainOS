@@ -5,7 +5,7 @@ import { defineEndpoint } from "~/lib/api/define-endpoint";
 import { projectSchema, toTimestamp } from "~/lib/api/schemas";
 import { expressionGuide, nodeTypeGuide } from "~/lib/mcp/node-guide";
 import { installedPluginOptionsOf } from "~/lib/plugins/service";
-import { listProjects } from "~/lib/projects/service";
+import { listProjects, timeZoneOf } from "~/lib/projects/service";
 
 export const projectEndpoints = [
   defineEndpoint({
@@ -28,6 +28,7 @@ export const projectEndpoints = [
             id: project.id,
             slug: project.slug,
             name: project.name,
+            timezone: timeZoneOf(project),
             workflowCount: project.workflowCount,
             createdAt: toTimestamp(project.createdAt.getTime()),
           })),

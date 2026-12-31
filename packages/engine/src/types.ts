@@ -203,6 +203,7 @@ export type ExecuteOptions = {
   registry?: Registry;
   run?: RunInfo;
   workflowId?: string;
+  timezone?: string;
   deadline?: number;
   resume?: ResumeInput;
   host: EngineHost;
@@ -231,6 +232,7 @@ export type NodeTestOptions = {
   signal?: AbortSignal;
   run?: RunInfo;
   workflowId?: string;
+  timezone?: string;
   deadline?: number;
 };
 
