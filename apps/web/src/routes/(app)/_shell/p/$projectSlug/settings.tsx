@@ -233,7 +233,7 @@ function ProjectSettings() {
 
   return (
     <PageBody className="max-w-[720px]">
-      <GeneralSettings key={project.id} project={project} />
+      <GeneralSettings key={`${project.id}:${project.timezone}`} project={project} />
       <DangerSettings project={project} />
     </PageBody>
   );

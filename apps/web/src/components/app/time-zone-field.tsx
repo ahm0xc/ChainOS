@@ -7,10 +7,10 @@ import {
   ComboboxList,
 } from "~/components/ui/combobox";
 
-function timeZoneNames() {
+const timeZoneNames = (() => {
   const names = Intl.supportedValuesOf("timeZone");
   return names.includes("UTC") ? names : ["UTC", ...names];
-}
+})();
 
 export function TimeZoneField({
   id,
@@ -29,7 +29,7 @@ export function TimeZoneField({
 }) {
   return (
     <Combobox
-      items={timeZoneNames()}
+      items={timeZoneNames}
       name={name}
       value={value}
       defaultValue={defaultValue}
