@@ -82,7 +82,7 @@ export default function PricingPlans() {
           value={interval}
           onChange={setBillingInterval}
         />
-        <p className="text-code text-[13px]/5">{pricing.yearlyNote}</p>
+        <p className="text-ink lg:text-code text-[13px]/5">{pricing.yearlyNote}</p>
       </div>
       <ul className="bg-line mt-6 grid gap-px overflow-hidden rounded-[14px] shadow-[0_0_0_0.5px_var(--color-line)] sm:grid-cols-2 lg:grid-cols-4">
         {pricing.plans.map((plan) => (

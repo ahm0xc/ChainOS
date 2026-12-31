@@ -144,6 +144,94 @@
     }
   }
 
+  .ice-flank,
+  .ice-under,
+  .ice-ring {
+    --sky: 240px;
+    --band: 0.5;
+    position: absolute;
+    inset: calc(var(--sky) * -1) 0 auto;
+    height: calc(var(--sky) + 420px);
+    pointer-events: none;
+    background:
+      var(--grain),
+      radial-gradient(
+        circle var(--r) at var(--cx) var(--cy) in oklch,
+        var(--color-page) calc(var(--r) - 360px * var(--core, var(--band))),
+        var(--color-deep) calc(var(--r) - 170px * var(--core, var(--band))),
+        var(--color-accent) calc(var(--r) - 80px * var(--core, var(--band))),
+        var(--color-sky) calc(var(--r) - 30px * var(--core, var(--band))),
+        var(--color-glow) calc(var(--r) - 6px * var(--core, var(--band))),
+        var(--color-glow) var(--r),
+        var(--color-sky) calc(var(--r) + 20px * var(--band)),
+        var(--color-accent) calc(var(--r) + 64px * var(--band)),
+        var(--color-deep) calc(var(--r) + 130px * var(--band)),
+        var(--color-page) calc(var(--r) + 290px * var(--band))
+      );
+    background-blend-mode: overlay, normal;
+    mask-image: linear-gradient(transparent, black 80px, black calc(100% - 320px), transparent);
+    animation: var(--animate-dawn);
+
+    @media (width >= 64rem) {
+      --sky: 330px;
+      --band: 0.8;
+    }
+  }
+
+  .ice-flank {
+    --r: max(760px, 910vw - 2150px);
+    --rise: 68px;
+    --cx: 100%;
+    --cy: calc(var(--sky) - var(--rise) + var(--r));
+
+    @media (width >= 64rem) {
+      --r: min(230vw - 1655px, 115vw);
+      --rise: 140px;
+    }
+  }
+
+  .ice-under {
+    --r: max(760px, 910vw - 2150px);
+    --dip: -8px;
+    --cx: 0%;
+    --cy: calc(var(--sky) + var(--dip) - var(--r));
+
+    @media (width >= 64rem) {
+      --sky: 480px;
+      --r: 62vw;
+      --dip: 58px;
+      --cx: calc(100% + 177px);
+    }
+  }
+
+  .ice-ring {
+    --r: 72px;
+    --band: 0.25;
+    --core: 0.1;
+    --cx: calc(100% - 40px);
+    --cy: 92px;
+    inset: 0 0 auto;
+    height: 720px;
+    mask-image: linear-gradient(black calc(100% - 280px), transparent);
+
+    @media (width >= 40rem) {
+      --r: 92px;
+      --band: 0.3;
+      --core: 0.12;
+      --cx: calc(100% - 78px);
+      --cy: 96px;
+    }
+
+    @media (width >= 64rem) {
+      --r: 260px;
+      --band: 0.42;
+      --core: 0.24;
+      --inset: clamp(0px, (100vw - 1024px) * 0.27, 110px);
+      --cx: calc(50% + min(600px, 50% - 24px) - var(--inset));
+      --cy: 240px;
+    }
+  }
+
   .frame-dawn,
   .frame-edge {
     background-blend-mode: overlay, normal;
