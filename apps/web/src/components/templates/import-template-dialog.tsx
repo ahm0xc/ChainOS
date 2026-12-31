@@ -18,7 +18,7 @@ import { Field, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select";
 import { importTemplate, importTemplatePayload } from "~/lib/templates/functions";
-import type { TemplatePayload } from "~/lib/templates/schemas";
+import type { PortablePayload } from "~/lib/templates/schemas";
 
 import { missingSetupNotice } from "./template-meta";
 
@@ -35,10 +35,12 @@ export function ImportTemplateDialog({
   defaultName: string;
   source:
     | { kind: "token"; token: string; source: "link" | "directory" }
-    | { kind: "payload"; payload: TemplatePayload };
+    | { kind: "payload"; payload: PortablePayload };
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const isWorkflowFile = source.kind === "payload" && source.payload.format === "chainos-workflow";
+  const noun = isWorkflowFile ? "workflow" : "template";
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -66,14 +68,14 @@ export function ImportTemplateDialog({
                 },
               });
         onOpenChange(false);
-        notifySuccess("Imported template", missingSetupNotice(created.missing));
+        notifySuccess(`Imported ${noun}`, missingSetupNotice(created.missing));
         await router.navigate({
           to: "/p/$projectSlug/$workflowId",
           params: { projectSlug: created.projectSlug, workflowId: created.id },
           search: { setup: true },
         });
       } catch (error) {
-        notifyError("Couldn’t import the template", error);
+        notifyError(`Couldn’t import the ${noun}`, error);
       }
     });
   }
@@ -83,7 +85,7 @@ export function ImportTemplateDialog({
       <DialogContent>
         <form onSubmit={submit} className="grid gap-4">
           <DialogHeader>
-            <DialogTitle>Import template</DialogTitle>
+            <DialogTitle>Import {noun}</DialogTitle>
             <DialogDescription>
               Pick the project it belongs to. You can rename it before it is created as a draft.
             </DialogDescription>

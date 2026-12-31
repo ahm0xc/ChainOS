@@ -3,6 +3,7 @@ import { StationIcon as StationBoldIcon } from "@solar-icons/react/bold/station"
 import { StopIcon as StopBoldIcon } from "@solar-icons/react/bold/stop";
 import { AltArrowDownIcon } from "@solar-icons/react/outline/alt-arrow-down";
 import { ArrowLeftIcon } from "@solar-icons/react/outline/arrow-left";
+import { FileDownloadIcon } from "@solar-icons/react/outline/file-download";
 import { HistoryIcon } from "@solar-icons/react/outline/history";
 import { useState } from "react";
 
@@ -215,6 +216,7 @@ export function EditorTopBar({
   onPublish,
   onPublishAndUpdateTemplate,
   onRefreshTemplate,
+  onExport,
   errorWorkflowId,
   workflows,
   onErrorWorkflowChange,
@@ -244,6 +246,7 @@ export function EditorTopBar({
   onPublish: () => void;
   onPublishAndUpdateTemplate: () => void;
   onRefreshTemplate: () => Promise<TemplateState | null>;
+  onExport: () => void;
   errorWorkflowId: string | null;
   workflows: ErrorWorkflowOption[];
   onErrorWorkflowChange: (errorWorkflowId: string | null) => void;
@@ -353,6 +356,9 @@ export function EditorTopBar({
           workflows={workflows}
           onErrorWorkflowChange={onErrorWorkflowChange}
         />
+        <Button variant="ghost" size="icon" aria-label="Export to file" onClick={onExport}>
+          <FileDownloadIcon />
+        </Button>
         <RunControl
           triggers={triggers}
           busy={starting || listening || runInProgress}

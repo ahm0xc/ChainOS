@@ -53,7 +53,7 @@ If you edit those details on a listed template whose latest version is already a
 
 ## Import a template
 
-Open a share link, pick a template from the directory, or import a template file. Choose a project. ChainOS creates an unpublished workflow that is off.
+Open a share link, pick a template from the directory, or choose **Import from file** and pick a template file or a [workflow file](/guides/workflows/files/). Choose a project. ChainOS creates an unpublished workflow that is off.
 
 The import count on a template goes up only when someone signed in imports it on the instance that hosts the template.
 
@@ -71,7 +71,9 @@ Read the Code nodes and the outside hosts before you publish and turn the workfl
 
 ## Template files
 
-Export a template to a file to move it to another ChainOS instance. Import that file in the other instance the same way as a share link. The file still has no credentials, secret values or run history.
+Export a template to a file to move it to another ChainOS instance. Import that file in the other instance with **Import from file** on the workflows page or the Templates page. It imports the same way as a share link. The file still has no credentials, secret values or run history.
+
+To copy a workflow without publishing or sharing it, export a [workflow file](/guides/workflows/files/) instead. It imports the same way. ChainOS versions from before workflow files can only read template files.
 
 ## Directory and review
 
@@ -87,4 +89,4 @@ If a template uses node types this instance does not have, Import stays off unti
 
 ## Agents
 
-A connected agent can browse and import templates with the usual read and write permissions. Making a workflow public, updating a template version or its public details, changing sharing or listing, resetting a link, exporting a file and deleting a template need the **Share workflows as public templates** permission. See [MCP tools](/guides/agents/tools/).
+A connected agent can browse and import templates with the usual read and write permissions. Making a workflow public, updating a template version or its public details, changing sharing or listing, resetting a link, exporting a template or workflow file and deleting a template need the **Share workflows as public templates** permission. See [MCP tools](/guides/agents/tools/).

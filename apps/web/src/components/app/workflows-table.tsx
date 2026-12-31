@@ -1,4 +1,5 @@
 import { CopyIcon } from "@solar-icons/react/outline/copy";
+import { FileDownloadIcon } from "@solar-icons/react/outline/file-download";
 import { FolderIcon } from "@solar-icons/react/outline/folder";
 import { MenuDotsIcon } from "@solar-icons/react/outline/menu-dots";
 import { PenIcon } from "@solar-icons/react/outline/pen";
@@ -8,6 +9,7 @@ import { UploadMinimalisticIcon } from "@solar-icons/react/outline/upload-minima
 import { getRouteApi, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { useWorkflowExport } from "~/components/app/export-workflow";
 import { Link } from "~/components/app/link";
 import { notifyError, notifySuccess } from "~/components/app/notify";
 import { RenameWorkflowDialog } from "~/components/app/rename-workflow-dialog";
@@ -125,6 +127,7 @@ export function WorkflowsTable({
   const [trashing, setTrashing] = useState<WorkflowRow | null>(null);
   const [trashedIds, setTrashedIds] = useState<ReadonlySet<string>>(() => new Set());
   const visibleWorkflows = workflows.filter((item) => !trashedIds.has(item.id));
+  const workflowExport = useWorkflowExport();
 
   function open(workflow: WorkflowRow) {
     void router.navigate({
@@ -308,6 +311,10 @@ export function WorkflowsTable({
                           ))}
                       </DropdownMenuSubContent>
                     </DropdownMenuSub>
+                    <DropdownMenuItem onClick={() => void workflowExport.exportWorkflow(workflow)}>
+                      <FileDownloadIcon />
+                      Export to file
+                    </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem variant="destructive" onClick={() => setTrashing(workflow)}>
                       <TrashBinTrashIcon />
@@ -329,6 +336,7 @@ export function WorkflowsTable({
         onOpenChange={(open) => !open && setTrashing(null)}
         onConfirm={() => trashing && moveToTrash(trashing)}
       />
+      {workflowExport.dialog}
     </>
   );
 }

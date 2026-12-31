@@ -58,5 +58,17 @@ export default defineConfig(() => ({
         status: 307,
       },
     },
+    "/schema/workflow/v1.json": {
+      redirect: { to: "https://app.chainos.run/schema/workflow/v1.json", status: 307 },
+    },
+    "/schema/template/v1.json": {
+      redirect: { to: "https://app.chainos.run/schema/template/v1.json", status: 307 },
+    },
+    "/schema/workflow.json": {
+      redirect: { to: "https://app.chainos.run/schema/workflow.json", status: 307 },
+    },
+    "/schema/template.json": {
+      redirect: { to: "https://app.chainos.run/schema/template.json", status: 307 },
+    },
   },
 }));

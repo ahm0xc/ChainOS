@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
-import { templatePayloadOf, templatePayloadSchema } from "./payload";
+import {
+  portablePayloadSchema,
+  templatePayloadOf,
+  templatePayloadSchema,
+  workflowFilePayloadOf,
+  workflowFilePayloadSchema,
+} from "./payload";
 
 const payload = {
   name: "Notify Discord",
@@ -33,6 +39,54 @@ describe("templatePayloadOf", () => {
     expect(() => templatePayloadOf({ ...payload, summary: "x".repeat(161) })).toThrow();
     expect(
       templatePayloadSchema.safeParse({ ...templatePayloadOf(payload), format: "other" }).success,
+    ).toBe(false);
+  });
+});
+
+const workflowFile = {
+  name: "Notify Discord",
+  graph: { nodes: [], edges: [] },
+  requirements: payload.requirements,
+};
+
+describe("workflowFilePayloadOf", () => {
+  test("builds a workflow file payload", () => {
+    expect(workflowFilePayloadOf(workflowFile)).toEqual({
+      format: "chainos-workflow",
+      formatVersion: 1,
+      ...workflowFile,
+    });
+  });
+
+  test("rejects an empty name and unknown versions", () => {
+    expect(() => workflowFilePayloadOf({ ...workflowFile, name: "" })).toThrow();
+    expect(
+      workflowFilePayloadSchema.safeParse({
+        ...workflowFilePayloadOf(workflowFile),
+        formatVersion: 2,
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("portablePayloadSchema", () => {
+  test("accepts both formats", () => {
+    expect(portablePayloadSchema.parse(templatePayloadOf(payload)).format).toBe("chainos-template");
+    expect(portablePayloadSchema.parse(workflowFilePayloadOf(workflowFile)).format).toBe(
+      "chainos-workflow",
+    );
+  });
+
+  test("rejects unknown formats and a template missing its details", () => {
+    expect(
+      portablePayloadSchema.safeParse({ ...workflowFilePayloadOf(workflowFile), format: "other" })
+        .success,
+    ).toBe(false);
+    expect(
+      portablePayloadSchema.safeParse({
+        ...workflowFilePayloadOf(workflowFile),
+        format: "chainos-template",
+      }).success,
     ).toBe(false);
   });
 });

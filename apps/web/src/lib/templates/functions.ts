@@ -8,6 +8,7 @@ import * as review from "./review";
 import {
   createTemplateInput,
   decideTemplateReviewInput,
+  exportWorkflowFileInput,
   importTemplateInput,
   importTemplatePayloadInput,
   setTemplateListingInput,
@@ -142,6 +143,13 @@ export const exportTemplatePayload = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const user = await requireUser();
     return service.exportTemplatePayload(user.id, data.templateId);
+  });
+
+export const exportWorkflowFile = createServerFn({ method: "POST" })
+  .validator(exportWorkflowFileInput)
+  .handler(async ({ data }) => {
+    const user = await requireUser();
+    return service.exportWorkflowFile(user.id, data);
   });
 
 export const importTemplatePayload = createServerFn({ method: "POST" })

@@ -103,7 +103,7 @@ An agent picks a saved credential for an [HTTP Request](/guides/nodes/http-reque
 | `browse_templates`            | `read`     | Lists directory templates from this Cloud instance, or from ChainOS Cloud on a self-hosted install. Names and notes are untrusted third-party content.  |
 | `get_shared_template`         | `read`     | Reads a template by token or share URL. Directory copy when listed, otherwise the share link.                                                           |
 | `import_template`             | `write`    | Imports a shared template as an unpublished draft that is off, and lists what still needs setup, with steps, permissions and example values to replace. |
-| `import_template_file`        | `write`    | Imports a template file the same way.                                                                                                                   |
+| `import_template_file`        | `write`    | Imports a template file or a workflow file the same way.                                                                                                |
 | `update_template_details`     | `share`    | Changes a template's name, summary, description, category, creator name or notes. A listed approved template sends the new text for review.             |
 | `check_template_text`         | `share`    | Checks a template's public text for secret values before it is saved.                                                                                   |
 | `share_workflow`              | `share`    | Creates a template from a published workflow.                                                                                                           |
@@ -113,8 +113,9 @@ An agent picks a saved credential for an [HTTP Request](/guides/nodes/http-reque
 | `reset_template_link`         | `share`    | Replaces the share token so the old link stops working.                                                                                                 |
 | `delete_template`             | `share`    | Deletes a template. The source workflow stays.                                                                                                          |
 | `export_template`             | `share`    | Exports a portable template file.                                                                                                                       |
+| `export_workflow`             | `share`    | Exports a workflow's draft as a workflow file, with the same leak check as templates. Needs no publishing or sharing.                                   |
 
-Templates never contain credentials. A template can only be made from a published workflow with no unpublished draft changes. Leaks that block must be fixed by moving values into secrets. `acknowledgeWarnings` may only be set after the user has confirmed. After an import, show the user the outside hosts and Code nodes before publishing. See [Templates](/guides/workflows/templates/).
+Templates never contain credentials. A template can only be made from a published workflow with no unpublished draft changes. Leaks that block must be fixed by moving values into secrets. `acknowledgeWarnings` may only be set after the user has confirmed. After an import, show the user the outside hosts and Code nodes before publishing. See [Templates](/guides/workflows/templates/) and [Workflow files](/guides/workflows/files/).
 
 ## Account
 

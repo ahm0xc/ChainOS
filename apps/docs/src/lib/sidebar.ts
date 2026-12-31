@@ -64,6 +64,7 @@ const sidebar: { label: string; groups: Group[] }[] = [
           "guides/workflows/runs",
           "guides/workflows/publishing",
           "guides/workflows/templates",
+          "guides/workflows/files",
         ],
       },
       {

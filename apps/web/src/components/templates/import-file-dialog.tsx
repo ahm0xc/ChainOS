@@ -4,19 +4,21 @@ import type { ProjectChoice } from "~/components/app/new-workflow-dialog";
 import { notifyError } from "~/components/app/notify";
 import { Button } from "~/components/ui/button";
 import { prepareImportedTemplate } from "~/lib/templates/sanitize";
-import { templatePayloadSchema } from "~/lib/templates/schemas";
-import type { TemplatePayload } from "~/lib/templates/schemas";
+import { portablePayloadSchema } from "~/lib/templates/schemas";
+import type { PortablePayload } from "~/lib/templates/schemas";
 
 import { ImportTemplateDialog } from "./import-template-dialog";
 
+const unreadableMessage = "This is not a ChainOS workflow or template file.";
+
 export function ImportFileButton({ projects }: { projects: ProjectChoice[] }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [payload, setPayload] = useState<TemplatePayload | null>(null);
+  const [payload, setPayload] = useState<PortablePayload | null>(null);
 
   async function onFile(file: File | undefined) {
     if (!file) return;
     try {
-      const parsed = templatePayloadSchema.safeParse(JSON.parse(await file.text()));
+      const parsed = portablePayloadSchema.safeParse(JSON.parse(await file.text()));
       if (parsed.success) {
         const prepared = prepareImportedTemplate(parsed.data.graph);
         setPayload({
@@ -25,10 +27,10 @@ export function ImportFileButton({ projects }: { projects: ProjectChoice[] }) {
           requirements: prepared.requirements,
         });
       } else {
-        notifyError("Couldn’t read that file", new Error("This is not a ChainOS template file."));
+        notifyError("Couldn’t read that file", new Error(unreadableMessage));
       }
     } catch {
-      notifyError("Couldn’t read that file", new Error("This is not a ChainOS template file."));
+      notifyError("Couldn’t read that file", new Error(unreadableMessage));
     }
     if (inputRef.current) inputRef.current.value = "";
   }
@@ -38,7 +40,7 @@ export function ImportFileButton({ projects }: { projects: ProjectChoice[] }) {
       <input
         ref={inputRef}
         type="file"
-        aria-label="Template file"
+        aria-label="Workflow or template file"
         accept="application/json,.json"
         className="sr-only"
         onChange={(event) => void onFile(event.target.files?.[0])}
@@ -53,7 +55,7 @@ export function ImportFileButton({ projects }: { projects: ProjectChoice[] }) {
             if (!open) setPayload(null);
           }}
           projects={projects}
-          defaultName={typeof payload.name === "string" ? payload.name : ""}
+          defaultName={payload.name}
           source={{ kind: "payload", payload }}
         />
       ) : null}

@@ -20,6 +20,8 @@ import { Route as publicDesignSystemRouteImport } from './routes/(public)/design
 import { Route as publicWelcomeRouteImport } from './routes/(public)/welcome'
 import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known/$'
 import { Route as OauthConsentRouteImport } from './routes/oauth/consent'
+import { Route as SchemaTemplateDotjsonRouteImport } from './routes/schema/template[.]json'
+import { Route as SchemaWorkflowDotjsonRouteImport } from './routes/schema/workflow[.]json'
 import { Route as appShellIndexRouteImport } from './routes/(app)/_shell/index'
 import { Route as appShellConnectRouteImport } from './routes/(app)/_shell/connect'
 import { Route as appShellProjectsRouteImport } from './routes/(app)/_shell/projects'
@@ -40,6 +42,8 @@ import { Route as ApiTemplatesTokenRouteImport } from './routes/api/templates/$t
 import { Route as ApiTemplatesAllRouteImport } from './routes/api/templates/all'
 import { Route as ApiUpdatesCheckRouteImport } from './routes/api/updates/check'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
+import { Route as SchemaTemplateV1DotjsonRouteImport } from './routes/schema/template/v1[.]json'
+import { Route as SchemaWorkflowV1DotjsonRouteImport } from './routes/schema/workflow/v1[.]json'
 import { Route as appShellPProjectSlugRouteRouteImport } from './routes/(app)/_shell/p/$projectSlug/route'
 import { Route as appShellReviewTemplatesIndexRouteImport } from './routes/(app)/_shell/review-templates/index'
 import { Route as appShellReviewTemplatesVersionIdRouteImport } from './routes/(app)/_shell/review-templates/$versionId'
@@ -114,6 +118,16 @@ const DotwellKnownSplatRoute = DotwellKnownSplatRouteImport.update({
 const OauthConsentRoute = OauthConsentRouteImport.update({
   id: '/oauth/consent',
   path: '/oauth/consent',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SchemaTemplateDotjsonRoute = SchemaTemplateDotjsonRouteImport.update({
+  id: '/schema/template.json',
+  path: '/schema/template.json',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SchemaWorkflowDotjsonRoute = SchemaWorkflowDotjsonRouteImport.update({
+  id: '/schema/workflow.json',
+  path: '/schema/workflow.json',
   getParentRoute: () => rootRouteImport,
 } as any)
 const appShellIndexRoute = appShellIndexRouteImport.update({
@@ -214,6 +228,16 @@ const ApiUpdatesCheckRoute = ApiUpdatesCheckRouteImport.update({
 const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
   id: '/api/v1/$',
   path: '/api/v1/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SchemaTemplateV1DotjsonRoute = SchemaTemplateV1DotjsonRouteImport.update({
+  id: '/schema/template/v1.json',
+  path: '/schema/template/v1.json',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SchemaWorkflowV1DotjsonRoute = SchemaWorkflowV1DotjsonRouteImport.update({
+  id: '/schema/workflow/v1.json',
+  path: '/schema/workflow/v1.json',
   getParentRoute: () => rootRouteImport,
 } as any)
 const appShellPProjectSlugRouteRoute =
@@ -359,6 +383,8 @@ export interface FileRoutesByFullPath {
   '/welcome': typeof publicWelcomeRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/oauth/consent': typeof OauthConsentRoute
+  '/schema/template.json': typeof SchemaTemplateDotjsonRoute
+  '/schema/workflow.json': typeof SchemaWorkflowDotjsonRoute
   '/settings': typeof appShellSettingsRouteRouteWithChildren
   '/connect': typeof appShellConnectRoute
   '/projects': typeof appShellProjectsRoute
@@ -376,6 +402,8 @@ export interface FileRoutesByFullPath {
   '/api/templates/all': typeof ApiTemplatesAllRoute
   '/api/updates/check': typeof ApiUpdatesCheckRoute
   '/api/v1/$': typeof ApiV1SplatRoute
+  '/schema/template/v1.json': typeof SchemaTemplateV1DotjsonRoute
+  '/schema/workflow/v1.json': typeof SchemaWorkflowV1DotjsonRoute
   '/paywall/': typeof appPaywallIndexRoute
   '/api/templates/': typeof ApiTemplatesIndexRoute
   '/p/$projectSlug': typeof appShellPProjectSlugRouteRouteWithChildren
@@ -412,6 +440,8 @@ export interface FileRoutesByTo {
   '/welcome': typeof publicWelcomeRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/oauth/consent': typeof OauthConsentRoute
+  '/schema/template.json': typeof SchemaTemplateDotjsonRoute
+  '/schema/workflow.json': typeof SchemaWorkflowDotjsonRoute
   '/connect': typeof appShellConnectRoute
   '/projects': typeof appShellProjectsRoute
   '/runs': typeof appShellRunsRoute
@@ -428,6 +458,8 @@ export interface FileRoutesByTo {
   '/api/templates/all': typeof ApiTemplatesAllRoute
   '/api/updates/check': typeof ApiUpdatesCheckRoute
   '/api/v1/$': typeof ApiV1SplatRoute
+  '/schema/template/v1.json': typeof SchemaTemplateV1DotjsonRoute
+  '/schema/workflow/v1.json': typeof SchemaWorkflowV1DotjsonRoute
   '/paywall': typeof appPaywallIndexRoute
   '/api/templates': typeof ApiTemplatesIndexRoute
   '/review-templates/$versionId': typeof appShellReviewTemplatesVersionIdRoute
@@ -467,6 +499,8 @@ export interface FileRoutesById {
   '/(public)/welcome': typeof publicWelcomeRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/oauth/consent': typeof OauthConsentRoute
+  '/schema/template.json': typeof SchemaTemplateDotjsonRoute
+  '/schema/workflow.json': typeof SchemaWorkflowDotjsonRoute
   '/(app)/_shell/settings': typeof appShellSettingsRouteRouteWithChildren
   '/(app)/_shell/connect': typeof appShellConnectRoute
   '/(app)/_shell/projects': typeof appShellProjectsRoute
@@ -484,6 +518,8 @@ export interface FileRoutesById {
   '/api/templates/all': typeof ApiTemplatesAllRoute
   '/api/updates/check': typeof ApiUpdatesCheckRoute
   '/api/v1/$': typeof ApiV1SplatRoute
+  '/schema/template/v1.json': typeof SchemaTemplateV1DotjsonRoute
+  '/schema/workflow/v1.json': typeof SchemaWorkflowV1DotjsonRoute
   '/(app)/_shell/': typeof appShellIndexRoute
   '/(app)/paywall/': typeof appPaywallIndexRoute
   '/api/templates/': typeof ApiTemplatesIndexRoute
@@ -523,6 +559,8 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/.well-known/$'
     | '/oauth/consent'
+    | '/schema/template.json'
+    | '/schema/workflow.json'
     | '/settings'
     | '/connect'
     | '/projects'
@@ -540,6 +578,8 @@ export interface FileRouteTypes {
     | '/api/templates/all'
     | '/api/updates/check'
     | '/api/v1/$'
+    | '/schema/template/v1.json'
+    | '/schema/workflow/v1.json'
     | '/paywall/'
     | '/api/templates/'
     | '/p/$projectSlug'
@@ -576,6 +616,8 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/.well-known/$'
     | '/oauth/consent'
+    | '/schema/template.json'
+    | '/schema/workflow.json'
     | '/connect'
     | '/projects'
     | '/runs'
@@ -592,6 +634,8 @@ export interface FileRouteTypes {
     | '/api/templates/all'
     | '/api/updates/check'
     | '/api/v1/$'
+    | '/schema/template/v1.json'
+    | '/schema/workflow/v1.json'
     | '/paywall'
     | '/api/templates'
     | '/review-templates/$versionId'
@@ -630,6 +674,8 @@ export interface FileRouteTypes {
     | '/(public)/welcome'
     | '/.well-known/$'
     | '/oauth/consent'
+    | '/schema/template.json'
+    | '/schema/workflow.json'
     | '/(app)/_shell/settings'
     | '/(app)/_shell/connect'
     | '/(app)/_shell/projects'
@@ -647,6 +693,8 @@ export interface FileRouteTypes {
     | '/api/templates/all'
     | '/api/updates/check'
     | '/api/v1/$'
+    | '/schema/template/v1.json'
+    | '/schema/workflow/v1.json'
     | '/(app)/_shell/'
     | '/(app)/paywall/'
     | '/api/templates/'
@@ -683,6 +731,8 @@ export interface RootRouteChildren {
   McpRoute: typeof McpRoute
   DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
   OauthConsentRoute: typeof OauthConsentRoute
+  SchemaTemplateDotjsonRoute: typeof SchemaTemplateDotjsonRoute
+  SchemaWorkflowDotjsonRoute: typeof SchemaWorkflowDotjsonRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiCronTickRoute: typeof ApiCronTickRoute
   ApiHooksTokenRoute: typeof ApiHooksTokenRoute
@@ -691,6 +741,8 @@ export interface RootRouteChildren {
   ApiTemplatesAllRoute: typeof ApiTemplatesAllRoute
   ApiUpdatesCheckRoute: typeof ApiUpdatesCheckRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
+  SchemaTemplateV1DotjsonRoute: typeof SchemaTemplateV1DotjsonRoute
+  SchemaWorkflowV1DotjsonRoute: typeof SchemaWorkflowV1DotjsonRoute
   ApiTemplatesIndexRoute: typeof ApiTemplatesIndexRoute
   ApiHooksTestTokenRoute: typeof ApiHooksTestTokenRoute
   ApiPluginsOauthCallbackRoute: typeof ApiPluginsOauthCallbackRoute
@@ -774,6 +826,20 @@ declare module '@tanstack/react-router' {
       path: '/oauth/consent'
       fullPath: '/oauth/consent'
       preLoaderRoute: typeof OauthConsentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/schema/template.json': {
+      id: '/schema/template.json'
+      path: '/schema/template.json'
+      fullPath: '/schema/template.json'
+      preLoaderRoute: typeof SchemaTemplateDotjsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/schema/workflow.json': {
+      id: '/schema/workflow.json'
+      path: '/schema/workflow.json'
+      fullPath: '/schema/workflow.json'
+      preLoaderRoute: typeof SchemaWorkflowDotjsonRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/(app)/_shell/': {
@@ -914,6 +980,20 @@ declare module '@tanstack/react-router' {
       path: '/api/v1/$'
       fullPath: '/api/v1/$'
       preLoaderRoute: typeof ApiV1SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/schema/template/v1.json': {
+      id: '/schema/template/v1.json'
+      path: '/schema/template/v1.json'
+      fullPath: '/schema/template/v1.json'
+      preLoaderRoute: typeof SchemaTemplateV1DotjsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/schema/workflow/v1.json': {
+      id: '/schema/workflow/v1.json'
+      path: '/schema/workflow/v1.json'
+      fullPath: '/schema/workflow/v1.json'
+      preLoaderRoute: typeof SchemaWorkflowV1DotjsonRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/(app)/_shell/p/$projectSlug': {
@@ -1232,6 +1312,8 @@ const rootRouteChildren: RootRouteChildren = {
   McpRoute: McpRoute,
   DotwellKnownSplatRoute: DotwellKnownSplatRoute,
   OauthConsentRoute: OauthConsentRoute,
+  SchemaTemplateDotjsonRoute: SchemaTemplateDotjsonRoute,
+  SchemaWorkflowDotjsonRoute: SchemaWorkflowDotjsonRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiCronTickRoute: ApiCronTickRoute,
   ApiHooksTokenRoute: ApiHooksTokenRoute,
@@ -1240,6 +1322,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTemplatesAllRoute: ApiTemplatesAllRoute,
   ApiUpdatesCheckRoute: ApiUpdatesCheckRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
+  SchemaTemplateV1DotjsonRoute: SchemaTemplateV1DotjsonRoute,
+  SchemaWorkflowV1DotjsonRoute: SchemaWorkflowV1DotjsonRoute,
   ApiTemplatesIndexRoute: ApiTemplatesIndexRoute,
   ApiHooksTestTokenRoute: ApiHooksTestTokenRoute,
   ApiPluginsOauthCallbackRoute: ApiPluginsOauthCallbackRoute,
