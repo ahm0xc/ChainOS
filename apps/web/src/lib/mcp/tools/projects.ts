@@ -79,7 +79,7 @@ export const projectTools = [
         projectId: found.id,
         name: args.name ?? found.name,
         slug: args.slug ?? found.slug,
-        timezone: args.timezone ?? projects.timeZoneOf(found),
+        timezone: args.timezone,
       });
     },
   }),

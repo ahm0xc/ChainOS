@@ -21,7 +21,7 @@ export const updateProjectInput = z.object({
   projectId: z.string(),
   name: projectNameSchema,
   slug: projectSlugSchema,
-  timezone: timeZoneSchema,
+  timezone: timeZoneSchema.optional(),
 });
 
 export const timeZoneInput = z.object({ timezone: timeZoneSchema });

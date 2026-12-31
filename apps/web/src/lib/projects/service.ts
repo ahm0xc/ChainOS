@@ -59,11 +59,21 @@ export async function updateProject(userId: string, input: UpdateProjectInput) {
       throw new Error(`Another project already uses the address ${input.slug}.`);
     }
   }
+  const timezone = input.timezone ?? current.timezone;
   await db
     .update(project)
-    .set({ name: input.name, slug: input.slug, timezone: input.timezone })
+    .set(
+      input.timezone !== undefined
+        ? { name: input.name, slug: input.slug, timezone: input.timezone }
+        : { name: input.name, slug: input.slug },
+    )
     .where(eq(project.id, current.id));
-  return { id: current.id, name: input.name, slug: input.slug, timezone: input.timezone };
+  return {
+    id: current.id,
+    name: input.name,
+    slug: input.slug,
+    timezone: timeZoneOf({ timezone }),
+  };
 }
 
 export async function adoptTimeZone(userId: string, timezone: string) {
