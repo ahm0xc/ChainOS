@@ -10,7 +10,7 @@ async function handle({ request }: { request: Request }) {
   }
   return publicJson(
     { items: await listDirectoryIndex() },
-    { cache: "public, max-age=30, stale-while-revalidate=120" },
+    { cache: "public, max-age=30, stale-while-revalidate=120", anyOrigin: true },
   );
 }
 

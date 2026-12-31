@@ -1,11 +1,15 @@
 import { templatePayloadOf } from "./payload";
 import { getDirectoryTemplate, getSharedTemplate } from "./service";
 
-export function publicJson(data: unknown, init?: { status?: number; cache?: string }) {
+export function publicJson(
+  data: unknown,
+  init?: { status?: number; cache?: string; anyOrigin?: boolean },
+) {
   return Response.json(data, {
     status: init?.status ?? 200,
     headers: {
       "Cache-Control": init?.cache ?? "no-store",
+      ...(init?.anyOrigin ? { "Access-Control-Allow-Origin": "*" } : {}),
     },
   });
 }
