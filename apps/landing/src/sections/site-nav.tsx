@@ -8,12 +8,13 @@ import { AppLink } from "../components/app-link.tsx";
 import { GithubIcon } from "../components/brand-icons.tsx";
 import { Container } from "../components/container.tsx";
 import { LinkButton } from "../components/link-button.tsx";
-import { links, navWords } from "../content.ts";
+import { links, navLinks, navMenus } from "../content.ts";
 import { ChainosMark } from "./chainos-mark.tsx";
+import { NavDropdown, NavDisclosure } from "./nav-menu.tsx";
 
 export function SiteNav() {
   return (
-    <header className="group data-menu-open:bg-page data-scrolled:bg-page/80 fixed inset-x-0 top-0 z-50 transition-colors duration-300 data-menu-open:shadow-[0_0.5px_0_var(--color-line)] data-scrolled:shadow-[0_0.5px_0_var(--color-line)] data-scrolled:backdrop-blur-md">
+    <header className="group data-menu-open:bg-page data-scrolled:not-data-menu-open:bg-page/80 fixed inset-x-0 top-0 z-50 transition-colors duration-300 data-menu-open:shadow-[0_0.5px_0_var(--color-line)] data-scrolled:shadow-[0_0.5px_0_var(--color-line)] data-scrolled:backdrop-blur-md">
       <Island component={SiteNavBehavior} />
       <a
         href="#top"
@@ -29,19 +30,25 @@ export function SiteNav() {
           <ChainosMark />
           ChainOS
         </AppLink>
-        <nav aria-label="Main" className="hidden items-center gap-8 md:flex">
-          {navWords.map((word) => (
-            <AppLink
-              key={word.label}
-              href={word.href}
-              className="text-ink/80 hover:text-ink text-[13px]/5 transition-colors"
-            >
-              {word.label}
-            </AppLink>
-          ))}
+        <nav aria-label="Main" className="group/nav -ml-3 hidden md:block">
+          <ul className="flex items-center gap-1">
+            {navMenus.map((menu) => (
+              <NavDropdown key={menu.id} menu={menu} />
+            ))}
+            {navLinks.map((item) => (
+              <li key={item.label}>
+                <AppLink
+                  href={item.href}
+                  className="text-ink/80 hover:text-ink flex h-8 items-center rounded-md px-3 text-[13px]/5 transition-colors"
+                >
+                  {item.label}
+                </AppLink>
+              </li>
+            ))}
+          </ul>
         </nav>
         <div className="ml-auto flex items-center gap-4">
-          <LinkButton href={links.starAction.href} variant="secondary" className="max-md:hidden">
+          <LinkButton href={links.starAction.href} variant="secondary" className="max-lg:hidden">
             <GithubIcon size={14} className="shrink-0" />
             {links.starAction.label}
           </LinkButton>
@@ -64,16 +71,19 @@ export function SiteNav() {
       <nav
         id="mobile-menu"
         aria-label="Mobile"
-        className="border-line/60 hidden border-t group-data-menu-open:block md:hidden"
+        className="border-line/60 hidden max-h-[calc(100dvh-72px)] overflow-y-auto overscroll-contain border-t group-data-menu-open:block md:hidden"
       >
         <Container className="flex flex-col py-3">
-          {navWords.map((word) => (
+          {navMenus.map((menu) => (
+            <NavDisclosure key={menu.id} menu={menu} />
+          ))}
+          {navLinks.map((item) => (
             <AppLink
-              key={word.label}
-              href={word.href}
+              key={item.label}
+              href={item.href}
               className="text-ink/80 hover:text-ink flex h-11 items-center text-[15px] transition-colors"
             >
-              {word.label}
+              {item.label}
             </AppLink>
           ))}
           <LinkButton href={links.navAction.href} variant="primary" size="lg" className="mt-2">
