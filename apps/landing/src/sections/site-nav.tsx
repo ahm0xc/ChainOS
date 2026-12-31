@@ -30,8 +30,18 @@ export function SiteNav() {
           <ChainosMark />
           ChainOS
         </AppLink>
-        <nav aria-label="Main" className="group/nav -ml-3 hidden md:block">
-          <ul className="flex items-center gap-1">
+        <nav aria-label="Main" className="relative -ml-3 hidden md:block">
+          <span
+            data-nav-pill
+            aria-hidden="true"
+            className="nav-pill from-button-from to-button-to shadow-button pointer-events-none absolute top-0 left-0 h-8 rounded-md bg-linear-to-b"
+          />
+          <div
+            data-nav-shell
+            aria-hidden="true"
+            className="nav-surface nav-shell bg-paper shadow-paper pointer-events-none absolute top-full left-0 mt-2 w-[480px] rounded-[14px] lg:w-[580px]"
+          />
+          <ul className="relative flex items-center gap-1">
             {navMenus.map((menu) => (
               <NavDropdown key={menu.id} menu={menu} />
             ))}

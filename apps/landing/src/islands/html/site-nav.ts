@@ -1,20 +1,91 @@
 import { defineIsland } from "@hamur/adapter-html";
 
 const closeDelay = 160;
+const highlightDelay = 80;
+
+function setupHighlight(content: HTMLElement, signal: AbortSignal) {
+  const highlight = content.querySelector<HTMLElement>("[data-nav-highlight]");
+  let active: HTMLElement | null = null;
+  let clearTimer = 0;
+
+  function clear() {
+    window.clearTimeout(clearTimer);
+    active?.removeAttribute("data-active");
+    active = null;
+    highlight?.removeAttribute("data-visible");
+  }
+
+  function moveTo(link: HTMLElement) {
+    window.clearTimeout(clearTimer);
+    if (!highlight || link === active) return;
+    highlight.toggleAttribute("data-instant", !active);
+    highlight.style.transform = `translate(${link.offsetLeft}px, ${link.offsetTop}px)`;
+    highlight.style.width = `${link.offsetWidth}px`;
+    highlight.style.height = `${link.offsetHeight}px`;
+    highlight.setAttribute("data-visible", "");
+    active?.removeAttribute("data-active");
+    link.setAttribute("data-active", "");
+    active = link;
+  }
+
+  function clearSoon() {
+    window.clearTimeout(clearTimer);
+    clearTimer = window.setTimeout(clear, highlightDelay);
+  }
+
+  content.addEventListener(
+    "pointerover",
+    (event) => {
+      if (event.pointerType !== "mouse" || !(event.target instanceof Element)) return;
+      const link = event.target.closest("a");
+      if (link) moveTo(link);
+      else clearSoon();
+    },
+    { signal },
+  );
+  content.addEventListener("pointerleave", clearSoon, { signal });
+
+  return clear;
+}
 
 function setupDropdowns(header: Element) {
   const nav = header.querySelector("nav");
+  const pill = header.querySelector<HTMLElement>("[data-nav-pill]");
+  const shell = header.querySelector<HTMLElement>("[data-nav-shell]");
   const items = [...header.querySelectorAll("[data-nav-item]")];
   const listeners = new AbortController();
   const { signal } = listeners;
   let openItem: Element | null = null;
   let openedByHover = false;
   let closeTimer = 0;
+  const clearHighlights = [...header.querySelectorAll<HTMLElement>("[data-nav-content]")].map(
+    (content) => setupHighlight(content, signal),
+  );
+
+  function place(next: Element) {
+    const button = next.querySelector("button");
+    const content = next.querySelector<HTMLElement>("[data-nav-content]");
+    if (pill && button) {
+      pill.style.transform = `translateX(${button.offsetLeft}px)`;
+      pill.style.width = `${button.offsetWidth}px`;
+    }
+    if (shell && content) shell.style.height = `${content.offsetHeight}px`;
+    const nextIndex = items.indexOf(next);
+    for (const [index, item] of items.entries()) {
+      const side = index === nextIndex ? "current" : index < nextIndex ? "before" : "after";
+      item.setAttribute("data-side", side);
+    }
+  }
 
   function open(next: Element | null) {
     window.clearTimeout(closeTimer);
     if (next === openItem) return;
-    nav?.toggleAttribute("data-instant", Boolean(next && openItem));
+    if (next) {
+      nav?.toggleAttribute("data-instant", !openItem);
+      place(next);
+    }
+    nav?.toggleAttribute("data-open", Boolean(next));
+    for (const clearHighlight of clearHighlights) clearHighlight();
     openItem = next;
     for (const item of items) {
       item.toggleAttribute("data-open", item === next);
