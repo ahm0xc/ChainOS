@@ -388,7 +388,7 @@ export function AppSidebar({
 
   return (
     <>
-      <Sidebar collapsible={collapsible}>
+      <Sidebar variant="floating" collapsible={collapsible}>
         <SidebarHeader>
           <div className="flex h-8 items-center gap-1 pl-2.5 group-data-[collapsible=icon]:pl-0">
             <div className="flex min-w-0 grow items-center gap-2 group-data-[collapsible=icon]:justify-center">

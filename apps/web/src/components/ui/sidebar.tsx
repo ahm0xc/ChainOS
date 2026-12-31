@@ -128,7 +128,7 @@ function SidebarProvider({
           } as React.CSSProperties
         }
         className={cn(
-          "group/sidebar-wrapper flex min-h-svh w-full has-data-[variant=inset]:bg-surface-sidebar",
+          "group/sidebar-wrapper flex min-h-svh w-full has-data-[variant=floating]:bg-surface-frame has-data-[variant=inset]:bg-surface-sidebar",
           className,
         )}
         {...props}
@@ -158,8 +158,9 @@ function Sidebar({
     return (
       <div
         data-slot="sidebar"
+        data-variant={variant}
         className={cn(
-          "flex h-full w-(--sidebar-width) flex-col bg-surface-sidebar text-fg-primary",
+          "peer flex w-(--sidebar-width) shrink-0 flex-col bg-surface-sidebar text-fg-primary data-[variant=floating]:m-2 data-[variant=floating]:overflow-hidden data-[variant=floating]:rounded-[14px] data-[variant=floating]:border-[0.5px] data-[variant=floating]:border-edge-card data-[variant=floating]:shadow-card",
           className,
         )}
         {...props}
@@ -212,7 +213,7 @@ function Sidebar({
           "group-data-[collapsible=offcanvas]:w-0",
           "group-data-[side=right]:rotate-180",
           variant === "floating" || variant === "inset"
-            ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]"
+            ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+1px)]"
             : "group-data-[collapsible=icon]:w-(--sidebar-width-icon)",
         )}
       />
@@ -223,7 +224,7 @@ function Sidebar({
           "fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)] data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)] md:flex",
           // Adjust the padding for floating and inset variants.
           variant === "floating" || variant === "inset"
-            ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
+            ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+1px)]"
             : "border-edge group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r-[0.5px] group-data-[side=right]:border-l-[0.5px]",
           className,
         )}
@@ -232,7 +233,7 @@ function Sidebar({
         <div
           data-sidebar="sidebar"
           data-slot="sidebar-inner"
-          className="bg-surface-sidebar group-data-[variant=floating]:border-edge-card group-data-[variant=floating]:shadow-card flex size-full flex-col group-data-[variant=floating]:overflow-hidden group-data-[variant=floating]:rounded-[10px] group-data-[variant=floating]:border-[0.5px]"
+          className="bg-surface-sidebar group-data-[variant=floating]:border-edge-card group-data-[variant=floating]:shadow-card flex size-full flex-col group-data-[variant=floating]:overflow-hidden group-data-[variant=floating]:rounded-[14px] group-data-[variant=floating]:border-[0.5px]"
         >
           {children}
         </div>
@@ -268,7 +269,20 @@ function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
     <main
       data-slot="sidebar-inset"
       className={cn(
-        "relative flex w-full flex-1 flex-col bg-surface-main md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-[10px] md:peer-data-[variant=inset]:border-[0.5px] md:peer-data-[variant=inset]:border-edge-card md:peer-data-[variant=inset]:shadow-card md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2",
+        "relative flex w-full flex-1 flex-col bg-surface-main md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-[10px] md:peer-data-[variant=inset]:border-[0.5px] md:peer-data-[variant=inset]:border-edge-card md:peer-data-[variant=inset]:shadow-card md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2 md:peer-data-[variant=floating]:my-2 md:peer-data-[variant=floating]:mr-2 md:peer-data-[variant=floating]:overflow-y-auto md:peer-data-[variant=floating]:rounded-[14px] md:peer-data-[variant=floating]:border-[0.5px] md:peer-data-[variant=floating]:border-edge-card md:peer-data-[variant=floating]:shadow-card md:peer-data-[variant=floating]:peer-data-[collapsible=offcanvas]:ml-2",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+function SidebarPanel({ className, ...props }: React.ComponentProps<"aside">) {
+  return (
+    <aside
+      data-slot="sidebar-panel"
+      className={cn(
+        "my-2 mr-2 hidden w-80 shrink-0 flex-col overflow-y-auto rounded-[14px] border-[0.5px] border-edge-card bg-surface-main text-fg-primary shadow-card lg:flex",
         className,
       )}
       {...props}
@@ -545,6 +559,7 @@ export {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  SidebarPanel,
   SidebarProvider,
   SidebarTrigger,
   useSidebar,

@@ -44,7 +44,7 @@ function EditorShell({
   return (
     <SidebarProvider defaultOpen={false} className="h-svh min-h-0 overflow-hidden">
       <AppSidebar user={user} accounts={accounts} projects={projects} collapsible="icon" />
-      <SidebarInset className="h-svh min-h-0 min-w-0 overflow-hidden">{children}</SidebarInset>
+      <SidebarInset className="min-h-0 min-w-0">{children}</SidebarInset>
     </SidebarProvider>
   );
 }

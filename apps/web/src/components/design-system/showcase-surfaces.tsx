@@ -93,6 +93,7 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  SidebarPanel,
   SidebarProvider,
 } from "~/components/ui/sidebar";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -541,7 +542,7 @@ Imported workflows arrive as **drafts**. Check the [hosts](https://chainos.run) 
 
       <Showcase title="Sidebar" span={3} align="stretch" className="p-0">
         <SidebarProvider className="h-[520px] min-h-0">
-          <Sidebar collapsible="none" className="border-edge border-r-[0.5px]">
+          <Sidebar variant="floating" collapsible="none">
             <SidebarHeader>
               <div className="flex h-8 items-center gap-3 px-2.5">
                 <BoxBoldIcon className="size-[18px]" />
@@ -656,6 +657,14 @@ Imported workflows arrive as **drafts**. Check the [hosts](https://chainos.run) 
               </span>
             </div>
           </SidebarInset>
+          <SidebarPanel>
+            <header className="border-edge flex h-14 shrink-0 items-center border-b-[0.5px] px-5">
+              <span className="text-fg-primary text-[13px]/5 font-medium">Details</span>
+            </header>
+            <p className="text-fg-tertiary p-5 text-[13px]/5">
+              A right panel sits beside the page as its own island and scrolls separately.
+            </p>
+          </SidebarPanel>
         </SidebarProvider>
       </Showcase>
     </>

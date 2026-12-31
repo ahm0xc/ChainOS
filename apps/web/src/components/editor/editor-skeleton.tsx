@@ -10,7 +10,7 @@ const stepWidths = ["w-36", "w-28", "w-44", "w-32", "w-40"];
 
 export function EditorSkeleton({ projectSlug }: { projectSlug: string }) {
   return (
-    <div className="bg-surface-main text-fg-secondary flex h-svh flex-col">
+    <div className="bg-surface-main text-fg-secondary flex h-full flex-col">
       <header className="border-edge bg-surface-main flex min-h-12 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b-[0.5px] px-3 py-2">
         <div className="flex min-w-0 flex-1 items-center gap-1">
           <Button

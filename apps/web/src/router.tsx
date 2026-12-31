@@ -14,6 +14,7 @@ export function getRouter() {
     routeTree,
     context: { appSession, queryClient },
     scrollRestoration: true,
+    scrollToTopSelectors: ['[data-scroll-restoration-id="main"]'],
     ...preloadOptions,
     defaultPendingMs: 0,
     defaultPendingMinMs: 0,
