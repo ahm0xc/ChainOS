@@ -17,6 +17,7 @@ import {
 } from "~/components/ui/tray";
 import { authClient } from "~/lib/auth/client";
 import { getSession } from "~/lib/auth/functions";
+import { oauthLoginRedirect } from "~/lib/auth/oauth-query";
 import { getConsentClient } from "~/lib/mcp/functions";
 import { isMcpScope, mcpScopeDetails } from "~/lib/mcp/scopes";
 import type { McpScope } from "~/lib/mcp/scopes";
@@ -31,7 +32,7 @@ export const Route = createFileRoute("/oauth/consent")({
   loaderDeps: ({ search }) => search,
   beforeLoad: async () => {
     const session = await getSession();
-    if (!session) throw redirect({ to: "/login" });
+    if (!session) throw oauthLoginRedirect() ?? redirect({ to: "/login" });
     return { email: session.user.email };
   },
   loader: async ({ deps, context }) => {

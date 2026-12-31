@@ -1,9 +1,9 @@
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import type { FormEvent } from "react";
 
-import { Link } from "~/components/app/link";
 import { AuthForm, AuthSubmitButton, useAuthAction } from "~/components/auth/auth-form";
 import { AuthShell } from "~/components/auth/auth-shell";
+import { AuthSwitchLink } from "~/components/auth/auth-switch-link";
 import { EmailOtpForm } from "~/components/auth/email-otp-form";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
@@ -11,11 +11,12 @@ import { PasswordInput } from "~/components/ui/password-input";
 import { toast } from "~/components/ui/toast";
 import { authClient, followOAuthRedirect } from "~/lib/auth/client";
 import { getSignInMethods } from "~/lib/auth/functions";
+import { oauthLoginRedirect } from "~/lib/auth/oauth-query";
 
 export const Route = createFileRoute("/(auth)/signup")({
   beforeLoad: async ({ search }) => {
     const { signUpOpen } = await getSignInMethods();
-    if (!signUpOpen) throw redirect({ to: "/login", search });
+    if (!signUpOpen) throw oauthLoginRedirect() ?? redirect({ to: "/login", search });
   },
   loader: () => getSignInMethods(),
   component: Signup,
@@ -30,14 +31,7 @@ function Signup() {
       description="It only takes a moment."
       footer={
         <>
-          Already have an account?{" "}
-          <Link
-            to="/login"
-            search={(previous) => previous}
-            className="text-brand-strong underline-offset-4 hover:underline"
-          >
-            Sign in
-          </Link>
+          Already have an account? <AuthSwitchLink to="/login">Sign in</AuthSwitchLink>
         </>
       }
     >
