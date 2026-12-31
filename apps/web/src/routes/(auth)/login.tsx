@@ -4,6 +4,7 @@ import type { FormEvent } from "react";
 import { Link } from "~/components/app/link";
 import { AuthForm, AuthSubmitButton, useAuthAction } from "~/components/auth/auth-form";
 import { AuthShell } from "~/components/auth/auth-shell";
+import { AuthSwitchLink } from "~/components/auth/auth-switch-link";
 import { EmailOtpForm } from "~/components/auth/email-otp-form";
 import { LastUsedBadge } from "~/components/auth/last-used-badge";
 import { Field, FieldGroup, FieldLabel } from "~/components/ui/field";
@@ -38,14 +39,7 @@ function Login() {
         <>
           {signUpOpen && (
             <>
-              New here?{" "}
-              <Link
-                to="/signup"
-                search={(previous) => previous}
-                className="text-brand-strong underline-offset-4 hover:underline"
-              >
-                Create an account
-              </Link>
+              New here? <AuthSwitchLink to="/signup">Create an account</AuthSwitchLink>
             </>
           )}
           {addAccount && (
