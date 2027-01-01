@@ -30,6 +30,43 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.38",
+    date: "2027-01-01",
+    title: "AI assistant, failure emails and workflow files",
+    summary:
+      "Ask the new in-app assistant to work on your workflows, get an email when one fails, move workflows around as JSON files and set a time zone for each project.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "An AI assistant in a side panel, with chat history and an animated mascot, that works on your projects and asks before it publishes, deletes or changes secrets, plugins or public templates. On a self-hosted server it turns on when AI_BASE_URL, AI_API_KEY and AI_MODEL are set, and AI_DAILY_MESSAGE_LIMIT caps messages per user.",
+          "An email when a workflow started by a trigger fails, with reminders while it keeps failing and another email when it recovers. Turn it off with Email me when a workflow fails in Settings.",
+          "Export a workflow to a JSON file from the app or with the export_workflow MCP tool, and import it into any project or instance. JSON Schemas for workflow and template files are published for editors and scripts.",
+          "A time zone for each project, used by new Schedule Trigger and Date & Time nodes and for dates written without one.",
+          "N, S and V shortcuts in the workflow editor to add a note, a section and a video.",
+          "Templates and Compare pages on the ChainOS website.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "The app has a new layout with a floating sidebar and side panels.",
+          "Share, Runs, Export to file and Settings in the workflow editor moved into a ⋮ menu in the top bar.",
+        ],
+      },
+      {
+        label: "Fixed",
+        items: [
+          "Connecting an app over OAuth no longer fails when you have to sign in or sign up first.",
+        ],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has three database migrations, which add tables for failure emails and assistant conversations, a setting for failure emails and a time zone on projects. ChainOS backs up a SQLite database before applying them. To roll back, restore that backup and run version 0.1.37. Existing projects are set to UTC. Failure emails are on by default and are sent if your server has an email provider.",
+    },
+  },
+  {
     version: "0.1.37",
     date: "2026-12-30",
     title: "Tool approvals, data nodes and more triggers",
