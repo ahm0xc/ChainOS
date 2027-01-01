@@ -293,7 +293,7 @@ export const agents = {
 export type PluginItem = { name: string; icon: string; body: string; mood: MascotMood };
 
 export const plugins = {
-  title: "Eight plugins, one node list.",
+  title: "Every plugin, one node list.",
   lead: "Install a plugin in a project and its nodes appear beside the built-in ones. GitHub, Clerk and RevenueCat also start workflows from their webhooks.",
   items: [
     {
