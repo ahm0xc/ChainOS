@@ -51,7 +51,7 @@ The double braces make it an [expression](/guides/workflows/expressions/): JavaS
 
 Choose **Run** in the top bar. The run starts from the Manual Trigger and works through the nodes in order.
 
-Choose **Runs** in the top bar and open the newest run. Each node shows whether it passed, and selecting a step shows its input and output. The Set node's output holds the star count. See [Runs](/guides/workflows/runs/).
+Open the **⋮** menu in the top bar, choose **Runs** and open the newest run. Each node shows whether it passed, and selecting a step shows its input and output. The Set node's output holds the star count. See [Runs](/guides/workflows/runs/).
 
 ## 7. Put it on a schedule
 

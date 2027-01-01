@@ -77,8 +77,8 @@ The node runs for real: HTTP requests are sent, messages go out and storage is w
 | Control           | What it does                                                                                |
 | ----------------- | ------------------------------------------------------------------------------------------- |
 | Workflow name     | Click to rename. Enter saves, Escape reverts.                                               |
-| **Runs**          | Opens the run history, filtered to this workflow.                                           |
 | **Active** switch | Turns the published version on or off. It is disabled until you publish.                    |
+| **⋮** menu        | Holds **Share**, **Runs**, **Export to file** and **Settings** for this workflow.           |
 | **Run**           | Runs the draft. With a webhook trigger or several triggers, it opens a menu of ways to run. |
 | **Publish**       | Saves the draft as a new version. It is disabled when nothing has changed.                  |
 

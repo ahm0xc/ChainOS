@@ -7,7 +7,7 @@ A workflow file is a JSON copy of one workflow. Use it to back up a workflow, ke
 
 ## Export a workflow
 
-Open the workflow's menu on the workflows page, and choose **Export to file**, or use the **Export to file** button at the top of the editor. ChainOS downloads a `.json` file.
+Open the workflow's menu on the workflows page, and choose **Export to file**, or choose it from the **⋮** menu at the top of the editor. ChainOS downloads a `.json` file.
 
 The file holds the current draft, whether it is published or not.
 

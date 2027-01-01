@@ -5,7 +5,10 @@ import { AltArrowDownIcon } from "@solar-icons/react/outline/alt-arrow-down";
 import { ArrowLeftIcon } from "@solar-icons/react/outline/arrow-left";
 import { FileDownloadIcon } from "@solar-icons/react/outline/file-download";
 import { HistoryIcon } from "@solar-icons/react/outline/history";
-import { useState } from "react";
+import { MenuDotsVerticalIcon } from "@solar-icons/react/outline/menu-dots-vertical";
+import { SettingsIcon } from "@solar-icons/react/outline/settings";
+import { ShareIcon } from "@solar-icons/react/outline/share";
+import { useRef, useState } from "react";
 
 import { Link } from "~/components/app/link";
 import { RunStatusBadge } from "~/components/app/run-status";
@@ -28,9 +31,9 @@ import type { SaveStatus } from "~/hooks/use-autosave";
 import type { RunView } from "~/lib/runs/types";
 import { isFinished } from "~/lib/runs/types";
 
-import { ShareTemplateButton } from "./share-template";
-import type { TemplateState } from "./share-template";
-import { WorkflowSettingsButton } from "./workflow-settings";
+import { ShareTemplate } from "./share-template";
+import type { ShareTemplateHandle, TemplateState } from "./share-template";
+import { WorkflowSettingsPopover } from "./workflow-settings";
 import type { ErrorWorkflowOption } from "./workflow-settings";
 
 const saveLabels: Record<SaveStatus, string> = {
@@ -191,6 +194,110 @@ function RunControl({
   );
 }
 
+function MoreMenu({
+  workflowId,
+  workflowName,
+  projectSlug,
+  templateState,
+  hasUnpublishedChanges,
+  onRefreshTemplate,
+  onExport,
+  errorWorkflowId,
+  workflows,
+  onErrorWorkflowChange,
+}: {
+  workflowId: string;
+  workflowName: string;
+  projectSlug: string;
+  templateState: TemplateState | null;
+  hasUnpublishedChanges: boolean;
+  onRefreshTemplate: () => Promise<TemplateState | null>;
+  onExport: () => void;
+  errorWorkflowId: string | null;
+  workflows: ErrorWorkflowOption[];
+  onErrorWorkflowChange: (errorWorkflowId: string | null) => void;
+}) {
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const share = useRef<ShareTemplateHandle>(null);
+  const afterClose = useRef<(() => void) | null>(null);
+
+  function handleOpenChangeComplete(open: boolean) {
+    if (open) return;
+    const action = afterClose.current;
+    afterClose.current = null;
+    action?.();
+  }
+
+  return (
+    <>
+      <DropdownMenu onOpenChangeComplete={handleOpenChangeComplete}>
+        <DropdownMenuTrigger
+          ref={trigger}
+          render={
+            <Button variant="ghost" size="icon" aria-label="More actions">
+              <MenuDotsVerticalIcon />
+            </Button>
+          }
+        />
+        <DropdownMenuContent align="end" className="w-48">
+          <DropdownMenuGroup>
+            <DropdownMenuItem
+              onClick={() => {
+                afterClose.current = () => share.current?.open();
+              }}
+            >
+              <ShareIcon />
+              Share
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              render={
+                <Link
+                  to="/p/$projectSlug/runs"
+                  params={{ projectSlug }}
+                  search={{ workflow: workflowId }}
+                />
+              }
+            >
+              <HistoryIcon />
+              Runs
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={onExport}>
+              <FileDownloadIcon />
+              Export to file
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => {
+                afterClose.current = () => setSettingsOpen(true);
+              }}
+            >
+              <SettingsIcon />
+              Settings
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <WorkflowSettingsPopover
+        open={settingsOpen}
+        anchor={trigger}
+        onOpenChange={setSettingsOpen}
+        errorWorkflowId={errorWorkflowId}
+        workflows={workflows}
+        onErrorWorkflowChange={onErrorWorkflowChange}
+      />
+      <ShareTemplate
+        ref={share}
+        anchor={trigger}
+        workflowId={workflowId}
+        workflowName={workflowName}
+        state={templateState}
+        hasUnpublishedChanges={hasUnpublishedChanges}
+        onRefresh={onRefreshTemplate}
+      />
+    </>
+  );
+}
+
 export function EditorTopBar({
   workflowId,
   projectSlug,
@@ -323,21 +430,6 @@ export function EditorTopBar({
             ) : null}
           </div>
         ) : null}
-        <Button
-          variant="ghost"
-          aria-label="Runs"
-          nativeButton={false}
-          render={
-            <Link
-              to="/p/$projectSlug/runs"
-              params={{ projectSlug }}
-              search={{ workflow: workflowId }}
-            />
-          }
-        >
-          <HistoryIcon data-icon="inline-start" />
-          <span className="hidden sm:inline">Runs</span>
-        </Button>
         <div className="flex items-center gap-2 px-1">
           <Switch
             id="workflow-active"
@@ -352,27 +444,24 @@ export function EditorTopBar({
             Active
           </Label>
         </div>
-        <WorkflowSettingsButton
+        <AssistantTrigger size="icon" />
+        <MoreMenu
+          workflowId={workflowId}
+          workflowName={name}
+          projectSlug={projectSlug}
+          templateState={templateState}
+          hasUnpublishedChanges={hasUnpublishedChanges}
+          onRefreshTemplate={onRefreshTemplate}
+          onExport={onExport}
           errorWorkflowId={errorWorkflowId}
           workflows={workflows}
           onErrorWorkflowChange={onErrorWorkflowChange}
         />
-        <Button variant="ghost" size="icon" aria-label="Export to file" onClick={onExport}>
-          <FileDownloadIcon />
-        </Button>
-        <AssistantTrigger size="icon" />
         <RunControl
           triggers={triggers}
           busy={starting || listening || runInProgress}
           onRun={onRun}
           onListen={onListen}
-        />
-        <ShareTemplateButton
-          workflowId={workflowId}
-          workflowName={name}
-          state={templateState}
-          hasUnpublishedChanges={hasUnpublishedChanges}
-          onRefresh={onRefreshTemplate}
         />
         <PublishControl
           publishing={publishing}
