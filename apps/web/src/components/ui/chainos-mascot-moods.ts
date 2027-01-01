@@ -11,7 +11,8 @@ type MascotMood =
   | "error"
   | "disconnected"
   | "asleep"
-  | "delighted";
+  | "delighted"
+  | "hiding";
 
 type HandSprite =
   | "rest"
@@ -158,6 +159,16 @@ const mascotPoses: Record<MascotMood, MascotPose> = {
     },
     left: { sprite: "clasp", x: 0, y: 25, hidden: true },
     right: { sprite: "clasp", x: 0, y: 25, motion: "mascot-sway" },
+  },
+  hiding: {
+    label: "Not looking",
+    body: { x: 0, y: 1, rotate: -3 },
+    eyes: {
+      left: { shape: "open", scaleX: 0.4, scaleY: 0.4 },
+      right: { shape: "open", scaleX: 0.4, scaleY: 0.4 },
+    },
+    left: { sprite: "rest", x: 8.5, y: -0.5, rotate: 165 },
+    right: { sprite: "rest", x: 8.5, y: -0.5, rotate: 165 },
   },
 };
 

@@ -1,3 +1,4 @@
+import type { MascotMood } from "./components/chainos-mascot-moods.ts";
 import { docsHref } from "./lib/utils.ts";
 
 export const links = {
@@ -105,6 +106,16 @@ export const navLinks = [
   { label: "Docs", href: docsHref("/guides/getting-started/introduction/") },
 ];
 
+type HeroStep = {
+  id: string;
+  title: string;
+  icon: string;
+  output: string;
+  took: string;
+  work: number;
+  mood: MascotMood;
+};
+
 export const hero = {
   star: { label: "Star ChainOS on GitHub", href: "https://github.com/ahm0xc/ChainOS" },
   title: "Open-source workflow automation",
@@ -123,6 +134,7 @@ export const hero = {
         output: "0 9 * * 1",
         took: "3 ms",
         work: 380,
+        mood: "idle",
       },
       {
         id: "list_customers",
@@ -130,7 +142,8 @@ export const hero = {
         icon: "/plugin-icons/revenuecat.svg",
         output: "returned 148 items",
         took: "418 ms",
-        work: 620,
+        work: 1100,
+        mood: "searching",
       },
       {
         id: "write_digest",
@@ -138,7 +151,8 @@ export const hero = {
         icon: "/plugin-icons/openrouter-light.svg",
         output: "1 message",
         took: "1.6 s",
-        work: 1100,
+        work: 1600,
+        mood: "thinking",
       },
       {
         id: "email_digest",
@@ -146,7 +160,8 @@ export const hero = {
         icon: "/plugin-icons/gmail.svg",
         output: "sent",
         took: "352 ms",
-        work: 700,
+        work: 1200,
+        mood: "working",
       },
       {
         id: "post_digest",
@@ -154,9 +169,10 @@ export const hero = {
         icon: "/plugin-icons/discord.svg",
         output: "200 OK",
         took: "291 ms",
-        work: 520,
+        work: 900,
+        mood: "working",
       },
-    ],
+    ] satisfies HeroStep[],
   },
 };
 
@@ -274,6 +290,8 @@ export const agents = {
   ],
 };
 
+export type PluginItem = { name: string; icon: string; body: string; mood: MascotMood };
+
 export const plugins = {
   title: "Eight plugins, one node list.",
   lead: "Install a plugin in a project and its nodes appear beside the built-in ones. GitHub, Clerk and RevenueCat also start workflows from their webhooks.",
@@ -282,39 +300,51 @@ export const plugins = {
       name: "Discord",
       icon: "/plugin-icons/discord.svg",
       body: "Send messages to channels and members.",
+      mood: "wave",
     },
     {
       name: "Gmail",
       icon: "/plugin-icons/gmail.svg",
       body: "Send, read, search and organize email.",
+      mood: "working",
     },
     {
       name: "Google Drive",
       icon: "/plugin-icons/drive.svg",
       body: "Search, read, upload and share files.",
+      mood: "waiting",
     },
     {
       name: "OpenRouter",
       icon: "/plugin-icons/openrouter-light.svg",
       body: "Run language, vision and image models.",
+      mood: "thinking",
     },
     {
       name: "RevenueCat",
       icon: "/plugin-icons/revenuecat.svg",
       body: "Look up customers and grant access.",
+      mood: "delighted",
     },
-    { name: "Clerk", icon: "/plugin-icons/clerk.svg", body: "Manage users and react to sign-ups." },
+    {
+      name: "Clerk",
+      icon: "/plugin-icons/clerk.svg",
+      body: "Manage users and react to sign-ups.",
+      mood: "success",
+    },
     {
       name: "GitHub",
       icon: "/plugin-icons/github-light.svg",
       body: "Work with issues, pull requests and releases.",
+      mood: "approved",
     },
     {
       name: "YouTube",
       icon: "/plugin-icons/youtube.svg",
       body: "Search videos and read comments.",
+      mood: "searching",
     },
-  ],
+  ] satisfies PluginItem[],
 };
 
 export const runs = {
@@ -426,6 +456,16 @@ export const questions = {
 
 export type BillingInterval = "month" | "year";
 
+type PricingPlan = {
+  name: string;
+  monthlyPrice: number;
+  yearlyPrice: number;
+  recommended: boolean;
+  mood: MascotMood;
+  action: string;
+  features: { text: string; detail: string }[];
+};
+
 export const pricing = {
   title: "Free to start, free to self-host.",
   lead: "ChainOS Cloud has a free plan and three paid plans, priced by how many runs you need each month. Hosting it yourself costs nothing.",
@@ -441,6 +481,7 @@ export const pricing = {
       monthlyPrice: 0,
       yearlyPrice: 0,
       recommended: false,
+      mood: "wave",
       action: "Start for free",
       features: [
         { text: "500 runs per month", detail: "" },
@@ -455,6 +496,7 @@ export const pricing = {
       monthlyPrice: 12,
       yearlyPrice: 120,
       recommended: true,
+      mood: "approved",
       action: "Choose Basic",
       features: [
         { text: "10,000 runs per month", detail: "Then $1.50 per 1,000 runs" },
@@ -469,6 +511,7 @@ export const pricing = {
       monthlyPrice: 29,
       yearlyPrice: 290,
       recommended: false,
+      mood: "success",
       action: "Choose Pro",
       features: [
         { text: "50,000 runs per month", detail: "Then $1 per 1,000 runs" },
@@ -483,6 +526,7 @@ export const pricing = {
       monthlyPrice: 99,
       yearlyPrice: 990,
       recommended: false,
+      mood: "delighted",
       action: "Choose Scale",
       features: [
         { text: "250,000 runs per month", detail: "Then $0.60 per 1,000 runs" },
@@ -492,7 +536,7 @@ export const pricing = {
         { text: "90 days of run history", detail: "" },
       ],
     },
-  ],
+  ] satisfies PricingPlan[],
   perMonth: "per month",
   freeNote: "No card needed",
   monthlyNote: "Billed monthly",

@@ -1,0 +1,316 @@
+.mascot-move {
+  transition:
+    transform 440ms cubic-bezier(0.34, 1.4, 0.64, 1),
+    opacity 160ms ease-out;
+}
+
+.mascot-eye {
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 200ms ease-out,
+    opacity 100ms ease-out;
+}
+
+.mascot-gaze {
+  transform: translate(
+    calc((var(--mascot-rest-x) + var(--mascot-look-x, 0) * 4) * 1cqw),
+    calc((var(--mascot-rest-y) + var(--mascot-look-y, 0) * 3) * 1cqw)
+  );
+  transition:
+    transform 180ms ease-out,
+    opacity 200ms ease-out;
+}
+
+.mascot-blink {
+  transform-origin: 50% 49.5%;
+}
+
+.mascot-swap {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.mascot-wave {
+  transform-origin: 46% 60%;
+}
+
+.mascot-float {
+  animation: mascot-float 3.6s ease-in-out infinite alternate;
+}
+
+.mascot-drift {
+  animation: mascot-float 3.1s ease-in-out -1.2s infinite alternate;
+}
+
+.mascot-blink {
+  animation: mascot-blink 5.2s linear infinite;
+}
+
+.mascot-swap {
+  animation: mascot-swap 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.mascot-wave {
+  animation: mascot-wave 560ms ease-in-out infinite alternate;
+}
+
+.mascot-type {
+  animation: mascot-type 300ms ease-in-out infinite alternate;
+}
+
+.mascot-type-offset {
+  animation: mascot-type 300ms ease-in-out -300ms infinite alternate;
+}
+
+.mascot-nod {
+  animation: mascot-nod 1.2s ease-in-out infinite alternate;
+}
+
+.mascot-read {
+  animation: mascot-read 2.4s cubic-bezier(0.32, 0.72, 0, 1) infinite alternate;
+}
+
+.mascot-ponder {
+  animation: mascot-ponder 2.8s ease-in-out infinite alternate;
+}
+
+.mascot-tap {
+  animation: mascot-tap 2.2s ease-in-out infinite;
+}
+
+.mascot-plug {
+  animation: mascot-plug 2s cubic-bezier(0.32, 0.72, 0, 1) infinite;
+}
+
+.mascot-scan {
+  animation: mascot-scan 2.6s ease-in-out infinite alternate;
+}
+
+.mascot-beckon {
+  animation: mascot-beckon 2.4s ease-in-out infinite;
+}
+
+.mascot-pop {
+  animation: mascot-pop 520ms cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+.mascot-bounce {
+  animation: mascot-bounce 620ms cubic-bezier(0.33, 0, 0.3, 1) infinite alternate;
+}
+
+.mascot-cheer {
+  animation: mascot-cheer 310ms ease-in-out infinite alternate;
+}
+
+.mascot-shake {
+  animation: mascot-shake 480ms ease-in-out 2;
+}
+
+.mascot-breathe {
+  animation: mascot-breathe 2.6s ease-in-out infinite alternate;
+}
+
+.mascot-sway {
+  animation: mascot-sway 1.5s ease-in-out infinite alternate;
+}
+
+.mascot-heartbeat {
+  animation: mascot-heartbeat 1.1s ease-in-out infinite;
+}
+
+@keyframes mascot-float {
+  from {
+    transform: translateY(-0.9cqw);
+  }
+  to {
+    transform: translateY(0.9cqw);
+  }
+}
+
+@keyframes mascot-blink {
+  0%,
+  95%,
+  100% {
+    transform: scaleY(1);
+  }
+  97.5% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes mascot-swap {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+
+@keyframes mascot-wave {
+  from {
+    transform: rotate(-12deg);
+  }
+  to {
+    transform: rotate(16deg);
+  }
+}
+
+@keyframes mascot-type {
+  from {
+    transform: translateY(-1.8cqw) rotate(-4deg);
+  }
+  to {
+    transform: translateY(1cqw) rotate(3deg);
+  }
+}
+
+@keyframes mascot-nod {
+  from {
+    transform: translateY(-0.4cqw);
+  }
+  to {
+    transform: translateY(0.6cqw);
+  }
+}
+
+@keyframes mascot-read {
+  from {
+    transform: translateX(-2.4cqw);
+  }
+  to {
+    transform: translateX(2.4cqw);
+  }
+}
+
+@keyframes mascot-ponder {
+  from {
+    transform: rotate(-2deg);
+  }
+  to {
+    transform: rotate(2deg);
+  }
+}
+
+@keyframes mascot-tap {
+  0%,
+  40%,
+  64%,
+  100% {
+    transform: translateY(0);
+  }
+  52%,
+  76% {
+    transform: translateY(-1.6cqw) rotate(-4deg);
+  }
+}
+
+@keyframes mascot-plug {
+  0%,
+  100% {
+    transform: translateX(4cqw);
+  }
+  45%,
+  70% {
+    transform: translateX(-5.6cqw);
+  }
+}
+
+@keyframes mascot-scan {
+  from {
+    transform: translate(-4cqw, 0.6cqw);
+  }
+  to {
+    transform: translate(4cqw, -0.6cqw);
+  }
+}
+
+@keyframes mascot-beckon {
+  0%,
+  50%,
+  100% {
+    transform: translateY(0);
+  }
+  12%,
+  36% {
+    transform: translateY(-3cqw) rotate(5deg);
+  }
+  24% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes mascot-pop {
+  0% {
+    transform: scale(0.86);
+  }
+  55% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes mascot-bounce {
+  from {
+    transform: translateY(1.2cqw) scale(1.02, 0.97);
+  }
+  to {
+    transform: translateY(-3cqw) scale(0.99, 1.02);
+  }
+}
+
+@keyframes mascot-cheer {
+  from {
+    transform: translateY(1.5cqw) rotate(-8deg);
+  }
+  to {
+    transform: translateY(-2cqw) rotate(10deg);
+  }
+}
+
+@keyframes mascot-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-1.8cqw);
+  }
+  40%,
+  80% {
+    transform: translateX(1.8cqw);
+  }
+}
+
+@keyframes mascot-breathe {
+  from {
+    transform: translateY(0.6cqw) scale(0.985);
+  }
+  to {
+    transform: translateY(-0.6cqw) scale(1.015);
+  }
+}
+
+@keyframes mascot-sway {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes mascot-heartbeat {
+  0%,
+  40%,
+  100% {
+    transform: scale(1);
+  }
+  14% {
+    transform: scale(1.14);
+  }
+  28% {
+    transform: scale(1.04);
+  }
+}

@@ -10,7 +10,7 @@ export default function PricingPage() {
   useHead({ title: "Pricing · ChainOS" });
 
   return (
-    <main id="top" className="pt-32 pb-16 sm:pt-40 sm:pb-24">
+    <main id="top" className="overflow-x-clip pt-32 pb-16 sm:pt-40 sm:pb-24">
       <Container className="relative z-10">
         <header className="animate-rise pb-30 lg:pb-12">
           <h1 className="max-w-[640px] text-[34px]/10 font-medium tracking-[-0.025em] text-balance sm:text-[44px]/[52px]">
@@ -21,7 +21,7 @@ export default function PricingPage() {
       </Container>
       <div className="relative">
         <div aria-hidden="true" className="ice-flank" />
-        <Container className="relative">
+        <Container className="relative z-10">
           <div className="animate-rise [animation-delay:140ms]">
             <Island component={PricingPlans} />
             <section

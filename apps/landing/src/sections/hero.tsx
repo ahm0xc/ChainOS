@@ -60,8 +60,8 @@ export function Hero() {
       </Container>
       <div className="relative mt-16 flex min-h-0 flex-1 flex-col sm:mt-24">
         <div aria-hidden="true" className="ice-edge" />
-        <Container className="relative flex min-h-0 flex-1 flex-col">
-          <div className="animate-rise flex min-h-0 flex-1 flex-col [mask-image:linear-gradient(black_80%,transparent)] [animation-delay:140ms]">
+        <Container className="relative z-10 flex min-h-0 flex-1 flex-col">
+          <div className="animate-rise flex min-h-0 flex-1 flex-col [animation-delay:140ms]">
             <Island component={HeroDemo} on="idle" />
           </div>
         </Container>
