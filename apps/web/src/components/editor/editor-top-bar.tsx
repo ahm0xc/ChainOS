@@ -27,7 +27,7 @@ import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Spinner } from "~/components/ui/spinner";
 import { Switch } from "~/components/ui/switch";
-import type { SaveStatus } from "~/hooks/use-autosave";
+import type { SaveStatus } from "~/hooks/use-draft-save";
 import type { RunView } from "~/lib/runs/types";
 import { isFinished } from "~/lib/runs/types";
 
@@ -40,7 +40,7 @@ const saveLabels: Record<SaveStatus, string> = {
   saved: "Saved",
   saving: "Saving…",
   unsaved: "Not saved",
-  conflict: "Autosave stopped",
+  conflict: "Saving stopped",
 };
 
 export type TriggerOption = {
@@ -81,19 +81,23 @@ function NameField({ name, onRename }: { name: string; onRename: (name: string) 
 function PublishControl({
   publishing,
   canPublish,
+  isPrimary,
   hasTemplate,
   onPublish,
   onPublishAndUpdateTemplate,
 }: {
   publishing: boolean;
   canPublish: boolean;
+  isPrimary: boolean;
   hasTemplate: boolean;
   onPublish: () => void;
   onPublishAndUpdateTemplate: () => void;
 }) {
+  const variant = isPrimary ? "default" : "secondary";
+
   if (!hasTemplate) {
     return (
-      <Button disabled={publishing || !canPublish} onClick={onPublish}>
+      <Button variant={variant} disabled={publishing || !canPublish} onClick={onPublish}>
         {publishing ? <Spinner className="text-current" /> : null}
         Publish
       </Button>
@@ -102,14 +106,18 @@ function PublishControl({
 
   return (
     <ButtonGroup>
-      <Button disabled={publishing || !canPublish} onClick={onPublish}>
+      <Button variant={variant} disabled={publishing || !canPublish} onClick={onPublish}>
         {publishing ? <Spinner className="text-current" /> : null}
         Publish
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
-            <Button disabled={publishing || !canPublish} aria-label="Publish options">
+            <Button
+              variant={variant}
+              disabled={publishing || !canPublish}
+              aria-label="Publish options"
+            >
               <AltArrowDownIcon className="size-3" />
             </Button>
           }
@@ -466,6 +474,7 @@ export function EditorTopBar({
         <PublishControl
           publishing={publishing}
           canPublish={canPublish}
+          isPrimary={saveStatus === "saved" || saveStatus === "conflict"}
           hasTemplate={templateState?.template !== null && templateState?.template !== undefined}
           onPublish={onPublish}
           onPublishAndUpdateTemplate={onPublishAndUpdateTemplate}

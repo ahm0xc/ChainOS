@@ -12,6 +12,7 @@ import type { Connection, OnNodesChange, PositionChange, XYPosition } from "@xyf
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useWorkflowExport } from "~/components/app/export-workflow";
+import { useAssistant } from "~/components/assistant/assistant-provider";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { ButtonGroup } from "~/components/ui/button-group";
@@ -19,7 +20,7 @@ import { Kbd } from "~/components/ui/kbd";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "~/components/ui/resizable";
 import { toast } from "~/components/ui/toast";
 import { useAnnotationShortcuts } from "~/hooks/use-annotation-shortcuts";
-import { useAutosave } from "~/hooks/use-autosave";
+import { useDraftSave } from "~/hooks/use-draft-save";
 import { useKeptExamples } from "~/hooks/use-kept-examples";
 import { useRunStream } from "~/hooks/use-run-stream";
 import { useRunWait } from "~/hooks/use-run-wait";
@@ -79,6 +80,8 @@ import type { SetupPanelActions } from "./setup-panel";
 import { TemplateUpdateWarningDialog } from "./share-template";
 import type { TemplateState } from "./share-template";
 import { TriggerPanel, TriggerPlaceholder } from "./trigger-picker";
+import { UnsavedChangesBar, UnsavedLeaveDialog, useSaveShortcut } from "./unsaved-changes";
+import type { UnsavedAction } from "./unsaved-changes";
 import { useCanvasNodes } from "./use-canvas-nodes";
 import { WorkflowCanvas } from "./workflow-canvas";
 
@@ -151,6 +154,8 @@ function Editor({
   const [connectTarget, setConnectTarget] = useState<ConnectPluginTarget | null>(null);
   const [templateWarning, setTemplateWarning] = useState<string | null>(null);
   const [updatingTemplate, setUpdatingTemplate] = useState(false);
+  const [unsavedAction, setUnsavedAction] = useState<UnsavedAction | null>(null);
+  const { setBeforeRequest } = useAssistant();
   const listenAttempt = useRef(0);
   const canvasRef = useRef<HTMLDivElement>(null);
   const sectionDrag = useRef<{
@@ -160,7 +165,7 @@ function Editor({
 
   const graphJson = JSON.stringify(toGraph(nodes, edges, annotations));
   const [initialJson] = useState(graphJson);
-  const autosave = useAutosave({
+  const draft = useDraftSave({
     workflowId: workflow.id,
     revision: workflow.draftRevision,
     savedJson: initialJson,
@@ -169,8 +174,19 @@ function Editor({
       setTriggers(saved.triggers);
     },
   });
-  const notify = autosave.notify;
-  const workflowExport = useWorkflowExport({ prepare: autosave.flush });
+  const notify = draft.notify;
+  const saveDraft = draft.save;
+  const saveDraftRef = useRef(saveDraft);
+  const workflowExport = useWorkflowExport({ prepare: saveDraft });
+
+  useEffect(() => {
+    saveDraftRef.current = saveDraft;
+  });
+
+  useEffect(() => {
+    setBeforeRequest(() => saveDraftRef.current());
+    return () => setBeforeRequest(null);
+  }, [setBeforeRequest]);
 
   useEffect(() => {
     notify(graphJson);
@@ -262,7 +278,7 @@ function Editor({
         ]
       : [],
   );
-  const locked = autosave.status === "conflict";
+  const locked = draft.status === "conflict";
   const setupTasks = useMemo(
     () =>
       setupTasksOf({
@@ -315,7 +331,8 @@ function Editor({
     if (selectedNodeId) setPicker(null);
   }, [selectedNodeId]);
   const hasUnpublishedChanges =
-    published === null || published.hash !== savedDraftHash || autosave.status !== "saved";
+    published === null || published.hash !== savedDraftHash || draft.status !== "saved";
+  const hasUnsavedChanges = draft.status === "unsaved" || draft.status === "saving";
 
   function workflowNodes() {
     return flow.getNodes().filter(isWorkflowNode);
@@ -604,7 +621,7 @@ function Editor({
   async function run(triggerNodeId: string) {
     setStarting(true);
     try {
-      if (await autosave.flush()) {
+      if (await saveDraft()) {
         const started = await startRun({
           data: { workflowId: workflow.id, triggerNodeId, mode: "draft" },
         });
@@ -621,7 +638,7 @@ function Editor({
     const attempt = ++listenAttempt.current;
     setListeningNodeId(nodeId);
     try {
-      const result = (await autosave.flush())
+      const result = (await saveDraft())
         ? await listenForTestWebhook({ data: { workflowId: workflow.id, nodeId } })
         : null;
       if (result && attempt === listenAttempt.current) {
@@ -656,7 +673,7 @@ function Editor({
   }
 
   async function publishDraft(updateTemplate: boolean, acknowledgeWarnings: boolean) {
-    if (!(await autosave.flush())) return;
+    if (!(await saveDraft())) return;
     const result = await publishWorkflow({
       data: {
         workflowId: workflow.id,
@@ -713,6 +730,21 @@ function Editor({
     }
     setPublishing(false);
   }
+
+  async function saveFromBar() {
+    if (unsavedAction !== null || publishing) return;
+    setUnsavedAction("save");
+    await saveDraft();
+    setUnsavedAction(null);
+  }
+
+  async function publishFromBar() {
+    setUnsavedAction("publish");
+    await publish();
+    setUnsavedAction(null);
+  }
+
+  useSaveShortcut(() => void saveFromBar());
 
   async function retryTemplateUpdate() {
     const templateId = templateState?.template?.id;
@@ -848,7 +880,7 @@ function Editor({
         projectSlug={workflow.project.slug}
         projectName={workflow.project.name}
         name={name}
-        saveStatus={autosave.status}
+        saveStatus={draft.status}
         published={published}
         isActive={isActive}
         triggers={triggerOptions}
@@ -937,6 +969,15 @@ function Editor({
             </WorkflowCanvas>
             {nodes.length === 0 ? (
               <TriggerPlaceholder disabled={locked} onOpen={() => setPicker({ kind: "trigger" })} />
+            ) : null}
+            {!locked && (hasUnsavedChanges || unsavedAction === "publish") ? (
+              <UnsavedChangesBar
+                pending={unsavedAction}
+                busy={unsavedAction !== null || publishing || draft.status === "saving"}
+                onDiscard={() => restoreGraph(draft.savedGraphJson())}
+                onSave={() => void saveFromBar()}
+                onPublish={() => void publishFromBar()}
+              />
             ) : null}
           </div>
         </ResizablePanel>
@@ -1031,7 +1072,7 @@ function Editor({
           installedPlugins={installedPlugins}
           samples={samples}
           actions={settingsActions}
-          onSave={autosave.flush}
+          onSave={saveDraft}
           onClose={() => setTestNodeId(null)}
         />
       ) : null}
@@ -1056,6 +1097,7 @@ function Editor({
         }}
         onAcknowledge={() => void retryTemplateUpdate()}
       />
+      <UnsavedLeaveDialog hasUnsavedChanges={hasUnsavedChanges} onSave={saveDraft} />
       {workflowExport.dialog}
     </div>
   );

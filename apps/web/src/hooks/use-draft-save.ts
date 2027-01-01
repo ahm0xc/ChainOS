@@ -10,13 +10,11 @@ export type SaveStatus = "saved" | "saving" | "unsaved" | "conflict";
 
 export type SavedDraft = Awaited<ReturnType<typeof saveDraft>>;
 
-const debounceMs = 800;
-
 function messageOf(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong.";
 }
 
-export function useAutosave({
+export function useDraftSave({
   workflowId,
   revision,
   savedJson,
@@ -34,7 +32,6 @@ export function useAutosave({
     revision,
     savedJson,
     pendingJson: null as string | null,
-    timer: undefined as ReturnType<typeof setTimeout> | undefined,
     inFlight: null as Promise<void> | null,
     stopped: false,
   });
@@ -52,6 +49,7 @@ export function useAutosave({
       discardPreloads(router);
       current.revision = saved.revision;
       current.savedJson = json;
+      if (current.pendingJson === json) current.pendingJson = null;
       onSavedRef.current(saved);
       setStatus(current.pendingJson === null ? "saved" : "unsaved");
     } catch (error) {
@@ -62,7 +60,7 @@ export function useAutosave({
         setStatus("conflict");
         toast.add({
           type: "error",
-          title: "Autosave stopped",
+          title: "Couldn’t save the workflow",
           description: message,
         });
         return;
@@ -77,9 +75,8 @@ export function useAutosave({
     }
   }
 
-  async function flush() {
+  async function save() {
     const current = store.current;
-    clearTimeout(current.timer);
     if (current.inFlight) await current.inFlight;
     if (current.stopped) return false;
     const json = current.pendingJson;
@@ -93,25 +90,22 @@ export function useAutosave({
     return current.pendingJson === null && !current.stopped;
   }
 
-  const flushRef = useRef(flush);
-
   const notify = useCallback((json: string) => {
     const current = store.current;
     if (current.stopped) return;
-    clearTimeout(current.timer);
     if (json === current.savedJson && !current.inFlight) {
       current.pendingJson = null;
       setStatus("saved");
       return;
     }
     current.pendingJson = json;
-    setStatus("unsaved");
-    current.timer = setTimeout(() => void flushRef.current(), debounceMs);
+    if (!current.inFlight) setStatus("unsaved");
   }, []);
+
+  const savedGraphJson = useCallback(() => store.current.savedJson, []);
 
   useEffect(() => {
     onSavedRef.current = onSaved;
-    flushRef.current = flush;
   });
 
   useEffect(() => {
@@ -120,11 +114,8 @@ export function useAutosave({
       if (current.pendingJson !== null || current.inFlight) event.preventDefault();
     }
     window.addEventListener("beforeunload", warn);
-    return () => {
-      window.removeEventListener("beforeunload", warn);
-      void flushRef.current();
-    };
+    return () => window.removeEventListener("beforeunload", warn);
   }, []);
 
-  return { status, notify, flush };
+  return { status, notify, save, savedGraphJson };
 }
