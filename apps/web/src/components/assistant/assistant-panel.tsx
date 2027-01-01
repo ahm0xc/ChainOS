@@ -1,4 +1,3 @@
-import { StarsIcon } from "@solar-icons/react/bold/stars";
 import { CloseIcon } from "@solar-icons/react/outline/close";
 import { HistoryIcon } from "@solar-icons/react/outline/history";
 import { PenNewSquareIcon } from "@solar-icons/react/outline/pen-new-square";
@@ -7,9 +6,9 @@ import { useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
+import { ChainosMascot } from "~/components/ui/chainos-mascot";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "~/components/ui/sheet";
 import { SidebarPanel } from "~/components/ui/sidebar";
-import { Spinner } from "~/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
 import { useMediaQuery } from "~/hooks/use-media-query";
 
@@ -64,13 +63,13 @@ function AssistantChat() {
   });
   const [historyOpen, setHistoryOpen] = useState(false);
   const composer = useRef<ComposerHandle>(null);
-  const { chat, status } = assistant;
+  const { chat, status, mood, open } = assistant;
   const empty = chat.messages.length === 0 && status !== "loading";
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="border-edge flex h-12 shrink-0 items-center gap-2 border-b-[0.5px] pr-2 pl-4">
-        <StarsIcon className="text-brand-strong size-4 shrink-0" />
+      <header className="border-edge flex h-12 shrink-0 items-center gap-2 border-b-[0.5px] pr-2 pl-3">
+        <ChainosMascot mood={mood} size={28} crop="head" animated={open} aria-hidden />
         <span className="text-fg-primary min-w-0 flex-1 truncate text-[13px]/5 font-medium tracking-[-0.01em]">
           {chat.title ?? "Assistant"}
         </span>
@@ -85,12 +84,22 @@ function AssistantChat() {
         </HeaderButton>
       </header>
       {status === "loading" ? (
-        <div className="flex flex-1 items-center justify-center">
-          <Spinner />
+        <div role="status" className="flex flex-1 items-center justify-center">
+          <ChainosMascot mood="searching" size={112} animated={open} aria-hidden />
+          <span className="sr-only">Opening the conversation</span>
         </div>
       ) : null}
       {empty ? (
-        <div className="flex flex-1 flex-col justify-end gap-3 overflow-y-auto px-4 py-4">
+        <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-4">
+          <div className="flex min-h-36 flex-1 items-center justify-center">
+            <ChainosMascot
+              mood={mood === "idle" ? "wave" : mood}
+              size={144}
+              animated={open}
+              interactive={open}
+              aria-hidden
+            />
+          </div>
           <div className="flex flex-col gap-1">
             <span className="text-fg-primary text-[14px]/5 font-medium tracking-[-0.01em]">
               What do you want to get done?
