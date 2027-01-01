@@ -22,7 +22,14 @@ export function ReconnectPluginDialog({
   installed,
   trigger,
 }: {
-  installed: { id: string; name: string; plugin: string; type: string; scopes: string | null };
+  installed: {
+    id: string;
+    name: string;
+    plugin: string;
+    type: string;
+    scopes: string | null;
+    managed: boolean;
+  };
   trigger: ReactElement;
 }) {
   const [open, setOpen] = useState(false);
@@ -63,16 +70,19 @@ export function ReconnectPluginDialog({
           <DialogHeader>
             <DialogTitle>Reconnect {installed.name}</DialogTitle>
             <DialogDescription>
-              Sign in with {provider} again to renew access or change scopes. It uses the same
-              client ID and client secret, and workflows keep using this plugin.
+              {installed.managed
+                ? `Sign in with ${provider} again to renew access. It keeps using Quick connect, and workflows keep using this plugin.`
+                : `Sign in with ${provider} again to renew access or change scopes. It uses the same client ID and client secret, and workflows keep using this plugin.`}
             </DialogDescription>
           </DialogHeader>
-          <ScopeFields
-            idPrefix={`reconnect-${installed.id}`}
-            defaultScopes={oauth.defaultScopes}
-            requiredScopes={oauth.requiredScopes}
-            initialScopes={initialScopes}
-          />
+          {installed.managed ? null : (
+            <ScopeFields
+              idPrefix={`reconnect-${installed.id}`}
+              defaultScopes={oauth.defaultScopes}
+              requiredScopes={oauth.requiredScopes}
+              initialScopes={initialScopes}
+            />
+          )}
           <DialogFooter>
             <DialogClose render={<Button variant="secondary" />}>Cancel</DialogClose>
             <Button type="submit" disabled={pending}>

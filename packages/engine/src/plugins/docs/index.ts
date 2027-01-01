@@ -246,6 +246,7 @@ export const docsPlugin = definePlugin({
       ],
       oauth: {
         apiName: "Google Docs API",
+        managedClient: "google",
         authorizeUrl: googleAuthorizeUrl,
         tokenUrl: googleTokenUrl,
         defaultScopes: [docsScopeUrl, driveScopeUrl],

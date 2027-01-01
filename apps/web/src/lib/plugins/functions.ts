@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 
 import { requireUser } from "~/lib/auth/session";
 
+import { managedClientKeys } from "./managed-clients";
 import { beginPluginOAuth, oauthRedirectUri } from "./oauth";
 import {
   createPluginInput,
@@ -74,4 +75,9 @@ export const startPluginOAuth = createServerFn({ method: "POST" })
 export const getPluginRedirectUri = createServerFn({ method: "GET" }).handler(async () => {
   await requireUser();
   return oauthRedirectUri();
+});
+
+export const getManagedClients = createServerFn({ method: "GET" }).handler(async () => {
+  await requireUser();
+  return managedClientKeys();
 });

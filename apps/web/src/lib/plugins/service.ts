@@ -22,6 +22,7 @@ import { engineLimits } from "~/lib/runner/limits";
 import { runMysqlQuery } from "~/lib/runner/mysql";
 import { runPostgresQuery } from "~/lib/runner/postgres";
 
+import { managedClientKeyOf, withManagedClient } from "./managed-clients";
 import type {
   CreatePluginInput,
   RenamePluginInput,
@@ -179,6 +180,7 @@ export async function listPlugins(userId: string, projectId: string) {
       updatedAt: row.updatedAt.getTime(),
       usedBy: usage.get(row.id) ?? [],
       isOAuth: connection !== null,
+      managed: connection ? managedClientKeyOf(connection) !== null : false,
       account: connection?.account ?? null,
       scopes: connection?.scopes ?? null,
     };
@@ -280,7 +282,7 @@ export async function testPlugin(userId: string, input: TestPluginInput) {
     if (input.values && isOAuth(plugin, type)) throw connectInApp(found.name);
     values = input.values
       ? cleanValues(plugin, type, withSavedSecrets(found, input.values))
-      : decryptValues(found.valuesEncrypted, found.name);
+      : withManagedClient(decryptValues(found.valuesEncrypted, found.name));
   } else {
     await ownedProject(userId, input.projectId);
     plugin = input.plugin;
@@ -319,7 +321,12 @@ export function startValuesOf(plugin: string, type: string, values: Record<strin
 
 export async function findOwnedPlugin(userId: string, installedPluginId: string) {
   const found = await ownedPlugin(userId, installedPluginId);
-  return { ...found, values: decryptValues(found.valuesEncrypted, found.name) };
+  const stored = decryptValues(found.valuesEncrypted, found.name);
+  return {
+    ...found,
+    values: withManagedClient(stored),
+    managedClient: managedClientKeyOf(stored),
+  };
 }
 
 export async function assertPluginNameFree(projectId: string, name: string) {
@@ -415,7 +422,7 @@ export async function resolveInstalledPlugins(
         plugin: row.plugin,
         type: row.type,
         name: row.name,
-        values: decryptValues(row.valuesEncrypted, row.name),
+        values: withManagedClient(decryptValues(row.valuesEncrypted, row.name)),
       },
     ]),
   );

@@ -277,6 +277,7 @@ export const calendarPlugin = definePlugin({
       ],
       oauth: {
         apiName: "Google Calendar API",
+        managedClient: "google",
         authorizeUrl: googleAuthorizeUrl,
         tokenUrl: googleTokenUrl,
         defaultScopes: [defaultScope],

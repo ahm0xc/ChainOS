@@ -298,6 +298,7 @@ export const formsPlugin = definePlugin({
       ],
       oauth: {
         apiName: "Google Forms API",
+        managedClient: "google",
         authorizeUrl: googleAuthorizeUrl,
         tokenUrl: googleTokenUrl,
         defaultScopes: [formsBodyScope, formsResponsesScope],

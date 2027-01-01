@@ -33,6 +33,14 @@ import {
 } from "~/components/ui/dropdown-menu";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "~/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { TrayPanel, TrayRow } from "~/components/ui/tray";
 import { createPlugin, startPluginOAuth, testPlugin } from "~/lib/plugins/functions";
@@ -40,7 +48,12 @@ import { oauthProviderOf } from "~/lib/plugins/oauth-provider";
 
 const credentialFieldNames = ["clientId", "clientSecret"];
 
-type ImportSource = { id: string; name: string; account: string | null };
+const clientSourceOptions = [
+  { value: "managed", label: "Quick connect" },
+  { value: "custom", label: "Custom" },
+];
+
+type ImportSource = { id: string; name: string; account: string | null; managed: boolean };
 
 function freeNameOf(label: string, takenNames: string[]) {
   if (!takenNames.includes(label)) return label;
@@ -62,6 +75,7 @@ export function InstallPluginDialog({
   installedPlugins,
   takenNames,
   redirectUri,
+  managedClients,
   open,
   onOpenChange,
   initialType,
@@ -74,6 +88,7 @@ export function InstallPluginDialog({
   installedPlugins: (ImportSource & { plugin: string; type: string })[];
   takenNames: string[];
   redirectUri: string;
+  managedClients: string[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   initialType?: string;
@@ -87,15 +102,19 @@ export function InstallPluginDialog({
     () => choices.find((item) => item.name === initialType)?.name ?? choices[0]?.name ?? "",
   );
   const [importSourceId, setImportSourceId] = useState<string | null>(null);
+  const [clientSource, setClientSource] = useState<"managed" | "custom">("managed");
   const [pending, startTransition] = useTransition();
   const selected = choices.find((item) => item.name === choice) ?? choices[0];
 
   if (!selected) return null;
   const fieldNames = selected.fields.map((field) => field.name);
+  const canUseManaged = managedClients.includes(selected.oauth?.managedClient ?? "");
+  const managed = canUseManaged && clientSource === "managed";
   const importSources = selected.oauth
     ? installedPlugins.filter((item) => {
         const oauth = installOf(item.plugin, item.type)?.oauth;
         return (
+          !item.managed &&
           typeof oauth?.authorizeUrl === "string" &&
           oauth.authorizeUrl === selected.oauth?.authorizeUrl &&
           oauth?.tokenUrl === selected.oauth?.tokenUrl
@@ -103,7 +122,9 @@ export function InstallPluginDialog({
       })
     : [];
   const canImport =
-    importSources.length > 0 && credentialFieldNames.every((name) => fieldNames.includes(name));
+    !managed &&
+    importSources.length > 0 &&
+    credentialFieldNames.every((name) => fieldNames.includes(name));
   const importSource = canImport
     ? importSources.find((item) => item.id === importSourceId)
     : undefined;
@@ -145,7 +166,7 @@ export function InstallPluginDialog({
     }
     const values = valuesOf(
       form,
-      importSource
+      importSource || managed
         ? fieldNames.filter((fieldName) => !credentialFieldNames.includes(fieldName))
         : fieldNames,
     );
@@ -159,6 +180,7 @@ export function InstallPluginDialog({
               type: selected.name,
               name,
               ...(importSource ? { importFrom: importSource.id } : {}),
+              ...(managed ? { useManagedClient: true } : {}),
               ...(importSource && Object.keys(values).length === 0 ? {} : { values }),
               customScopes: customScopesOf(form),
               ...(returnTo ? { returnTo } : {}),
@@ -195,6 +217,30 @@ export function InstallPluginDialog({
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent>
         <form onSubmit={install} className="grid gap-4" noValidate>
+          {canUseManaged ? (
+            <Select
+              items={clientSourceOptions}
+              value={clientSource}
+              onValueChange={(value) => setClientSource(value === "custom" ? "custom" : "managed")}
+            >
+              <SelectTrigger
+                size="sm"
+                aria-label="Sign in through"
+                className="absolute top-3.5 right-12"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent align="end" alignItemWithTrigger={false}>
+                <SelectGroup>
+                  {clientSourceOptions.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          ) : null}
           <DialogHeader>
             <PluginLogo plugin={plugin} className="mb-1 size-10 rounded-[10px]" />
             <DialogTitle>Add {plugin.name}</DialogTitle>
@@ -211,18 +257,20 @@ export function InstallPluginDialog({
               </TabsList>
             </Tabs>
           ) : null}
-          <SetupGuideDisclosure
-            key={`guide-${selected.name}`}
-            install={selected}
-            nodes={nodes}
-            defaultOpen={
-              !installedPlugins.some(
-                (item) => item.plugin === plugin.id && item.type === selected.name,
-              )
-            }
-          />
+          {managed ? null : (
+            <SetupGuideDisclosure
+              key={`guide-${selected.name}`}
+              install={selected}
+              nodes={nodes}
+              defaultOpen={
+                !installedPlugins.some(
+                  (item) => item.plugin === plugin.id && item.type === selected.name,
+                )
+              }
+            />
+          )}
           <FieldGroup key={selected.name}>
-            {selected.oauth ? <RedirectUriField redirectUri={redirectUri} /> : null}
+            {selected.oauth && !managed ? <RedirectUriField redirectUri={redirectUri} /> : null}
             <Field>
               <FieldLabel htmlFor="plugin-name">Name</FieldLabel>
               <Input
@@ -235,6 +283,7 @@ export function InstallPluginDialog({
               <FieldDescription>How it appears when you pick it in a node.</FieldDescription>
             </Field>
             {selected.fields.map((field) => {
+              if (managed && credentialFieldNames.includes(field.name)) return null;
               if (importSource && credentialFieldNames.includes(field.name)) {
                 if (field.name !== "clientId") return null;
                 return (
@@ -302,7 +351,7 @@ export function InstallPluginDialog({
                 </Field>
               );
             })}
-            {selected.oauth ? (
+            {selected.oauth && !managed ? (
               <ScopeFields
                 idPrefix="plugin"
                 defaultScopes={selected.oauth.defaultScopes}

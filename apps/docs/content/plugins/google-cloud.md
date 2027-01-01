@@ -8,6 +8,10 @@ Gmail, Google Calendar, Google Docs, Google Drive, Google Forms, Google Sheets a
 You end up with a **Client ID** and a **Client secret**. The plugin's install dialog asks for both.
 
 ::note
+If the install dialog of a Google plugin shows **Quick connect**, you can skip this page. Leave **Quick connect** selected, choose **Connect with Google** and allow access. ChainOS Cloud offers it, and so does a self-hosted instance whose owner [set it up](/self-hosted/configuration/#google-plugins-without-a-client-of-their-own). Choose **Custom** to use a client of your own instead, as described here.
+::
+
+::note
 Google accepts a redirect URI that starts with `https://`, or one that points to `localhost`. If you run ChainOS on a plain `http://` address that is not `localhost`, Google refuses it. Put ChainOS behind HTTPS first. See [Public address](/self-hosted/public-address/).
 ::
 

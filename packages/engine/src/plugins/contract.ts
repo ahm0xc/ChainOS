@@ -437,6 +437,8 @@ export type OAuthEndpoint = string | ((values: InstallValues) => string);
 
 export type OAuthDefinition = {
   provider?: string;
+  // Names the OAuth app the server can supply itself, so a user can sign in without registering one.
+  managedClient?: string;
   apiName: string;
   missingRefreshTokenHelp?: string;
   storesRequestedScopes?: boolean;
