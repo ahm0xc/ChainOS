@@ -371,6 +371,66 @@ export const billingUsageEvent = sqliteTable(
   (table) => [index("billing_usage_event_created_idx").on(table.createdAt)],
 );
 
+export const assistantRoles = ["user", "assistant", "tool"] as const;
+
+export type AssistantRole = (typeof assistantRoles)[number];
+
+export const assistantToolStatuses = ["success", "error", "denied"] as const;
+
+export type AssistantToolStatus = (typeof assistantToolStatuses)[number];
+
+export type AssistantToolCall = { id: string; name: string; arguments: string };
+
+export type AssistantContextItem = {
+  kind: "project" | "workflow" | "run" | "template";
+  id: string;
+  label: string;
+};
+
+export const assistantConversation = sqliteTable(
+  "assistant_conversation",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [index("assistant_conversation_user_idx").on(table.userId, table.updatedAt)],
+);
+
+export const assistantMessage = sqliteTable(
+  "assistant_message",
+  {
+    id: text("id").primaryKey(),
+    conversationId: text("conversation_id")
+      .notNull()
+      .references(() => assistantConversation.id, { onDelete: "cascade" }),
+    role: text("role", { enum: assistantRoles }).notNull(),
+    content: text("content").default("").notNull(),
+    toolCalls: text("tool_calls", { mode: "json" }).$type<AssistantToolCall[]>(),
+    toolCallId: text("tool_call_id"),
+    toolStatus: text("tool_status", { enum: assistantToolStatuses }),
+    context: text("context", { mode: "json" }).$type<AssistantContextItem[]>(),
+    createdAt: createdAt(),
+  },
+  (table) => [index("assistant_message_conversation_idx").on(table.conversationId, table.id)],
+);
+
+export const assistantUsage = sqliteTable(
+  "assistant_usage",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    day: text("day").notNull(),
+    messages: integer("messages").default(0).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.day] })],
+);
+
 export const templateReviewStatuses = ["none", "pending", "approved", "rejected"] as const;
 
 export type TemplateReviewStatus = (typeof templateReviewStatuses)[number];

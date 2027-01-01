@@ -29,6 +29,7 @@ import { NewProjectDialog } from "~/components/app/new-project-dialog";
 import { NewWorkflowDialog } from "~/components/app/new-workflow-dialog";
 import { UpdateNotice } from "~/components/app/update-notice";
 import { UserAvatar } from "~/components/app/user-avatar";
+import { AssistantTrigger } from "~/components/assistant/assistant-trigger";
 import { takeAfterLoginPath } from "~/components/templates/after-login";
 import { Avatar, AvatarFallback } from "~/components/ui/avatar";
 import { Button } from "~/components/ui/button";
@@ -397,6 +398,7 @@ export function AppSidebar({
                 Chainos
               </span>
             </div>
+            <AssistantTrigger className="group-data-[collapsible=icon]:hidden" />
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={

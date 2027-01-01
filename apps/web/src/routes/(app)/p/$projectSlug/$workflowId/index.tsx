@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import type { ComponentProps, ReactNode } from "react";
 
 import { AppSidebar } from "~/components/app/app-sidebar";
+import { AssistantPanel } from "~/components/assistant/assistant-panel";
+import { useAssistant } from "~/components/assistant/assistant-provider";
 import { EditorSkeleton } from "~/components/editor/editor-skeleton";
 import { WorkflowEditor } from "~/components/editor/workflow-editor";
 import { SidebarInset, SidebarProvider } from "~/components/ui/sidebar";
@@ -45,6 +47,7 @@ function EditorShell({
     <SidebarProvider defaultOpen={false} className="h-svh min-h-0 overflow-hidden">
       <AppSidebar user={user} accounts={accounts} projects={projects} collapsible="icon" />
       <SidebarInset className="min-h-0 min-w-0">{children}</SidebarInset>
+      <AssistantPanel />
     </SidebarProvider>
   );
 }
@@ -52,11 +55,12 @@ function EditorShell({
 function WorkflowEditorRoute() {
   const { workflow, projects } = Route.useLoaderData();
   const search = Route.useSearch();
+  const { revision } = useAssistant();
 
   return (
     <EditorShell projects={projects}>
       <WorkflowEditor
-        key={workflow.id}
+        key={`${workflow.id}:${revision}`}
         workflow={workflow}
         connectedInstall={search.connectedInstall}
         oauthError={search.oauthError}

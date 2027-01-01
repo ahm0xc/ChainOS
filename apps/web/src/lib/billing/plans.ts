@@ -12,6 +12,7 @@ export type PlanLimits = {
   concurrentRuns: number;
   minScheduleIntervalMinutes: number;
   runHistoryDays: number;
+  assistantMessagesPerDay: number;
 };
 
 export type Plan = PlanLimits & {
@@ -31,6 +32,7 @@ export const plans: Record<PlanId, Plan> = {
     concurrentRuns: 1,
     minScheduleIntervalMinutes: 15,
     runHistoryDays: 3,
+    assistantMessagesPerDay: 10,
     overagePerThousand: null,
   },
   basic: {
@@ -42,6 +44,7 @@ export const plans: Record<PlanId, Plan> = {
     concurrentRuns: 5,
     minScheduleIntervalMinutes: 1,
     runHistoryDays: 14,
+    assistantMessagesPerDay: 50,
     overagePerThousand: 1.5,
   },
   pro: {
@@ -53,6 +56,7 @@ export const plans: Record<PlanId, Plan> = {
     concurrentRuns: 20,
     minScheduleIntervalMinutes: 1,
     runHistoryDays: 30,
+    assistantMessagesPerDay: 150,
     overagePerThousand: 1,
   },
   scale: {
@@ -64,6 +68,7 @@ export const plans: Record<PlanId, Plan> = {
     concurrentRuns: 50,
     minScheduleIntervalMinutes: 1,
     runHistoryDays: 90,
+    assistantMessagesPerDay: 500,
     overagePerThousand: 0.6,
   },
 };

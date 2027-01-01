@@ -9,6 +9,7 @@ import { useState } from "react";
 
 import { Link } from "~/components/app/link";
 import { RunStatusBadge } from "~/components/app/run-status";
+import { AssistantTrigger } from "~/components/assistant/assistant-trigger";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { ButtonGroup } from "~/components/ui/button-group";
@@ -359,6 +360,7 @@ export function EditorTopBar({
         <Button variant="ghost" size="icon" aria-label="Export to file" onClick={onExport}>
           <FileDownloadIcon />
         </Button>
+        <AssistantTrigger size="icon" />
         <RunControl
           triggers={triggers}
           busy={starting || listening || runInProgress}

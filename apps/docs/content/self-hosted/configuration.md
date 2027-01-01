@@ -269,6 +269,19 @@ Only change these on a host that stops the process between requests. See [Schedu
 
 When someone has ChainOS open, the server asks GitHub for the latest release, at most once every 12 hours per browser. It sends no data about your install. Set it to `false` on a server that cannot reach the internet or should not contact GitHub. See [Upgrading](/self-hosted/upgrading/#find-out-about-new-versions).
 
+## AI assistant
+
+| Variable                 | Default  | What it does                                                               |
+| ------------------------ | -------- | -------------------------------------------------------------------------- |
+| `AI_BASE_URL`            | none     | Base URL of an OpenAI-compatible API, such as `https://api.openai.com/v1`. |
+| `AI_API_KEY`             | none     | The key for that API.                                                      |
+| `AI_MODEL`               | none     | The model to use. It must support tool calling.                            |
+| `AI_DAILY_MESSAGE_LIMIT` | no limit | How many messages each user may send per day.                              |
+
+The assistant is off until the first three are set. Once they are, a button for it appears in the sidebar and in the workflow editor. It works on the signed-in user's own projects with the same tools as the MCP server, and asks before it publishes, deletes, or changes secrets, plugins and public templates.
+
+Messages, and anything the assistant reads from your workflows and runs to answer them, are sent to the provider you set. Conversations are kept for 30 days.
+
 ## Template directory
 
 | Variable                 | Default                   | What it does                                           |

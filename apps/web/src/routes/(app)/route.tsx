@@ -1,5 +1,7 @@
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
+import { AssistantProvider } from "~/components/assistant/assistant-provider";
+
 function browsedTemplateTokenOf(pathname: string) {
   const prefix = "/templates/browse/";
   if (!pathname.startsWith(prefix)) return null;
@@ -18,5 +20,15 @@ export const Route = createFileRoute("/(app)")({
     if (!session.billing.chosen && !onPaywall) throw redirect({ to: "/paywall" });
     return session;
   },
-  component: Outlet,
+  component: AppRoute,
 });
+
+function AppRoute() {
+  const enabled = Route.useRouteContext({ select: (context) => context.assistant.enabled });
+
+  return (
+    <AssistantProvider enabled={enabled}>
+      <Outlet />
+    </AssistantProvider>
+  );
+}

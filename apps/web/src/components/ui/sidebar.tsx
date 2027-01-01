@@ -23,6 +23,7 @@ const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
 const SIDEBAR_WIDTH = "16rem";
 const SIDEBAR_WIDTH_MOBILE = "18rem";
 const SIDEBAR_WIDTH_ICON = "3rem";
+const SIDEBAR_PANEL_WIDTH = "20.5rem";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
 
 type SidebarContextProps = {
@@ -277,16 +278,34 @@ function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
   );
 }
 
-function SidebarPanel({ className, ...props }: React.ComponentProps<"aside">) {
+function SidebarPanel({
+  className,
+  style,
+  open = true,
+  variant = "floating",
+  ...props
+}: React.ComponentProps<"aside"> & {
+  open?: boolean;
+  variant?: "floating" | "flush";
+}) {
   return (
-    <aside
-      data-slot="sidebar-panel"
-      className={cn(
-        "my-2 mr-2 hidden w-80 shrink-0 flex-col overflow-y-auto rounded-[14px] border-[0.5px] border-edge-card bg-surface-main text-fg-primary shadow-card lg:flex",
-        className,
-      )}
-      {...props}
-    />
+    <div
+      data-slot="sidebar-panel-gap"
+      data-state={open ? "open" : "closed"}
+      inert={!open}
+      style={{ "--sidebar-panel-width": SIDEBAR_PANEL_WIDTH, ...style } as React.CSSProperties}
+      className="hidden w-0 shrink-0 overflow-hidden transition-[width] duration-200 ease-linear data-[state=open]:w-(--sidebar-panel-width) motion-reduce:transition-none lg:flex"
+    >
+      <aside
+        data-slot="sidebar-panel"
+        data-variant={variant}
+        className={cn(
+          "relative flex w-(--sidebar-panel-width) shrink-0 flex-col overflow-y-auto bg-surface-main text-fg-primary data-[variant=floating]:my-2 data-[variant=floating]:mr-2 data-[variant=floating]:w-[calc(var(--sidebar-panel-width)-(--spacing(2)))] data-[variant=floating]:rounded-[14px] data-[variant=floating]:border-[0.5px] data-[variant=floating]:border-edge-card data-[variant=floating]:shadow-card data-[variant=flush]:border-l-[0.5px] data-[variant=flush]:border-edge",
+          className,
+        )}
+        {...props}
+      />
+    </div>
   );
 }
 

@@ -57,6 +57,10 @@ export const env = createEnv({
     INTERNAL_POLAR_PRODUCT_PRO_YEARLY: z.string().optional(),
     INTERNAL_POLAR_PRODUCT_SCALE_MONTHLY: z.string().optional(),
     INTERNAL_POLAR_PRODUCT_SCALE_YEARLY: z.string().optional(),
+    AI_BASE_URL: z.url().optional(),
+    AI_API_KEY: z.string().optional(),
+    AI_MODEL: z.string().optional(),
+    AI_DAILY_MESSAGE_LIMIT: z.coerce.number().int().min(1).max(100000).optional(),
     INTERNAL_MAX_TOTAL_CONCURRENT_RUNS: z.coerce.number().int().min(1).max(1000).default(100),
   },
 
