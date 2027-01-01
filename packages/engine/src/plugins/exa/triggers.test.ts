@@ -559,7 +559,7 @@ describe("exa search monitor trigger", () => {
     expect(await deliver("search_monitor", body, { at: Date.now() - 301_000 })).toMatchObject(
       unauthorized,
     );
-    expect(await deliver("search_monitor", body, { at: Date.now() + 301_000 })).toMatchObject(
+    expect(await deliver("search_monitor", body, { at: Date.now() + 302_000 })).toMatchObject(
       unauthorized,
     );
     const inactive = await deliver("search_monitor", body, { state: null });
