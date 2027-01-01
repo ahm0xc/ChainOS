@@ -15,8 +15,10 @@ import { useWorkflowExport } from "~/components/app/export-workflow";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { ButtonGroup } from "~/components/ui/button-group";
+import { Kbd } from "~/components/ui/kbd";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "~/components/ui/resizable";
 import { toast } from "~/components/ui/toast";
+import { useAnnotationShortcuts } from "~/hooks/use-annotation-shortcuts";
 import { useAutosave } from "~/hooks/use-autosave";
 import { useKeptExamples } from "~/hooks/use-kept-examples";
 import { useRunStream } from "~/hooks/use-run-stream";
@@ -494,6 +496,8 @@ function Editor({
     setAnnotations((existing) => [...deselected(existing), section]);
   }
 
+  useAnnotationShortcuts({ note: addNote, section: addSection, video: addVideo });
+
   function changeAnnotation(id: string, patch: AnnotationPatch) {
     setAnnotations((existing) =>
       existing.map((annotation) =>
@@ -908,14 +912,17 @@ function Editor({
                     <Button variant="outline" onClick={addNote}>
                       <NotesIcon data-icon="inline-start" />
                       Note
+                      <Kbd>N</Kbd>
                     </Button>
                     <Button variant="outline" onClick={addSection}>
                       <SelectionIcon data-icon="inline-start" />
                       Section
+                      <Kbd>S</Kbd>
                     </Button>
                     <Button variant="outline" onClick={addVideo}>
                       <VideoFramePlayHorizontalIcon data-icon="inline-start" />
                       Video
+                      <Kbd>V</Kbd>
                     </Button>
                   </ButtonGroup>
                   {setupTasks.count > 0 ? (
