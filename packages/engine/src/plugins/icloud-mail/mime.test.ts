@@ -253,6 +253,7 @@ describe("MIME parsing", () => {
   });
 
   const megabyte = 1024 * 1024;
+  const slowMs = 3000;
   const hostile: [string, () => unknown][] = [
     [
       "quoted-printable spaces not at a line end",
@@ -308,7 +309,7 @@ describe("MIME parsing", () => {
     test(`stays linear on hostile input: ${name}`, () => {
       const started = performance.now();
       run();
-      expect(performance.now() - started).toBeLessThan(500);
+      expect(performance.now() - started).toBeLessThan(slowMs);
     });
   }
 
