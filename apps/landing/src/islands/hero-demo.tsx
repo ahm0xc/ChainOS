@@ -12,8 +12,10 @@ import { PlayIcon } from "@solar-icons/react/outline/play";
 import { PlugIcon } from "@solar-icons/react/outline/plug";
 import { StructureIcon } from "@solar-icons/react/outline/structure";
 import { WidgetIcon } from "@solar-icons/react/outline/widget";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
+import type { MascotMood } from "../components/chainos-mascot-moods.ts";
+import { ChainosMascot } from "../components/chainos-mascot.tsx";
 import { StepStatus } from "../components/step-status.tsx";
 import { hero } from "../content.ts";
 import { useInView } from "../hooks/use-in-view.ts";
@@ -32,7 +34,9 @@ const pageIcons = [
   { outline: KeyIcon, bold: KeyBoldIcon },
   { outline: PlugIcon, bold: PlugBoldIcon },
 ];
-const hold = 2600;
+const greeting = 1600;
+const celebration = 2000;
+const rest = 1600;
 
 function wait(ms: number) {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
@@ -89,9 +93,10 @@ function Node({ index }: { index: number }) {
 }
 
 export default function HeroDemo() {
+  const [mood, setMood] = useState<MascotMood>("wave");
   const runRef = useRef(0);
   const rootRef = useInView<HTMLDivElement>(0.2, () => {
-    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) play();
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) play(greeting);
   });
 
   function mark(key: string, state: string) {
@@ -113,6 +118,7 @@ export default function HeroDemo() {
       await wait(220);
       if (runRef.current !== id) return;
       mark(String(index), "running");
+      setMood(step.mood);
       await wait(step.work);
       if (runRef.current !== id) return;
       mark(String(index), "done");
@@ -123,29 +129,37 @@ export default function HeroDemo() {
     await Promise.all(
       branches.map(async (step, offset) => {
         mark(String(chain.length + offset), "running");
+        setMood(step.mood);
         await wait(step.work);
         if (runRef.current === id) mark(String(chain.length + offset), "done");
       }),
     );
-    if (runRef.current === id) mark("run", "done");
+    if (runRef.current !== id) return;
+    mark("run", "done");
+    setMood("success");
   }
 
-  async function play() {
+  async function play(delay = 0) {
     const id = ++runRef.current;
     mark("loop", "running");
+    await wait(delay);
     while (runRef.current === id) {
       if (offScreen()) {
         await wait(800);
         continue;
       }
       await runOnce(id);
-      await wait(hold);
+      await wait(celebration);
+      if (runRef.current !== id) return;
+      setMood("idle");
+      await wait(rest);
     }
   }
 
   function pause() {
     runRef.current += 1;
     mark("loop", "pending");
+    setMood("asleep");
     mark("run", "done");
     demo.steps.forEach((_, index) => mark(String(index), "done"));
     chain.forEach((_, index) => mark(`edge-${index}`, "done"));
@@ -161,108 +175,120 @@ export default function HeroDemo() {
     }
   }
 
+  function wake() {
+    if (mood === "asleep") play();
+  }
+
   return (
-    <div
-      ref={rootRef}
-      className="bg-canvas shadow-window flex min-h-0 flex-1 overflow-hidden rounded-t-[12px] text-left text-[13px]/5"
-    >
+    <div className="relative flex min-h-0 flex-1 flex-col">
       <div
-        aria-hidden="true"
-        className="hidden w-[188px] shrink-0 flex-col gap-0.5 p-2 shadow-[0.5px_0_0_var(--color-line)] lg:flex"
+        ref={rootRef}
+        className="bg-canvas shadow-window flex min-h-0 flex-1 overflow-hidden rounded-t-[12px] [mask-image:linear-gradient(black_80%,transparent)] text-left text-[13px]/5"
       >
-        <span className="flex h-9 items-center gap-2 px-2 font-medium">
-          <span className="[&>svg]:size-4">
-            <ChainosMark />
-          </span>
-          ChainOS
-        </span>
-        {demo.pages.map((page, index) => {
-          const { outline, bold } = pageIcons[index];
-          const Icon = page === demo.currentPage ? bold : outline;
-          return (
-            <span
-              key={page}
-              className={`flex h-8 items-center gap-2.5 rounded-[7px] px-2 ${page === demo.currentPage ? "bg-raised text-ink" : "text-muted"}`}
-            >
-              <Icon size={15} />
-              {page}
-            </span>
-          );
-        })}
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col">
         <div
-          data-step="run"
-          data-state="done"
-          className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-3.5 shadow-[0_0.5px_0_var(--color-line)]"
+          aria-hidden="true"
+          className="hidden w-[188px] shrink-0 flex-col gap-0.5 p-2 shadow-[0.5px_0_0_var(--color-line)] lg:flex"
         >
-          <p className="min-w-0 truncate">
-            <span className="text-muted max-sm:hidden">{demo.project} / </span>
-            {demo.workflow}
-          </p>
-          <span className="swap ml-auto shrink-0 justify-items-end text-[12px]/5">
-            <span data-when="running" className="text-muted">
-              Running
+          <span className="flex h-9 items-center gap-2 px-2 font-medium">
+            <span className="[&>svg]:size-4">
+              <ChainosMark />
             </span>
-            <span data-when="done" className="flex items-center gap-2">
-              <span className="text-muted font-mono text-[11.5px] max-sm:hidden">
-                {demo.duration}
-              </span>
-              <span className="bg-ok-soft text-ok rounded-[5px] px-1.5 shadow-[inset_0_0_0_0.5px_var(--color-ok-line)]">
-                Succeeded
-              </span>
-            </span>
+            ChainOS
           </span>
-          <button
-            type="button"
-            onClick={toggle}
-            data-step="loop"
-            data-state="pending"
-            aria-label="Play or pause the workflow run"
-            className="bg-raised shadow-control hover:bg-line grid size-7 shrink-0 place-items-center rounded-md transition-[background-color,transform] duration-150 ease-out active:scale-[0.94]"
+          {demo.pages.map((page, index) => {
+            const { outline, bold } = pageIcons[index];
+            const Icon = page === demo.currentPage ? bold : outline;
+            return (
+              <span
+                key={page}
+                className={`flex h-8 items-center gap-2.5 rounded-[7px] px-2 ${page === demo.currentPage ? "bg-raised text-ink" : "text-muted"}`}
+              >
+                <Icon size={15} />
+                {page}
+              </span>
+            );
+          })}
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div
+            data-step="run"
+            data-state="done"
+            className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-3.5 shadow-[0_0.5px_0_var(--color-line)]"
           >
-            <span className="swap">
-              <PlayBoldIcon data-when="pending" size={11} />
-              <PauseBoldIcon data-when="running" size={11} />
-            </span>
-          </button>
-        </div>
-        <div className="dot-grid flex shrink-0 flex-col px-3 py-4 md:flex-row md:items-center md:px-6 md:py-7">
-          {chain.map((step, index) => (
-            <div key={step.id} className="contents">
-              <Node index={index} />
-              <Edge step={`edge-${index}`} paths={index === chain.length - 1 ? fork : straight} />
-            </div>
-          ))}
-          <div className="flex min-w-0 flex-col gap-3 md:flex-1 md:gap-5">
-            {branches.map((step, offset) => (
-              <Node key={step.id} index={chain.length + offset} />
-            ))}
-          </div>
-        </div>
-        <ol className="px-3.5 py-2.5 font-mono text-[11.5px]/5 shadow-[0_-0.5px_0_var(--color-line)]">
-          {demo.steps.map((step, index) => (
-            <li
-              key={step.id}
-              data-step={index}
-              data-state="done"
-              className="flex items-center gap-3 py-0.5"
-            >
-              <StepStatus />
-              <span className="text-soft shrink-0">{step.id}</span>
-              <span className="swap min-w-0 flex-1 justify-items-end">
-                <span data-when="running" className="text-muted">
-                  running
+            <p className="min-w-0 truncate">
+              <span className="text-muted max-sm:hidden">{demo.project} / </span>
+              {demo.workflow}
+            </p>
+            <span className="swap ml-auto shrink-0 justify-items-end text-[12px]/5">
+              <span data-when="running" className="text-muted">
+                Running
+              </span>
+              <span data-when="done" className="flex items-center gap-2">
+                <span className="text-muted font-mono text-[11.5px] max-sm:hidden">
+                  {demo.duration}
                 </span>
-                <span data-when="done" className="flex min-w-0 gap-4">
-                  <span className="text-muted truncate">{step.output}</span>
-                  <span className="w-12 shrink-0 text-right">{step.took}</span>
+                <span className="bg-ok-soft text-ok rounded-[5px] px-1.5 shadow-[inset_0_0_0_0.5px_var(--color-ok-line)]">
+                  Succeeded
                 </span>
               </span>
-            </li>
-          ))}
-        </ol>
+            </span>
+            <button
+              type="button"
+              onClick={toggle}
+              data-step="loop"
+              data-state="pending"
+              aria-label="Play or pause the workflow run"
+              className="bg-raised shadow-control hover:bg-line grid size-7 shrink-0 place-items-center rounded-md transition-[background-color,transform] duration-150 ease-out active:scale-[0.94]"
+            >
+              <span className="swap">
+                <PlayBoldIcon data-when="pending" size={11} />
+                <PauseBoldIcon data-when="running" size={11} />
+              </span>
+            </button>
+          </div>
+          <div className="dot-grid flex shrink-0 flex-col px-3 py-4 md:flex-row md:items-center md:px-6 md:py-7">
+            {chain.map((step, index) => (
+              <div key={step.id} className="contents">
+                <Node index={index} />
+                <Edge step={`edge-${index}`} paths={index === chain.length - 1 ? fork : straight} />
+              </div>
+            ))}
+            <div className="flex min-w-0 flex-col gap-3 md:flex-1 md:gap-5">
+              {branches.map((step, offset) => (
+                <Node key={step.id} index={chain.length + offset} />
+              ))}
+            </div>
+          </div>
+          <ol className="px-3.5 py-2.5 font-mono text-[11.5px]/5 shadow-[0_-0.5px_0_var(--color-line)]">
+            {demo.steps.map((step, index) => (
+              <li
+                key={step.id}
+                data-step={index}
+                data-state="done"
+                className="flex items-center gap-3 py-0.5"
+              >
+                <StepStatus />
+                <span className="text-soft shrink-0">{step.id}</span>
+                <span className="swap min-w-0 flex-1 justify-items-end">
+                  <span data-when="running" className="text-muted">
+                    running
+                  </span>
+                  <span data-when="done" className="flex min-w-0 gap-4">
+                    <span className="text-muted truncate">{step.output}</span>
+                    <span className="w-12 shrink-0 text-right">{step.took}</span>
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
       </div>
+      <ChainosMascot
+        mood={mood}
+        size="clamp(112px, 26vw, 380px)"
+        onPointerDown={wake}
+        className="absolute right-8 bottom-full translate-y-[22%] sm:right-32 sm:translate-y-[23%] lg:right-36"
+      />
     </div>
   );
 }

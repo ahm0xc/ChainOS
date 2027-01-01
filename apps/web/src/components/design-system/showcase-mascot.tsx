@@ -116,7 +116,7 @@ function MascotSection() {
     <section id="mascot" className="flex scroll-mt-6 flex-col">
       <SectionHeading
         title="Mascot"
-        description="One robot, thirteen moods. It speaks with its eyes and hands, and moves between moods when the mood prop changes."
+        description="One robot, fourteen moods. It speaks with its eyes and hands, and moves between moods when the mood prop changes."
       />
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <MascotPlayground />

@@ -1,3 +1,4 @@
+import { Island } from "@hamur/adapter-react";
 import { ArrowUpIcon } from "@solar-icons/react/outline/arrow-up";
 
 import { AppLink } from "../components/app-link.tsx";
@@ -5,6 +6,7 @@ import { DiscordIcon, GithubIcon } from "../components/brand-icons.tsx";
 import { Container } from "../components/container.tsx";
 import { LinkButton } from "../components/link-button.tsx";
 import { footer, links } from "../content.ts";
+import FooterMascot from "../islands/footer-mascot.tsx";
 import { ChainosMark } from "./chainos-mark.tsx";
 
 const link = "text-muted hover:text-ink text-[13px]/5 transition-colors";
@@ -14,7 +16,7 @@ export function SiteFooter() {
     <footer className="bg-page relative">
       <div className="footer-horizon" />
       <Container className="relative">
-        <div className="grid grid-cols-2 gap-x-10 gap-y-12 pt-14 pb-14 sm:pt-20 sm:pb-20 md:grid-cols-[minmax(0,1fr)_160px_160px]">
+        <div className="relative grid grid-cols-2 gap-x-10 gap-y-12 pt-14 pb-14 sm:pt-20 sm:pb-20 md:grid-cols-[minmax(0,1fr)_160px_160px]">
           <div className="max-md:col-span-2">
             <AppLink
               href="/#top"
@@ -44,6 +46,9 @@ export function SiteFooter() {
               </ul>
             </div>
           ))}
+          <div className="absolute bottom-0 left-0 size-[152px] translate-y-[23%] sm:size-[200px] lg:left-[calc(50%-200px)] lg:size-[300px]">
+            <Island component={FooterMascot} on="visible" />
+          </div>
         </div>
         <div className="text-muted flex flex-wrap items-center gap-x-6 gap-y-3 py-6 text-[12px]/5 shadow-[0_-0.5px_0_var(--color-line)]">
           <p className="text-soft">&copy; 2026 ChainOS</p>
