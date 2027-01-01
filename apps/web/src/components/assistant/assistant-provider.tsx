@@ -26,6 +26,7 @@ import type { AssistantStatus } from "~/lib/assistant/mood";
 import type { AssistantEvent, ChatRequest, ContextItem } from "~/lib/assistant/types";
 
 const celebrationMs = 2400;
+const toggleShortcutKey = "j";
 
 type Decision = "approve" | "deny";
 
@@ -244,6 +245,20 @@ function ActiveAssistant({ children }: { children: ReactNode }) {
   const mood = assistantMood(chat, status, justFinished);
 
   const toggle = useCallback(() => setOpen((current) => !current), []);
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.repeat) {
+        return;
+      }
+      if (event.key.toLowerCase() !== toggleShortcutKey) return;
+      event.preventDefault();
+      toggle();
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [toggle]);
 
   const setBeforeRequest = useCallback((prepare: (() => Promise<boolean>) | null) => {
     beforeRequest.current = prepare;

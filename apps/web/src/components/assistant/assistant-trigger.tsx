@@ -2,6 +2,7 @@ import type { ComponentProps } from "react";
 
 import { Button } from "~/components/ui/button";
 import { ChainosMascot } from "~/components/ui/chainos-mascot";
+import { Kbd } from "~/components/ui/kbd";
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
 
 import { useAssistant } from "./assistant-provider";
@@ -36,7 +37,10 @@ export function AssistantTrigger({
           className="pointer-events-none"
         />
       </TooltipTrigger>
-      <TooltipContent>Assistant</TooltipContent>
+      <TooltipContent>
+        Assistant
+        <Kbd>⌘J</Kbd>
+      </TooltipContent>
     </Tooltip>
   );
 }
