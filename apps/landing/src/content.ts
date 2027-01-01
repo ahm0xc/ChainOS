@@ -456,6 +456,16 @@ export const questions = {
 
 export type BillingInterval = "month" | "year";
 
+type PricingPlan = {
+  name: string;
+  monthlyPrice: number;
+  yearlyPrice: number;
+  recommended: boolean;
+  mood: MascotMood;
+  action: string;
+  features: { text: string; detail: string }[];
+};
+
 export const pricing = {
   title: "Free to start, free to self-host.",
   lead: "ChainOS Cloud has a free plan and three paid plans, priced by how many runs you need each month. Hosting it yourself costs nothing.",
@@ -471,6 +481,7 @@ export const pricing = {
       monthlyPrice: 0,
       yearlyPrice: 0,
       recommended: false,
+      mood: "wave",
       action: "Start for free",
       features: [
         { text: "500 runs per month", detail: "" },
@@ -485,6 +496,7 @@ export const pricing = {
       monthlyPrice: 12,
       yearlyPrice: 120,
       recommended: true,
+      mood: "approved",
       action: "Choose Basic",
       features: [
         { text: "10,000 runs per month", detail: "Then $1.50 per 1,000 runs" },
@@ -499,6 +511,7 @@ export const pricing = {
       monthlyPrice: 29,
       yearlyPrice: 290,
       recommended: false,
+      mood: "success",
       action: "Choose Pro",
       features: [
         { text: "50,000 runs per month", detail: "Then $1 per 1,000 runs" },
@@ -513,6 +526,7 @@ export const pricing = {
       monthlyPrice: 99,
       yearlyPrice: 990,
       recommended: false,
+      mood: "delighted",
       action: "Choose Scale",
       features: [
         { text: "250,000 runs per month", detail: "Then $0.60 per 1,000 runs" },
@@ -522,7 +536,7 @@ export const pricing = {
         { text: "90 days of run history", detail: "" },
       ],
     },
-  ],
+  ] satisfies PricingPlan[],
   perMonth: "per month",
   freeNote: "No card needed",
   monthlyNote: "Billed monthly",
