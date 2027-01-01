@@ -9,7 +9,7 @@ Every time a workflow runs, ChainOS records a run with one step for each node th
 
 - **Runs** in the sidebar lists runs across every project, newest first.
 - The **Runs** tab of a project lists that project's runs, and can filter by workflow.
-- **Runs** in the editor's top bar lists the runs of the workflow you have open.
+- **Runs** in the **⋮** menu of the editor's top bar lists the runs of the workflow you have open.
 
 Each row shows the status, the workflow, what started the run, when it started and how long it took.
 

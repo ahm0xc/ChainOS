@@ -1,6 +1,5 @@
-import { SettingsIcon } from "@solar-icons/react/outline/settings";
+import type { RefObject } from "react";
 
-import { Button } from "~/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "~/components/ui/field";
 import { OptionSelect } from "~/components/ui/option-select";
 import {
@@ -9,18 +8,23 @@ import {
   PopoverDescription,
   PopoverHeader,
   PopoverTitle,
-  PopoverTrigger,
 } from "~/components/ui/popover";
 
 const noErrorWorkflow = "none";
 
 export type ErrorWorkflowOption = { id: string; name: string; hasErrorTrigger: boolean };
 
-export function WorkflowSettingsButton({
+export function WorkflowSettingsPopover({
+  open,
+  anchor,
+  onOpenChange,
   errorWorkflowId,
   workflows,
   onErrorWorkflowChange,
 }: {
+  open: boolean;
+  anchor: RefObject<HTMLElement | null>;
+  onOpenChange: (open: boolean) => void;
   errorWorkflowId: string | null;
   workflows: ErrorWorkflowOption[];
   onErrorWorkflowChange: (errorWorkflowId: string | null) => void;
@@ -30,15 +34,8 @@ export function WorkflowSettingsButton({
   );
   const picked = workflows.find((option) => option.id === errorWorkflowId) ?? null;
   return (
-    <Popover>
-      <PopoverTrigger
-        render={
-          <Button variant="ghost" size="icon" aria-label="Workflow settings">
-            <SettingsIcon />
-          </Button>
-        }
-      />
-      <PopoverContent align="end" className="w-80">
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverContent anchor={anchor} align="end" className="w-80">
         <PopoverHeader>
           <PopoverTitle>Workflow settings</PopoverTitle>
           <PopoverDescription>Applies to runs of the published version.</PopoverDescription>

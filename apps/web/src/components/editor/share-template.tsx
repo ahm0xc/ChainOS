@@ -1,8 +1,8 @@
 import { plugins } from "@repo/engine/registry";
 import { CopyIcon } from "@solar-icons/react/outline/copy";
-import { ShareIcon } from "@solar-icons/react/outline/share";
 import { useRouter } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState } from "react";
+import type { Ref, RefObject } from "react";
 
 import { Link } from "~/components/app/link";
 import { notifyError, notifySuccess } from "~/components/app/notify";
@@ -28,7 +28,6 @@ import {
   PopoverDescription,
   PopoverHeader,
   PopoverTitle,
-  PopoverTrigger,
 } from "~/components/ui/popover";
 import { Spinner } from "~/components/ui/spinner";
 import { Switch } from "~/components/ui/switch";
@@ -45,6 +44,8 @@ import {
 import type { templateStateOf } from "~/lib/templates/functions";
 import type { TemplateLeak } from "~/lib/templates/leaks";
 import type { TemplateRequirements } from "~/lib/templates/sanitize";
+
+export type ShareTemplateHandle = { open: () => void };
 
 export type TemplateState = Awaited<ReturnType<typeof templateStateOf>>;
 
@@ -249,13 +250,17 @@ function LeakStep({
   );
 }
 
-export function ShareTemplateButton({
+export function ShareTemplate({
+  ref,
+  anchor,
   workflowId,
   workflowName,
   state: loaded,
   hasUnpublishedChanges,
   onRefresh,
 }: {
+  ref: Ref<ShareTemplateHandle>;
+  anchor: RefObject<HTMLElement | null>;
   workflowId: string;
   workflowName: string;
   state: TemplateState | null;
@@ -333,11 +338,18 @@ export function ShareTemplateButton({
   }, [hasUnpublishedChanges, popoverOpen, createOpen]);
 
   async function openShare() {
+    if (template) {
+      setPopoverOpen(true);
+      void onRefresh();
+      return;
+    }
     const next = await onRefresh();
     if (!next) return;
     if (next.template) setPopoverOpen(true);
     else setCreateOpen(true);
   }
+
+  useImperativeHandle(ref, () => ({ open: () => void openShare() }));
 
   async function submitCreate() {
     if (!state?.canCreate) return;
@@ -443,30 +455,11 @@ export function ShareTemplateButton({
     }
   }
 
-  const shareButton = (
-    <Button
-      variant="secondary"
-      onClick={() => {
-        if (!template) void openShare();
-      }}
-    >
-      <ShareIcon data-icon="inline-start" />
-      Share
-    </Button>
-  );
-
   return (
     <>
       {template ? (
-        <Popover
-          open={popoverOpen}
-          onOpenChange={(open) => {
-            setPopoverOpen(open);
-            if (open) void onRefresh();
-          }}
-        >
-          <PopoverTrigger render={shareButton} />
-          <PopoverContent align="end" className="w-80">
+        <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+          <PopoverContent anchor={anchor} align="end" className="w-80">
             <PopoverHeader>
               <PopoverTitle>Share template</PopoverTitle>
               <PopoverDescription>
@@ -546,9 +539,7 @@ export function ShareTemplateButton({
             </Link>
           </PopoverContent>
         </Popover>
-      ) : (
-        shareButton
-      )}
+      ) : null}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="sm:max-w-lg">
           {step === "confirm" ? (
