@@ -1,7 +1,7 @@
-import { StarsIcon } from "@solar-icons/react/bold/stars";
 import type { ComponentProps } from "react";
 
 import { Button } from "~/components/ui/button";
+import { ChainosMascot } from "~/components/ui/chainos-mascot";
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
 
 import { useAssistant } from "./assistant-provider";
@@ -27,7 +27,14 @@ export function AssistantTrigger({
           />
         }
       >
-        <StarsIcon />
+        <ChainosMascot
+          mood={assistant.mood}
+          size={24}
+          crop="head"
+          animated={assistant.mood !== "idle"}
+          aria-hidden
+          className="pointer-events-none"
+        />
       </TooltipTrigger>
       <TooltipContent>Assistant</TooltipContent>
     </Tooltip>

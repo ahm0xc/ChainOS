@@ -11,6 +11,7 @@ import {
 import type { ReactNode } from "react";
 
 import { messageOf } from "~/components/app/notify";
+import type { MascotMood } from "~/components/ui/chainos-mascot-moods";
 import {
   applyEvent,
   emptyChat,
@@ -20,9 +21,11 @@ import {
 } from "~/lib/assistant/chat-state";
 import type { ChatState } from "~/lib/assistant/chat-state";
 import { getAssistantConversation, getAssistantUsage } from "~/lib/assistant/functions";
+import { assistantMood } from "~/lib/assistant/mood";
+import type { AssistantStatus } from "~/lib/assistant/mood";
 import type { AssistantEvent, ChatRequest, ContextItem } from "~/lib/assistant/types";
 
-type AssistantStatus = "idle" | "streaming" | "loading";
+const celebrationMs = 2400;
 
 type Decision = "approve" | "deny";
 
@@ -34,6 +37,7 @@ type AssistantValue = {
   revision: number;
   chat: ChatState;
   status: AssistantStatus;
+  mood: MascotMood;
   send: (text: string, context: ContextItem[]) => void;
   decide: (decisions: Record<string, Decision>) => void;
   stop: () => void;
@@ -49,6 +53,7 @@ const disabled: AssistantValue = {
   revision: 0,
   chat: emptyChat,
   status: "idle",
+  mood: "idle",
   send: () => {},
   decide: () => {},
   stop: () => {},
@@ -90,6 +95,7 @@ function ActiveAssistant({ children }: { children: ReactNode }) {
   const [revision, setRevision] = useState(0);
   const [chat, setChat] = useState<ChatState>(emptyChat);
   const [status, setStatus] = useState<AssistantStatus>("idle");
+  const [justFinished, setJustFinished] = useState(false);
   const request = useRef<AbortController | null>(null);
   const chatRef = useRef(chat);
   chatRef.current = chat;
@@ -115,6 +121,7 @@ function ActiveAssistant({ children }: { children: ReactNode }) {
       const abort = new AbortController();
       request.current = abort;
       setStatus("streaming");
+      setJustFinished(false);
       try {
         const response = await fetch("/api/assistant/chat", {
           method: "POST",
@@ -135,6 +142,7 @@ function ActiveAssistant({ children }: { children: ReactNode }) {
         if (request.current === abort) {
           request.current = null;
           setStatus("idle");
+          setJustFinished(!abort.signal.aborted);
           const { conversationId } = chatRef.current;
           if (abort.signal.aborted && conversationId) {
             // A stopped answer may have left a tool running on the server, so the saved state is read back.
@@ -178,6 +186,7 @@ function ActiveAssistant({ children }: { children: ReactNode }) {
     request.current?.abort();
     request.current = null;
     setStatus("idle");
+    setJustFinished(false);
     setChat((current) => ({ ...emptyChat, usage: current.usage }));
   }, []);
 
@@ -186,6 +195,7 @@ function ActiveAssistant({ children }: { children: ReactNode }) {
     const abort = new AbortController();
     request.current = abort;
     setStatus("loading");
+    setJustFinished(false);
     setChat((current) => ({ ...emptyChat, usage: current.usage, conversationId }));
     getAssistantConversation({ data: { conversationId } })
       .then((conversation) => {
@@ -217,6 +227,14 @@ function ActiveAssistant({ children }: { children: ReactNode }) {
 
   useEffect(() => () => request.current?.abort(), []);
 
+  useEffect(() => {
+    if (!justFinished) return;
+    const timeout = window.setTimeout(() => setJustFinished(false), celebrationMs);
+    return () => window.clearTimeout(timeout);
+  }, [justFinished]);
+
+  const mood = assistantMood(chat, status, justFinished);
+
   const toggle = useCallback(() => setOpen((current) => !current), []);
 
   const value = useMemo<AssistantValue>(
@@ -228,13 +246,14 @@ function ActiveAssistant({ children }: { children: ReactNode }) {
       revision,
       chat,
       status,
+      mood,
       send,
       decide,
       stop,
       newChat,
       openConversation,
     }),
-    [open, toggle, revision, chat, status, send, decide, stop, newChat, openConversation],
+    [open, toggle, revision, chat, status, mood, send, decide, stop, newChat, openConversation],
   );
 
   return <AssistantContext.Provider value={value}>{children}</AssistantContext.Provider>;
