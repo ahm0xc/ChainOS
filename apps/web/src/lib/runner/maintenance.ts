@@ -1,5 +1,8 @@
 import { and, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 
+import { conversationRetentionDays } from "~/lib/assistant/config";
+import { pruneConversations } from "~/lib/assistant/conversations";
+import { pruneUsage } from "~/lib/assistant/usage";
 import { historyDaysOf } from "~/lib/billing/limits";
 import { sweepRunFiles } from "~/lib/binary-data/run-files";
 import { db } from "~/lib/db";
@@ -14,6 +17,11 @@ const day = 24 * 60 * 60 * 1000;
 const hour = 60 * 60 * 1000;
 const finished = ["success", "error", "canceled"] as const;
 
+async function pruneAssistant() {
+  await pruneConversations(new Date(Date.now() - conversationRetentionDays * day));
+  await pruneUsage(new Date(Date.now() - 2 * day));
+}
+
 export async function runMaintenance() {
   await sweepRunFiles().catch((error: unknown) => {
     console.error(
@@ -24,6 +32,12 @@ export async function runMaintenance() {
   await renewPluginWebhooks().catch((error: unknown) => {
     console.error(
       `Could not renew plugin webhooks. ${error instanceof Error ? error.message : String(error)}`,
+    );
+  });
+
+  await pruneAssistant().catch((error: unknown) => {
+    console.error(
+      `Could not clear old assistant conversations. ${error instanceof Error ? error.message : String(error)}`,
     );
   });
 

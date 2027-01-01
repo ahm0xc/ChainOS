@@ -33,6 +33,7 @@ import { Route as appPaywallIndexRouteImport } from './routes/(app)/paywall/inde
 import { Route as appPaywallSuccessRouteImport } from './routes/(app)/paywall/success'
 import { Route as publicFTokenRouteImport } from './routes/(public)/f/$token'
 import { Route as publicTTokenRouteImport } from './routes/(public)/t/$token'
+import { Route as ApiAssistantChatRouteImport } from './routes/api/assistant/chat'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCronTickRouteImport } from './routes/api/cron/tick'
 import { Route as ApiHooksTokenRouteImport } from './routes/api/hooks/$token'
@@ -184,6 +185,11 @@ const publicTTokenRoute = publicTTokenRouteImport.update({
   id: '/t/$token',
   path: '/t/$token',
   getParentRoute: () => publicRouteRoute,
+} as any)
+const ApiAssistantChatRoute = ApiAssistantChatRouteImport.update({
+  id: '/api/assistant/chat',
+  path: '/api/assistant/chat',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
@@ -394,6 +400,7 @@ export interface FileRoutesByFullPath {
   '/paywall/success': typeof appPaywallSuccessRoute
   '/f/$token': typeof publicFTokenRoute
   '/t/$token': typeof publicTTokenRoute
+  '/api/assistant/chat': typeof ApiAssistantChatRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/tick': typeof ApiCronTickRoute
   '/api/hooks/$token': typeof ApiHooksTokenRoute
@@ -450,6 +457,7 @@ export interface FileRoutesByTo {
   '/paywall/success': typeof appPaywallSuccessRoute
   '/f/$token': typeof publicFTokenRoute
   '/t/$token': typeof publicTTokenRoute
+  '/api/assistant/chat': typeof ApiAssistantChatRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/tick': typeof ApiCronTickRoute
   '/api/hooks/$token': typeof ApiHooksTokenRoute
@@ -510,6 +518,7 @@ export interface FileRoutesById {
   '/(app)/paywall/success': typeof appPaywallSuccessRoute
   '/(public)/f/$token': typeof publicFTokenRoute
   '/(public)/t/$token': typeof publicTTokenRoute
+  '/api/assistant/chat': typeof ApiAssistantChatRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/tick': typeof ApiCronTickRoute
   '/api/hooks/$token': typeof ApiHooksTokenRoute
@@ -570,6 +579,7 @@ export interface FileRouteTypes {
     | '/paywall/success'
     | '/f/$token'
     | '/t/$token'
+    | '/api/assistant/chat'
     | '/api/auth/$'
     | '/api/cron/tick'
     | '/api/hooks/$token'
@@ -626,6 +636,7 @@ export interface FileRouteTypes {
     | '/paywall/success'
     | '/f/$token'
     | '/t/$token'
+    | '/api/assistant/chat'
     | '/api/auth/$'
     | '/api/cron/tick'
     | '/api/hooks/$token'
@@ -685,6 +696,7 @@ export interface FileRouteTypes {
     | '/(app)/paywall/success'
     | '/(public)/f/$token'
     | '/(public)/t/$token'
+    | '/api/assistant/chat'
     | '/api/auth/$'
     | '/api/cron/tick'
     | '/api/hooks/$token'
@@ -733,6 +745,7 @@ export interface RootRouteChildren {
   OauthConsentRoute: typeof OauthConsentRoute
   SchemaTemplateDotjsonRoute: typeof SchemaTemplateDotjsonRoute
   SchemaWorkflowDotjsonRoute: typeof SchemaWorkflowDotjsonRoute
+  ApiAssistantChatRoute: typeof ApiAssistantChatRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiCronTickRoute: typeof ApiCronTickRoute
   ApiHooksTokenRoute: typeof ApiHooksTokenRoute
@@ -918,6 +931,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/t/$token'
       preLoaderRoute: typeof publicTTokenRouteImport
       parentRoute: typeof publicRouteRoute
+    }
+    '/api/assistant/chat': {
+      id: '/api/assistant/chat'
+      path: '/api/assistant/chat'
+      fullPath: '/api/assistant/chat'
+      preLoaderRoute: typeof ApiAssistantChatRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/auth/$': {
       id: '/api/auth/$'
@@ -1314,6 +1334,7 @@ const rootRouteChildren: RootRouteChildren = {
   OauthConsentRoute: OauthConsentRoute,
   SchemaTemplateDotjsonRoute: SchemaTemplateDotjsonRoute,
   SchemaWorkflowDotjsonRoute: SchemaWorkflowDotjsonRoute,
+  ApiAssistantChatRoute: ApiAssistantChatRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiCronTickRoute: ApiCronTickRoute,
   ApiHooksTokenRoute: ApiHooksTokenRoute,

@@ -4,6 +4,7 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { AppSidebar } from "~/components/app/app-sidebar";
 import { PendingOutlet } from "~/components/app/pending-outlet";
+import { AssistantPanel } from "~/components/assistant/assistant-panel";
 import { SidebarInset, SidebarProvider } from "~/components/ui/sidebar";
 import { useWarmRoutes } from "~/hooks/use-warm-routes";
 import { adoptTimeZone, listProjects } from "~/lib/projects/functions";
@@ -30,6 +31,7 @@ function Shell({
       <SidebarInset data-scroll-restoration-id="main" className="min-w-0">
         {children}
       </SidebarInset>
+      <AssistantPanel />
     </SidebarProvider>
   );
 }

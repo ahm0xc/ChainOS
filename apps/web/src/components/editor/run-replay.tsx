@@ -13,6 +13,7 @@ import { useMemo, useState } from "react";
 import { Link } from "~/components/app/link";
 import { NodeGlyph } from "~/components/app/plugin-logo";
 import { RunStatusBadge } from "~/components/app/run-status";
+import { AssistantTrigger } from "~/components/assistant/assistant-trigger";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -300,6 +301,7 @@ function Replay({ data }: { data: ReplayRun }) {
               Stop
             </Button>
           )}
+          <AssistantTrigger size="icon" />
           <DropdownMenu>
             <DropdownMenuTrigger
               render={

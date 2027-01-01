@@ -30,6 +30,39 @@ function asStructured(value: unknown): Record<string, unknown> {
   return { result: plain };
 }
 
+export type ToolOutcome =
+  | { ok: true; structured: Record<string, unknown> }
+  | { ok: false; error: string };
+
+export async function runTool(
+  context: McpContext,
+  tool: ToolDefinition,
+  args: Record<string, unknown>,
+): Promise<ToolOutcome> {
+  const started = Date.now();
+  const logActivity = context.logActivity();
+  let outcome: ToolOutcome;
+  try {
+    outcome = { ok: true, structured: asStructured(await tool.run(context, args)) };
+  } catch (error) {
+    outcome = { ok: false, error: errorMessage(error) };
+  }
+  if (await logActivity) {
+    await recordActivity({
+      userId: context.userId,
+      clientId: context.clientId,
+      tool: tool.name,
+      args,
+      status: outcome.ok ? "success" : "error",
+      error: outcome.ok ? null : outcome.error,
+      durationMs: Date.now() - started,
+    }).catch((error: unknown) => {
+      console.error("Could not record MCP activity", error);
+    });
+  }
+  return outcome;
+}
+
 export function registerTools(server: McpServer, context: McpContext, tools: ToolDefinition[]) {
   for (const tool of tools) {
     if (!context.scopes.has(tool.scope)) continue;
@@ -42,35 +75,14 @@ export function registerTools(server: McpServer, context: McpContext, tools: Too
         annotations: { title: tool.title, ...tool.annotations },
       },
       async (args: Record<string, unknown>) => {
-        const started = Date.now();
-        let status: "success" | "error" = "success";
-        let failure: string | null = null;
-        const logActivity = context.logActivity();
-        try {
-          const structured = asStructured(await tool.run(context, args));
-          return {
-            content: [{ type: "text" as const, text: JSON.stringify(structured, null, 2) }],
-            structuredContent: structured,
-          };
-        } catch (error) {
-          status = "error";
-          failure = errorMessage(error);
-          return { content: [{ type: "text" as const, text: failure }], isError: true };
-        } finally {
-          if (await logActivity) {
-            await recordActivity({
-              userId: context.userId,
-              clientId: context.clientId,
-              tool: tool.name,
-              args,
-              status,
-              error: failure,
-              durationMs: Date.now() - started,
-            }).catch((error: unknown) => {
-              console.error("Could not record MCP activity", error);
-            });
-          }
+        const outcome = await runTool(context, tool, args);
+        if (!outcome.ok) {
+          return { content: [{ type: "text" as const, text: outcome.error }], isError: true };
         }
+        return {
+          content: [{ type: "text" as const, text: JSON.stringify(outcome.structured, null, 2) }],
+          structuredContent: outcome.structured,
+        };
       },
     );
   }

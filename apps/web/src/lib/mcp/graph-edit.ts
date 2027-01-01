@@ -149,7 +149,9 @@ const sectionNodesInput = z
   .describe("Nodes the section should surround. The section is sized and placed to fit them.");
 
 const [firstType, ...otherTypes] = nodeDefinitions.map((definition) => definition.type);
-const nodeTypeInput = z.enum([firstType ?? "manual_trigger", ...otherTypes]);
+const nodeTypeInput = z
+  .enum([firstType ?? "manual_trigger", ...otherTypes])
+  .describe("A node type from list_node_types, such as http_request.");
 
 export const graphOperation = z.discriminatedUnion("op", [
   z.object({

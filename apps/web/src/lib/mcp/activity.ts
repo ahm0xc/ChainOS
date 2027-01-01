@@ -5,19 +5,25 @@ import { mcpActivity, oauthClient, project, run, workflow } from "~/lib/db/schem
 import type { McpActivityStatus } from "~/lib/db/schema";
 import { uuidPattern, uuidv7 } from "~/lib/id";
 
+export const assistantClientId = "chainos-assistant";
+
 const maxArgumentChars = 4000;
 const redactedFields: Record<string, string[]> = {
   set_secret: ["value"],
+  set_secrets: ["secrets"],
   install_plugin: ["values"],
   update_plugin: ["values"],
 };
 
-function redactArguments(tool: string, args: Record<string, unknown>) {
+export function hideSecretArguments(tool: string, args: Record<string, unknown>) {
   const hidden = new Set(redactedFields[tool]);
-  const visible = Object.fromEntries(
+  return Object.fromEntries(
     Object.entries(args).map(([name, value]) => [name, hidden.has(name) ? "[hidden]" : value]),
   );
-  const text = JSON.stringify(visible);
+}
+
+function redactArguments(tool: string, args: Record<string, unknown>) {
+  const text = JSON.stringify(hideSecretArguments(tool, args));
   if (text.length <= maxArgumentChars) return JSON.parse(text);
   return { truncated: true, preview: text.slice(0, maxArgumentChars) };
 }
@@ -103,5 +109,9 @@ export async function listActivity(userId: string, limit: number) {
     .where(eq(mcpActivity.userId, userId))
     .orderBy(desc(mcpActivity.id))
     .limit(limit);
-  return rows.map((row) => ({ ...row, createdAt: row.createdAt.getTime() }));
+  return rows.map((row) => ({
+    ...row,
+    clientName: row.clientId === assistantClientId ? "Chainos assistant" : row.clientName,
+    createdAt: row.createdAt.getTime(),
+  }));
 }

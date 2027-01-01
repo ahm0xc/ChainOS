@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { z } from "zod";
 
+import { assistantEnabled } from "~/lib/assistant/config";
 import { auth, signInMethods, signUpState } from "~/lib/auth";
 import {
   canAddAccount,
@@ -32,6 +33,7 @@ export const getAppSession = createServerFn({ method: "GET" }).handler(async () 
     accounts,
     isAdmin: isAdminUser(session.user),
     billing: { enabled: billingEnabled, chosen: !billingEnabled || billing !== null },
+    assistant: { enabled: assistantEnabled },
   };
 });
 
