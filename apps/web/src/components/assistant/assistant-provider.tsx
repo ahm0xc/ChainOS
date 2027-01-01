@@ -35,6 +35,7 @@ type AssistantValue = {
   setOpen: (open: boolean) => void;
   toggle: () => void;
   revision: number;
+  setBeforeRequest: (prepare: (() => Promise<boolean>) | null) => void;
   chat: ChatState;
   status: AssistantStatus;
   mood: MascotMood;
@@ -51,6 +52,7 @@ const disabled: AssistantValue = {
   setOpen: () => {},
   toggle: () => {},
   revision: 0,
+  setBeforeRequest: () => {},
   chat: emptyChat,
   status: "idle",
   mood: "idle",
@@ -97,6 +99,7 @@ function ActiveAssistant({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AssistantStatus>("idle");
   const [justFinished, setJustFinished] = useState(false);
   const request = useRef<AbortController | null>(null);
+  const beforeRequest = useRef<(() => Promise<boolean>) | null>(null);
   const chatRef = useRef(chat);
   chatRef.current = chat;
 
@@ -123,6 +126,11 @@ function ActiveAssistant({ children }: { children: ReactNode }) {
       setStatus("streaming");
       setJustFinished(false);
       try {
+        if (beforeRequest.current && !(await beforeRequest.current())) {
+          throw new Error(
+            "Your latest changes could not be saved, so the assistant did not start.",
+          );
+        }
         const response = await fetch("/api/assistant/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -237,6 +245,10 @@ function ActiveAssistant({ children }: { children: ReactNode }) {
 
   const toggle = useCallback(() => setOpen((current) => !current), []);
 
+  const setBeforeRequest = useCallback((prepare: (() => Promise<boolean>) | null) => {
+    beforeRequest.current = prepare;
+  }, []);
+
   const value = useMemo<AssistantValue>(
     () => ({
       enabled: true,
@@ -244,6 +256,7 @@ function ActiveAssistant({ children }: { children: ReactNode }) {
       setOpen,
       toggle,
       revision,
+      setBeforeRequest,
       chat,
       status,
       mood,
@@ -253,7 +266,20 @@ function ActiveAssistant({ children }: { children: ReactNode }) {
       newChat,
       openConversation,
     }),
-    [open, toggle, revision, chat, status, mood, send, decide, stop, newChat, openConversation],
+    [
+      open,
+      toggle,
+      revision,
+      setBeforeRequest,
+      chat,
+      status,
+      mood,
+      send,
+      decide,
+      stop,
+      newChat,
+      openConversation,
+    ],
   );
 
   return <AssistantContext.Provider value={value}>{children}</AssistantContext.Provider>;

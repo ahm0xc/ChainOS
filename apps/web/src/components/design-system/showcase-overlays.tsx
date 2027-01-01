@@ -14,6 +14,7 @@ import { SquareArrowRightUpIcon } from "@solar-icons/react/outline/square-arrow-
 import { TrashBinTrashIcon } from "@solar-icons/react/outline/trash-bin-trash";
 
 import { Showcase } from "~/components/design-system/showcase";
+import { ActionBar, ActionBarActions, ActionBarLabel } from "~/components/ui/action-bar";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -387,6 +388,17 @@ function OverlayShowcases() {
             Neutral
           </Button>
         </div>
+      </Showcase>
+
+      <Showcase title="Action bar" span={2}>
+        <ActionBar aria-label="Unsaved changes">
+          <ActionBarLabel>Unsaved changes</ActionBarLabel>
+          <ActionBarActions>
+            <Button variant="ghost">Discard</Button>
+            <Button variant="secondary">Save draft</Button>
+            <Button>Publish</Button>
+          </ActionBarActions>
+        </ActionBar>
       </Showcase>
 
       <Showcase title="Command" span={2} align="stretch" className="p-4">
