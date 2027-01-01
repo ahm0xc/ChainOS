@@ -6,6 +6,7 @@ import * as React from "react";
 
 import { BrandShowcase } from "~/components/design-system/showcase-brand";
 import { ControlShowcases } from "~/components/design-system/showcase-controls";
+import { MascotSection } from "~/components/design-system/showcase-mascot";
 import { OverlayShowcases } from "~/components/design-system/showcase-overlays";
 import { SurfaceShowcases } from "~/components/design-system/showcase-surfaces";
 import {
@@ -23,6 +24,7 @@ export const Route = createFileRoute("/(public)/design-system")({
 
 const sections = [
   { id: "brand", label: "Brand" },
+  { id: "mascot", label: "Mascot" },
   { id: "colors", label: "Colour" },
   { id: "typography", label: "Typography" },
   { id: "shape", label: "Radius and elevation" },
@@ -114,6 +116,7 @@ function DesignSystem() {
               <BrandShowcase />
             </div>
           </section>
+          <MascotSection />
           <ColorTokens key={resolvedTheme} />
           <TypographyTokens />
           <ShapeTokens />
