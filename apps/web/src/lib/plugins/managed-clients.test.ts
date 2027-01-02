@@ -1,12 +1,10 @@
-import { beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
 
 import { installOf } from "@repo/engine/registry";
 
 import "../runner/test-database";
 
-process.env.PLUGIN_GOOGLE_CLIENT_ID = "managed-id.apps.googleusercontent.com";
-process.env.PLUGIN_GOOGLE_CLIENT_SECRET = "managed-secret-value";
-
+const { env } = await import("~/env");
 const { db } = await import("~/lib/db");
 const { applyMigrations } = await import("~/lib/db/migrate");
 const schema = await import("~/lib/db/schema");
@@ -21,7 +19,20 @@ const { findOwnedPlugin, installedValuesOf, listPlugins, saveConnectedPlugin } =
 const userId = uuidv7();
 const projectId = uuidv7();
 
+const configured = {
+  PLUGIN_GOOGLE_CLIENT_ID: env.PLUGIN_GOOGLE_CLIENT_ID,
+  PLUGIN_GOOGLE_CLIENT_SECRET: env.PLUGIN_GOOGLE_CLIENT_SECRET,
+};
+
+afterAll(() => {
+  Object.assign(env, configured);
+});
+
 beforeAll(async () => {
+  Object.assign(env, {
+    PLUGIN_GOOGLE_CLIENT_ID: "managed-id.apps.googleusercontent.com",
+    PLUGIN_GOOGLE_CLIENT_SECRET: "managed-secret-value",
+  });
   await applyMigrations();
   await db.insert(schema.user).values({ id: userId, name: "Test", email: "managed@example.com" });
   await db
