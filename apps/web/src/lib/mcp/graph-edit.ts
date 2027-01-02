@@ -66,7 +66,7 @@ const nodeRef = z
 
 const configInput = z
   .record(z.string(), jsonSchema)
-  .describe("Node settings. See list_node_types for the fields each node type takes.");
+  .describe("Node settings. list_node_types with types gives the fields each node type takes.");
 
 const inputRef = z
   .string()
@@ -152,7 +152,7 @@ const sectionNodesInput = z
 const [firstType, ...otherTypes] = nodeDefinitions.map((definition) => definition.type);
 const nodeTypeInput = z
   .enum([firstType ?? "manual_trigger", ...otherTypes])
-  .describe("A node type from list_node_types, such as http_request.");
+  .describe("A node type from search_node_types or list_node_types, such as http_request.");
 
 export const graphOperation = z.discriminatedUnion("op", [
   z.object({

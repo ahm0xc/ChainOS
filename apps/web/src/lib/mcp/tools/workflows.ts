@@ -18,11 +18,12 @@ import {
 import { needsSetupOf } from "~/lib/mcp/needs-setup";
 import {
   expressionGuide,
+  maxNodeSearchResults,
   maxNodeTypesPerCall,
-  nodeTypeGuide,
   nodeTypeGuideFor,
-  pluginNodeIndex,
+  nodeTypeOverview,
   pluginNodeTypes,
+  searchNodeTypes,
 } from "~/lib/mcp/node-guide";
 import { annotationNoticeOf } from "~/lib/mcp/untrusted";
 import { installedPluginOptionsOf } from "~/lib/plugins/service";
@@ -174,12 +175,43 @@ const operationsInput = z
 
 export const workflowTools = [
   defineTool({
+    name: "search_node_types",
+    title: "Search node types",
+    description: [
+      "Find the node types and plugins for a job by searching every plugin, installed or not. Search instead of listing: it is the cheapest way to find a node.",
+      "query is a few plain words: the service, the action or both, such as discord send message, google sheets append row, new stripe payment or loop. A result matching more of the words comes first.",
+      "plugins are the matching plugins, each with how many node types it has and whether it is installed in the project; list_node_types with plugin lists all the nodes of one. nodeTypes are the matching nodes with a line about each; list_node_types with types returns their fields and config JSON Schema, which you need before adding one.",
+      "A node can be added to a workflow before its plugin is installed: requiresPlugin.installed lists the installed plugins that fit it, and empty means the user connects one afterwards.",
+    ].join(" "),
+    scope: "chainos:read",
+    input: z.object({
+      project: projectRef,
+      query: z.string().min(1).max(200).describe("A few words, such as slack send message."),
+      limit: z
+        .number()
+        .int()
+        .min(1)
+        .max(maxNodeSearchResults)
+        .optional()
+        .describe(`How many node types to return, up to ${maxNodeSearchResults}. 10 by default.`),
+    }),
+    annotations: readOnly,
+    run: async (context, args) => {
+      const found = await resolveProject(context.userId, args.project);
+      const installedPlugins = await installedPluginOptionsOf(found.id);
+      const result = searchNodeTypes(args.query, installedPlugins, args.limit);
+      return result.plugins.length + result.nodeTypes.length > 0
+        ? result
+        : { ...result, hint: "Nothing matched. Try the name of the service or a simpler word." };
+    },
+  }),
+  defineTool({
     name: "list_node_types",
     title: "List node types",
     description: [
-      "The node types a workflow can use, plus how {{ expressions }} work. Read this before building or editing a workflow.",
-      "Without plugin or types it returns expressions, plugins (every plugin that has nodes, with how many and whether it is installed in the project) and nodeTypes: the built-in nodes and the nodes of the installed plugins, each with its fields, outputs, result shape and config JSON Schema. That result is long.",
-      "Pass plugin to get the short list of one plugin's node types with a line about each; core is the built-in plugin. Pass types to get the fields and config JSON Schema of the node types you name. Both work for every plugin, installed or not.",
+      "How {{ expressions }} work, and the node types a workflow can use. Read it once before building or editing a workflow. To find a node for a job, use search_node_types instead of reading lists.",
+      "Without plugin or types it returns expressions, builtIn (the built-in nodes with a line about each) and installedPlugins (the plugins installed in the project that have nodes).",
+      "Pass plugin to list every node type of one plugin with a line about each; core is the built-in plugin. Pass types to get the fields, outputs, result shape and config JSON Schema of the node types you name, which you need before adding one. Both work for every plugin, installed or not.",
       "A plugin node can be added to a workflow before its plugin is installed: the user connects the plugin afterwards, and until then the workflow lists it in needsSetup and cannot be published. requiresPlugin.installed lists the installed plugins whose id fits the node's plugin field; empty means none is connected yet.",
       "triggerKind is manual, schedule, form, webhook or poll; a poll trigger checks a service for new items on a timer and starts one run per new item, with that item as trigger. A node type with acceptsCredential, such as http_request, lists the installed plugins whose id can go in its credential field to sign the request; their values are never returned.",
     ].join(" "),
@@ -209,11 +241,7 @@ export const workflowTools = [
       const installedPlugins = await installedPluginOptionsOf(found.id);
       if (args.types) return { nodeTypes: nodeTypeGuideFor(args.types, installedPlugins) };
       if (args.plugin) return pluginNodeTypes(args.plugin, installedPlugins);
-      return {
-        expressions: expressionGuide,
-        plugins: pluginNodeIndex(installedPlugins),
-        nodeTypes: nodeTypeGuide(installedPlugins),
-      };
+      return { expressions: expressionGuide, ...nodeTypeOverview(installedPlugins) };
     },
   }),
   defineTool({

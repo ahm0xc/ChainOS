@@ -40,6 +40,10 @@ type Result = {
     requiresPlugin: { installed: unknown[] };
     configSchema: { properties: Record<string, unknown> };
   }[];
+  expressions: string;
+  builtIn: { type: string }[];
+  installedPlugins: unknown[];
+  hint: string;
 };
 
 const userId = uuidv7();
@@ -92,10 +96,16 @@ test("the nodes of a plugin that is not installed can be looked up", async () =>
   }
   const core = await ok("list_node_types", { project, plugin: "core" });
   expect(core.nodeTypes.map((node) => node.type)).toContain("http_request");
-  const everything = await call("list_node_types", { project });
-  const index = everything.content.indexOf('"plugins":');
-  expect(index).toBeGreaterThan(0);
-  expect(everything.content.indexOf('"plugin":"slack"')).toBeLessThan(maxToolResultChars);
+  const overview = await ok("list_node_types", { project });
+  expect(overview.expressions.length).toBeGreaterThan(1000);
+  expect(overview.builtIn.map((node) => node.type)).toContain("http_request");
+  expect(overview.installedPlugins).toEqual([]);
+  const found = await ok("search_node_types", { project, query: "send a discord message" });
+  expect(found.nodeTypes[0]?.type).toBe("discord.send_message");
+  const widest = await ok("search_node_types", { project, query: "message", limit: 25 });
+  expect(widest.nodeTypes).toHaveLength(25);
+  const nothing = await ok("search_node_types", { project, query: "zzzzqqq" });
+  expect(nothing.hint).toContain("Nothing matched");
 });
 
 test("a workflow is built whole and waits for its plugin until the user connects it", async () => {

@@ -2,7 +2,13 @@ import { describe, expect, test } from "bun:test";
 
 import { nodeDefinitions } from "@repo/engine/registry";
 
-import { nodeTypeGuide, nodeTypeGuideFor, pluginNodeIndex, pluginNodeTypes } from "./node-guide";
+import {
+  nodeTypeGuide,
+  nodeTypeGuideFor,
+  nodeTypeOverview,
+  pluginNodeTypes,
+  searchNodeTypes,
+} from "./node-guide";
 
 const bot = { id: "bot_1", name: "Team bot", plugin: "discord", type: "bot" };
 
@@ -40,12 +46,36 @@ describe("node type guide", () => {
     expect(() => pluginNodeTypes("nope", [])).toThrow("is not a plugin with nodes");
   });
 
-  test("the plugin index covers every node type and marks what is installed", () => {
-    const index = pluginNodeIndex([bot]);
-    const total = index.reduce((sum, plugin) => sum + plugin.nodeTypeCount, 0);
-    expect(total).toBe(nodeDefinitions.length);
-    expect(index.find((plugin) => plugin.plugin === "discord")?.isInstalled).toBe(true);
-    expect(index.find((plugin) => plugin.plugin === "slack")?.isInstalled).toBe(false);
-    expect(index.find((plugin) => plugin.plugin === "core")?.isInstalled).toBe(true);
+  test("the overview is the built-in nodes and the installed plugins", () => {
+    const core = nodeDefinitions.filter((definition) => definition.plugin.isCore);
+    const bare = nodeTypeOverview([]);
+    expect(bare.builtIn.map((node) => node.type)).toEqual(core.map((node) => node.type));
+    expect(bare.installedPlugins).toEqual([]);
+    const credential = { id: "c", name: "Token", plugin: "http-credentials", type: "bearer" };
+    expect(nodeTypeOverview([bot, bot, credential]).installedPlugins).toEqual([
+      {
+        plugin: "discord",
+        name: "Discord",
+        nodeTypeCount: pluginNodeTypes("discord", []).nodeTypes.length,
+      },
+    ]);
+  });
+
+  test("search finds nodes across every plugin, installed or not", () => {
+    const found = searchNodeTypes("discord send message", []);
+    expect(found.nodeTypes[0]?.type).toBe("discord.send_message");
+    expect(found.nodeTypes[0]?.requiresPlugin?.installed).toEqual([]);
+    expect(found.plugins[0]).toMatchObject({ plugin: "discord", isInstalled: false });
+    expect(searchNodeTypes("Discord", [bot]).plugins[0]?.isInstalled).toBe(true);
+    expect(searchNodeTypes("slack messages", []).nodeTypes[0]?.plugin).toBe("slack");
+    expect(searchNodeTypes("http request", []).nodeTypes[0]?.type).toBe("http_request");
+    expect(searchNodeTypes("loop", []).nodeTypes.map((node) => node.type)).toContain("loop");
+  });
+
+  test("search is bounded and empty when nothing matches", () => {
+    expect(searchNodeTypes("slack", [], 3).nodeTypes).toHaveLength(3);
+    expect(searchNodeTypes("slack", []).nodeTypes).toHaveLength(10);
+    expect(searchNodeTypes("zzzzqqq", [])).toEqual({ plugins: [], nodeTypes: [] });
+    expect(searchNodeTypes("a ! ?", [])).toEqual({ plugins: [], nodeTypes: [] });
   });
 });

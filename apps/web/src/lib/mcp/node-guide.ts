@@ -18,7 +18,7 @@ export const expressionGuide = [
   "- trigger: what started the run (see the trigger node result).",
   "- nodes.<key>: the result of an earlier node, for example nodes.http_1.body.items.",
   "- secrets.<NAME>: a project secret, for example Bearer {{ secrets.API_KEY }}.",
-  "Nodes from a plugin other than core have a type of <plugin>.<node>. Any of them can be added to a workflow, whether or not the plugin is installed in the project yet, so build the whole workflow first and let the user connect what is missing afterwards. A node with requiresPlugin has a plugin field that holds the id of an installed plugin of that type. requiresPlugin.installed lists the ids that fit. When it lists one, a new node picks it by itself; when it lists several, set plugin to the right id; when it is empty, leave plugin out and never invent an id. The workflow then reports the node in needsSetup, the draft cannot be published and the node cannot run until the user connects the plugin: they open setupUrl, which is the workflow with its Set up panel open, or they give you the values for install_plugin and you set the new id on the node with update_node.",
+  "Nodes from a plugin other than core have a type of <plugin>.<node>. Any of them can be added to a workflow, whether or not the plugin is installed in the project yet, so build the whole workflow first and let the user connect what is missing afterwards. Find them with search_node_types. A node with requiresPlugin has a plugin field that holds the id of an installed plugin of that type. requiresPlugin.installed lists the ids that fit. When it lists one, a new node picks it by itself; when it lists several, set plugin to the right id; when it is empty, leave plugin out and never invent an id. The workflow then reports the node in needsSetup, the draft cannot be published and the node cannot run until the user connects the plugin: they open setupUrl, which is the workflow with its Set up panel open, or they give you the values for install_plugin and you set the new id on the node with update_node.",
   `An HTTP Request node signs its request with a saved credential when its credential field holds the id of an installed plugin listed in that node type's acceptsCredential. Prefer this to a secret in a header. A credential is sent only to hosts within its sendsToAtMost, which for an HTTP credential are the allowed domains it was saved with, and only over https; a request to any other host fails before it is sent. Saved values cannot be read. install_plugin with plugin http-credentials saves a bearer token, basic auth, a header, a query parameter or an OAuth2 client; an OAuth2 sign-in is added by the user in the app. Leave credential empty for no authentication. When the request needs a credential that is not saved yet, set credential to ${slotOfKind("<plugin>", "<setup type>")}, for example ${slotOfKind("http-credentials", "bearer")}: the node then refuses to send until the user connects a credential of that kind, and needsSetup lists it.`,
   "- loop.item, loop.index and loop.items: inside a Loop each branch, the current item, the number of the pass from 0, and every item of the pass (more than one when the Loop has a batchSize above 1). In a Loop with mode until, loop.item is null and loop.index counts the passes.",
   "- fromAI(name, description, type, default): in a node connected to an AI Agent's tools output, the argument the agent passes when it calls that node as a tool. The agent sees each fromAI name as a parameter; type is string, number, integer, boolean, object or array, and a default makes it optional. A tool node cannot connect onward; its result goes back to the agent.",
@@ -131,9 +131,7 @@ export function nodeTypeGuideFor(types: string[], installedPlugins: InstalledPlu
   return [...new Set(types)].map((type) => {
     const definition = nodeOf(type);
     if (!definition) {
-      throw new Error(
-        `${type} is not a node type. Call list_node_types with plugin to see the node types of one plugin.`,
-      );
+      throw new Error(`${type} is not a node type. Find the right one with search_node_types.`);
     }
     return nodeGuideOf(definition, installedPlugins);
   });
@@ -144,10 +142,31 @@ function pluginNamed(pluginId: string) {
   const definitions = nodeDefinitions.filter((definition) => definition.plugin.id === pluginId);
   if (!plugin || definitions.length === 0) {
     throw new Error(
-      `${pluginId} is not a plugin with nodes. Call list_node_types without plugin to see the plugins.`,
+      `${pluginId} is not a plugin with nodes. Find the right one with search_node_types.`,
     );
   }
   return { plugin, definitions };
+}
+
+function shortNodeOf(definition: RegisteredNode, installedPlugins: InstalledPluginRef[]) {
+  return {
+    type: definition.type,
+    label: definition.label,
+    description: definition.description,
+    isTrigger: definition.isTrigger,
+    triggerKind: definition.trigger?.kind,
+    requiresPlugin: definition.install
+      ? {
+          type: definition.install.name,
+          label: definition.install.label,
+          installed: matchingInstallsOf(definition, installedPlugins),
+        }
+      : undefined,
+  };
+}
+
+function isPluginInstalled(pluginId: string, installedPlugins: InstalledPluginRef[]) {
+  return installedPlugins.some((installed) => installed.plugin === pluginId);
 }
 
 export function pluginNodeTypes(pluginId: string, installedPlugins: InstalledPluginRef[]) {
@@ -156,36 +175,102 @@ export function pluginNodeTypes(pluginId: string, installedPlugins: InstalledPlu
     plugin: plugin.id,
     name: plugin.name,
     description: plugin.description,
-    nodeTypes: definitions.map((definition) => ({
-      type: definition.type,
-      label: definition.label,
-      description: definition.description,
-      isTrigger: definition.isTrigger,
-      triggerKind: definition.trigger?.kind,
-      requiresPlugin: definition.install
-        ? {
-            type: definition.install.name,
-            label: definition.install.label,
-            installed: matchingInstallsOf(definition, installedPlugins),
-          }
-        : undefined,
-    })),
+    isInstalled: plugin.isCore || isPluginInstalled(plugin.id, installedPlugins),
+    nodeTypes: definitions.map((definition) => shortNodeOf(definition, installedPlugins)),
   };
 }
 
-export function pluginNodeIndex(installedPlugins: InstalledPluginRef[]) {
-  return plugins.flatMap((plugin) => {
-    const definitions = nodeDefinitions.filter((definition) => definition.plugin.id === plugin.id);
-    if (definitions.length === 0) return [];
-    return [
-      {
-        plugin: plugin.id,
-        name: plugin.name,
-        description: plugin.description,
-        nodeTypeCount: definitions.length,
-        isInstalled:
-          plugin.isCore || installedPlugins.some((installed) => installed.plugin === plugin.id),
-      },
-    ];
-  });
+export function nodeTypeOverview(installedPlugins: InstalledPluginRef[]) {
+  const installedIds = new Set(installedPlugins.map((installed) => installed.plugin));
+  return {
+    builtIn: nodeDefinitions
+      .filter((definition) => definition.plugin.isCore)
+      .map((definition) => shortNodeOf(definition, installedPlugins)),
+    installedPlugins: plugins.flatMap((plugin) => {
+      const count = nodeDefinitions.filter((item) => item.plugin.id === plugin.id).length;
+      return installedIds.has(plugin.id) && count > 0
+        ? [{ plugin: plugin.id, name: plugin.name, nodeTypeCount: count }]
+        : [];
+    }),
+  };
+}
+
+export const maxNodeSearchResults = 25;
+
+const pluginMatchLimit = 5;
+
+function wordsOf(text: string) {
+  return text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word.length > 1);
+}
+
+function scoreOf(words: string[], fields: [text: string, weight: number][]) {
+  const parts = fields.map(([text, weight]) => [wordsOf(text), weight] as const);
+  let matched = 0;
+  let score = 0;
+  for (const word of words) {
+    const stem = word.length > 3 && word.endsWith("s") ? word.slice(0, -1) : word;
+    const best = Math.max(
+      0,
+      ...parts.map(([found, weight]) => (found.some((part) => part.startsWith(stem)) ? weight : 0)),
+    );
+    if (best > 0) matched += 1;
+    score += best;
+  }
+  return { matched, score };
+}
+
+type Scored<Item> = { item: Item; name: string; matched: number; score: number };
+
+function bestOf<Item>(items: Scored<Item>[], limit: number) {
+  return items
+    .filter((entry) => entry.matched > 0)
+    .sort((a, b) => b.matched - a.matched || b.score - a.score || a.name.length - b.name.length)
+    .slice(0, limit)
+    .map((entry) => entry.item);
+}
+
+export function searchNodeTypes(query: string, installedPlugins: InstalledPluginRef[], limit = 10) {
+  const words = wordsOf(query);
+  const foundPlugins = bestOf(
+    plugins.flatMap((plugin) => {
+      const count = nodeDefinitions.filter((item) => item.plugin.id === plugin.id).length;
+      if (count === 0) return [];
+      return [
+        {
+          item: {
+            plugin: plugin.id,
+            name: plugin.name,
+            description: plugin.description,
+            nodeTypeCount: count,
+            isInstalled: plugin.isCore || isPluginInstalled(plugin.id, installedPlugins),
+          },
+          name: plugin.name,
+          ...scoreOf(words, [
+            [plugin.id, 4],
+            [plugin.name, 4],
+            [plugin.description, 1],
+          ]),
+        },
+      ];
+    }),
+    pluginMatchLimit,
+  );
+  const foundNodes = bestOf(
+    nodeDefinitions.map((definition) => ({
+      item: { plugin: definition.plugin.id, ...shortNodeOf(definition, installedPlugins) },
+      name: definition.label,
+      ...scoreOf(words, [
+        [definition.label, 4],
+        [definition.type, 3],
+        [definition.plugin.name, 3],
+        [definition.category, 1],
+        [definition.description, 1],
+      ]),
+    })),
+    limit,
+  );
+  return { plugins: foundPlugins, nodeTypes: foundNodes };
 }

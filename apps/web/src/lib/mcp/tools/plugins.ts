@@ -83,7 +83,7 @@ export const pluginTools = [
     name: "list_plugins",
     title: "List plugins",
     description:
-      "List the plugins a project can install, with the setups each offers and the fields a setup takes, and the plugins already installed with their ids and the workflows using them. A plugin’s nodes can be added to a workflow before it is installed, but they run only once it is; list_node_types with plugin lists them. Saved values are never shown. A setup with signsHttpRequests can also be picked as the credential of an HTTP Request node, to call an endpoint the plugin has no node for; the http-credentials plugin has no nodes and exists only for that. Pass plugin to get only that one, with the steps, links and permissions for setting it up.",
+      "List the plugins a project can install, with the setups each offers and the fields a setup takes, and the plugins already installed with their ids and the workflows using them. A plugin’s nodes can be added to a workflow before it is installed, but they run only once it is; search_node_types finds them. Saved values are never shown. A setup with signsHttpRequests can also be picked as the credential of an HTTP Request node, to call an endpoint the plugin has no node for; the http-credentials plugin has no nodes and exists only for that. Pass plugin to get only that one, with the steps, links and permissions for setting it up.",
     scope: "chainos:read",
     input: z.object({
       project: projectRef,
