@@ -1,9 +1,9 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { CloseIcon } from "@solar-icons/react/outline/close";
 import { cn } from "cn";
 import * as React from "react";
 
 import { Button } from "~/components/ui/button";
+import { CloseIcon } from "~/components/ui/close-icon";
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;

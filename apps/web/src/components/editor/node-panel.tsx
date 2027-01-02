@@ -1,10 +1,10 @@
 import { BugIcon } from "@solar-icons/react/outline/bug";
-import { CloseIcon } from "@solar-icons/react/outline/close";
 import { TrashBinTrashIcon } from "@solar-icons/react/outline/trash-bin-trash";
 import { useState } from "react";
 
 import { NodeGlyph } from "~/components/app/plugin-logo";
 import { Button } from "~/components/ui/button";
+import { CloseIcon } from "~/components/ui/close-icon";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "~/components/ui/empty";
 import { OptionSelect } from "~/components/ui/option-select";
 import { Separator } from "~/components/ui/separator";

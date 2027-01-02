@@ -1,9 +1,9 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react";
 import { AltArrowDownIcon } from "@solar-icons/react/outline/alt-arrow-down";
 import { CheckIcon } from "@solar-icons/react/outline/check";
-import { CloseIcon } from "@solar-icons/react/outline/close";
 import { cn } from "cn";
 
+import { CloseIcon } from "~/components/ui/close-icon";
 import {
   InputGroup,
   InputGroupAddon,

@@ -3,13 +3,13 @@ import { formFieldTypes, httpCredentialsPluginId, maxMergeInputs } from "@repo/e
 import type { FieldSpec, Pair, RowColumn } from "@repo/engine/plugins";
 import { installOf } from "@repo/engine/registry";
 import { AddIcon } from "@solar-icons/react/outline/add";
-import { CloseIcon } from "@solar-icons/react/outline/close";
 import type { KeyboardEvent } from "react";
 import { useState } from "react";
 
 import { TimeZoneField } from "~/components/app/time-zone-field";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
+import { CloseIcon } from "~/components/ui/close-icon";
 import { Field, FieldDescription, FieldError, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";

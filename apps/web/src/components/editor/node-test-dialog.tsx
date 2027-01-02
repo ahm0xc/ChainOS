@@ -3,7 +3,6 @@ import type { JsonValue } from "@repo/engine/graph";
 import { outputHandlesOf } from "@repo/engine/registry";
 import { PlayIcon as PlayBoldIcon } from "@solar-icons/react/bold/play";
 import { AltArrowDownIcon } from "@solar-icons/react/outline/alt-arrow-down";
-import { CloseIcon } from "@solar-icons/react/outline/close";
 import { DangerCircleIcon } from "@solar-icons/react/outline/danger-circle";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -15,6 +14,7 @@ import { TimeAgo } from "~/components/app/time-ago";
 import { Alert, AlertAction, AlertDescription } from "~/components/ui/alert";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
+import { CloseIcon } from "~/components/ui/close-icon";
 import { CodeInput } from "~/components/ui/code-input";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "~/components/ui/dialog";
 import {

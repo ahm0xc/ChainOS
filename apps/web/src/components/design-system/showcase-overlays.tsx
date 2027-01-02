@@ -28,6 +28,7 @@ import {
 } from "~/components/ui/alert-dialog";
 import { Avatar, AvatarFallback } from "~/components/ui/avatar";
 import { Button } from "~/components/ui/button";
+import { CloseIcon } from "~/components/ui/close-icon";
 import {
   Command,
   CommandEmpty,
@@ -348,6 +349,17 @@ function OverlayShowcases() {
             </ContextMenuItem>
           </ContextMenuContent>
         </ContextMenu>
+      </Showcase>
+
+      <Showcase title="Close icon">
+        <div className="flex items-center justify-center gap-2">
+          <Button variant="ghost" size="icon-sm" aria-label="Close">
+            <CloseIcon />
+          </Button>
+          <Button variant="secondary" size="icon" aria-label="Close">
+            <CloseIcon />
+          </Button>
+        </div>
       </Showcase>
 
       <Showcase title="Toast">

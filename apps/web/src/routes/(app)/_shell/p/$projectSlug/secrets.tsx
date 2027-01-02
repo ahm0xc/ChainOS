@@ -1,6 +1,5 @@
 import { KeyIcon as KeyBoldIcon } from "@solar-icons/react/bold/key";
 import { AddIcon } from "@solar-icons/react/outline/add";
-import { CloseIcon } from "@solar-icons/react/outline/close";
 import { EyeIcon } from "@solar-icons/react/outline/eye";
 import { EyeClosedIcon } from "@solar-icons/react/outline/eye-closed";
 import { PenIcon } from "@solar-icons/react/outline/pen";
@@ -14,6 +13,7 @@ import { notifyError, notifySuccess } from "~/components/app/notify";
 import { PageBody } from "~/components/app/page";
 import { TimeAgo } from "~/components/app/time-ago";
 import { Button } from "~/components/ui/button";
+import { CloseIcon } from "~/components/ui/close-icon";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { PasswordInput } from "~/components/ui/password-input";

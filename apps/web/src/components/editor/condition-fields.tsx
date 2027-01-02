@@ -7,9 +7,9 @@ import {
 import type { ConditionType } from "@repo/engine/conditions";
 import type { JsonValue } from "@repo/engine/graph";
 import { AddIcon } from "@solar-icons/react/outline/add";
-import { CloseIcon } from "@solar-icons/react/outline/close";
 
 import { Button } from "~/components/ui/button";
+import { CloseIcon } from "~/components/ui/close-icon";
 import { Input } from "~/components/ui/input";
 import { OptionSelect } from "~/components/ui/option-select";
 import type { ScopeSource } from "~/lib/expressions/scope";

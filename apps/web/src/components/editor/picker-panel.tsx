@@ -1,10 +1,10 @@
 import { AltArrowRightIcon } from "@solar-icons/react/outline/alt-arrow-right";
 import { ArrowLeftIcon } from "@solar-icons/react/outline/arrow-left";
-import { CloseIcon } from "@solar-icons/react/outline/close";
 import { MagnifierIcon } from "@solar-icons/react/outline/magnifier";
 import type { ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
+import { CloseIcon } from "~/components/ui/close-icon";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import {
   Item,

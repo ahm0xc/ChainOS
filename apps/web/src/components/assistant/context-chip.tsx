@@ -3,9 +3,9 @@ import { PlayIcon } from "@solar-icons/react/bold/play";
 import { Widget2Icon } from "@solar-icons/react/bold/widget-2";
 import { WorkflowIcon } from "@solar-icons/react/bold/workflow";
 import type { Icon } from "@solar-icons/react/lib/types";
-import { CloseIcon } from "@solar-icons/react/outline/close";
 
 import { Badge } from "~/components/ui/badge";
+import { CloseIcon } from "~/components/ui/close-icon";
 import type { ContextItem } from "~/lib/assistant/types";
 
 const icons: Record<ContextItem["kind"], Icon> = {

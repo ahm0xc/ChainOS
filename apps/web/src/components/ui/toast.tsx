@@ -3,12 +3,12 @@ import { CheckCircleIcon as CheckCircleBoldIcon } from "@solar-icons/react/bold/
 import { CloseCircleIcon as CloseCircleBoldIcon } from "@solar-icons/react/bold/close-circle";
 import { DangerTriangleIcon as DangerTriangleBoldIcon } from "@solar-icons/react/bold/danger-triangle";
 import { InfoCircleIcon as InfoCircleBoldIcon } from "@solar-icons/react/bold/info-circle";
-import { CloseIcon } from "@solar-icons/react/outline/close";
 import { LoaderIcon } from "@solar-icons/react/outline/loader";
 import { cn } from "cn";
 import * as React from "react";
 
 import { Button } from "~/components/ui/button";
+import { CloseIcon } from "~/components/ui/close-icon";
 import { playSound } from "~/hooks/use-sounds";
 
 const toast = ToastPrimitive.createToastManager();
