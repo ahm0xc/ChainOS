@@ -26,6 +26,7 @@ import {
   TrayRow,
   TrayTitle,
 } from "~/components/ui/tray";
+import { streamed, useStreamed } from "~/lib/router/streamed";
 import { getSettings } from "~/lib/settings/functions";
 import {
   listTrash,
@@ -36,10 +37,11 @@ import {
 } from "~/lib/trash/functions";
 
 export const Route = createFileRoute("/(app)/_shell/settings/trash")({
-  loader: async () => {
-    const [trash, settings] = await Promise.all([listTrash(), getSettings()]);
-    return { trash, trashRetentionDays: settings.trashRetentionDays };
-  },
+  loader: () =>
+    streamed(async () => {
+      const [trash, settings] = await Promise.all([listTrash(), getSettings()]);
+      return { trash, trashRetentionDays: settings.trashRetentionDays };
+    }),
   component: Trash,
   pendingComponent: TrashPending,
 });
@@ -96,7 +98,7 @@ function TrashedRow({
 }
 
 function Trash() {
-  const { trash, trashRetentionDays } = Route.useLoaderData();
+  const { trash, trashRetentionDays } = useStreamed(Route.useLoaderData());
   const router = useRouter();
   const isEmpty = trash.projects.length === 0 && trash.workflows.length === 0;
 

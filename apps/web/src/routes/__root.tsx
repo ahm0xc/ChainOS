@@ -1,3 +1,4 @@
+import geistFont from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url";
 import type { QueryClient } from "@tanstack/react-query";
 import { HeadContent, Scripts, createRootRouteWithContext } from "@tanstack/react-router";
 
@@ -32,6 +33,13 @@ export const Route = createRootRouteWithContext<{
         rel: "icon",
         type: "image/x-icon",
         href: "/favicon.ico",
+      },
+      {
+        rel: "preload",
+        as: "font",
+        type: "font/woff2",
+        href: geistFont,
+        crossOrigin: "anonymous",
       },
       {
         rel: "stylesheet",

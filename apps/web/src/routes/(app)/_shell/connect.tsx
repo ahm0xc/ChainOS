@@ -8,12 +8,14 @@ import {
 } from "~/components/app/mcp-cards";
 import { PageBody, PageHeader } from "~/components/app/page";
 import { getMcpActivity, getMcpConnections } from "~/lib/mcp/functions";
+import { streamed, useStreamed } from "~/lib/router/streamed";
 
 export const Route = createFileRoute("/(app)/_shell/connect")({
-  loader: async () => {
-    const [connect, activity] = await Promise.all([getMcpConnections(), getMcpActivity()]);
-    return { connect, activity };
-  },
+  loader: () =>
+    streamed(async () => {
+      const [connect, activity] = await Promise.all([getMcpConnections(), getMcpActivity()]);
+      return { connect, activity };
+    }),
   component: Connect,
   pendingComponent: ConnectPending,
 });
@@ -39,7 +41,7 @@ function ConnectPage({
 }
 
 function Connect() {
-  const data = Route.useLoaderData();
+  const data = useStreamed(Route.useLoaderData());
 
   return <ConnectPage data={data} />;
 }

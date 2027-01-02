@@ -27,6 +27,7 @@ import {
   TrayTitle,
 } from "~/components/ui/tray";
 import { getProject } from "~/lib/projects/functions";
+import { streamed, useStreamed } from "~/lib/router/streamed";
 import { parseDotenv } from "~/lib/secrets/dotenv";
 import {
   deleteSecret,
@@ -40,13 +41,14 @@ import {
 const projectRoute = getRouteApi("/(app)/_shell/p/$projectSlug");
 
 export const Route = createFileRoute("/(app)/_shell/p/$projectSlug/secrets")({
-  loader: async ({ params, parentMatchPromise }) => {
-    const project =
-      (await parentMatchPromise).loaderData ??
-      (await getProject({ data: { slug: params.projectSlug } }));
-    const secrets = await listSecrets({ data: { projectId: project.id } });
-    return { secrets };
-  },
+  loader: ({ params, parentMatchPromise }) =>
+    streamed(async () => {
+      const project =
+        (await parentMatchPromise).loaderData ??
+        (await getProject({ data: { slug: params.projectSlug } }));
+      const secrets = await listSecrets({ data: { projectId: project.id } });
+      return { secrets };
+    }),
   component: ProjectSecrets,
   pendingComponent: ProjectSecretsPending,
 });
@@ -436,7 +438,7 @@ function Secrets({
 }
 
 function ProjectSecrets() {
-  const { secrets } = Route.useLoaderData();
+  const { secrets } = useStreamed(Route.useLoaderData());
   const project = projectRoute.useLoaderData();
 
   return (

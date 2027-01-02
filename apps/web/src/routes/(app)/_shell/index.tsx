@@ -22,11 +22,12 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { Tray, TrayDescription, TrayHeader, TrayPanel, TrayTitle } from "~/components/ui/tray";
 import { getOverviewPage } from "~/lib/overview/functions";
 import type { listProjects } from "~/lib/projects/functions";
+import { streamed, useStreamed } from "~/lib/router/streamed";
 
 const shellRoute = getRouteApi("/(app)/_shell");
 
 export const Route = createFileRoute("/(app)/_shell/")({
-  loader: () => getOverviewPage(),
+  loader: () => streamed(getOverviewPage()),
   component: Overview,
   pendingComponent: OverviewPending,
 });
@@ -140,7 +141,7 @@ function OverviewPage({
 }
 
 function Overview() {
-  const data = Route.useLoaderData();
+  const data = useStreamed(Route.useLoaderData());
   const projects = shellRoute.useLoaderData();
 
   return <OverviewPage data={data} projects={projects} />;

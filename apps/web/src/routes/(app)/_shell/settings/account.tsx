@@ -45,6 +45,7 @@ import {
 import { passwordLimits } from "~/lib/account/schemas";
 import type { SocialProvider } from "~/lib/account/schemas";
 import { authClient } from "~/lib/auth/client";
+import { streamed, useStreamed } from "~/lib/router/streamed";
 
 type AccountSearch = { error?: string };
 
@@ -53,7 +54,7 @@ type Account = Awaited<ReturnType<typeof getAccount>>;
 export const Route = createFileRoute("/(app)/_shell/settings/account")({
   validateSearch: (search: Record<string, unknown>): AccountSearch =>
     typeof search.error === "string" ? { error: search.error } : {},
-  loader: () => getAccount(),
+  loader: () => streamed(getAccount()),
   component: AccountSettings,
   pendingComponent: AccountPending,
 });
@@ -679,7 +680,7 @@ function LinkErrorAlert({ code }: { code: string }) {
 }
 
 function AccountSettings() {
-  const account = Route.useLoaderData();
+  const account = useStreamed(Route.useLoaderData());
   const { error } = Route.useSearch();
 
   return (

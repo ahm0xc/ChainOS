@@ -22,6 +22,7 @@ import {
   TrayTitle,
 } from "~/components/ui/tray";
 import { setSoundsEnabled, useSoundsEnabled } from "~/hooks/use-sounds";
+import { streamed, useStreamed } from "~/lib/router/streamed";
 import {
   getFailureEmails,
   getSettings,
@@ -32,10 +33,11 @@ import { settingLimits } from "~/lib/settings/limits";
 import type { SettingName } from "~/lib/settings/limits";
 
 export const Route = createFileRoute("/(app)/_shell/settings/")({
-  loader: async () => {
-    const [settings, failureEmails] = await Promise.all([getSettings(), getFailureEmails()]);
-    return { settings, failureEmails };
-  },
+  loader: () =>
+    streamed(async () => {
+      const [settings, failureEmails] = await Promise.all([getSettings(), getFailureEmails()]);
+      return { settings, failureEmails };
+    }),
   component: Settings,
   pendingComponent: SettingsPending,
 });
@@ -253,7 +255,7 @@ function SettingsPage({
 }
 
 function Settings() {
-  const { settings, failureEmails } = Route.useLoaderData();
+  const { settings, failureEmails } = useStreamed(Route.useLoaderData());
 
   return <SettingsPage settings={settings} failureEmails={failureEmails} />;
 }

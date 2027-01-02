@@ -16,6 +16,7 @@ import {
 import { Skeleton } from "~/components/ui/skeleton";
 import { Tray, TrayDescription, TrayHeader, TrayPanel, TrayTitle } from "~/components/ui/tray";
 import type { RunStatus } from "~/lib/db/schema";
+import { streamed, useStreamed } from "~/lib/router/streamed";
 import { listRuns } from "~/lib/runs/functions";
 import { listWorkflows } from "~/lib/workflows/functions";
 
@@ -30,25 +31,26 @@ export const Route = createFileRoute("/(app)/_shell/p/$projectSlug/runs")({
     status: search.status,
     workflow: search.workflow,
   }),
-  loader: async ({ params, deps }) => {
-    const [firstPage, workflows] = await Promise.all([
-      listRuns({
-        data: {
-          projectSlug: params.projectSlug,
-          workflowId: deps.workflow,
-          status: deps.status,
-        },
-      }),
-      listWorkflows({ data: { projectSlug: params.projectSlug } }),
-    ]);
-    return {
-      firstPage,
-      workflows: workflows.map((workflow) => ({
-        id: workflow.id,
-        name: workflow.name,
-      })),
-    };
-  },
+  loader: ({ params, deps }) =>
+    streamed(async () => {
+      const [firstPage, workflows] = await Promise.all([
+        listRuns({
+          data: {
+            projectSlug: params.projectSlug,
+            workflowId: deps.workflow,
+            status: deps.status,
+          },
+        }),
+        listWorkflows({ data: { projectSlug: params.projectSlug } }),
+      ]);
+      return {
+        firstPage,
+        workflows: workflows.map((workflow) => ({
+          id: workflow.id,
+          name: workflow.name,
+        })),
+      };
+    }),
   component: ProjectRuns,
   pendingComponent: ProjectRunsPending,
 });
@@ -118,7 +120,7 @@ function ProjectRunsPage({
 }
 
 function ProjectRuns() {
-  const data = Route.useLoaderData();
+  const data = useStreamed(Route.useLoaderData());
 
   return <ProjectRunsPage data={data} />;
 }

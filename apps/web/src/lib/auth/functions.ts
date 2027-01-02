@@ -3,25 +3,23 @@ import { getRequestHeaders } from "@tanstack/react-start/server";
 import { z } from "zod";
 
 import { assistantEnabled } from "~/lib/assistant/config";
-import { auth, signInMethods, signUpState } from "~/lib/auth";
+import { signInMethods, signUpState } from "~/lib/auth";
 import {
   canAddAccount,
   listDeviceAccounts,
   signOutCurrentAccount,
   switchAccount,
 } from "~/lib/auth/accounts";
-import { isAdminUser } from "~/lib/auth/session";
+import { isAdminUser, requestSession } from "~/lib/auth/session";
 import { billingEnabled } from "~/lib/billing/config";
 import { getBillingAccount } from "~/lib/billing/service";
 import { uploadedAvatarUrlOf } from "~/lib/binary-data/avatar-files";
 
-export const getSession = createServerFn({ method: "GET" }).handler(() =>
-  auth.api.getSession({ headers: getRequestHeaders() }),
-);
+export const getSession = createServerFn({ method: "GET" }).handler(() => requestSession());
 
 export const getAppSession = createServerFn({ method: "GET" }).handler(async () => {
   const headers = getRequestHeaders();
-  const session = await auth.api.getSession({ headers });
+  const session = await requestSession();
   if (!session) return null;
   const [image, accounts, billing] = await Promise.all([
     uploadedAvatarUrlOf(session.user),

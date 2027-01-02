@@ -6,6 +6,12 @@ import viteReact, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { nitro } from "nitro/vite";
 import { defineConfig } from "vite";
 
+// Every signed-in page sits inside these two layouts. Split out, the code they share with
+// the pages became about sixty small files that each page had to request on its own.
+const unsplitRoutes = ["/(app)", "/(app)/_shell"];
+
+const staticFileCache = "public, max-age=604800";
+
 const config = defineConfig({
   resolve: { tsconfigPaths: true },
   server: { allowedHosts: true },
@@ -16,6 +22,11 @@ const config = defineConfig({
       plugins: ["./src/server/runner-plugin.ts"],
       rollupConfig: { external: [/^@sentry\//] },
       compressPublicAssets: true,
+      routeRules: {
+        "/images/**": { headers: { "cache-control": staticFileCache } },
+        "/plugin-icons/**": { headers: { "cache-control": staticFileCache } },
+        "/agent-icons/**": { headers: { "cache-control": staticFileCache } },
+      },
       minify: true,
     }),
     tailwindcss(),
@@ -29,6 +40,7 @@ const config = defineConfig({
             ["errorComponent"],
             ["notFoundComponent"],
           ],
+          splitBehavior: ({ routeId }) => (unsplitRoutes.includes(routeId) ? [] : undefined),
         },
       },
     }),

@@ -29,13 +29,14 @@ import {
 import { deleteApiKey, getApiKeys } from "~/lib/api-keys/functions";
 import { formatDateTime } from "~/lib/format";
 import { mcpScopeDetails } from "~/lib/mcp/scopes";
+import { streamed, useStreamed } from "~/lib/router/streamed";
 
 const docsUrl = "https://docs.chainos.run/guides/api/overview/";
 
 type ApiKeys = Awaited<ReturnType<typeof getApiKeys>>;
 
 export const Route = createFileRoute("/(app)/_shell/settings/api-keys")({
-  loader: () => getApiKeys(),
+  loader: () => streamed(getApiKeys()),
   component: ApiKeysRoute,
   pendingComponent: ApiKeysPending,
 });
@@ -202,7 +203,7 @@ function ApiKeysPage({ data }: { data?: ApiKeys }) {
 }
 
 function ApiKeysRoute() {
-  return <ApiKeysPage data={Route.useLoaderData()} />;
+  return <ApiKeysPage data={useStreamed(Route.useLoaderData())} />;
 }
 
 function ApiKeysPending() {

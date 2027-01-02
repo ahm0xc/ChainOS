@@ -57,6 +57,7 @@ import {
   testPlugin,
 } from "~/lib/plugins/functions";
 import { getProject } from "~/lib/projects/functions";
+import { streamed, useStreamed } from "~/lib/router/streamed";
 
 const projectRoute = getRouteApi("/(app)/_shell/p/$projectSlug");
 
@@ -71,17 +72,18 @@ export const Route = createFileRoute("/(app)/_shell/p/$projectSlug/plugins")({
     connected: typeof search.connected === "string" ? search.connected : undefined,
     oauthError: typeof search.oauthError === "string" ? search.oauthError : undefined,
   }),
-  loader: async ({ params, parentMatchPromise }) => {
-    const project =
-      (await parentMatchPromise).loaderData ??
-      (await getProject({ data: { slug: params.projectSlug } }));
-    const [installedPlugins, redirectUri, managedClients] = await Promise.all([
-      listPlugins({ data: { projectId: project.id } }),
-      getPluginRedirectUri(),
-      getManagedClients(),
-    ]);
-    return { installedPlugins, redirectUri, managedClients };
-  },
+  loader: ({ params, parentMatchPromise }) =>
+    streamed(async () => {
+      const project =
+        (await parentMatchPromise).loaderData ??
+        (await getProject({ data: { slug: params.projectSlug } }));
+      const [installedPlugins, redirectUri, managedClients] = await Promise.all([
+        listPlugins({ data: { projectId: project.id } }),
+        getPluginRedirectUri(),
+        getManagedClients(),
+      ]);
+      return { installedPlugins, redirectUri, managedClients };
+    }),
   component: ProjectPlugins,
   pendingComponent: ProjectPluginsPending,
 });
@@ -348,7 +350,7 @@ function Catalog({
 }
 
 function ProjectPlugins() {
-  const { installedPlugins, redirectUri, managedClients } = Route.useLoaderData();
+  const { installedPlugins, redirectUri, managedClients } = useStreamed(Route.useLoaderData());
   const { connected, oauthError } = Route.useSearch();
   const project = projectRoute.useLoaderData();
   const navigate = useNavigate();

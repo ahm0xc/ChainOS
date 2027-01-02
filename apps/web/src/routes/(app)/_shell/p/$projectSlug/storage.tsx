@@ -32,6 +32,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
 import { Tray, TrayDescription, TrayHeader, TrayPanel, TrayTitle } from "~/components/ui/tray";
 import { getProject } from "~/lib/projects/functions";
+import { streamed, useStreamed } from "~/lib/router/streamed";
 import {
   deleteStorageEntry,
   getStorageEntry,
@@ -50,13 +51,14 @@ export const Route = createFileRoute("/(app)/_shell/p/$projectSlug/storage")({
   validateSearch: (search: Record<string, unknown>): StorageSearch => ({
     key: typeof search.key === "string" ? search.key : undefined,
   }),
-  loader: async ({ params, parentMatchPromise }) => {
-    const project =
-      (await parentMatchPromise).loaderData ??
-      (await getProject({ data: { slug: params.projectSlug } }));
-    const entries = await listStorageEntries({ data: { projectId: project.id } });
-    return { entries };
-  },
+  loader: ({ params, parentMatchPromise }) =>
+    streamed(async () => {
+      const project =
+        (await parentMatchPromise).loaderData ??
+        (await getProject({ data: { slug: params.projectSlug } }));
+      const entries = await listStorageEntries({ data: { projectId: project.id } });
+      return { entries };
+    }),
   component: ProjectStorage,
   pendingComponent: ProjectStoragePending,
 });
@@ -645,7 +647,7 @@ function Storage({ project, entries }: { project: Project; entries: Entry[] }) {
 }
 
 function ProjectStorage() {
-  const { entries } = Route.useLoaderData();
+  const { entries } = useStreamed(Route.useLoaderData());
   const project = projectRoute.useLoaderData();
 
   return (
