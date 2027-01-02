@@ -154,6 +154,7 @@ export function startRunner() {
     startTemplateReviewSweep();
     kickScheduler();
     kickUsageEvents();
+    kickWorker();
   });
 }
 
