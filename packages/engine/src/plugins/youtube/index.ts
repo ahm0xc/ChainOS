@@ -534,6 +534,7 @@ export const youtubePlugin = definePlugin({
       ],
       oauth: {
         apiName: "YouTube Data API v3",
+        managedClient: "google",
         authorizeUrl: googleAuthorizeUrl,
         tokenUrl: googleTokenUrl,
         defaultScopes: [defaultScope],

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { InstallPluginDialog } from "~/components/app/install-plugin-dialog";
 import type { InstalledPluginResult } from "~/components/app/install-plugin-dialog";
 import { notifyError } from "~/components/app/notify";
-import { getPluginRedirectUri, listPlugins } from "~/lib/plugins/functions";
+import { getManagedClients, getPluginRedirectUri, listPlugins } from "~/lib/plugins/functions";
 
 type PluginRow = Awaited<ReturnType<typeof listPlugins>>[number];
 
@@ -31,14 +31,16 @@ export function ConnectPluginDialog({
   const plugin = plugins.find((item) => item.id === pluginId) ?? null;
   const [installedPlugins, setInstalledPlugins] = useState<PluginRow[]>([]);
   const [redirectUri, setRedirectUri] = useState<string | null>(null);
+  const [managedClients, setManagedClients] = useState<string[]>([]);
 
   useEffect(() => {
     if (!open) return;
     let ignored = false;
-    Promise.all([listPlugins({ data: { projectId } }), getPluginRedirectUri()])
-      .then(([rows, uri]) => {
+    Promise.all([listPlugins({ data: { projectId } }), getPluginRedirectUri(), getManagedClients()])
+      .then(([rows, uri, clients]) => {
         if (ignored) return;
         setInstalledPlugins(rows);
+        setManagedClients(clients);
         setRedirectUri(uri);
       })
       .catch((error) => {
@@ -58,6 +60,7 @@ export function ConnectPluginDialog({
       installedPlugins={installedPlugins}
       takenNames={installedPlugins.map((item) => item.name)}
       redirectUri={redirectUri}
+      managedClients={managedClients}
       open={open}
       onOpenChange={onOpenChange}
       initialType={installType}

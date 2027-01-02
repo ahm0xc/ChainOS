@@ -146,6 +146,7 @@ export const drivePlugin = definePlugin({
       ],
       oauth: {
         apiName: "Google Drive API",
+        managedClient: "google",
         authorizeUrl: googleAuthorizeUrl,
         tokenUrl: googleTokenUrl,
         defaultScopes: [defaultScope],

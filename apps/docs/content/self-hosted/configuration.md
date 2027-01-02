@@ -62,6 +62,19 @@ On a public address, create your account and then set `SIGNUP_MODE=first-user` o
 
 With both set, the sign-in and sign-up pages show **Continue with Google**, and the account settings let people connect a Google account that uses the same email. In the Google Cloud console, create an OAuth client of type **Web application** and add your address followed by `/api/auth/callback/google` as an authorized redirect URI. If either variable is missing, Google sign-in stays off.
 
+## Google plugins without a client of their own
+
+| Variable                      | What it does                                                          |
+| ----------------------------- | --------------------------------------------------------------------- |
+| `PLUGIN_GOOGLE_CLIENT_ID`     | The client id of a Google OAuth client that the plugins sign in with. |
+| `PLUGIN_GOOGLE_CLIENT_SECRET` | Its client secret.                                                    |
+
+Gmail, Google Calendar, Google Docs, Google Drive, Google Forms, Google Sheets and YouTube normally ask each person for the **Client ID** and **Client secret** of a Google app they registered themselves. With both variables set, the install dialog of those plugins offers **Quick connect** next to **Custom**. On **Quick connect**, a person only signs in with Google and allows access, and the plugin uses your client. **Custom** still takes a client of their own.
+
+Set the client up as in [Google Cloud setup](/plugins/google-cloud/): add your address followed by `/api/plugins/oauth/callback` as an authorized redirect URI, and turn on the API of every Google plugin you want to offer. Everyone who connects this way signs in through your Google app, so publish it, and expect Google to ask for verification before people outside your test users can allow the Gmail and Drive scopes.
+
+The client secret stays in the environment. A plugin connected this way saves only the sign-in it was given, so if you remove the variables, those plugins stop working until they are added again with a client of their own. If either variable is missing, the choice is not shown.
+
 ## Sign in with an email code
 
 ChainOS can send email through [Loops](https://loops.so) or [Resend](https://resend.com). Set both variables of one provider. If both providers are set, Loops is used.

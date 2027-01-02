@@ -329,6 +329,7 @@ export const gmailPlugin = definePlugin({
       ],
       oauth: {
         apiName: "Gmail API",
+        managedClient: "google",
         authorizeUrl: googleAuthorizeUrl,
         tokenUrl: googleTokenUrl,
         defaultScopes: [defaultScope],

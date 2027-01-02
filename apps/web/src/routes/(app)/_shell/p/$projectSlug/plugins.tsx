@@ -51,6 +51,7 @@ import {
 } from "~/components/ui/tray";
 import {
   deletePlugin,
+  getManagedClients,
   getPluginRedirectUri,
   listPlugins,
   testPlugin,
@@ -74,11 +75,12 @@ export const Route = createFileRoute("/(app)/_shell/p/$projectSlug/plugins")({
     const project =
       (await parentMatchPromise).loaderData ??
       (await getProject({ data: { slug: params.projectSlug } }));
-    const [installedPlugins, redirectUri] = await Promise.all([
+    const [installedPlugins, redirectUri, managedClients] = await Promise.all([
       listPlugins({ data: { projectId: project.id } }),
       getPluginRedirectUri(),
+      getManagedClients(),
     ]);
-    return { installedPlugins, redirectUri };
+    return { installedPlugins, redirectUri, managedClients };
   },
   component: ProjectPlugins,
   pendingComponent: ProjectPluginsPending,
@@ -172,6 +174,7 @@ function InstalledItem({ installed }: { installed: PluginRow }) {
             ? `${definition.label} · ${definition.plugin.name}`
             : `${installed.plugin}.${installed.type} is not available`}
           {installed.account ? ` · ${installed.account}` : ""}
+          {installed.managed ? " · Quick connect" : ""}
           {" · Updated "}
           <TimeAgo timestamp={installed.updatedAt} />
         </span>
@@ -263,10 +266,12 @@ function Catalog({
   project,
   installedPlugins = [],
   redirectUri,
+  managedClients = [],
 }: {
   project?: { id: string };
   installedPlugins?: PluginRow[];
   redirectUri?: string;
+  managedClients?: string[];
 }) {
   const [search, setSearch] = useState("");
   const [picked, setPicked] = useState<RegisteredPlugin | null>(null);
@@ -333,6 +338,7 @@ function Catalog({
           installedPlugins={installedPlugins}
           takenNames={installedPlugins.map((item) => item.name)}
           redirectUri={redirectUri}
+          managedClients={managedClients}
           open={open}
           onOpenChange={setOpen}
         />
@@ -342,7 +348,7 @@ function Catalog({
 }
 
 function ProjectPlugins() {
-  const { installedPlugins, redirectUri } = Route.useLoaderData();
+  const { installedPlugins, redirectUri, managedClients } = Route.useLoaderData();
   const { connected, oauthError } = Route.useSearch();
   const project = projectRoute.useLoaderData();
   const navigate = useNavigate();
@@ -392,7 +398,12 @@ function ProjectPlugins() {
           </TrayPanel>
         </Tray>
       ) : null}
-      <Catalog project={project} installedPlugins={installedPlugins} redirectUri={redirectUri} />
+      <Catalog
+        project={project}
+        installedPlugins={installedPlugins}
+        redirectUri={redirectUri}
+        managedClients={managedClients}
+      />
     </PageBody>
   );
 }

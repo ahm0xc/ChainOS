@@ -301,6 +301,7 @@ export const sheetsPlugin = definePlugin({
       ],
       oauth: {
         apiName: "Google Sheets API",
+        managedClient: "google",
         authorizeUrl: googleAuthorizeUrl,
         tokenUrl: googleTokenUrl,
         defaultScopes: [defaultScope],

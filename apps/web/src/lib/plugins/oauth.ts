@@ -21,6 +21,7 @@ import { project } from "~/lib/db/schema";
 import { sameOriginReturnPath, withReturnQuery } from "~/lib/return-path";
 import { engineLimits } from "~/lib/runner/limits";
 
+import { managedClientOf, managedClientValues, withManagedClient } from "./managed-clients";
 import { oauthProviderOf } from "./oauth-provider";
 import type { StartPluginOAuthInput } from "./schemas";
 import {
@@ -38,6 +39,7 @@ type Pending = {
   plugin: string;
   type: string;
   name: string;
+  managedClient: string | null;
   clientId: string;
   clientSecret: string;
   kept: InstallValues;
@@ -102,7 +104,7 @@ async function importedCredentials(
     typeof sourceOAuth.authorizeUrl === "string" &&
     sourceOAuth.authorizeUrl === targetOAuth.authorizeUrl &&
     sourceOAuth.tokenUrl === targetOAuth.tokenUrl;
-  if (source.projectId !== projectId || !sameProvider) {
+  if (source.projectId !== projectId || !sameProvider || source.managedClient) {
     throw new Error("That plugin's credentials can't be used here.");
   }
   const clientId = source.values.clientId?.trim() ?? "";
@@ -120,8 +122,10 @@ export async function beginPluginOAuth(userId: string, input: StartPluginOAuthIn
   let type: string;
   let name: string;
   let values: InstallValues;
+  let managedClient: string | null = null;
   if ("installedPluginId" in input) {
     const found = await findOwnedPlugin(userId, input.installedPluginId);
+    managedClient = found.managedClient;
     projectId = found.projectId;
     installedPluginId = found.id;
     plugin = found.plugin;
@@ -134,9 +138,17 @@ export async function beginPluginOAuth(userId: string, input: StartPluginOAuthIn
     plugin = input.plugin;
     type = input.type;
     name = input.name;
-    const imported = input.importFrom
-      ? await importedCredentials(userId, projectId, plugin, type, input.importFrom)
-      : {};
+    if (input.useManagedClient) {
+      managedClient = installOf(plugin, type)?.oauth?.managedClient ?? null;
+      if (!managedClientOf(managedClient)) {
+        throw new Error("Quick connect is not set up for this plugin on this server.");
+      }
+    }
+    const imported = managedClient
+      ? managedClientOf(managedClient)
+      : input.importFrom
+        ? await importedCredentials(userId, projectId, plugin, type, input.importFrom)
+        : {};
     values = startValuesOf(plugin, type, { ...input.values, ...imported });
     await assertPluginNameFree(projectId, name);
   }
@@ -145,6 +157,11 @@ export async function beginPluginOAuth(userId: string, input: StartPluginOAuthIn
   if (!definition || !oauth) throw new Error("That kind of plugin does not sign in through OAuth.");
   const clientId = values.clientId?.trim() ?? "";
   const clientSecret = values.clientSecret?.trim() ?? "";
+  if (managedClient && !clientId) {
+    throw new Error(
+      "Quick connect is no longer set up on this server. Remove this plugin and add it again with your own client.",
+    );
+  }
   if (!clientId) throw new Error("Enter the client ID.");
   if (!clientSecret && !oauth.storesAccessToken) {
     throw new Error("Enter the client ID and the client secret.");
@@ -157,7 +174,7 @@ export async function beginPluginOAuth(userId: string, input: StartPluginOAuthIn
     if (value && !clientFieldNames.includes(field.name)) kept[field.name] = value;
   }
 
-  const scopes = scopesOf(oauth, input.customScopes);
+  const scopes = scopesOf(oauth, managedClient ? undefined : input.customScopes);
   const verifier = base64url(randomBytes(32));
   const pending: Pending = {
     nonce: base64url(randomBytes(24)),
@@ -167,8 +184,9 @@ export async function beginPluginOAuth(userId: string, input: StartPluginOAuthIn
     plugin,
     type,
     name,
-    clientId,
-    clientSecret,
+    managedClient,
+    clientId: managedClient ? "" : clientId,
+    clientSecret: managedClient ? "" : clientSecret,
     kept,
     scopes,
     verifier,
@@ -235,7 +253,17 @@ async function pluginsPageOf(projectId: string) {
   return found ? `/p/${found.slug}/plugins` : "/";
 }
 
+function clientOf(pending: Pending) {
+  if (!pending.managedClient) {
+    return { clientId: pending.clientId, clientSecret: pending.clientSecret };
+  }
+  const client = managedClientOf(pending.managedClient);
+  if (!client) throw new Error("Quick connect is not set up on this server.");
+  return client;
+}
+
 function tokenRequestOf(oauth: OAuthDefinition, pending: Pending, code: string) {
+  const { clientId, clientSecret } = clientOf(pending);
   const headers: Record<string, string> = {
     "Content-Type": "application/x-www-form-urlencoded",
     Accept: "application/json",
@@ -247,11 +275,11 @@ function tokenRequestOf(oauth: OAuthDefinition, pending: Pending, code: string) 
     code_verifier: pending.verifier,
   });
   if (oauth.clientAuth?.(pending.kept) === "header") {
-    const pair = `${encodeURIComponent(pending.clientId)}:${encodeURIComponent(pending.clientSecret)}`;
+    const pair = `${encodeURIComponent(clientId)}:${encodeURIComponent(clientSecret)}`;
     headers.Authorization = `Basic ${Buffer.from(pair, "utf8").toString("base64")}`;
   } else {
-    body.set("client_id", pending.clientId);
-    if (pending.clientSecret) body.set("client_secret", pending.clientSecret);
+    body.set("client_id", clientId);
+    if (clientSecret) body.set("client_secret", clientSecret);
   }
   return { headers, body: body.toString() };
 }
@@ -291,10 +319,12 @@ async function exchangeCode(pending: Pending, code: string) {
     typeof body.scope === "string" && !oauth.storesRequestedScopes
       ? body.scope
       : pending.scopes.join(" ");
-  const client: InstallValues = {
-    clientId: pending.clientId,
-    ...(pending.clientSecret ? { clientSecret: pending.clientSecret } : {}),
-  };
+  const client: InstallValues = pending.managedClient
+    ? managedClientValues(pending.managedClient)
+    : {
+        clientId: pending.clientId,
+        ...(pending.clientSecret ? { clientSecret: pending.clientSecret } : {}),
+      };
   let values: InstallValues;
   if (oauth.storesAccessToken) {
     if (typeof body.access_token !== "string" || !body.access_token) {
@@ -325,7 +355,7 @@ async function exchangeCode(pending: Pending, code: string) {
     values = { ...client, refreshToken, scopes };
   }
   const account = await oauth.account({
-    values,
+    values: withManagedClient(values),
     http,
     net: createPluginNet(target),
     postgres: createPluginPostgres(target),
