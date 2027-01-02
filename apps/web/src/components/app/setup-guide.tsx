@@ -117,17 +117,12 @@ export function SetupGuide({
 export function SetupGuideDisclosure({
   install,
   nodes,
-  defaultOpen = false,
 }: {
   install: RegisteredInstall;
   nodes?: SetupNode[];
-  defaultOpen?: boolean;
 }) {
   return (
-    <Collapsible
-      defaultOpen={defaultOpen}
-      className="border-edge-card bg-surface-well min-w-0 rounded-[10px] border-[0.5px]"
-    >
+    <Collapsible className="border-edge-card bg-surface-well min-w-0 rounded-[10px] border-[0.5px]">
       <CollapsibleTrigger className="group text-fg-primary focus-visible:outline-ring flex w-full cursor-pointer items-center justify-between gap-3 rounded-[10px] px-3 py-2 text-left text-[13px]/5 font-medium tracking-[-0.01em] outline-none focus-visible:outline-2 focus-visible:outline-offset-2">
         How to set up {install.label}
         <AltArrowDownIcon className="text-fg-muted size-3.5 shrink-0 transition-transform duration-150 group-aria-expanded:rotate-180 motion-reduce:transition-none" />

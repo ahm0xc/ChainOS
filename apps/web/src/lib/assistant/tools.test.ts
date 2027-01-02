@@ -6,6 +6,7 @@ import type { ToolGroup } from "./tools";
 
 const { mcpTools } = await import("~/lib/mcp/server");
 const {
+  assistantToolsWith,
   groupsOpenedBy,
   loadToolName,
   needsApproval,
@@ -43,6 +44,13 @@ describe("assistant tools", () => {
     for (const tool of tools) {
       expect(tool.function.parameters).toMatchObject({ type: "object" });
     }
+  });
+
+  test("web search is an assistant tool and never an MCP tool", () => {
+    expect(mcpTools.map((tool) => tool.name)).not.toContain("web_search");
+    expect(assistantToolsWith(false)).toEqual(mcpTools);
+    const names = assistantToolsWith(true).map((tool) => tool.name);
+    expect(names).toEqual([...mcpTools.map((tool) => tool.name), "web_search"]);
   });
 
   test("only the core tools are sent until a group is loaded", () => {

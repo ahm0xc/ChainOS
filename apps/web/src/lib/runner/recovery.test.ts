@@ -18,7 +18,7 @@ const { cancelRun, enqueueRun } = await import("./queue");
 const { graphHash } = await import("./snapshots");
 const { runnerState } = await import("./state");
 const { encryptOutcome, resumeRun } = await import("./waits");
-const { recover } = await import("./worker");
+const { recover, startRunner } = await import("./worker");
 
 const projectId = uuidv7();
 
@@ -267,6 +267,20 @@ describe("recovering after a restart", () => {
     await resumeRun(childRunId, { resumedBy: "webhook" });
     expect((await until(parentRunId, (status) => isFinished(status))).status).toBe("success");
   });
+});
+
+test("a run that was queued when the server stopped starts once it is back", async () => {
+  const target = await createWorkflow(chain(node("start", "manual_trigger")));
+  const [row] = await db
+    .insert(schema.run)
+    .values({ ...target, id: uuidv7(), projectId, trigger: "manual", triggerNodeId: "start" })
+    .returning();
+  await runnerState.ready;
+  runnerState.ready = null;
+
+  startRunner();
+
+  expect((await until(row!.id, (status) => isFinished(status))).status).toBe("success");
 });
 
 test("a run cut short by a restart does not keep the content of its files", async () => {

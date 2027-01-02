@@ -284,16 +284,28 @@ When someone has ChainOS open, the server asks GitHub for the latest release, at
 
 ## AI assistant
 
-| Variable                 | Default  | What it does                                                               |
-| ------------------------ | -------- | -------------------------------------------------------------------------- |
-| `AI_BASE_URL`            | none     | Base URL of an OpenAI-compatible API, such as `https://api.openai.com/v1`. |
-| `AI_API_KEY`             | none     | The key for that API.                                                      |
-| `AI_MODEL`               | none     | The model to use. It must support tool calling.                            |
-| `AI_DAILY_MESSAGE_LIMIT` | no limit | How many messages each user may send per day.                              |
+| Variable                 | Default  | What it does                                                                  |
+| ------------------------ | -------- | ----------------------------------------------------------------------------- |
+| `AI_BASE_URL`            | none     | Base URL of an OpenAI-compatible API, such as `https://api.openai.com/v1`.    |
+| `AI_API_KEY`             | none     | The key for that API.                                                         |
+| `AI_MODEL`               | none     | The model to use. It must support tool calling.                               |
+| `AI_DAILY_MESSAGE_LIMIT` | no limit | How many messages each user may send per day.                                 |
+| `KEENABLE_API_KEY`       | none     | A [Keenable](https://keenable.ai) API key. Lets the assistant search the web. |
 
 The assistant is off until the first three are set. Once they are, a button for it appears in the sidebar and in the workflow editor. It works on the signed-in user's own projects with the same tools as the MCP server, and asks before it publishes, deletes, or changes secrets, plugins and public templates.
 
 Messages, and anything the assistant reads from your workflows and runs to answer them, are sent to the provider you set. Conversations are kept for 30 days.
+
+### Web search
+
+The assistant cannot reach the web unless you set `KEENABLE_API_KEY`. With a key it gets one more tool, `web_search`, which it uses to look up what a workflow needs, such as the endpoints and authentication of an API that an HTTP Request node calls.
+
+1. Create a key in the [Keenable console](https://app.keenable.ai/console/api-keys). Keys start with `keen_`.
+2. Set `KEENABLE_API_KEY` to that key and restart ChainOS.
+
+Each search is one request on your Keenable account and returns up to 10 results. The search text is sent to Keenable, and the results are sent on to your AI provider as part of the conversation. Each search is listed under the assistant in the **App activity** card in **Settings**, for users who keep an [activity log](/guides/agents/connect/).
+
+Web search is only given to the built-in assistant. It is not one of the tools of the [MCP server](/guides/agents/tools/), so agents you connect from outside cannot use your key.
 
 ## Template directory
 

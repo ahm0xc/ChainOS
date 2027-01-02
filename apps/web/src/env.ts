@@ -63,6 +63,7 @@ export const env = createEnv({
     AI_API_KEY: z.string().optional(),
     AI_MODEL: z.string().optional(),
     AI_DAILY_MESSAGE_LIMIT: z.coerce.number().int().min(1).max(100000).optional(),
+    KEENABLE_API_KEY: z.string().optional(),
     INTERNAL_MAX_TOTAL_CONCURRENT_RUNS: z.coerce.number().int().min(1).max(1000).default(100),
   },
 

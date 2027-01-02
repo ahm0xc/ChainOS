@@ -12,9 +12,19 @@ import {
   applyOperations,
   configIssues,
   graphOperation,
-  missingPluginIssues,
+  installChoiceIssues,
+  placeholderIssues,
 } from "~/lib/mcp/graph-edit";
-import { expressionGuide, nodeTypeGuide } from "~/lib/mcp/node-guide";
+import { needsSetupOf } from "~/lib/mcp/needs-setup";
+import {
+  expressionGuide,
+  maxNodeSearchResults,
+  maxNodeTypesPerCall,
+  nodeTypeGuideFor,
+  nodeTypeOverview,
+  pluginNodeTypes,
+  searchNodeTypes,
+} from "~/lib/mcp/node-guide";
 import { annotationNoticeOf } from "~/lib/mcp/untrusted";
 import { installedPluginOptionsOf } from "~/lib/plugins/service";
 import { timeZoneOf } from "~/lib/projects/service";
@@ -28,7 +38,7 @@ import { additive, destructive, idempotent, projectRef, readOnly, workflowId } f
 const origin = new URL(env.BETTER_AUTH_URL).origin;
 
 export function issuesOf(graph: WorkflowGraph) {
-  return [...validateGraph(graph), ...configIssues(graph)];
+  return [...validateGraph(graph), ...configIssues(graph), ...placeholderIssues(graph)];
 }
 
 export function triggerUrls(triggers: { nodeId: string; token: string; type: string }[]) {
@@ -48,6 +58,10 @@ export function triggerUrls(triggers: { nodeId: string; token: string; type: str
         testUrl: `${origin}/f/test/${trigger.token}`,
       })),
   };
+}
+
+function editorUrlOf(found: { id: string; project: { slug: string } }) {
+  return `${origin}/p/${found.project.slug}/${found.id}`;
 }
 
 function draftPollsOf(graph: WorkflowGraph) {
@@ -111,7 +125,7 @@ async function workflowView(userId: string, id: string) {
     name: found.name,
     isActive: found.isActive,
     project: found.project,
-    editorUrl: `${origin}/p/${found.project.slug}/${found.id}`,
+    editorUrl: editorUrlOf(found),
     revision: found.draftRevision,
     published: found.published
       ? {
@@ -122,6 +136,7 @@ async function workflowView(userId: string, id: string) {
     graph: found.draftGraph,
     ...annotationNoticeOf(found.draftGraph),
     issues: issuesOf(found.draftGraph),
+    needsSetup: needsSetupOf(found.draftGraph, { ...found, editorUrl: editorUrlOf(found) }),
     ...triggerUrls(found.triggers),
     schedules: draftSchedulesOf(found.draftGraph),
     liveSchedules: await liveSchedulesOf(found.id),
@@ -160,17 +175,73 @@ const operationsInput = z
 
 export const workflowTools = [
   defineTool({
-    name: "list_node_types",
-    title: "List node types",
-    description:
-      "Every node type a workflow in this project can use: its fields, outputs, result shape and config JSON Schema, plus how {{ expressions }} work. triggerKind is manual, schedule, form, webhook or poll; a poll trigger checks a service for new items on a timer and starts one run per new item, with that item as trigger. A plugin node is listed only when the plugin setup it needs is installed in the project; list_plugins shows the plugins that can be installed. A node type with acceptsCredential, such as http_request, lists the installed plugins whose id can go in its credential field to sign the request; their values are never returned. Read this before building or editing a workflow.",
+    name: "search_node_types",
+    title: "Search node types",
+    description: [
+      "Find the node types and plugins for a job by searching every plugin, installed or not. Search instead of listing: it is the cheapest way to find a node.",
+      "query is a few plain words: the service, the action or both, such as discord send message, google sheets append row, new stripe payment or loop. A result matching more of the words comes first.",
+      "plugins are the matching plugins, each with how many node types it has and whether it is installed in the project; list_node_types with plugin lists all the nodes of one. nodeTypes are the matching nodes with a line about each; list_node_types with types returns their fields and config JSON Schema, which you need before adding one.",
+      "A node can be added to a workflow before its plugin is installed: requiresPlugin.installed lists the installed plugins that fit it, and empty means the user connects one afterwards.",
+    ].join(" "),
     scope: "chainos:read",
-    input: z.object({ project: projectRef }),
+    input: z.object({
+      project: projectRef,
+      query: z.string().min(1).max(200).describe("A few words, such as slack send message."),
+      limit: z
+        .number()
+        .int()
+        .min(1)
+        .max(maxNodeSearchResults)
+        .optional()
+        .describe(`How many node types to return, up to ${maxNodeSearchResults}. 10 by default.`),
+    }),
     annotations: readOnly,
     run: async (context, args) => {
       const found = await resolveProject(context.userId, args.project);
       const installedPlugins = await installedPluginOptionsOf(found.id);
-      return { expressions: expressionGuide, nodeTypes: nodeTypeGuide(installedPlugins) };
+      const result = searchNodeTypes(args.query, installedPlugins, args.limit);
+      return result.plugins.length + result.nodeTypes.length > 0
+        ? result
+        : { ...result, hint: "Nothing matched. Try the name of the service or a simpler word." };
+    },
+  }),
+  defineTool({
+    name: "list_node_types",
+    title: "List node types",
+    description: [
+      "How {{ expressions }} work, and the node types a workflow can use. Read it once before building or editing a workflow. To find a node for a job, use search_node_types instead of reading lists.",
+      "Without plugin or types it returns expressions, builtIn (the built-in nodes with a line about each) and installedPlugins (the plugins installed in the project that have nodes).",
+      "Pass plugin to list every node type of one plugin with a line about each; core is the built-in plugin. Pass types to get the fields, outputs, result shape and config JSON Schema of the node types you name, which you need before adding one. Both work for every plugin, installed or not.",
+      "A plugin node can be added to a workflow before its plugin is installed: the user connects the plugin afterwards, and until then the workflow lists it in needsSetup and cannot be published. requiresPlugin.installed lists the installed plugins whose id fits the node's plugin field; empty means none is connected yet.",
+      "triggerKind is manual, schedule, form, webhook or poll; a poll trigger checks a service for new items on a timer and starts one run per new item, with that item as trigger. A node type with acceptsCredential, such as http_request, lists the installed plugins whose id can go in its credential field to sign the request; their values are never returned.",
+    ].join(" "),
+    scope: "chainos:read",
+    input: z.object({
+      project: projectRef,
+      plugin: z
+        .string()
+        .min(1)
+        .max(64)
+        .optional()
+        .describe(
+          "A plugin id such as discord, or core. Returns the short list of its node types.",
+        ),
+      types: z
+        .array(z.string().min(1).max(128))
+        .min(1)
+        .max(maxNodeTypesPerCall)
+        .optional()
+        .describe(
+          "Node types such as discord.send_message. Returns their fields and config JSON Schema.",
+        ),
+    }),
+    annotations: readOnly,
+    run: async (context, args) => {
+      const found = await resolveProject(context.userId, args.project);
+      const installedPlugins = await installedPluginOptionsOf(found.id);
+      if (args.types) return { nodeTypes: nodeTypeGuideFor(args.types, installedPlugins) };
+      if (args.plugin) return pluginNodeTypes(args.plugin, installedPlugins);
+      return { expressions: expressionGuide, ...nodeTypeOverview(installedPlugins) };
     },
   }),
   defineTool({
@@ -192,7 +263,7 @@ export const workflowTools = [
     name: "get_workflow",
     title: "Get a workflow",
     description:
-      "Get a workflow draft: its graph (nodes with config, connections, and annotations, which are the sticky notes and sections people see on the canvas), revision, published version, validation issues, webhook URLs, form URLs, schedules, the secret names it can use and the installed plugins its nodes can pick. schedules previews the next runs of the draft; liveSchedules lists the schedules that are actually armed, which exist only while the workflow is published and on. liveSchedules also lists poll triggers (kind poll), which check a service for new items on a timer and start one run per new item; lastError is the error from their last check, or null.",
+      "Get a workflow draft: its graph (nodes with config, connections, and annotations, which are the sticky notes and sections people see on the canvas), revision, published version, validation issues, webhook URLs, form URLs, schedules, the secret names it can use and the installed plugins its nodes can pick. needsSetup lists what the user still has to connect before the workflow can run: the plugins its nodes wait for, with the nodes waiting and any installed plugin that already fits, and the secrets it reads that are not saved; setupUrl opens the workflow with its Set up panel. schedules previews the next runs of the draft; liveSchedules lists the schedules that are actually armed, which exist only while the workflow is published and on. liveSchedules also lists poll triggers (kind poll), which check a service for new items on a timer and start one run per new item; lastError is the error from their last check, or null.",
     scope: "chainos:read",
     input: z.object({ workflowId }),
     annotations: readOnly,
@@ -202,7 +273,7 @@ export const workflowTools = [
     name: "create_workflow",
     title: "Create a workflow",
     description:
-      "Create a workflow in a project, optionally building its graph in the same call with the operations edit_workflow takes. It starts as an unpublished draft that is off.",
+      "Create a workflow in a project, optionally building its graph in the same call with the operations edit_workflow takes. It starts as an unpublished draft that is off. Nodes of a plugin that is not installed yet can be added; needsSetup in the result lists what the user has to connect.",
     scope: "chainos:write",
     input: z.object({
       project: projectRef,
@@ -233,6 +304,7 @@ export const workflowTools = [
     description: [
       "Change a workflow draft with a list of operations: add_node, update_node, remove_node, connect, disconnect, and for documentation add_note, update_note, remove_note, add_section, update_section, remove_section, and tidy.",
       "Refer to nodes by id or key. New nodes get a key and position automatically; use after to connect and place a node after another one.",
+      "A node may come from a plugin that is not installed in the project yet: add it with its plugin field left out and fill in the rest of its settings. A new node picks the installed plugin by itself when exactly one fits. needsSetup in the result lists the plugins and secrets the user still has to connect, and setupUrl is where they do it.",
       "A Merge node has named inputs, listed in its config.inputs. Connect to one with toInput set to the input's id or name; without it the first input that has no connection is used. Each input takes one connection.",
       "Notes and sections never run and do not change what the workflow does. A note is Markdown text on the canvas; a section is a titled frame around the nodes of one part of the workflow, such as Authentication or Emailing. Add the nodes first, then add_section with nodes listing them so the frame fits, then finish with a tidy operation: it lays the nodes out again in run order, gives every section its own space so frames do not overlap, and keeps each note beside the node or section it was next to. A node belongs to a section when it sits inside its frame. In a workflow of more than a few nodes, and in any workflow meant to become a template, add a note saying what the workflow does and group its parts into sections.",
       "Pass the revision from get_workflow to avoid overwriting someone else's change. The draft is saved; publish it with publish_workflow.",
@@ -262,6 +334,7 @@ export const workflowTools = [
         revision: saved.revision,
         changes: edit.changes,
         issues: issuesOf(parsed),
+        needsSetup: needsSetupOf(parsed, { ...current, editorUrl: editorUrlOf(current) }),
         ...outline(parsed),
         ...annotationNoticeOf(current.draftGraph, parsed),
         ...triggerUrls(saved.triggers),
@@ -273,7 +346,7 @@ export const workflowTools = [
     name: "replace_workflow_graph",
     title: "Replace a workflow graph",
     description:
-      "Overwrite the whole draft graph, including its notes and sections: annotations left out of the new graph are removed. Prefer edit_workflow; use this only to rewrite a workflow from scratch. Requires the current revision.",
+      "Overwrite the whole draft graph, including its notes and sections: annotations left out of the new graph are removed. Prefer edit_workflow; use this only to rewrite a workflow from scratch. Requires the current revision. A node of a plugin that is not installed yet keeps its plugin field empty; needsSetup in the result lists what the user has to connect.",
     scope: "chainos:write",
     input: z.object({
       workflowId,
@@ -284,8 +357,8 @@ export const workflowTools = [
     run: async (context, args) => {
       const current = await workflows.getWorkflow(context.userId, args.workflowId);
       const problems = [
-        ...missingPluginIssues(args.graph, current.installedPlugins),
         ...configIssues(args.graph),
+        ...installChoiceIssues(args.graph, current.installedPlugins),
       ];
       if (problems.length > 0) throw new Error(problems.map((issue) => issue.message).join("\n"));
       const { saved, parsed } = await saveGraph(
@@ -297,6 +370,7 @@ export const workflowTools = [
       return {
         revision: saved.revision,
         issues: issuesOf(parsed),
+        needsSetup: needsSetupOf(parsed, { ...current, editorUrl: editorUrlOf(current) }),
         ...outline(parsed),
         ...annotationNoticeOf(parsed),
       };
@@ -305,14 +379,19 @@ export const workflowTools = [
   defineTool({
     name: "validate_workflow",
     title: "Check a workflow",
-    description: "List the problems that would stop the draft from being published.",
+    description:
+      "List the problems that would stop the draft from being published, and in needsSetup the plugins and secrets the user still has to connect.",
     scope: "chainos:read",
     input: z.object({ workflowId }),
     annotations: readOnly,
     run: async (context, args) => {
       const found = await workflows.getWorkflow(context.userId, args.workflowId);
       const issues = issuesOf(found.draftGraph);
-      return { valid: issues.length === 0, issues };
+      return {
+        valid: issues.length === 0,
+        issues,
+        needsSetup: needsSetupOf(found.draftGraph, { ...found, editorUrl: editorUrlOf(found) }),
+      };
     },
   }),
   defineTool({
