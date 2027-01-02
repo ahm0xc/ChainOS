@@ -211,16 +211,7 @@ export function InstallPluginDialog({
               </TabsList>
             </Tabs>
           ) : null}
-          <SetupGuideDisclosure
-            key={`guide-${selected.name}`}
-            install={selected}
-            nodes={nodes}
-            defaultOpen={
-              !installedPlugins.some(
-                (item) => item.plugin === plugin.id && item.type === selected.name,
-              )
-            }
-          />
+          <SetupGuideDisclosure key={`guide-${selected.name}`} install={selected} nodes={nodes} />
           <FieldGroup key={selected.name}>
             {selected.oauth ? <RedirectUriField redirectUri={redirectUri} /> : null}
             <Field>
