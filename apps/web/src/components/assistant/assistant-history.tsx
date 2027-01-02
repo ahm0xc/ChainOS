@@ -1,6 +1,11 @@
 import { TrashBinMinimalisticIcon } from "@solar-icons/react/outline/trash-bin-minimalistic";
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 
 import { notifyError } from "~/components/app/notify";
 import { TimeAgo } from "~/components/app/time-ago";
@@ -16,9 +21,19 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "~/components/ui/dialog";
 import { Spinner } from "~/components/ui/spinner";
 import { useDebouncedValue } from "~/hooks/use-debounced-value";
-import { deleteAssistantConversation, listAssistantConversations } from "~/lib/assistant/functions";
+import { deleteAssistantConversation } from "~/lib/assistant/functions";
+import {
+  conversationOptions,
+  dropFromHistory,
+  historyFilter,
+  historyOptions,
+  restoreHistory,
+  snapshotHistory,
+} from "~/lib/assistant/queries";
 
-const historyKey = "assistant-conversations";
+const deleteKey = ["assistant-conversation-delete"];
+const prefetchDelayMs = 100;
+const prefetchFreshMs = 30_000;
 
 function HistoryList({
   currentId,
@@ -32,32 +47,49 @@ function HistoryList({
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const term = useDebouncedValue(search.trim(), 200);
-  const history = useInfiniteQuery({
-    queryKey: [historyKey, term],
-    queryFn: ({ pageParam }) =>
-      listAssistantConversations({ data: { search: term, offset: pageParam } }),
-    initialPageParam: 0,
-    getNextPageParam: (last, pages) =>
-      last.hasMore
-        ? pages.reduce((total, page) => total + page.conversations.length, 0)
-        : undefined,
-    staleTime: 0,
-    gcTime: 0,
-  });
+  const prefetch = useRef<number | undefined>(undefined);
+  const history = useInfiniteQuery({ ...historyOptions(term), placeholderData: keepPreviousData });
   const conversations = history.data?.pages.flatMap((page) => page.conversations) ?? [];
 
-  async function remove(conversationId: string) {
-    try {
-      await deleteAssistantConversation({ data: { conversationId } });
-      onDeleted(conversationId);
-      await queryClient.invalidateQueries({ queryKey: [historyKey] });
-    } catch (error) {
+  useEffect(() => () => window.clearTimeout(prefetch.current), []);
+
+  const remove = useMutation({
+    mutationKey: deleteKey,
+    mutationFn: (conversationId: string) =>
+      deleteAssistantConversation({ data: { conversationId } }),
+    onMutate: async (conversationId) => {
+      await queryClient.cancelQueries(historyFilter);
+      const snapshot = snapshotHistory(queryClient);
+      dropFromHistory(queryClient, conversationId);
+      return { snapshot };
+    },
+    onError: (error, _conversationId, context) => {
+      if (context) restoreHistory(queryClient, context.snapshot);
       notifyError("Couldn’t delete the conversation", error);
-    }
+    },
+    onSuccess: (_result, conversationId) => {
+      onDeleted(conversationId);
+      queryClient.removeQueries(conversationOptions(conversationId));
+    },
+    onSettled: () => {
+      if (queryClient.isMutating({ mutationKey: deleteKey }) > 1) return;
+      return queryClient.invalidateQueries(historyFilter);
+    },
+  });
+
+  function warm(conversationId: string) {
+    window.clearTimeout(prefetch.current);
+    if (!conversationId) return;
+    prefetch.current = window.setTimeout(() => {
+      void queryClient.prefetchQuery({
+        ...conversationOptions(conversationId),
+        staleTime: prefetchFreshMs,
+      });
+    }, prefetchDelayMs);
   }
 
   return (
-    <Command shouldFilter={false}>
+    <Command shouldFilter={false} onValueChange={warm}>
       <CommandInput
         autoFocus
         placeholder="Search conversations by title"
@@ -105,7 +137,7 @@ function HistoryList({
                   onPointerDown={(event) => event.stopPropagation()}
                   onClick={(event) => {
                     event.stopPropagation();
-                    void remove(conversation.id);
+                    remove.mutate(conversation.id);
                   }}
                 >
                   <TrashBinMinimalisticIcon />
