@@ -9,6 +9,8 @@ export const assistantConfig: AssistantConfig | null =
 
 export const assistantEnabled = assistantConfig !== null;
 
+export const webSearchApiKey = env.KEENABLE_API_KEY ?? null;
+
 export const conversationRetentionDays = 30;
 
 export const maxMessageChars = 8000;

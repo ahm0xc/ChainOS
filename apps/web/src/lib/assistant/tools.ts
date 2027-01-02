@@ -10,10 +10,17 @@ import { mcpScopes } from "~/lib/mcp/scopes";
 import type { McpScope } from "~/lib/mcp/scopes";
 import { mcpTools } from "~/lib/mcp/server";
 
-import { maxToolResultChars } from "./config";
+import { maxToolResultChars, webSearchApiKey } from "./config";
 import type { ProviderTool } from "./provider";
+import { webSearchTool } from "./web-search";
 
-const toolsByName = new Map(mcpTools.map((tool) => [tool.name, tool]));
+export function assistantToolsWith(webSearch: boolean) {
+  return webSearch ? [...mcpTools, webSearchTool] : mcpTools;
+}
+
+const assistantTools = assistantToolsWith(webSearchApiKey !== null);
+
+const toolsByName = new Map(assistantTools.map((tool) => [tool.name, tool]));
 
 const approvalScopes: ReadonlySet<McpScope> = new Set(["chainos:secrets", "chainos:share"]);
 const approvalTools: ReadonlySet<string> = new Set(["publish_workflow", "set_workflow_active"]);
@@ -173,14 +180,14 @@ const loadTool: ProviderTool = {
 };
 
 const coreTools = [
-  ...mcpTools.filter((tool) => !groupByTool.has(tool.name)).map(providerTool),
+  ...assistantTools.filter((tool) => !groupByTool.has(tool.name)).map(providerTool),
   loadTool,
 ];
 
 const groupTools = new Map(
   groupNames.map((group) => [
     group,
-    mcpTools.filter((tool) => groupByTool.get(tool.name) === group).map(providerTool),
+    assistantTools.filter((tool) => groupByTool.get(tool.name) === group).map(providerTool),
   ]),
 );
 
