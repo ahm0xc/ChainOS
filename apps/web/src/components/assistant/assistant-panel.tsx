@@ -1,4 +1,3 @@
-import { CloseIcon } from "@solar-icons/react/outline/close";
 import { HistoryIcon } from "@solar-icons/react/outline/history";
 import { PenNewSquareIcon } from "@solar-icons/react/outline/pen-new-square";
 import { useRouteContext } from "@tanstack/react-router";
@@ -7,6 +6,7 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
 import { ChainosMascot } from "~/components/ui/chainos-mascot";
+import { CloseIcon } from "~/components/ui/close-icon";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "~/components/ui/sheet";
 import { SidebarPanel } from "~/components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";

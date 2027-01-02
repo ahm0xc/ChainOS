@@ -1,5 +1,4 @@
 import { CheckCircleIcon } from "@solar-icons/react/bold/check-circle";
-import { CloseIcon } from "@solar-icons/react/outline/close";
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
@@ -8,6 +7,7 @@ import { notifyError } from "~/components/app/notify";
 import { PluginLogo } from "~/components/app/plugin-logo";
 import { SetupGuideDisclosure } from "~/components/app/setup-guide";
 import { Button } from "~/components/ui/button";
+import { CloseIcon } from "~/components/ui/close-icon";
 import {
   Empty,
   EmptyDescription,
