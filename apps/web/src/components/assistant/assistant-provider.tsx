@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import {
   createContext,
@@ -20,9 +21,10 @@ import {
   withUserMessage,
 } from "~/lib/assistant/chat-state";
 import type { ChatState } from "~/lib/assistant/chat-state";
-import { getAssistantConversation, getAssistantUsage } from "~/lib/assistant/functions";
+import { getAssistantUsage } from "~/lib/assistant/functions";
 import { assistantMood } from "~/lib/assistant/mood";
 import type { AssistantStatus } from "~/lib/assistant/mood";
+import { conversationOptions, historyOptions, raiseInHistory } from "~/lib/assistant/queries";
 import type { AssistantEvent, ChatRequest, ContextItem } from "~/lib/assistant/types";
 
 const celebrationMs = 2400;
@@ -94,6 +96,7 @@ async function refusalOf(response: Response) {
 
 function ActiveAssistant({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [revision, setRevision] = useState(0);
   const [chat, setChat] = useState<ChatState>(emptyChat);
@@ -101,29 +104,52 @@ function ActiveAssistant({ children }: { children: ReactNode }) {
   const [justFinished, setJustFinished] = useState(false);
   const request = useRef<AbortController | null>(null);
   const beforeRequest = useRef<(() => Promise<boolean>) | null>(null);
+  const generation = useRef(0);
   const chatRef = useRef(chat);
   chatRef.current = chat;
+
+  const fetchConversation = useCallback(
+    (conversationId: string) =>
+      queryClient.fetchQuery({ ...conversationOptions(conversationId), staleTime: 0 }),
+    [queryClient],
+  );
+
+  const stash = useCallback(() => {
+    const { conversationId, title, messages } = chatRef.current;
+    if (!conversationId) return;
+    const { queryKey } = conversationOptions(conversationId);
+    if (request.current || !title) {
+      queryClient.removeQueries({ queryKey, exact: true });
+      return;
+    }
+    queryClient.setQueryData(queryKey, { id: conversationId, title, messages });
+  }, [queryClient]);
 
   const refreshPage = useCallback(async () => {
     await router.invalidate();
     setRevision((current) => current + 1);
   }, [router]);
 
-  const reload = useCallback(async (conversationId: string) => {
-    const conversation = await getAssistantConversation({ data: { conversationId } });
-    if (request.current !== null) return;
-    setChat((current) =>
-      current.conversationId === conversationId
-        ? { ...current, title: conversation.title, messages: conversation.messages }
-        : current,
-    );
-  }, []);
+  const reload = useCallback(
+    async (conversationId: string) => {
+      const started = generation.current;
+      const conversation = await fetchConversation(conversationId);
+      if (generation.current !== started) return;
+      setChat((current) =>
+        current.conversationId === conversationId
+          ? { ...current, title: conversation.title, messages: conversation.messages }
+          : current,
+      );
+    },
+    [fetchConversation],
+  );
 
   const stream = useCallback(
     async (body: ChatRequest) => {
       request.current?.abort();
       const abort = new AbortController();
       request.current = abort;
+      generation.current += 1;
       setStatus("streaming");
       setJustFinished(false);
       try {
@@ -152,7 +178,10 @@ function ActiveAssistant({ children }: { children: ReactNode }) {
           request.current = null;
           setStatus("idle");
           setJustFinished(!abort.signal.aborted);
-          const { conversationId } = chatRef.current;
+          const { conversationId, title } = chatRef.current;
+          if (conversationId && title) {
+            raiseInHistory(queryClient, { id: conversationId, title, updatedAt: Date.now() });
+          }
           if (abort.signal.aborted && conversationId) {
             // A stopped answer may have left a tool running on the server, so the saved state is read back.
             window.setTimeout(() => void reload(conversationId).catch(() => {}), 1500);
@@ -160,7 +189,7 @@ function ActiveAssistant({ children }: { children: ReactNode }) {
         }
       }
     },
-    [refreshPage, reload],
+    [queryClient, refreshPage, reload],
   );
 
   const send = useCallback(
@@ -192,39 +221,56 @@ function ActiveAssistant({ children }: { children: ReactNode }) {
   const stop = useCallback(() => request.current?.abort(), []);
 
   const newChat = useCallback(() => {
+    stash();
     request.current?.abort();
     request.current = null;
+    generation.current += 1;
     setStatus("idle");
     setJustFinished(false);
     setChat((current) => ({ ...emptyChat, usage: current.usage }));
-  }, []);
+  }, [stash]);
 
-  const openConversation = useCallback((conversationId: string) => {
-    request.current?.abort();
-    const abort = new AbortController();
-    request.current = abort;
-    setStatus("loading");
-    setJustFinished(false);
-    setChat((current) => ({ ...emptyChat, usage: current.usage, conversationId }));
-    getAssistantConversation({ data: { conversationId } })
-      .then((conversation) => {
-        if (request.current !== abort) return;
-        setChat((current) => ({
-          ...current,
-          title: conversation.title,
-          messages: conversation.messages,
-        }));
-      })
-      .catch((error: unknown) => {
-        if (request.current !== abort) return;
-        setChat((current) => ({ ...emptyChat, usage: current.usage, error: messageOf(error) }));
-      })
-      .finally(() => {
-        if (request.current !== abort) return;
-        request.current = null;
-        setStatus("idle");
-      });
-  }, []);
+  const openConversation = useCallback(
+    (conversationId: string) => {
+      if (conversationId === chatRef.current.conversationId) return;
+      stash();
+      request.current?.abort();
+      const cached = queryClient.getQueryData(conversationOptions(conversationId).queryKey);
+      const abort = cached ? null : new AbortController();
+      request.current = abort;
+      generation.current += 1;
+      const opened = generation.current;
+      setStatus(cached ? "idle" : "loading");
+      setJustFinished(false);
+      setChat((current) => ({
+        ...emptyChat,
+        usage: current.usage,
+        conversationId,
+        title: cached?.title ?? null,
+        messages: cached?.messages ?? [],
+      }));
+      fetchConversation(conversationId)
+        .then((conversation) => {
+          if (generation.current !== opened) return;
+          setChat((current) => ({
+            ...current,
+            title: conversation.title,
+            messages: conversation.messages,
+          }));
+        })
+        .catch((error: unknown) => {
+          if (generation.current !== opened) return;
+          queryClient.removeQueries(conversationOptions(conversationId));
+          setChat((current) => ({ ...emptyChat, usage: current.usage, error: messageOf(error) }));
+        })
+        .finally(() => {
+          if (generation.current !== opened) return;
+          request.current = null;
+          setStatus("idle");
+        });
+    },
+    [fetchConversation, queryClient, stash],
+  );
 
   const usageKnown = chat.usage !== null;
   useEffect(() => {
@@ -233,6 +279,10 @@ function ActiveAssistant({ children }: { children: ReactNode }) {
       .then((usage) => setChat((current) => (current.usage ? current : { ...current, usage })))
       .catch(() => {});
   }, [open, usageKnown]);
+
+  useEffect(() => {
+    if (open) void queryClient.prefetchInfiniteQuery(historyOptions(""));
+  }, [open, queryClient]);
 
   useEffect(() => () => request.current?.abort(), []);
 
