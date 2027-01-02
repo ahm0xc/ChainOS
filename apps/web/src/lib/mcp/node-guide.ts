@@ -2,11 +2,15 @@ import {
   defaultConfigOf,
   installOf,
   nodeDefinitions,
+  nodeOf,
   outputHandlesOf,
+  plugins,
 } from "@repo/engine/registry";
+import type { RegisteredNode } from "@repo/engine/registry";
 import { z } from "zod";
 
 import { isNodeAvailable } from "~/lib/plugins/availability";
+import { slotOfKind } from "~/lib/templates/sanitize";
 
 export const expressionGuide = [
   "Text fields accept templates: {{ expression }}. The expression is JavaScript.",
@@ -14,8 +18,8 @@ export const expressionGuide = [
   "- trigger: what started the run (see the trigger node result).",
   "- nodes.<key>: the result of an earlier node, for example nodes.http_1.body.items.",
   "- secrets.<NAME>: a project secret, for example Bearer {{ secrets.API_KEY }}.",
-  "Nodes from a plugin other than core have a type of <plugin>.<node>. A node can be used only when the plugin setup it needs is installed in the project. A node with a plugin field needs the id of an installed plugin of the type named in requiresPlugin; list_node_types and list_plugins give the ids, and install_plugin adds one.",
-  "An HTTP Request node signs its request with a saved credential when its credential field holds the id of an installed plugin listed in that node type's acceptsCredential. Prefer this to a secret in a header. A credential is sent only to hosts within its sendsToAtMost, which for an HTTP credential are the allowed domains it was saved with, and only over https; a request to any other host fails before it is sent. Saved values cannot be read. install_plugin with plugin http-credentials saves a bearer token, basic auth, a header, a query parameter or an OAuth2 client; an OAuth2 sign-in is added by the user in the app. Leave credential empty for no authentication.",
+  "Nodes from a plugin other than core have a type of <plugin>.<node>. Any of them can be added to a workflow, whether or not the plugin is installed in the project yet, so build the whole workflow first and let the user connect what is missing afterwards. A node with requiresPlugin has a plugin field that holds the id of an installed plugin of that type. requiresPlugin.installed lists the ids that fit. When it lists one, a new node picks it by itself; when it lists several, set plugin to the right id; when it is empty, leave plugin out and never invent an id. The workflow then reports the node in needsSetup, the draft cannot be published and the node cannot run until the user connects the plugin: they open setupUrl, which is the workflow with its Set up panel open, or they give you the values for install_plugin and you set the new id on the node with update_node.",
+  `An HTTP Request node signs its request with a saved credential when its credential field holds the id of an installed plugin listed in that node type's acceptsCredential. Prefer this to a secret in a header. A credential is sent only to hosts within its sendsToAtMost, which for an HTTP credential are the allowed domains it was saved with, and only over https; a request to any other host fails before it is sent. Saved values cannot be read. install_plugin with plugin http-credentials saves a bearer token, basic auth, a header, a query parameter or an OAuth2 client; an OAuth2 sign-in is added by the user in the app. Leave credential empty for no authentication. When the request needs a credential that is not saved yet, set credential to ${slotOfKind("<plugin>", "<setup type>")}, for example ${slotOfKind("http-credentials", "bearer")}: the node then refuses to send until the user connects a credential of that kind, and needsSetup lists it.`,
   "- loop.item, loop.index and loop.items: inside a Loop each branch, the current item, the number of the pass from 0, and every item of the pass (more than one when the Loop has a batchSize above 1). In a Loop with mode until, loop.item is null and loop.index counts the passes.",
   "- fromAI(name, description, type, default): in a node connected to an AI Agent's tools output, the argument the agent passes when it calls that node as a tool. The agent sees each fromAI name as a parameter; type is string, number, integer, boolean, object or array, and a default makes it optional. A tool node cannot connect onward; its result goes back to the agent.",
   "- run.id, run.resumeUrl and run.resumeFormUrl: this run, the address that resumes it at a Wait node set to a webhook call, and the page that resumes it at a Wait node set to a form.",
@@ -54,11 +58,16 @@ function credentialsOf(installedPlugins: InstalledPluginRef[]) {
   });
 }
 
-export function nodeTypeGuide(installedPlugins: InstalledPluginRef[]) {
-  const available = nodeDefinitions.filter((definition) =>
-    isNodeAvailable(definition.type, installedPlugins),
-  );
-  return available.map((definition) => ({
+function matchingInstallsOf(definition: RegisteredNode, installedPlugins: InstalledPluginRef[]) {
+  const needed = definition.install;
+  if (!needed) return [];
+  return installedPlugins
+    .filter((item) => item.plugin === needed.plugin.id && item.type === needed.name)
+    .map((item) => ({ id: item.id, name: item.name }));
+}
+
+function nodeGuideOf(definition: RegisteredNode, installedPlugins: InstalledPluginRef[]) {
+  return {
     type: definition.type,
     plugin: definition.plugin.id,
     version: definition.version,
@@ -80,13 +89,7 @@ export function nodeTypeGuide(installedPlugins: InstalledPluginRef[]) {
           plugin: definition.install.plugin.id,
           type: definition.install.name,
           label: definition.install.label,
-          installed: installedPlugins
-            .filter(
-              (item) =>
-                item.plugin === definition.install?.plugin.id &&
-                item.type === definition.install?.name,
-            )
-            .map((item) => ({ id: item.id, name: item.name })),
+          installed: matchingInstallsOf(definition, installedPlugins),
         }
       : undefined,
     acceptsCredential: definition.credentialField
@@ -113,5 +116,76 @@ export function nodeTypeGuide(installedPlugins: InstalledPluginRef[]) {
           : undefined,
     })),
     configSchema: z.toJSONSchema(definition.config, { io: "input" }),
-  }));
+  };
+}
+
+export function nodeTypeGuide(installedPlugins: InstalledPluginRef[]) {
+  return nodeDefinitions
+    .filter((definition) => isNodeAvailable(definition.type, installedPlugins))
+    .map((definition) => nodeGuideOf(definition, installedPlugins));
+}
+
+export const maxNodeTypesPerCall = 12;
+
+export function nodeTypeGuideFor(types: string[], installedPlugins: InstalledPluginRef[]) {
+  return [...new Set(types)].map((type) => {
+    const definition = nodeOf(type);
+    if (!definition) {
+      throw new Error(
+        `${type} is not a node type. Call list_node_types with plugin to see the node types of one plugin.`,
+      );
+    }
+    return nodeGuideOf(definition, installedPlugins);
+  });
+}
+
+function pluginNamed(pluginId: string) {
+  const plugin = plugins.find((item) => item.id === pluginId);
+  const definitions = nodeDefinitions.filter((definition) => definition.plugin.id === pluginId);
+  if (!plugin || definitions.length === 0) {
+    throw new Error(
+      `${pluginId} is not a plugin with nodes. Call list_node_types without plugin to see the plugins.`,
+    );
+  }
+  return { plugin, definitions };
+}
+
+export function pluginNodeTypes(pluginId: string, installedPlugins: InstalledPluginRef[]) {
+  const { plugin, definitions } = pluginNamed(pluginId);
+  return {
+    plugin: plugin.id,
+    name: plugin.name,
+    description: plugin.description,
+    nodeTypes: definitions.map((definition) => ({
+      type: definition.type,
+      label: definition.label,
+      description: definition.description,
+      isTrigger: definition.isTrigger,
+      triggerKind: definition.trigger?.kind,
+      requiresPlugin: definition.install
+        ? {
+            type: definition.install.name,
+            label: definition.install.label,
+            installed: matchingInstallsOf(definition, installedPlugins),
+          }
+        : undefined,
+    })),
+  };
+}
+
+export function pluginNodeIndex(installedPlugins: InstalledPluginRef[]) {
+  return plugins.flatMap((plugin) => {
+    const definitions = nodeDefinitions.filter((definition) => definition.plugin.id === plugin.id);
+    if (definitions.length === 0) return [];
+    return [
+      {
+        plugin: plugin.id,
+        name: plugin.name,
+        description: plugin.description,
+        nodeTypeCount: definitions.length,
+        isInstalled:
+          plugin.isCore || installedPlugins.some((installed) => installed.plugin === plugin.id),
+      },
+    ];
+  });
 }

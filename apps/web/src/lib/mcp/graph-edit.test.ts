@@ -1,6 +1,13 @@
 import { describe, expect, test } from "bun:test";
 
-import { applyOperations, configIssues, missingPluginIssues } from "./graph-edit";
+import { validateGraph } from "@repo/engine/validate";
+
+import {
+  applyOperations,
+  configIssues,
+  installChoiceIssues,
+  placeholderIssues,
+} from "./graph-edit";
 
 const empty = { nodes: [], edges: [] };
 
@@ -206,24 +213,137 @@ describe("applyOperations", () => {
     expect(configIssues(removed.graph)).toEqual([]);
   });
 
-  test("plugin nodes need the plugin to be installed in the project", () => {
-    const operations = [
-      { op: "add_node" as const, type: "manual_trigger" },
-      { op: "add_node" as const, type: "discord.send_message", after: { node: "manual_1" } },
-    ];
-    expect(() => applyOperations(empty, operations, [])).toThrow(
-      "discord.send_message needs a Discord bot plugin, which is not installed in this project.",
+  const bot = { id: "bot_1", name: "Team bot", plugin: "discord", type: "bot" };
+  const otherBot = { id: "bot_2", name: "Other bot", plugin: "discord", type: "bot" };
+  const webhook = { id: "hook_1", name: "Alerts", plugin: "discord", type: "webhook" };
+  const bearer = { id: "cred_1", name: "API token", plugin: "http-credentials", type: "bearer" };
+  const discordMessage = [
+    { op: "add_node" as const, type: "manual_trigger" },
+    {
+      op: "add_node" as const,
+      type: "discord.send_message",
+      after: { node: "manual_1" },
+      config: { channelId: "123", content: "Hello" } as Record<string, string>,
+    },
+  ];
+
+  function pluginOf(graph: { nodes: { type: string; config: Record<string, unknown> }[] }) {
+    return graph.nodes.find((node) => node.type === "discord.send_message")?.config.plugin;
+  }
+
+  test("a plugin node can be added before its plugin is installed", () => {
+    for (const installed of [[], [webhook]]) {
+      const { graph } = applyOperations(empty, discordMessage, installed);
+      expect(graph.nodes.map((node) => node.type)).toEqual([
+        "manual_trigger",
+        "discord.send_message",
+      ]);
+      expect(pluginOf(graph)).toBe("");
+      expect(graph.edges).toHaveLength(1);
+      expect(validateGraph(graph).map((issue) => issue.message)).toEqual([
+        "discord_1: Choose a Discord bot plugin.",
+      ]);
+    }
+  });
+
+  test("a new plugin node picks the installed plugin when exactly one fits", () => {
+    const one = applyOperations(empty, discordMessage, [bot, webhook]);
+    expect(pluginOf(one.graph)).toBe("bot_1");
+    expect(one.changes[1]).toContain("using the installed plugin Team bot");
+    expect(validateGraph(one.graph)).toEqual([]);
+    const several = applyOperations(empty, discordMessage, [bot, otherBot]);
+    expect(pluginOf(several.graph)).toBe("");
+    const chosen = applyOperations(
+      empty,
+      [
+        discordMessage[0]!,
+        { ...discordMessage[1]!, config: { channelId: "123", content: "Hello", plugin: "bot_2" } },
+      ],
+      [bot, otherBot],
     );
-    const webhook = [{ plugin: "discord", type: "webhook" }];
-    const bot = [{ plugin: "discord", type: "bot" }];
-    expect(() => applyOperations(empty, operations, webhook)).toThrow("needs a Discord bot plugin");
-    const { graph } = applyOperations(empty, operations, bot);
-    expect(graph.nodes.map((node) => node.type)).toEqual([
-      "manual_trigger",
-      "discord.send_message",
+    expect(pluginOf(chosen.graph)).toBe("bot_2");
+  });
+
+  test("a plugin field only takes an installed plugin of the right kind", () => {
+    const withPlugin = (plugin: string) => [
+      discordMessage[0]!,
+      { ...discordMessage[1]!, config: { plugin } },
+    ];
+    expect(() => applyOperations(empty, withPlugin("made_up"), [])).toThrow(
+      "this project has no Discord bot plugin yet, so plugin must be left empty",
+    );
+    expect(() => applyOperations(empty, withPlugin("made_up"), [bot, otherBot])).toThrow(
+      "Use one of: bot_1 (Team bot), bot_2 (Other bot).",
+    );
+    expect(() => applyOperations(empty, withPlugin("hook_1"), [webhook])).toThrow(
+      "Alerts is not a Discord bot plugin. Leave plugin empty.",
+    );
+    const slot = applyOperations(empty, withPlugin("$slot:discord:bot:1"), []);
+    expect(pluginOf(slot.graph)).toBe("$slot:discord:bot:1");
+    expect(() => applyOperations(empty, withPlugin("$slot:discord:webhook:1"), [])).toThrow(
+      "plugin must be left empty",
+    );
+    expect(pluginOf(applyOperations(empty, withPlugin("made_up")).graph)).toBe("made_up");
+  });
+
+  test("updating a node checks its plugin only when the choice changes", () => {
+    const start = applyOperations(empty, discordMessage, []).graph;
+    const stale = {
+      ...start,
+      nodes: start.nodes.map((node) =>
+        node.key === "discord_1" ? { ...node, config: { ...node.config, plugin: "gone" } } : node,
+      ),
+    };
+    const edited = applyOperations(
+      stale,
+      [{ op: "update_node", node: "discord_1", config: { content: "Hello" } }],
+      [bot],
+    );
+    expect(pluginOf(edited.graph)).toBe("gone");
+    expect(() =>
+      applyOperations(
+        stale,
+        [{ op: "update_node", node: "discord_1", config: { plugin: "nope" } }],
+        [bot],
+      ),
+    ).toThrow("Use one of: bot_1 (Team bot).");
+    const connected = applyOperations(
+      stale,
+      [{ op: "update_node", node: "discord_1", config: { plugin: "bot_1" } }],
+      [bot],
+    );
+    expect(pluginOf(connected.graph)).toBe("bot_1");
+    expect(installChoiceIssues(stale, [bot])).toHaveLength(1);
+    expect(installChoiceIssues(connected.graph, [bot])).toEqual([]);
+    expect(installChoiceIssues(start, [])).toEqual([]);
+  });
+
+  test("an HTTP Request credential can wait for the user to connect it", () => {
+    const request = (credential: string) => [
+      { op: "add_node" as const, type: "manual_trigger" },
+      {
+        op: "add_node" as const,
+        type: "http_request",
+        after: { node: "manual_1" },
+        config: { url: "https://api.example.com", credential },
+      },
+    ];
+    const waiting = applyOperations(empty, request("$slot:http-credentials:bearer:1"), []);
+    expect(placeholderIssues(waiting.graph).map((issue) => issue.message)).toEqual([
+      "http_1: Connect a Bearer token plugin before this runs.",
     ]);
-    expect(missingPluginIssues(graph, webhook)).toHaveLength(1);
-    expect(missingPluginIssues(graph, bot)).toEqual([]);
+    const saved = applyOperations(empty, request("cred_1"), [bearer]);
+    expect(placeholderIssues(saved.graph)).toEqual([]);
+    expect(applyOperations(empty, request(""), []).graph.nodes).toHaveLength(2);
+    expect(() => applyOperations(empty, request("made_up"), [bearer])).toThrow(
+      "credential must be empty, the id of an installed plugin from acceptsCredential, or a placeholder",
+    );
+    expect(() => applyOperations(empty, request("hook_1"), [webhook])).toThrow(
+      "Alerts cannot sign an HTTP request.",
+    );
+    expect(() => applyOperations(empty, request("$slot:discord:webhook:1"), [])).toThrow(
+      "credential must be empty",
+    );
   });
 
   test("retries on nodes that may act start on refused requests only", () => {

@@ -27,6 +27,8 @@ import {
   defaultConfigOf,
   defaultRetryOnOf,
   inputHandlesOf,
+  installOf,
+  installedPluginField,
   isTriggerType,
   nodeDefinitions,
   nodeOf,
@@ -37,8 +39,7 @@ import { hasCycle } from "@repo/engine/validate";
 import { z } from "zod";
 
 import { randomToken } from "~/lib/id";
-import { missingInstallOf } from "~/lib/plugins/availability";
-import type { InstalledKind } from "~/lib/plugins/availability";
+import { slotKindOf, slotOfKind } from "~/lib/templates/sanitize";
 import {
   annotationRect,
   boundsOf,
@@ -495,24 +496,89 @@ function withRetryMode(
   return { ...retry, on: retry.on ?? current ?? defaultRetryOnOf(type, config) };
 }
 
-function missingPluginMessage(nodeType: string, installed: readonly InstalledKind[]) {
-  const missing = missingInstallOf(nodeType, installed);
-  return missing
-    ? `${nodeType} needs a ${missing.label} plugin, which is not installed in this project. Install it with install_plugin, then try again.`
-    : null;
+export type InstalledChoice = { id: string; name: string; plugin: string; type: string };
+
+function idsOf(options: InstalledChoice[]) {
+  return options.map((item) => `${item.id} (${item.name})`).join(", ");
 }
 
-export function missingPluginIssues(graph: WorkflowGraph, installed: readonly InstalledKind[]) {
+function pluginChoiceProblem(node: GraphNode, installed: readonly InstalledChoice[]) {
+  const needed = nodeOf(node.type)?.install;
+  const value = node.config[installedPluginField];
+  if (!needed || typeof value !== "string" || value === "") return null;
+  const isKind = (item: { plugin: string; type: string }) =>
+    item.plugin === needed.plugin.id && item.type === needed.name;
+  const found = installed.find((item) => item.id === value);
+  if (found && isKind(found)) return null;
+  const slot = slotKindOf(value);
+  if (slot && isKind(slot)) return null;
+  const options = installed.filter(isKind);
+  if (found) {
+    return `${node.key}: ${found.name} is not a ${needed.label} plugin. ${
+      options.length > 0 ? `Use one of: ${idsOf(options)}.` : "Leave plugin empty."
+    }`;
+  }
+  return options.length > 0
+    ? `${node.key}: plugin must be the id of an installed ${needed.label} plugin. Use one of: ${idsOf(options)}.`
+    : `${node.key}: this project has no ${needed.label} plugin yet, so plugin must be left empty. Do not invent an id. Add the node without it and the user connects the plugin afterwards.`;
+}
+
+function credentialChoiceProblem(node: GraphNode, installed: readonly InstalledChoice[]) {
+  const field = nodeOf(node.type)?.credentialField;
+  const value = field ? node.config[field] : undefined;
+  if (!field || typeof value !== "string" || value === "") return null;
+  const found = installed.find((item) => item.id === value);
+  const kind = found ?? slotKindOf(value);
+  if (kind && installOf(kind.plugin, kind.type)?.httpAuth) return null;
+  if (found) return `${node.key}: ${found.name} cannot sign an HTTP request. Pick another one.`;
+  return `${node.key}: ${field} must be empty, the id of an installed plugin from acceptsCredential, or a placeholder such as ${slotOfKind("http-credentials", "bearer")} for a credential the user will connect afterwards.`;
+}
+
+function installChoiceOf(node: GraphNode) {
+  const definition = nodeOf(node.type);
+  const field = definition?.install ? installedPluginField : definition?.credentialField;
+  return field ? node.config[field] : undefined;
+}
+
+function installChoiceProblem(node: GraphNode, installed: readonly InstalledChoice[]) {
+  return pluginChoiceProblem(node, installed) ?? credentialChoiceProblem(node, installed);
+}
+
+export function installChoiceIssues(graph: WorkflowGraph, installed: readonly InstalledChoice[]) {
   return graph.nodes.flatMap((node) => {
-    const message = missingPluginMessage(node.type, installed);
-    return message ? [{ nodeId: node.id, message: `${node.key}: ${message}` }] : [];
+    const message = installChoiceProblem(node, installed);
+    return message ? [{ nodeId: node.id, message }] : [];
   });
+}
+
+export function placeholderIssues(graph: WorkflowGraph) {
+  return graph.nodes.flatMap((node) => {
+    const kind = slotKindOf(installChoiceOf(node));
+    const label = kind ? (installOf(kind.plugin, kind.type)?.label ?? "plugin") : null;
+    return label
+      ? [{ nodeId: node.id, message: `${node.key}: Connect a ${label} plugin before this runs.` }]
+      : [];
+  });
+}
+
+function checkInstallChoice(node: GraphNode, installed: readonly InstalledChoice[] | undefined) {
+  const problem = installed ? installChoiceProblem(node, installed) : null;
+  if (problem) throw new Error(problem);
+}
+
+function onlyInstallFor(type: string, installed: readonly InstalledChoice[] | undefined) {
+  const needed = nodeOf(type)?.install;
+  if (!needed || !installed) return null;
+  const options = installed.filter(
+    (item) => item.plugin === needed.plugin.id && item.type === needed.name,
+  );
+  return options.length === 1 ? options[0]! : null;
 }
 
 export function applyOperations(
   source: WorkflowGraph,
   operations: GraphOperation[],
-  installed?: readonly InstalledKind[],
+  installed?: readonly InstalledChoice[],
   timezone = "UTC",
 ): EditResult {
   const graph: WorkflowGraph = structuredClone(source);
@@ -521,15 +587,16 @@ export function applyOperations(
   operations.forEach((operation, index) => {
     try {
       if (operation.op === "add_node") {
-        const missing = installed ? missingPluginMessage(operation.type, installed) : null;
-        if (missing) throw new Error(missing);
         const keys = new Set(graph.nodes.map((node) => node.key));
         const key = operation.key ?? uniqueKey(nodeOf(operation.type)?.keyPrefix ?? "node", keys);
         if (keys.has(key)) throw new Error(`Another node already uses the key ${key}.`);
         const parent = operation.after ? findNode(graph, operation.after.node) : null;
+        const only = onlyInstallFor(operation.type, installed);
+        const picked = only !== null && !operation.config?.[installedPluginField];
         const config = {
           ...configInZone(operation.type, defaultConfigOf(operation.type), timezone),
           ...operation.config,
+          ...(picked ? { [installedPluginField]: only.id } : {}),
         };
         const node: GraphNode = {
           id: randomToken(8),
@@ -545,9 +612,14 @@ export function applyOperations(
           ...(operation.needsApproval ? { needsApproval: true } : {}),
         };
         checkConfig(node);
+        checkInstallChoice(node, installed);
         graph.nodes.push(node);
         if (parent) connect(graph, parent, operation.after?.handle ?? defaultHandle, node);
-        changes.push(`Added ${node.key} (${operation.type}, id ${node.id}).`);
+        changes.push(
+          picked
+            ? `Added ${node.key} (${operation.type}, id ${node.id}), using the installed plugin ${only.name}.`
+            : `Added ${node.key} (${operation.type}, id ${node.id}).`,
+        );
         return;
       }
 
@@ -564,6 +636,7 @@ export function applyOperations(
           node.key = operation.key;
           changes.push(`Renamed ${previousKey} to ${node.key}.`);
         }
+        const previousChoice = installChoiceOf(node);
         node.config = mergeConfig(node.config, operation.config, operation.replaceConfig ?? false);
         if (operation.onError) node.onError = operation.onError;
         if (operation.retry === null) delete node.retry;
@@ -576,6 +649,7 @@ export function applyOperations(
         else if (operation.needsApproval) node.needsApproval = true;
         if (operation.position) node.position = operation.position;
         checkConfig(node);
+        if (installChoiceOf(node) !== previousChoice) checkInstallChoice(node, installed);
         const handles = new Set(nodeHandlesOf(node).map((item) => item.id));
         const dropped = [
           ...graph.edges.filter(

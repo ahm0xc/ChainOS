@@ -83,7 +83,7 @@ export const pluginTools = [
     name: "list_plugins",
     title: "List plugins",
     description:
-      "List the plugins a project can install, with the setups each offers and the fields a setup takes, and the plugins already installed with their ids and the workflows using them. A plugin’s nodes can be used in a workflow only once it is installed. Saved values are never shown. A setup with signsHttpRequests can also be picked as the credential of an HTTP Request node, to call an endpoint the plugin has no node for; the http-credentials plugin has no nodes and exists only for that. Pass plugin to get only that one, with the steps, links and permissions for setting it up.",
+      "List the plugins a project can install, with the setups each offers and the fields a setup takes, and the plugins already installed with their ids and the workflows using them. A plugin’s nodes can be added to a workflow before it is installed, but they run only once it is; list_node_types with plugin lists them. Saved values are never shown. A setup with signsHttpRequests can also be picked as the credential of an HTTP Request node, to call an endpoint the plugin has no node for; the http-credentials plugin has no nodes and exists only for that. Pass plugin to get only that one, with the steps, links and permissions for setting it up.",
     scope: "chainos:read",
     input: z.object({
       project: projectRef,
@@ -140,7 +140,7 @@ export const pluginTools = [
     name: "install_plugin",
     title: "Install a plugin",
     description:
-      "Install a plugin in a project so its nodes can be used in that project’s workflows, or save an HTTP credential (plugin http-credentials) that an HTTP Request node can sign with. Pass the plugin, the setup type when it offers more than one, and the values that setup needs; ask the user for credentials instead of inventing them. The values are stored encrypted and cannot be read back. A plugin can be installed more than once under different names.",
+      "Install a plugin in a project so its nodes can run in that project’s workflows, or save an HTTP credential (plugin http-credentials) that an HTTP Request node can sign with. Pass the plugin, the setup type when it offers more than one, and the values that setup needs; ask the user for credentials instead of inventing them. The values are stored encrypted and cannot be read back. A plugin can be installed more than once under different names. Nodes added before the install do not pick it up by themselves: set the returned id as their plugin field with update_node, or as the credential field of an HTTP Request node that waits for it.",
     scope: "chainos:secrets",
     input: z.object({
       project: projectRef,
