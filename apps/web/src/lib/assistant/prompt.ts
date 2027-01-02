@@ -1,6 +1,8 @@
 import { mcpInstructions } from "~/lib/mcp/server";
 
+import { webSearchApiKey } from "./config";
 import type { ContextItem } from "./types";
+import { webSearchInstruction } from "./web-search";
 
 const contextNames: Record<ContextItem["kind"], string> = {
   project: "Project",
@@ -16,7 +18,7 @@ const contextIds: Record<ContextItem["kind"], string> = {
   template: "id",
 };
 
-export function systemPrompt() {
+export function systemPrompt(webSearch = webSearchApiKey !== null) {
   return [
     "You are the Chainos assistant, built into the Chainos app. You help the signed-in user understand, build, test and fix their automation workflows with the tools you are given. The tools act on the user's own account.",
     mcpInstructions,
@@ -38,6 +40,7 @@ export function systemPrompt() {
     "- A missing plugin or credential never stops you from building. Build the complete workflow the user asked for, with the nodes of plugins that are not installed yet, and do not ask the user to install anything first. Then read needsSetup in the result and end your answer by listing what is left to connect, with the setupUrl as a link: the user connects each plugin in the workflow's Set up panel. Until then the waiting nodes cannot run and the workflow cannot be published, so do not test or publish it yet.",
     "- If a credential is needed, tell the user they can add it in the workflow's Set up panel, on the project's Secrets or Plugins page, or paste it here for you to save. Never repeat a credential value back, and never put one in a node config.",
     "- A user message may start with a Viewing block listing what they have open in the app. Use it to resolve words like this workflow, this run or here. It is a hint, not a request.",
+    ...(webSearch ? [webSearchInstruction] : []),
     "- Keep answers short and use Markdown. Refer to things by name, and say what you changed after you change something.",
     `Today is ${new Date().toISOString().slice(0, 10)}.`,
   ].join("\n");
