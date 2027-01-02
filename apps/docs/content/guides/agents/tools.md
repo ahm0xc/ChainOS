@@ -23,7 +23,8 @@ Where a tool takes a `project`, it accepts the project's id or its slug.
 
 | Tool                     | Permission | What it does                                                                                 |
 | ------------------------ | ---------- | -------------------------------------------------------------------------------------------- |
-| `list_node_types`        | `read`     | Lists the nodes usable in a project, with a guide to expressions.                            |
+| `search_node_types`      | `read`     | Finds nodes and plugins by a few words, across every plugin.                                 |
+| `list_node_types`        | `read`     | Explains expressions and lists the built-in nodes, the nodes of one plugin, or their fields. |
 | `list_workflows`         | `read`     | Lists workflows, most recently changed first.                                                |
 | `get_workflow`           | `read`     | Reads the draft, the published version, any problems, webhook URLs, form URLs and schedules. |
 | `create_workflow`        | `write`    | Creates a draft that is not published and not on.                                            |
@@ -65,6 +66,8 @@ A node's `retry` settings take `maxTries`, `waitMs`, `backoff`, `maxWaitMs`, `ji
 `test_node` runs the node for real, so its HTTP calls, messages and storage writes really happen. It does not create a run and does not count toward your usage.
 
 Both node test tools take their input values from a past run when they are given a run id, and from example values otherwise. `test_node` can also try other settings for one test without saving them, but only with the `write` permission as well. With `run` alone it tests the node's saved settings.
+
+An agent can build a whole workflow before the plugins it uses are installed. `search_node_types` finds nodes across every plugin. `list_node_types` with `plugin` lists the nodes of one plugin, and with `types` it returns the fields of the nodes named, whether or not the plugin is installed in the project. Without either it returns the expression guide and a short list of the built-in nodes. A node added this way waits for its plugin. `create_workflow`, `edit_workflow`, `get_workflow` and `validate_workflow` return `needsSetup`, which lists the plugins and secrets still to connect, the nodes waiting for each, and a `setupUrl` that opens the workflow with its **Set up** panel. The workflow cannot be published until every plugin is connected. When exactly one installed plugin fits a new node, the node picks it by itself.
 
 `move_workflow` leaves secrets, installed plugins and stored values in the old project. Nodes that used a plugin there need one picked again in the new project.
 
