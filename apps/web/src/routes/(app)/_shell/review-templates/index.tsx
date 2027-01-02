@@ -2,6 +2,7 @@ import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 
 import { TemplateReviewList } from "~/components/templates/template-review";
 import type { TemplateReviewFilters } from "~/components/templates/template-review";
+import { streamed, useStreamed } from "~/lib/router/streamed";
 import { isTemplateCategory } from "~/lib/templates/categories";
 import { listTemplateReviews } from "~/lib/templates/functions";
 import { isReviewRequestType } from "~/lib/templates/review-filter";
@@ -17,14 +18,14 @@ export const Route = createFileRoute("/(app)/_shell/review-templates/")({
   beforeLoad: ({ context }) => {
     if (!context.isAdmin) throw notFound();
   },
-  loader: () => listTemplateReviews(),
+  loader: () => streamed(listTemplateReviews()),
   head: () => ({ meta: [{ title: "Review templates · Chainos" }] }),
   component: ReviewTemplatesRoute,
   pendingComponent: ReviewTemplatesPending,
 });
 
 function ReviewTemplatesRoute() {
-  const reviews = Route.useLoaderData();
+  const reviews = useStreamed(Route.useLoaderData());
   const filters = Route.useSearch();
   const navigate = useNavigate();
 

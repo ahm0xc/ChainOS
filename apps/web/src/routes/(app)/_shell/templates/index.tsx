@@ -16,6 +16,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { Tray, TrayDescription, TrayHeader, TrayPanel, TrayTitle } from "~/components/ui/tray";
 import type { listProjects } from "~/lib/projects/functions";
+import { streamed, useStreamed } from "~/lib/router/streamed";
 import { isTemplateCategory } from "~/lib/templates/categories";
 import { directoryIndexQueryOptions } from "~/lib/templates/directory-query";
 import type { getDirectoryIndex } from "~/lib/templates/functions";
@@ -37,20 +38,21 @@ export const Route = createFileRoute("/(app)/_shell/templates/")({
   }),
   loaderDeps: ({ search }) => ({ tab: search.tab }),
   shouldReload: ({ cause }) => cause !== "stay",
-  loader: async ({ deps, context }) => {
-    if (deps.tab === "mine") {
-      return { tab: "mine" as const, templates: await listMyTemplates() };
-    }
-    const index = await context.queryClient.ensureQueryData(directoryIndexQueryOptions());
-    return { tab: "browse" as const, index };
-  },
+  loader: ({ deps, context }) =>
+    streamed(async () => {
+      if (deps.tab === "mine") {
+        return { tab: "mine" as const, templates: await listMyTemplates() };
+      }
+      const index = await context.queryClient.ensureQueryData(directoryIndexQueryOptions());
+      return { tab: "browse" as const, index };
+    }),
   component: TemplatesPage,
   pendingComponent: TemplatesPending,
   pendingMs: 1000,
 });
 
 function TemplatesPage() {
-  const data = Route.useLoaderData();
+  const data = useStreamed(Route.useLoaderData());
   const search = Route.useSearch();
   const projects = shellRoute.useLoaderData();
   const navigate = useNavigate();

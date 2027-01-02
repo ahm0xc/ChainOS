@@ -16,12 +16,13 @@ import {
 import { Skeleton } from "~/components/ui/skeleton";
 import { Tray, TrayDescription, TrayHeader, TrayPanel, TrayTitle } from "~/components/ui/tray";
 import type { listProjects } from "~/lib/projects/functions";
+import { streamed, useStreamed } from "~/lib/router/streamed";
 import { listWorkflows } from "~/lib/workflows/functions";
 
 const shellRoute = getRouteApi("/(app)/_shell");
 
 export const Route = createFileRoute("/(app)/_shell/workflows")({
-  loader: () => listWorkflows({ data: {} }),
+  loader: () => streamed(listWorkflows({ data: {} })),
   component: Workflows,
   pendingComponent: WorkflowsPending,
 });
@@ -79,7 +80,7 @@ function WorkflowsPage({
 }
 
 function Workflows() {
-  const workflows = Route.useLoaderData();
+  const workflows = useStreamed(Route.useLoaderData());
   const projects = shellRoute.useLoaderData();
 
   return <WorkflowsPage workflows={workflows} projects={projects} />;

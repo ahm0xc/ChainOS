@@ -14,6 +14,7 @@ import {
 } from "~/components/ui/empty";
 import { Tray, TrayDescription, TrayHeader, TrayPanel, TrayTitle } from "~/components/ui/tray";
 import type { RunStatus } from "~/lib/db/schema";
+import { streamed, useStreamed } from "~/lib/router/streamed";
 import { listRuns } from "~/lib/runs/functions";
 
 export const Route = createFileRoute("/(app)/_shell/runs")({
@@ -21,7 +22,7 @@ export const Route = createFileRoute("/(app)/_shell/runs")({
     status: parseRunStatus(search.status),
   }),
   loaderDeps: ({ search }) => ({ status: search.status }),
-  loader: ({ deps }) => listRuns({ data: { status: deps.status } }),
+  loader: ({ deps }) => streamed(listRuns({ data: { status: deps.status } })),
   component: Runs,
   pendingComponent: RunsPending,
 });
@@ -72,7 +73,7 @@ function RunsPage({ firstPage }: { firstPage?: Awaited<ReturnType<typeof listRun
 }
 
 function Runs() {
-  const firstPage = Route.useLoaderData();
+  const firstPage = useStreamed(Route.useLoaderData());
 
   return <RunsPage firstPage={firstPage} />;
 }

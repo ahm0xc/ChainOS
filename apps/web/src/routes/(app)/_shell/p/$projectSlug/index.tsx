@@ -15,12 +15,13 @@ import {
 import { Skeleton } from "~/components/ui/skeleton";
 import { Tray, TrayDescription, TrayHeader, TrayPanel, TrayTitle } from "~/components/ui/tray";
 import type { getProject } from "~/lib/projects/functions";
+import { streamed, useStreamed } from "~/lib/router/streamed";
 import { listWorkflows } from "~/lib/workflows/functions";
 
 const projectRoute = getRouteApi("/(app)/_shell/p/$projectSlug");
 
 export const Route = createFileRoute("/(app)/_shell/p/$projectSlug/")({
-  loader: ({ params }) => listWorkflows({ data: { projectSlug: params.projectSlug } }),
+  loader: ({ params }) => streamed(listWorkflows({ data: { projectSlug: params.projectSlug } })),
   component: ProjectWorkflows,
   pendingComponent: ProjectWorkflowsPending,
 });
@@ -76,7 +77,7 @@ function ProjectWorkflowsPage({
 }
 
 function ProjectWorkflows() {
-  const workflows = Route.useLoaderData();
+  const workflows = useStreamed(Route.useLoaderData());
   const project = projectRoute.useLoaderData();
 
   return <ProjectWorkflowsPage workflows={workflows} project={project} />;

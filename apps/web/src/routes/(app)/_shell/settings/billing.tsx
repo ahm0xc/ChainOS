@@ -24,12 +24,13 @@ import { authClient } from "~/lib/auth/client";
 import { getBillingState } from "~/lib/billing/functions";
 import { plans } from "~/lib/billing/plans";
 import type { BillingInterval, PlanId } from "~/lib/billing/plans";
+import { streamed, useStreamed } from "~/lib/router/streamed";
 
 export const Route = createFileRoute("/(app)/_shell/settings/billing")({
   beforeLoad: ({ context }) => {
     if (!context.billing.enabled) throw redirect({ to: "/" });
   },
-  loader: () => getBillingState(),
+  loader: () => streamed(getBillingState()),
   component: Billing,
   pendingComponent: BillingPending,
 });
@@ -91,7 +92,7 @@ function ManageSubscriptionButton() {
 }
 
 function Billing() {
-  const state = Route.useLoaderData();
+  const state = useStreamed(Route.useLoaderData());
   if (!state.enabled) return null;
 
   const plan = plans[state.plan];

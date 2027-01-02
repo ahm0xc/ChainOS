@@ -37,12 +37,13 @@ import { getUsage } from "~/lib/billing/functions";
 import type { UsageState } from "~/lib/billing/functions";
 import { plans, usageWindowDays } from "~/lib/billing/plans";
 import { formatDuration } from "~/lib/format";
+import { streamed, useStreamed } from "~/lib/router/streamed";
 
 export const Route = createFileRoute("/(app)/_shell/usage")({
   beforeLoad: ({ context }) => {
     if (!context.billing.enabled) throw redirect({ to: "/" });
   },
-  loader: () => getUsage(),
+  loader: () => streamed(getUsage()),
   component: Usage,
   pendingComponent: UsagePending,
 });
@@ -457,7 +458,7 @@ function UsageHeader({ isPaid }: { isPaid?: boolean }) {
 }
 
 function Usage() {
-  const usage = Route.useLoaderData();
+  const usage = useStreamed(Route.useLoaderData());
   if (!usage.enabled) return null;
 
   return (
