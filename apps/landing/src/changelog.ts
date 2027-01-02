@@ -30,6 +30,44 @@ export const changelog = {
 
 export const releases: ChangelogRelease[] = [
   {
+    version: "0.1.39",
+    date: "2027-01-02",
+    title: "Save drafts, Quick connect and web search",
+    summary:
+      "Choose when your workflow edits are saved, connect Google plugins without creating your own client and let the assistant search the web.",
+    groups: [
+      {
+        label: "Added",
+        items: [
+          "A bar in the workflow editor to discard unsaved changes, save them as a draft or publish them, with Cmd/Ctrl+S to save.",
+          "Quick connect for the Gmail, Google Calendar, Docs, Drive, Forms, Sheets and YouTube plugins, which signs you in with Google without a client ID and client secret of your own. On a self-hosted server it turns on when PLUGIN_GOOGLE_CLIENT_ID and PLUGIN_GOOGLE_CLIENT_SECRET are set.",
+          "Web search for the AI assistant, powered by Keenable. It turns on when KEENABLE_API_KEY is set, and search queries are sent to Keenable.",
+          "Cmd/Ctrl+J to open and close the assistant.",
+          "A search_node_types MCP tool that finds nodes and plugins from a few words.",
+          "A get_n8n_template MCP tool that reads a public n8n template so an agent can rebuild it as a ChainOS workflow.",
+        ],
+      },
+      {
+        label: "Changed",
+        items: [
+          "The workflow editor no longer saves your changes automatically. It asks before you leave with unsaved changes, and a message to the assistant saves the draft first.",
+          "Agents can add plugin nodes before the plugin is installed, and are told what is left to set up with a link to do it.",
+          "The list_node_types MCP tool returns a shorter overview when called without arguments.",
+          "Past assistant chats open and delete without waiting.",
+          "The setup guide for a plugin starts collapsed.",
+        ],
+      },
+      {
+        label: "Fixed",
+        items: ["Runs that were queued when the server stopped now start again when it does."],
+      },
+    ],
+    note: {
+      label: "Upgrading",
+      body: "This release has no database migrations, so you can go back to version 0.1.38 without restoring a backup. Save your workflow edits before you close the editor, because they are no longer saved automatically.",
+    },
+  },
+  {
     version: "0.1.38",
     date: "2027-01-01",
     title: "AI assistant, failure emails and workflow files",
